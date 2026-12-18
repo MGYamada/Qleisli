@@ -14,6 +14,7 @@ site-url = "/Qleisli/"
 git-repository-url = "https://github.com/MGYamada/Qleisli"
 input-404 = "404.md"
 mathjax-support = true
+additional-css = ["theme/logo.css"]
 
 [output.html.playground]
 runnable = false

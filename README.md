@@ -1,4 +1,9 @@
-# Qleisli
+<h1 align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/lockup/qleisli-horizontal-reverse.svg">
+    <img alt="Qleisli" src="assets/lockup/qleisli-horizontal.svg" width="360">
+  </picture>
+</h1>
 
 **Qleisli — Writable as Rust, Curious as Julia, Rigorous as Haskell, Verifiable in Lean.**
 

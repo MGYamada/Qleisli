@@ -6,6 +6,13 @@ development milestones from the scope of their evidence.
 
 ## Unreleased
 
+- Clarify which calls change inside `reflect_uniform2`, which runtime loop
+  rules are open and which trait-style `impl` designs were withdrawn in
+  the [v0.4 specification](docs/src/design/qleisli-v0.4.md).
+
+- Show the horizontal Qleisli logo on the Book home page and in the GitHub
+  README, with light and dark variants.
+
 - Replace the three logo concepts with the [Qleisli logo](assets/README.md),
   including SVG marks, horizontal and stacked lockups, and favicons.
 
@@ -15,7 +22,7 @@ development milestones from the scope of their evidence.
 
 - Document the [Qleisli v0.4 design](docs/src/design/qleisli-v0.4.md),
   its migration rules, qualification criteria and staged issue coverage.
-  Specify the [ASCII startup banner](docs/src/design/qleisli-v0.4.md#repl-startup)
+  Specify the [Unicode startup banner](docs/src/design/qleisli-v0.4.md#repl-startup)
   that precedes the first prompt when running `qleisli` without arguments.
 
 - Bound the memory of snapshot keys when decoding function evidence. Charge

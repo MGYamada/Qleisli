@@ -395,9 +395,11 @@ Ordinary `break;` and `continue;` target the innermost classical
 loop. Neither carries quantum state. Reject labels, value-bearing
 `break` and transfers across a quantum carry boundary. The two
 quantum forms accept a single binder or an irrefutable tuple of
-distinct names, including a classical flag. They require an explicit
-`yield` on every continuing path. No implicit yield or `carry mut`
-applies to them.
+distinct names, including a classical flag. The adopted forms use plain
+`carry` and require an explicit `yield` on every continuing path.
+Whether to extend `carry mut` and its implicit trailing `yield` to
+`qloop` and `qwhile` is
+[undecided](#runtime-loop-carry).
 
 ```qli
 let (done, q) = qwhile !done carry (done, reg) = (false, q) {
@@ -797,7 +799,11 @@ A bare `init0()` resolving to the library family must suggest
 width. Keep the bare one-qubit measurement primitive available only
 where unshadowed. Implement the family through a distinct internal
 helper there. Never retry a failed library call as a primitive.
-Migrate `reflect_uniform2` to `qht::<2>`.
+
+Keep `reflect_uniform2` as the phase-fixed reflection `2|s⟩⟨s| − I`
+about the uniform two-qubit state `|s⟩`. Replace both calls to
+`hadamard2` inside `reflect_uniform2` with `qht::<2>` (`H ⊗ H`).
+Preserve the phase operation between the two calls.
 
 Use one ordinary nominal definition each of `Option<T>` and
 `Result<T,E>` in `std::classical`, with `Some`, `None`, `Ok` and
@@ -933,13 +939,17 @@ version and exit behavior.
 ### REPL startup
 
 Every time `qleisli` starts an interactive session with no arguments,
-the REPL **must display the [Qleisli ASCII logo banner](qleisli-mark-v0.4.txt)
+the REPL **must display the [Qleisli Unicode banner](qleisli-mark-v0.4.txt)
 as its first output**, before the first `qleisli>` prompt. Display it
-exactly once per session. Keep the logo on the left and the session
-information on the right, using the running version and edition.
+exactly once per session. Draw the Q mark on the left and the lowercase
+`qleisli` wordmark above the session information on the right.
+Use the running version and edition.
 
-The v0.4.0 banner fits in 78 columns. The first prompt follows it
-on a separate line after a blank line.
+The v0.4.0 banner uses 16 lines and at most 78 terminal columns.
+The two diagonal cuts in the Q and the chevron use fullwidth `＼`
+(U+FF3C) and `／` (U+FF0F). Each occupies two cells. All other characters
+occupy one cell. Keep the divider in column 38 and leave one blank
+line before the first prompt.
 
 ```text
 {{#include qleisli-mark-v0.4.txt}}
@@ -1115,11 +1125,11 @@ ancillas and any restored catalyst. No such general bound is assumed.
 | Area | Evidence to collect |
 | --- | --- |
 | Source | Check positive and negative cases independently of the implementation. Include classical and quantum higher-order calls, erasure, capture refusal, zero-width interfaces, wrong effects, conflicting loans and exhausted limits. |
-| Generation | Compare one pure helper across all three uses. Check explicit and implicit yield for `carry mut`, reject a plain exclusive carry and exercise both quantum runtime loops with tuple and single-owner cases. |
+| Generation | Compare one pure helper across all three uses. For `qfor static`, check explicit and implicit `yield` with `carry mut` and reject a plain exclusive carry. Exercise both quantum runtime loops with tuple and single-owner cases. |
 | Families | Replay the base, step and fold rules. Compare small exact instances and record large structural costs. Mutate a child, substitution, phase and ordered port separately. |
 | Cross-qrate | Check imported static use, synthesis, hidden private effects and derived reference origins. Repeat a locked workflow twice offline with unchanged lock bytes. Refuse altered captured inputs, incompatible tools and forged replies. |
 | Pipeline | Compare independent exact semantics across stages, including unnormalized outcome maps and joint reference states. Report the first divergent stage and retain both artifacts. |
-| REPL startup | Capture two independent launches of bare `qleisli`. Each must start with the banner followed by the first prompt. Check that subsequent prompts, subcommands and JSON output omit the banner. |
+| REPL startup | Capture two independent launches of bare `qleisli`. Check the Unicode banner, column alignment and blank line before the first prompt. Check that subsequent prompts, subcommands and JSON output omit the banner. |
 | Analysis | Run the QLT protocol fixtures, QDB-5 offline qualification, QCP target and capacity checks, and interactive versus batch replay on the selected toolchain. |
 
 Two cross-qrate regressions isolate different failures. Replace an
@@ -1170,8 +1180,8 @@ principles guide compatibility, provenance and common tooling.
 - Supply a clean first-run sequence, a tested 30-minute guide, a small
   formatted golden example set and an editable playground prototype
   with a QLT result and explicit unsupported or unavailable states.
-  Record one visual identity after separate design review. Check a
-  vector master, wordmark, monochrome and small light/dark exports.
+  Use the [selected Qleisli logo](https://github.com/MGYamada/Qleisli/tree/main/assets).
+  Check the vector master, wordmark, monochrome and small light/dark exports.
 - Distinguish required, preferred, equivalent and discouraged forms in
   machine-retrievable authoring examples. Pair common mistakes with
   diagnostics. On held-out tasks record first-pass success, bounded
@@ -1201,11 +1211,20 @@ v0.4.0 requirement depends on their completion or on delivering the
 
 ## History
 
+### Runtime loop carry
+
+[#885](https://github.com/MGYamada/Qleisli/issues/885) and
+[#988](https://github.com/MGYamada/Qleisli/issues/988) leave `carry mut`
+and implicit `yield` open for `qloop` and classically guarded `qwhile`.
+The decision to support tuple carry in these loops is independent of
+the `carry mut` rule for `qfor static`.
+
 ### Issue coverage by stage
 
 The 18 December 2026 review covered all 126 issues carrying the
-`0.4.0 TODO` label. The 120 open titles record the stage by which the
-listed work should reach its stated scope. Earlier work carries forward.
+`0.4.0 TODO` label. The titles of the 120 issues open at the time record
+the stage by which the listed work should reach its stated scope.
+Earlier work carries forward.
 An experiment is due as an experiment. A stage conveys neither completion
 nor a separate release gate.
 
@@ -1225,7 +1244,7 @@ callable combinators during this review. Both classical loops return
 `Unit`. Division and remainder take only a static positive divisor and
 round Euclidean, and runtime divisors move to v0.5.0
 ([#1303](https://github.com/MGYamada/Qleisli/issues/1303)). The selected CLI starts the REPL with bare `qleisli`
-and displays the ASCII logo before the first prompt. It keeps counts text-only and uses
+and displays the Unicode banner before the first prompt. It keeps counts text-only and uses
 `qlirgo check-interface` for the online check. These decisions take
 precedence over conflicting examples in the linked discussions.
 
@@ -1303,9 +1322,13 @@ control optics photonics material gravity
 
 ### Closed design records
 
-The six closed issues keep their historical titles and carry no stage.
+The six issues closed before the review keep their historical titles and carry no stage.
 [#42](https://github.com/MGYamada/Qleisli/issues/42) records the punctuation decision tracked under [#730](https://github.com/MGYamada/Qleisli/issues/730).
 [#49](https://github.com/MGYamada/Qleisli/issues/49) gave way to [#61](https://github.com/MGYamada/Qleisli/issues/61) while QLT and QDB continued under [#50](https://github.com/MGYamada/Qleisli/issues/50) and [#51](https://github.com/MGYamada/Qleisli/issues/51).
-[#62](https://github.com/MGYamada/Qleisli/issues/62), [#98](https://github.com/MGYamada/Qleisli/issues/98) and [#495](https://github.com/MGYamada/Qleisli/issues/495) describe withdrawn implementation lookup and
-orphan-rule designs superseded by [#744](https://github.com/MGYamada/Qleisli/issues/744) and [#838](https://github.com/MGYamada/Qleisli/issues/838). [#403](https://github.com/MGYamada/Qleisli/issues/403)'s declarative
+[#744](https://github.com/MGYamada/Qleisli/issues/744) and [#838](https://github.com/MGYamada/Qleisli/issues/838)
+superseded the trait-style `impl` designs for registration
+([#62](https://github.com/MGYamada/Qleisli/issues/62)), lookup
+([#98](https://github.com/MGYamada/Qleisli/issues/98)) and locality
+([#495](https://github.com/MGYamada/Qleisli/issues/495)).
+[#403](https://github.com/MGYamada/Qleisli/issues/403)'s declarative
 macro experiment was withdrawn in favor of ordinary checked generation.

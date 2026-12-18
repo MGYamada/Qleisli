@@ -393,6 +393,7 @@ def assemble(root, stdlib, stdlib_receipt, stdlib_sha256, qptl, qptl_record, wit
         source = staging / "docs"
         shutil.copytree(root / "docs", source)
         shutil.copytree(root / "governance", staging / "governance")
+        shutil.copytree(root / "assets/lockup", staging / "assets/lockup")
         build_book(source, stdlib, stdlib_files, site, prefix, layout=layout)
         if layout == "html":
             native = site / NATIVE_ROOT
