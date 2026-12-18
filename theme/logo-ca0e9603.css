@@ -1,0 +1,39 @@
+.qleisli-logo {
+    display: block;
+    width: min(36rem, 90%);
+    margin: 3.2rem auto;
+}
+
+.qleisli-logo svg {
+    display: block;
+    width: 100%;
+    height: auto;
+}
+
+/* mdBook sets color-scheme from the reader's theme, including manual overrides. */
+.qleisli-logo path {
+    fill: var(--fg);
+    fill: light-dark(#111111, #f4f4f1);
+}
+
+@media print {
+    .qleisli-logo path {
+        fill: #111111;
+    }
+}
+
+/* Each fullwidth diagonal in the REPL mark spans two 0.6em Source Code Pro cells. */
+@font-face {
+    font-family: "Qleisli fullwidth";
+    src: local("HiraginoSans-W3"), local("Yu Gothic"), local("Noto Sans Mono CJK JP"),
+         local("Noto Sans CJK JP"), local("PingFang SC");
+    unicode-range: U+FF0F, U+FF3C;
+    size-adjust: 120%;
+    ascent-override: 75%;
+    descent-override: 20%;
+    line-gap-override: 0%;
+}
+
+#repl-startup ~ pre code.language-text {
+    font-family: "Qleisli fullwidth", var(--mono-font) !important;
+}
