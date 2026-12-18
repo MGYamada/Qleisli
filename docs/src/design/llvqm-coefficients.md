@@ -9,7 +9,7 @@ It gives no additional authority to accept a program.
 The [current exporter](../reference/realization.md#experimental-llq-1-export)
 writes LLQ 1 Lean source. The mathematical proposal below uses the
 [original IR 1 model][ir] and its historical theorem names. The angle
-examples use the new DSL to illustrate gates beyond the exporter's vocabulary.
+examples use LLQ 1 syntax to illustrate gates beyond the exporter's vocabulary.
 
 Consider `phase[1,3]`. The LLVQM call `applyGate .p [q] ["pi/4"]` has
 the same matrix as T. The half-angle character at π/4 takes a primitive
@@ -330,7 +330,7 @@ The file boundary keeps LLVQM and Mathlib outside the Qleisli
 constitutional verifier and preserves the projects' separate Lean
 toolchains. The [LLQ 1 DSL](https://github.com/llvqm/llvqm-project/blob/ff6697d79368da4124a6c801933013730a3b4b58/docs/Guide.md)
 supports reset and measurement-dependent continuations. The Qleisli
-exporter still requires a terminal circuit. Extending the correspondence
+exporter requires a terminal circuit. Extending the correspondence
 to feedback would require accounting for every branch and its outcomes.
 
 `gate_reducePi` proves periodicity of the gate matrix before rounding.

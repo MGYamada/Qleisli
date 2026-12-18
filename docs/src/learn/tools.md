@@ -193,7 +193,7 @@ the input path to read QIRF from standard input.
 
 The generated entry point returns the two visible bits in QIRF order.
 
-```lean
+```text
 llq 1
 
 def circuit : Circuit (Vector Bool 2) := do
