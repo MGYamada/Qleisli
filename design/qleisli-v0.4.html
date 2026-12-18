@@ -37,7 +37,7 @@
             const path_to_root = "../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../searchindex-7cbbd7bd.js";
+            window.path_to_searchindex_js = "../searchindex-fd9fe1db.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../toc-9a09d6fc.js"></script>
@@ -333,8 +333,16 @@ are <code>{0,1}</code> and <code>{−1,0}</code>. Reserve <code>I</code> and <co
 from <code>−2^(N−1)</code> through <code>2^(N−1)−1</code>. Check literal range and require
 explicit conversions. Addition, subtraction and multiplication wrap modulo
 <code>2^N</code>. Checked variants such as <code>checked_add</code> return <code>Option</code> to expose
-overflow. Integer division and remainder are outside v0.4 pending a
-separate decision on their behavior.</li>
+overflow.</li>
+<li>Integer division <code>/</code> and remainder <code>%</code> take only a static divisor that
+is positive by the width-formation rule, such as <code>x / 4</code> or <code>x % N</code> with
+<code>N &gt; 0</code> proved, and that lies in the dividend type’s range, checked like
+a literal. Reject any other divisor at check time, so the operation
+stays total, can be synthesized and returns values of the dividend’s
+type: for <code>x: I&lt;8&gt;</code>, reject <code>x % 256</code>, as Rust rejects <code>256</code> as an <code>i8</code>.
+Rounding is Euclidean, as for <code>Nat</code>: <code>x = d·q + r</code> with <code>0 ≤ r &lt; d</code>, so
+<code>−5 / 3 = −2</code> and <code>−5 % 3 = 1</code>. Division by a runtime divisor belongs
+to v0.5.0.</li>
 <li><code>Vector&lt;T,N&gt;</code> and <code>Matrix&lt;T,M,N&gt;</code> have fixed rank and static extents.
 <code>QuVector</code> and <code>QuMatrix</code> own the corresponding whole shape. Use
 zero-based, column-major coordinates, with offset <code>row + M * column</code>.
@@ -1326,9 +1334,10 @@ offline repair qualification belongs to release.</li>
 <p>The maintainer settled the named-call view forms, the two oracle lift
 spellings, the <code>spec</code> signature, ordinary surface extensions and binary
 callable combinators during this review. Both classical loops return
-<code>Unit</code>. Division and remainder await separate design. The selected CLI
-starts the REPL with bare <code>qleisli</code> and displays the ASCII logo before
-the first prompt. It keeps counts text-only and uses
+<code>Unit</code>. Division and remainder take only a static positive divisor and
+round Euclidean, and runtime divisors move to v0.5.0
+(<a href="https://github.com/MGYamada/Qleisli/issues/1303">#1303</a>). The selected CLI starts the REPL with bare <code>qleisli</code>
+and displays the ASCII logo before the first prompt. It keeps counts text-only and uses
 <code>qlirgo check-interface</code> for the online check. These decisions take
 precedence over conflicting examples in the linked discussions.</p>
 <h3 id="alpha"><a class="header" href="#alpha">Alpha</a></h3>
