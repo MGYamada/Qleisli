@@ -152,13 +152,16 @@ specialization independently of program execution cost.
   from `−2^(N−1)` through `2^(N−1)−1`. Check literal range and require
   explicit conversions. Addition, subtraction and multiplication wrap modulo
   `2^N`. Checked variants such as `checked_add` return `Option` to expose
-  overflow. Integer division `/` and remainder `%` take only a static
-  divisor whose positivity follows from the checked context, by the
-  width-formation rule: `x / 4`, or `x % N` where `N > 0` is proved.
-  Reject a zero or unconstrained divisor at check time, so the operation
-  stays total and can be synthesized. Rounding is Euclidean, as for `Nat`:
-  `x = d·q + r` with `0 ≤ r < d`, so `−5 / 3 = −2` and `−5 % 3 = 1`.
-  Division by a runtime divisor belongs to v0.5.0.
+  overflow.
+- Integer division `/` and remainder `%` take only a static divisor that
+  is positive by the width-formation rule, such as `x / 4` or `x % N` with
+  `N > 0` proved, and that lies in the dividend type's range, checked like
+  a literal. Reject any other divisor at check time, so the operation
+  stays total, can be synthesized and returns values of the dividend's
+  type: for `x: I<8>`, reject `x % 256`, as Rust rejects `256` as an `i8`.
+  Rounding is Euclidean, as for `Nat`: `x = d·q + r` with `0 ≤ r < d`, so
+  `−5 / 3 = −2` and `−5 % 3 = 1`. Division by a runtime divisor belongs
+  to v0.5.0.
 - `Vector<T,N>` and `Matrix<T,M,N>` have fixed rank and static extents.
   `QuVector` and `QuMatrix` own the corresponding whole shape. Use
   zero-based, column-major coordinates, with offset `row + M * column`.
