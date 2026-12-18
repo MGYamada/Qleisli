@@ -152,8 +152,14 @@ specialization independently of program execution cost.
   from `−2^(N−1)` through `2^(N−1)−1`. Check literal range and require
   explicit conversions. Addition, subtraction and multiplication wrap modulo
   `2^N`. Checked variants such as `checked_add` return `Option` to expose
-  overflow. Integer division and remainder are outside v0.4 pending a
-  separate decision on their behavior.
+  overflow. Integer division `/` and remainder `%` take only a static
+  divisor whose positivity follows from the checked context, by the
+  width-formation rule: `x / 4`, or `x % N` where `N > 0` is proved.
+  Reject a zero or unconstrained divisor at check time, so the operation
+  stays total and can be synthesized. Rounding is Euclidean, as for `Nat`:
+  `x = d·q + r` with `0 ≤ r < d`, so `−5 / 3 = −2` and `−5 % 3 = 1`.
+  Division by a runtime divisor belongs to v0.5.0
+  ([#1303](https://github.com/MGYamada/Qleisli/issues/1303)).
 - `Vector<T,N>` and `Matrix<T,M,N>` have fixed rank and static extents.
   `QuVector` and `QuMatrix` own the corresponding whole shape. Use
   zero-based, column-major coordinates, with offset `row + M * column`.
@@ -1214,9 +1220,9 @@ nor a separate release gate.
 The maintainer settled the named-call view forms, the two oracle lift
 spellings, the `spec` signature, ordinary surface extensions and binary
 callable combinators during this review. Both classical loops return
-`Unit`. Division and remainder await separate design. The selected CLI
-starts the REPL with bare `qleisli` and displays the ASCII logo before
-the first prompt. It keeps counts text-only and uses
+`Unit`. Division and remainder take only a static positive divisor and
+round Euclidean. The selected CLI starts the REPL with bare `qleisli`
+and displays the ASCII logo before the first prompt. It keeps counts text-only and uses
 `qlirgo check-interface` for the online check. These decisions take
 precedence over conflicting examples in the linked discussions.
 

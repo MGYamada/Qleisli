@@ -6,6 +6,10 @@ development milestones from the scope of their evidence.
 
 ## Unreleased
 
+- Admit integer division and remainder in the [Qleisli v0.4 design](docs/src/design/qleisli-v0.4.md#finite-types-and-notation)
+  only by a static positive divisor, with Euclidean rounding. Runtime divisors
+  move to v0.5.0 ([#1303](https://github.com/MGYamada/Qleisli/issues/1303)).
+
 - Document the [Qleisli v0.4 design](docs/src/design/qleisli-v0.4.md),
   its migration rules, qualification criteria and staged issue coverage.
   Specify the [ASCII startup banner](docs/src/design/qleisli-v0.4.md#repl-startup)
