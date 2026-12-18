@@ -57,6 +57,7 @@
 - [Operations, meanings and capabilities](design/operations.md)
 - [Exact coefficients at the LLVQM boundary](design/llvqm-coefficients.md)
 
+- [Qleisli v0.4 specification](design/qleisli-v0.4.md)
 - [V1 algorithm goals](imaginary-v1/index.md)
 
 - [Ratification and initial appointment](design/ratification.md)
