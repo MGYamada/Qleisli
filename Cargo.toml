@@ -22,7 +22,7 @@ exclude = [
     "/.github/workflows/**",
     "/scripts/test_ci_actions.py",
     "/scripts/test_check_qleisli_sources.py",
-    "/assets/logo-concepts/**",
+    "/assets/**",
     "/experimental/**",
     "/corpus/migrations/**",
     "/release/issue-snapshots/**",

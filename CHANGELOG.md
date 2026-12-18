@@ -6,6 +6,9 @@ development milestones from the scope of their evidence.
 
 ## Unreleased
 
+- Replace the three logo concepts with the [Qleisli logo](assets/README.md),
+  including SVG marks, horizontal and stacked lockups, and favicons.
+
 - Admit integer division and remainder in the [Qleisli v0.4 design](docs/src/design/qleisli-v0.4.md#finite-types-and-notation)
   only by a static positive divisor, with Euclidean rounding. Runtime divisors
   move to v0.5.0 ([#1303](https://github.com/MGYamada/Qleisli/issues/1303)).
@@ -4445,8 +4448,8 @@ release record.
   capacity allowance.
 - State the GitHub policy: **Issues track implementation. Discussions determine
   the language.**
-- Preserve three AI-generated logo concepts for v0.4.0 discussion in
-  [assets](assets/logo-concepts/v0.4.0/README.md), with the original commit history.
+- Preserve [three AI-generated logo concepts](https://github.com/MGYamada/Qleisli/blob/v0.2.3/assets/logo-concepts/v0.4.0/README.md)
+  for v0.4.0 discussion, with the original commit history.
 
 The release record and
 status ledger hold validation and proof status.
