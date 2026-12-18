@@ -45,6 +45,8 @@ def process(command, data=None):
 
 
 class PublicNative(unittest.TestCase):
+    llvqm = None
+
     @classmethod
     def setUpClass(cls):
         cls.temporary = tempfile.TemporaryDirectory(prefix="qleisli-interop-native-")
@@ -120,7 +122,7 @@ class PublicNative(unittest.TestCase):
         output = self.directory / "basis-bell.llq"
         flags = (f"--output={output}",)
         result = self.cli("emit-llq", "qirf", path, extra=flags)
-        expected = "llq 1\nqubit q0\nqubit q1\ngate h q0\ngate cx q0 q1\nmeasure q0\nmeasure q1\n"
+        expected = (FIXTURES / "bell.llq").read_text(encoding="utf-8")
         self.assertEqual(result["result"], {"text": expected})
         self.assertEqual(output.read_bytes(), expected.encode())
         self.assertEqual(self.cli("emit-llq", "qirf", data=source.encode()), result)
@@ -128,6 +130,46 @@ class PublicNative(unittest.TestCase):
         output.write_bytes(b"keep")
         self.cli("emit-llq", "qirf", path, extra=flags, expected=1)
         self.assertEqual(output.read_bytes(), b"keep")
+
+    def test_llq_compiles_to_ordered_terminal_slots(self):
+        if self.llvqm is None:
+            self.skipTest("pass --llvqm to check the generated source with LLVQM")
+
+        def compile_case(name, artifact, width, gates, axes):
+            path = self.directory / f"{name}.llq"
+            self.cli("emit-llq", "qirf", data=artifact, extra=(f"--output={path}",))
+            compiled = process([self.llvqm, "compile", path])
+            self.assertEqual(compiled.returncode, 0, compiled.stderr)
+            ir = json.loads(compiled.stdout)
+            self.assertEqual(ir["format"], "llvqm.ir/1")
+            self.assertEqual(ir["qubits"], width)
+            self.assertEqual(ir["registers"], [{"name": "out", "width": len(axes)}])
+            block, = ir["blocks"]
+            self.assertEqual(block["test"], -1)
+            self.assertEqual(block["output"], list(range(len(axes))))
+            expected = [(gate, wires, [], 0) for gate, wires in gates]
+            expected.extend(("measure", [axis], [], slot) for slot, axis in enumerate(axes))
+            self.assertEqual([(op["name"], op["wires"], op["angles"], op["slot"])
+                              for op in block["ops"]], expected)
+
+        bell = self.cli("emit-ir", "qli", ROOT / "examples/bell")["result"]["text"]
+        compile_case("bell", bell.encode(), 2, [("h", [0]), ("cx", [0, 1])], [0, 1])
+
+        def qasm(body):
+            source = f'OPENQASM 3.0; include "stdgates.inc"; {body}'
+            return self.cli("emit-ir", "qasm", data=source.encode())["result"]["text"].encode()
+
+        compile_case("empty", qasm(""), 0, [], [])
+        gates = [("h", [0]), ("x", [1]), ("y", [2]), ("z", [0]),
+                 ("s", [1]), ("sdg", [2]), ("t", [0]), ("tdg", [1]),
+                 ("cx", [2, 0]), ("cz", [0, 1]), ("swap", [2, 1]), ("ccx", [2, 1, 0])]
+        body = " ".join(f"{gate} " + ", ".join(f"q[{i}]" for i in wires) + ";"
+                        for gate, wires in gates)
+        compile_case("gates", qasm("qubit[3] q; reset q; " + body), 3, gates, [])
+        long = ("qubit[3] q; bit[2] c; reset q; " + "h q[1]; t q[1]; " * 32
+                + "cx q[2], q[0]; c[1] = measure q[0]; c[0] = measure q[2];")
+        compile_case("ordered", qasm(long), 3, [("h", [1]), ("t", [1])] * 32
+                     + [("cx", [2, 0])], [2, 0])
 
     def test_llq_rejection_leaves_no_artifact(self):
         output = self.directory / "rejected.llq"
@@ -386,9 +428,11 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--binary", type=Path, default=BINARY)
     parser.add_argument("--kernel", type=Path, default=KERNEL)
+    parser.add_argument("--llvqm", type=Path, help="compile the test exports with this LLVQM CLI")
     parser.add_argument("--record", type=Path)
     args = parser.parse_args()
     BINARY, KERNEL = args.binary.resolve(), args.kernel.resolve()
+    PublicNative.llvqm = args.llvqm.resolve() if args.llvqm else None
     # Compare environment and per-call selection using the same requested
     # checker, even when the invoking CI job has no kernel environment set.
     os.environ["QLEISLI_KERNEL"] = str(KERNEL)

@@ -97,7 +97,13 @@ fn terminal_export_emits_the_checked_clean_body_and_reuses_its_wire() {
     assert_eq!(emitted, include_str!("fixtures/interop/clean-reuse.qasm"));
     assert_eq!(
         export_llq(&program).unwrap(),
-        "llq 1\nqubit q0\nqubit q1\ngate h q1\ngate h q0\ngate h q1\ngate h q1\ngate h q0\ngate h q1\nmeasure q0\n"
+        concat!(
+            "llq 1\n\ndef circuit : Circuit (Vector Bool 1) := do\n",
+            "  let q0 ← qubit\n  let q1 ← qubit\n",
+            "  applyGate .h [q1]\n  applyGate .h [q0]\n  applyGate .h [q1]\n",
+            "  applyGate .h [q1]\n  applyGate .h [q0]\n  applyGate .h [q1]\n",
+            "  measureAll #v[q0]\n\n#run circuit\n"
+        )
     );
     let round_trip = import_openqasm3(qleisli::edition::Edition::E2026, &emitted).unwrap();
     close(probability(&round_trip, &[false]), 1.0);
@@ -716,7 +722,12 @@ fn control_axes_and_classical_order_do_not_follow_measurement_order() {
     close(probability(&p, &[false, true, true]), 1.0);
     assert_eq!(
         export_llq(&p).unwrap(),
-        "llq 1\nqubit q0\nqubit q1\nqubit q2\ngate x q2\ngate cx q2 q0\nmeasure q1\nmeasure q2\nmeasure q0\n"
+        concat!(
+            "llq 1\n\ndef circuit : Circuit (Vector Bool 3) := do\n",
+            "  let q0 ← qubit\n  let q1 ← qubit\n  let q2 ← qubit\n",
+            "  applyGate .x [q2]\n  applyGate .cx [q2, q0]\n",
+            "  measureAll #v[q1, q2, q0]\n\n#run circuit\n"
+        )
     );
     let exported = export_openqasm3(&p).unwrap();
     assert!(exported.contains("c[0] = measure q[1];\nc[1] = measure q[2];\nc[2] = measure q[0];"));
@@ -740,10 +751,43 @@ fn llq_uses_exact_named_gates_and_control_first_operands() {
     assert_eq!(
         export_llq(&program).unwrap(),
         concat!(
-            "llq 1\nqubit q0\nqubit q1\nqubit q2\n",
-            "gate h q0\ngate x q1\ngate y q2\ngate z q0\n",
-            "gate s q1\ngate sdg q2\ngate t q0\ngate tdg q1\n",
-            "gate cx q2 q0\ngate cz q0 q1\ngate swap q2 q1\ngate ccx q2 q1 q0\n"
+            "llq 1\n\ndef circuit : Circuit (Vector Bool 0) := do\n",
+            "  let q0 ← qubit\n  let q1 ← qubit\n  let q2 ← qubit\n",
+            "  applyGate .h [q0]\n  applyGate .x [q1]\n",
+            "  applyGate .y [q2]\n  applyGate .z [q0]\n",
+            "  applyGate .s [q1]\n  applyGate .sdg [q2]\n",
+            "  applyGate .t [q0]\n  applyGate .tdg [q1]\n",
+            "  applyGate .cx [q2, q0]\n  applyGate .cz [q0, q1]\n",
+            "  applyGate .swap [q2, q1]\n  applyGate .ccx [q2, q1, q0]\n",
+            "  measureAll #v[]\n\n#run circuit\n"
+        )
+    );
+}
+
+#[cfg_attr(
+    not(qleisli_native_tests),
+    ignore = "native-kernel gate: requires QLEISLI_KERNEL"
+)]
+#[test]
+fn llq_long_circuits_share_allocations_across_ordered_blocks() {
+    let input = source(&format!(
+        "qubit[3] q; bit c; reset q; {} cx q[2], q[0]; c = measure q[0];",
+        "h q[1]; t q[1]; ".repeat(32)
+    ));
+    let program = import_openqasm3(qleisli::edition::Edition::E2026, &input).unwrap();
+    let text = export_llq(&program).unwrap();
+    assert_eq!(
+        text,
+        format!(
+            concat!(
+                "llq 1\n\nprivate def gates0 (q1 : Qubit) : Circuit Unit := do\n{}\n",
+                "private def gates1 (q0 q2 : Qubit) : Circuit Unit := do\n",
+                "  applyGate .cx [q2, q0]\n\n",
+                "def circuit : Circuit (Vector Bool 1) := do\n",
+                "  let q0 ← qubit\n  let q1 ← qubit\n  let q2 ← qubit\n",
+                "  gates0 q1\n  gates1 q0 q2\n  measureAll #v[q0]\n\n#run circuit\n"
+            ),
+            "  applyGate .h [q1]\n  applyGate .t [q1]\n".repeat(32)
         )
     );
 }
@@ -790,7 +834,10 @@ fn exact_phase_interference_and_hidden_terminal_results() {
     );
     let p = import_openqasm3(qleisli::edition::Edition::E2026, "OPENQASM 3.0;").unwrap();
     close(probability(&p, &[]), 1.0);
-    assert_eq!(export_llq(&p).unwrap(), "llq 1\n");
+    assert_eq!(
+        export_llq(&p).unwrap(),
+        "llq 1\n\ndef circuit : Circuit (Vector Bool 0) := do\n  measureAll #v[]\n\n#run circuit\n"
+    );
     assert!(
         export_qir_base(&p)
             .unwrap()
@@ -998,7 +1045,7 @@ fn valid_ir_can_still_be_unrepresentable_in_the_target() {
         qleisli::frontend::compile::compile_project(std::path::Path::new("examples/bell")).unwrap();
     assert_eq!(
         export_llq(&p).unwrap(),
-        "llq 1\nqubit q0\nqubit q1\ngate h q0\ngate cx q0 q1\nmeasure q0\nmeasure q1\n"
+        include_str!("fixtures/interop/bell.llq")
     );
     assert!(export_qir_base(&p).is_err());
     assert!(

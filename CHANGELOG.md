@@ -21,10 +21,11 @@ development milestones from the scope of their evidence.
   `if` with an `excl` or `ctrl` argument lacks `else` (#1291).
 
 - Add experimental Rust `interop::export_llq` and CLI `interop emit-llq`
-  for checked, closed finite QIRF with ordered terminal readout. Emit
-  LLVQM IR 1 directly, including the basis isometry in `examples/bell`.
-  Target lowering and verification of the emitted bytes remain separate
-  (#1116).
+  for checked, closed finite QIRF. Emit LLQ 1 Lean source with a typed
+  terminal readout and `#run circuit`, including the basis isometry in
+  `examples/bell`. Regenerate files from the earlier line-based prototype
+  before using the new LLVQM. Target lowering and verification of the
+  emitted bytes remain separate (#1116).
 
 - Check both v0.3.3 unsigned macOS packages against the reviewed release
   criteria before distribution signing. Verify the selected version through
