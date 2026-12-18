@@ -1,0 +1,11 @@
+    ______________
+  .'              '.     |  Documentation: https://mgyamada.github.io/Qleisli/
+ /    __________    \    |
+|   .'          '.   |   |  Enter .qli code to check and simulate.
+|   |            |   |   |
+|   |            '.  |   |  Qleisli v0.4.0  (edition 2026)
+|   |       _____  '.|   |  https://github.com/MGYamada/Qleisli
+|   |       '.   '.      |
+|   '.______  '.   '.    |  CLI help: qleisli --help
+ \        .'  .'   .'    |
+  '.____.'  .'___.'      |
