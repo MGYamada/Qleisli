@@ -38,7 +38,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-97b9ecf0.js";
+            window.path_to_searchindex_js = "searchindex-c1babaa4.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-c15ffe03.js"></script>
@@ -1301,8 +1301,9 @@ experimental test features and are not suitable for real quantum hardware.</p>
 program with a reset, an <code>h</code> gate and a measurement. <code>qleisli --help</code> lists
 every command and option.</p>
 <h3 id="export-a-qirf-file-to-llvqm"><a class="header" href="#export-a-qirf-file-to-llvqm">Export a QIRF file to LLVQM</a></h3>
-<p>The experimental Rust exporter reads finite QIRF and writes LLVQM IR 1
-directly. From a Qleisli checkout, try the Bell pair with two fresh paths.</p>
+<p>The experimental Rust exporter reads finite QIRF and writes LLQ 1 source
+for the <a href="https://github.com/llvqm/llvqm-project">LLVQM Lean DSL</a>.
+From a Qleisli checkout, try the Bell pair with two fresh paths.</p>
 <pre><code class="language-sh">qleisli emit-ir examples/bell --output=bell.qirf
 qleisli interop emit-llq bell.qirf --input=qirf --edition=2026 --output=bell.llq
 </code></pre>
@@ -1311,17 +1312,29 @@ and returns the circuit in JSON under <code>result.text</code>. With <code>--out
 also writes the same UTF-8 bytes to the specified path. If the file already
 exists, the command reports an error and leaves it untouched. Use <code>-</code> as
 the input path to read QIRF from standard input.</p>
+<p>The generated entry point returns the two visible bits in QIRF order.</p>
 <pre><code class="language-text">llq 1
-qubit q0
-qubit q1
-gate h q0
-gate cx q0 q1
-measure q0
-measure q1
+
+def circuit : Circuit (Vector Bool 2) := do
+  let q0 ← qubit
+  let q1 ← qubit
+  applyGate .h [q0]
+  applyGate .cx [q0, q1]
+  measureAll #v[q0, q1]
+
+#run circuit
 </code></pre>
-<p>With a separate <a href="https://github.com/llvqm/llvqm">LLVQM</a> installation,
-run <code>llvqm verify bell.llq</code> to check the file and <code>llvqm to-qasm bell.llq</code>
-to print OpenQASM. See the <a href="#experimental-llvqm-ir-1-export">export limits</a>
+<p>Install LLVQM separately to compile and run this file. <strong>Only compile
+trusted <code>.llq</code> files.</strong> LLVQM runs Lean commands even during <code>verify</code>.
+If you have files from the earlier line-based exporter, rerun the export
+on the original QIRF inputs. Both syntaxes start with <code>llq 1</code>.</p>
+<pre><code class="language-sh">llvqm verify bell.llq
+llvqm compile bell.llq -o bell.llqir
+llvqm run bell.llqir
+llvqm export bell.llqir --to qasm
+</code></pre>
+<p>LLVQM selects <code>#run circuit</code> by default. You can also pass <code>--entry circuit</code>
+when compiling the source. See the <a href="#experimental-llq-1-export">export limits</a>
 before trying other circuits.</p>
 <h2 id="what-did-the-check-establish"><a class="header" href="#what-did-the-check-establish">What did the check establish?</a></h2>
 <p>You have seen the same few lines after every command.</p>
@@ -16460,28 +16473,33 @@ sequence. A merged Z can complete an emitted <code>H; Z; H</code> window. The
 of adjacent emitted phase gates. Four consecutive Raw T gates between
 two H gates therefore emit <code>h</code>, <code>z</code>, <code>h</code>.</p>
 </blockquote>
-<h3 id="experimental-llvqm-ir-1-export"><a class="header" href="#experimental-llvqm-ir-1-export">Experimental LLVQM IR 1 export</a></h3>
+<h3 id="experimental-llq-1-export"><a class="header" href="#experimental-llq-1-export">Experimental LLQ 1 export</a></h3>
 <p><code>interop::export_llq(&amp;AcceptedProgram)</code> returns <code>Result&lt;String, InteropError&gt;</code>.
 The <a href="#export-a-qirf-file-to-llvqm">CLI</a> accepts only
 <code>--input=qirf</code> for this action. It obtains a fresh native decision on the
 input, then assembles the terminal circuit in Rust. The library requires a
 portable handle. It refuses a separate typed result frame.</p>
+<p>The output is UTF-8 <a href="https://github.com/llvqm/llvqm-project/blob/ff6697d79368da4124a6c801933013730a3b4b58/docs/Guide.md">LLQ 1 Lean source</a>
+with the header <code>llq 1</code>, a closed <code>circuit : Circuit (Vector Bool n)</code> for
+the visible width <code>n</code>, and <code>#run circuit</code>. Qleisli emits fixed declarations,
+gate names and numeric indices. It does not import or execute Lean source.
+LLVQM compiles the file to its separate <code>.llqir</code> representation.</p>
 <ul>
 <li>The program must be closed with no quantum outputs. The bounds are
 16 MiB of input QIRF, 65,536 Raw operations, 12 physical qubits including
 workspace, 4,096 gates and 12 visible bits.</li>
-<li><a href="https://github.com/llvqm/llvqm/blob/42f78c4894a0695d070d07a339f311e1038023f1b6316f4a2f660a4379d70cda/docs/IR.md">IR 1</a>
-initializes each declared qubit to zero. In addition to the standard
+<li>Each <code>qubit</code> allocates a fresh axis in |0⟩. In addition to the standard
 preparation and axis permutations, this exporter handles a one-bit
 <code>LiftBasis</code> with two output axes and complete table <code>[0,3]</code>. A CX from the
 input to a fresh zero realizes both columns, |0⟩ ↦ |00⟩ and |1⟩ ↦ |11⟩.</li>
-<li>The gate vocabulary is <code>h x y z s sdg t tdg cx cz swap ccx</code>. Operands
-retain their physical order with controls first. LLVQM infers the
-coefficient requirements and uses the default Hadamard binding.
-No floating-point angle conversion occurs.</li>
-<li>Each visible Z result gets one measurement in QIRF output order.
-Hidden terminal results are traced out. The empty result has no
-measurements. Repeated outputs, feedback, unsupported lifts and
+<li>The <code>applyGate</code> vocabulary is <code>h x y z s sdg t tdg cx cz swap ccx</code>.
+Operands retain their physical order with controls first. LLVQM uses
+its default Hadamard binding. No floating-point angle conversion occurs.
+Long gate sequences use private Lean functions over the same qubits.</li>
+<li>A final <code>measureAll</code> takes one axis per visible Z result in QIRF output
+order. LLVQM emits terminal slots without enumerating outcomes.
+Hidden terminal results are traced out. The empty result uses
+<code>measureAll #v[]</code>. Repeated outputs, feedback, unsupported lifts and
 unrepresentable phases return an error before the file is installed.</li>
 </ul>
 <p>This prototype makes no checked correspondence claim for the emitted bytes.
@@ -16923,12 +16941,16 @@ guarantee discharge.</p>
 <p><strong>Coefficient descent</strong> asks whether an operator over a larger ring has a
 matrix over the chosen Qleisli ring with exactly the same entries. This
 chapter proposes a test for that question at the boundary between QIRF and
-LLVQM IR 1 (<code>.llq</code>). It covers finite unitary circuits and their ordered
-terminal readout. It gives no additional authority to accept a program.</p>
-<p>Consider <code>phase[1,3]</code>. The corresponding LLVQM call, <code>gate p pi/4 q</code>, has
+LLVQM. It covers finite unitary circuits and their ordered terminal readout.
+It gives no additional authority to accept a program.</p>
+<p>The <a href="#experimental-llq-1-export">current exporter</a>
+writes LLQ 1 Lean source. The mathematical proposal below uses the
+<a href="https://github.com/llvqm/llvqm/blob/ee2701d0ae54494348401df8d46aa34ecf53283f4e5d865165d34e679f44c12b/docs/IR.md">original IR 1 model</a> and its historical theorem names. The angle
+examples use LLQ 1 syntax to illustrate gates beyond the exporter’s vocabulary.</p>
+<p>Consider <code>phase[1,3]</code>. The LLVQM call <code>applyGate .p [q] ["pi/4"]</code> has
 the same matrix as T. The half-angle character at π/4 takes a primitive
 sixteenth root of unity as its value. T needs only an eighth root.
-The call <code>gate crz pi/4 c q</code> retains the sixteenth root in its
+The call <code>applyGate .crz [c, q] ["pi/4"]</code> retains the sixteenth root in its
 matrix. A test on the written angle alone cannot distinguish these cases.</p>
 <h2 id="the-two-systems-of-rings"><a class="header" href="#the-two-systems-of-rings">The two systems of rings</a></h2>
 <p>Fix complex conjugation as the involution. Write D for the rationals with
@@ -17181,7 +17203,7 @@ equals <code>Z ⊗ I</code>, and CRz(4π) equals the identity.</p>
 <tr><td>CRz(π/4) squared</td><td>Yes</td><td>Yes</td><td>The last two entries become ζ₈⁻¹ and ζ₈.</td></tr>
 <tr><td>P(2π/3), global phase 2π/3</td><td>No</td><td>No</td><td>The primitive third root survives.</td></tr>
 <tr><td>P(2π/3) P(−5π/12)</td><td>Yes</td><td>Yes</td><td>The sum of the angles is π/4. Neither factor descends to R∞.</td></tr>
-<tr><td><code>gate p 1 q</code></td><td>No</td><td>No</td><td>One radian has a nonzero formal exponent. If exp(i) had finite order, π would be rational.</td></tr>
+<tr><td><code>applyGate .p [q] ["1"]</code></td><td>No</td><td>No</td><td>One radian has a nonzero formal exponent. If exp(i) had finite order, π would be rational.</td></tr>
 </tbody>
 </table>
 </div>
@@ -17216,11 +17238,12 @@ specialization. The example matrices are algebraic test cases. They
 supply no end-to-end evidence for either compiler.</p>
 <p>Qleisli owns assembly and emission through the versioned <code>.llq</code> bytes.
 LLVQM owns subsequent parsing, target lowering and hardware qualification.
-Qleisli checks imports independently. The proposed boundary keeps LLVQM
-and Mathlib outside the Qleisli constitutional verifier and preserves
-the projects’ separate Lean toolchains. IR 1 cannot encode reset,
-feedback or repeated measurement of one wire. Unsupported effects
-require rejection or a qualified schema extension.</p>
+The file boundary keeps LLVQM and Mathlib outside the Qleisli
+constitutional verifier and preserves the projects’ separate Lean
+toolchains. The <a href="https://github.com/llvqm/llvqm-project/blob/ff6697d79368da4124a6c801933013730a3b4b58/docs/Guide.md">LLQ 1 DSL</a>
+supports reset and measurement-dependent continuations. The Qleisli
+exporter requires a terminal circuit. Extending the correspondence
+to feedback would require accounting for every branch and its outcomes.</p>
 <p><code>gate_reducePi</code> proves periodicity of the gate matrix before rounding.
 <code>Module.lower</code> then substitutes a binary64 approximation of π and rounds
 the angle. <code>Call.ofMachine_matrix</code> preserves the meaning of a machine

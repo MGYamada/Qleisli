@@ -37,7 +37,7 @@
             const path_to_root = "../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../searchindex-97b9ecf0.js";
+            window.path_to_searchindex_js = "../searchindex-c1babaa4.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../toc-c15ffe03.js"></script>
@@ -183,12 +183,16 @@
 <p><strong>Coefficient descent</strong> asks whether an operator over a larger ring has a
 matrix over the chosen Qleisli ring with exactly the same entries. This
 chapter proposes a test for that question at the boundary between QIRF and
-LLVQM IR 1 (<code>.llq</code>). It covers finite unitary circuits and their ordered
-terminal readout. It gives no additional authority to accept a program.</p>
-<p>Consider <code>phase[1,3]</code>. The corresponding LLVQM call, <code>gate p pi/4 q</code>, has
+LLVQM. It covers finite unitary circuits and their ordered terminal readout.
+It gives no additional authority to accept a program.</p>
+<p>The <a href="../reference/realization.html#experimental-llq-1-export">current exporter</a>
+writes LLQ 1 Lean source. The mathematical proposal below uses the
+<a href="https://github.com/llvqm/llvqm/blob/ee2701d0ae54494348401df8d46aa34ecf53283f4e5d865165d34e679f44c12b/docs/IR.md">original IR 1 model</a> and its historical theorem names. The angle
+examples use LLQ 1 syntax to illustrate gates beyond the exporter’s vocabulary.</p>
+<p>Consider <code>phase[1,3]</code>. The LLVQM call <code>applyGate .p [q] ["pi/4"]</code> has
 the same matrix as T. The half-angle character at π/4 takes a primitive
 sixteenth root of unity as its value. T needs only an eighth root.
-The call <code>gate crz pi/4 c q</code> retains the sixteenth root in its
+The call <code>applyGate .crz [c, q] ["pi/4"]</code> retains the sixteenth root in its
 matrix. A test on the written angle alone cannot distinguish these cases.</p>
 <h2 id="the-two-systems-of-rings"><a class="header" href="#the-two-systems-of-rings">The two systems of rings</a></h2>
 <p>Fix complex conjugation as the involution. Write D for the rationals with
@@ -441,7 +445,7 @@ equals <code>Z ⊗ I</code>, and CRz(4π) equals the identity.</p>
 <tr><td>CRz(π/4) squared</td><td>Yes</td><td>Yes</td><td>The last two entries become ζ₈⁻¹ and ζ₈.</td></tr>
 <tr><td>P(2π/3), global phase 2π/3</td><td>No</td><td>No</td><td>The primitive third root survives.</td></tr>
 <tr><td>P(2π/3) P(−5π/12)</td><td>Yes</td><td>Yes</td><td>The sum of the angles is π/4. Neither factor descends to R∞.</td></tr>
-<tr><td><code>gate p 1 q</code></td><td>No</td><td>No</td><td>One radian has a nonzero formal exponent. If exp(i) had finite order, π would be rational.</td></tr>
+<tr><td><code>applyGate .p [q] ["1"]</code></td><td>No</td><td>No</td><td>One radian has a nonzero formal exponent. If exp(i) had finite order, π would be rational.</td></tr>
 </tbody>
 </table>
 </div>
@@ -476,11 +480,12 @@ specialization. The example matrices are algebraic test cases. They
 supply no end-to-end evidence for either compiler.</p>
 <p>Qleisli owns assembly and emission through the versioned <code>.llq</code> bytes.
 LLVQM owns subsequent parsing, target lowering and hardware qualification.
-Qleisli checks imports independently. The proposed boundary keeps LLVQM
-and Mathlib outside the Qleisli constitutional verifier and preserves
-the projects’ separate Lean toolchains. IR 1 cannot encode reset,
-feedback or repeated measurement of one wire. Unsupported effects
-require rejection or a qualified schema extension.</p>
+The file boundary keeps LLVQM and Mathlib outside the Qleisli
+constitutional verifier and preserves the projects’ separate Lean
+toolchains. The <a href="https://github.com/llvqm/llvqm-project/blob/ff6697d79368da4124a6c801933013730a3b4b58/docs/Guide.md">LLQ 1 DSL</a>
+supports reset and measurement-dependent continuations. The Qleisli
+exporter requires a terminal circuit. Extending the correspondence
+to feedback would require accounting for every branch and its outcomes.</p>
 <p><code>gate_reducePi</code> proves periodicity of the gate matrix before rounding.
 <code>Module.lower</code> then substitutes a binary64 approximation of π and rounds
 the angle. <code>Call.ofMachine_matrix</code> preserves the meaning of a machine
