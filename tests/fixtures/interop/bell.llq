@@ -1,0 +1,10 @@
+llq 1
+
+def circuit : Circuit (Vector Bool 2) := do
+  let q0 ← qubit
+  let q1 ← qubit
+  applyGate .h [q0]
+  applyGate .cx [q0, q1]
+  measureAll #v[q0, q1]
+
+#run circuit

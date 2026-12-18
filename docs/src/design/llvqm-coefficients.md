@@ -3,13 +3,18 @@
 **Coefficient descent** asks whether an operator over a larger ring has a
 matrix over the chosen Qleisli ring with exactly the same entries. This
 chapter proposes a test for that question at the boundary between QIRF and
-LLVQM IR 1 (`.llq`). It covers finite unitary circuits and their ordered
-terminal readout. It gives no additional authority to accept a program.
+LLVQM. It covers finite unitary circuits and their ordered terminal readout.
+It gives no additional authority to accept a program.
 
-Consider `phase[1,3]`. The corresponding LLVQM call, `gate p pi/4 q`, has
+The [current exporter](../reference/realization.md#experimental-llq-1-export)
+writes LLQ 1 Lean source. The mathematical proposal below uses the
+[original IR 1 model][ir] and its historical theorem names. The angle
+examples use the new DSL to illustrate gates beyond the exporter's vocabulary.
+
+Consider `phase[1,3]`. The LLVQM call `applyGate .p [q] ["pi/4"]` has
 the same matrix as T. The half-angle character at π/4 takes a primitive
 sixteenth root of unity as its value. T needs only an eighth root.
-The call `gate crz pi/4 c q` retains the sixteenth root in its
+The call `applyGate .crz [c, q] ["pi/4"]` retains the sixteenth root in its
 matrix. A test on the written angle alone cannot distinguish these cases.
 
 ## The two systems of rings
@@ -290,7 +295,7 @@ equals `Z ⊗ I`, and CRz(4π) equals the identity.
 | CRz(π/4) squared | Yes | Yes | The last two entries become ζ₈⁻¹ and ζ₈. |
 | P(2π/3), global phase 2π/3 | No | No | The primitive third root survives. |
 | P(2π/3) P(−5π/12) | Yes | Yes | The sum of the angles is π/4. Neither factor descends to R∞. |
-| `gate p 1 q` | No | No | One radian has a nonzero formal exponent. If exp(i) had finite order, π would be rational. |
+| `applyGate .p [q] ["1"]` | No | No | One radian has a nonzero formal exponent. If exp(i) had finite order, π would be rational. |
 
 For an interference check, HTH has diagonal entries `(1 + ζ₈)/2`
 and off-diagonal entries `(1 − ζ₈)/2`. This checks both sums and
@@ -321,11 +326,12 @@ supply no end-to-end evidence for either compiler.
 
 Qleisli owns assembly and emission through the versioned `.llq` bytes.
 LLVQM owns subsequent parsing, target lowering and hardware qualification.
-Qleisli checks imports independently. The proposed boundary keeps LLVQM
-and Mathlib outside the Qleisli constitutional verifier and preserves
-the projects' separate Lean toolchains. IR 1 cannot encode reset,
-feedback or repeated measurement of one wire. Unsupported effects
-require rejection or a qualified schema extension.
+The file boundary keeps LLVQM and Mathlib outside the Qleisli
+constitutional verifier and preserves the projects' separate Lean
+toolchains. The [LLQ 1 DSL](https://github.com/llvqm/llvqm-project/blob/ff6697d79368da4124a6c801933013730a3b4b58/docs/Guide.md)
+supports reset and measurement-dependent continuations. The Qleisli
+exporter still requires a terminal circuit. Extending the correspondence
+to feedback would require accounting for every branch and its outcomes.
 
 `gate_reducePi` proves periodicity of the gate matrix before rounding.
 `Module.lower` then substitutes a binary64 approximation of π and rounds

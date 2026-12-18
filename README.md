@@ -98,10 +98,12 @@ QPTL provides [exact Lean circuit equations](qptl/README.md#ordered-finite-circu
 
 ## Experimental adapters
 
-**The OpenQASM 3 / QIR adapters are experimental test features. They are not
+**The OpenQASM 3, QIR and LLQ 1 adapters are experimental test features. They are not
 suitable for real quantum hardware. Their use on real hardware is not recommended.**
 
-They support bounded import/export and reference-simulation tests. Successful
+OpenQASM 3 and QIR support bounded import/export and reference-simulation
+tests. The [LLQ 1 exporter](docs/src/learn/tools.md#export-a-qirf-file-to-llvqm)
+writes checked finite QIRF as Lean source for LLVQM. Successful
 format checking or native verification does not establish device compatibility
 or physical correctness.
 

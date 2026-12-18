@@ -1664,7 +1664,7 @@ Unsupported:
 > of adjacent emitted phase gates. Four consecutive Raw T gates between
 > two H gates therefore emit `h`, `z`, `h`.
 
-### Experimental LLVQM IR 1 export
+### Experimental LLQ 1 export
 
 `interop::export_llq(&AcceptedProgram)` returns `Result<String, InteropError>`.
 The [CLI](../learn/tools.md#export-a-qirf-file-to-llvqm) accepts only
@@ -1672,21 +1672,27 @@ The [CLI](../learn/tools.md#export-a-qirf-file-to-llvqm) accepts only
 input, then assembles the terminal circuit in Rust. The library requires a
 portable handle. It refuses a separate typed result frame.
 
+The output is UTF-8 [LLQ 1 Lean source](https://github.com/llvqm/llvqm-project/blob/ff6697d79368da4124a6c801933013730a3b4b58/docs/Guide.md)
+with the header `llq 1`, a closed `circuit : Circuit (Vector Bool n)` for
+the visible width `n`, and `#run circuit`. Qleisli emits fixed declarations,
+gate names and numeric indices. It does not import or execute Lean source.
+LLVQM compiles the file to its separate `.llqir` representation.
+
 - The program must be closed with no quantum outputs. The bounds are
   16 MiB of input QIRF, 65,536 Raw operations, 12 physical qubits including
   workspace, 4,096 gates and 12 visible bits.
-- [IR 1](https://github.com/llvqm/llvqm/blob/42f78c4894a0695d070d07a339f311e1038023f1b6316f4a2f660a4379d70cda/docs/IR.md)
-  initializes each declared qubit to zero. In addition to the standard
+- Each `qubit` allocates a fresh axis in |0⟩. In addition to the standard
   preparation and axis permutations, this exporter handles a one-bit
   `LiftBasis` with two output axes and complete table `[0,3]`. A CX from the
   input to a fresh zero realizes both columns, |0⟩ ↦ |00⟩ and |1⟩ ↦ |11⟩.
-- The gate vocabulary is `h x y z s sdg t tdg cx cz swap ccx`. Operands
-  retain their physical order with controls first. LLVQM infers the
-  coefficient requirements and uses the default Hadamard binding.
-  No floating-point angle conversion occurs.
-- Each visible Z result gets one measurement in QIRF output order.
-  Hidden terminal results are traced out. The empty result has no
-  measurements. Repeated outputs, feedback, unsupported lifts and
+- The `applyGate` vocabulary is `h x y z s sdg t tdg cx cz swap ccx`.
+  Operands retain their physical order with controls first. LLVQM uses
+  its default Hadamard binding. No floating-point angle conversion occurs.
+  Long gate sequences use private Lean functions over the same qubits.
+- A final `measureAll` takes one axis per visible Z result in QIRF output
+  order. LLVQM emits terminal slots without enumerating outcomes.
+  Hidden terminal results are traced out. The empty result uses
+  `measureAll #v[]`. Repeated outputs, feedback, unsupported lifts and
   unrepresentable phases return an error before the file is installed.
 
 This prototype makes no checked correspondence claim for the emitted bytes.

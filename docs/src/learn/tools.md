@@ -176,8 +176,9 @@ every command and option.
 
 ### Export a QIRF file to LLVQM
 
-The experimental Rust exporter reads finite QIRF and writes LLVQM IR 1
-directly. From a Qleisli checkout, try the Bell pair with two fresh paths.
+The experimental Rust exporter reads finite QIRF and writes LLQ 1 source
+for the [LLVQM Lean DSL](https://github.com/llvqm/llvqm-project).
+From a Qleisli checkout, try the Bell pair with two fresh paths.
 
 ```sh
 qleisli emit-ir examples/bell --output=bell.qirf
@@ -190,19 +191,35 @@ also writes the same UTF-8 bytes to the specified path. If the file already
 exists, the command reports an error and leaves it untouched. Use `-` as
 the input path to read QIRF from standard input.
 
-```text
+The generated entry point returns the two visible bits in QIRF order.
+
+```lean
 llq 1
-qubit q0
-qubit q1
-gate h q0
-gate cx q0 q1
-measure q0
-measure q1
+
+def circuit : Circuit (Vector Bool 2) := do
+  let q0 ← qubit
+  let q1 ← qubit
+  applyGate .h [q0]
+  applyGate .cx [q0, q1]
+  measureAll #v[q0, q1]
+
+#run circuit
 ```
 
-With a separate [LLVQM](https://github.com/llvqm/llvqm) installation,
-run `llvqm verify bell.llq` to check the file and `llvqm to-qasm bell.llq`
-to print OpenQASM. See the [export limits](../reference/realization.md#experimental-llvqm-ir-1-export)
+Install LLVQM separately to compile and run this file. **Only compile
+trusted `.llq` files.** LLVQM runs Lean commands even during `verify`.
+If you have files from the earlier line-based exporter, rerun the export
+on the original QIRF inputs. Both syntaxes start with `llq 1`.
+
+```sh
+llvqm verify bell.llq
+llvqm compile bell.llq -o bell.llqir
+llvqm run bell.llqir
+llvqm export bell.llqir --to qasm
+```
+
+LLVQM selects `#run circuit` by default. You can also pass `--entry circuit`
+when compiling the source. See the [export limits](../reference/realization.md#experimental-llq-1-export)
 before trying other circuits.
 
 ## What did the check establish?

@@ -250,6 +250,12 @@ virtual environment with `python3 -m pip install -r scripts/interop-validation-r
 -r scripts/qir-reader-requirements.txt ./python`. Cargo and Lake need access to
 their locked dependencies. Run host-specific validation on each target host.
 
+To check the LLQ 1 exporter against a separate [LLVQM](https://github.com/llvqm/llvqm-project)
+build, first build the Qleisli CLI and audit the native checker. Then run
+`python3 scripts/test_interop_native.py --llvqm ../llvqm-project/bin/llvqm`.
+This optional test compiles only source generated from the test cases and
+checks the gate sequence, operand order and terminal slots in the resulting IR.
+
 | Mode | Work |
 | --- | --- |
 | `proofs` | Rebuild and audit the schema, kernel and mathematical proofs, replay the fixed constitutional verifiers, audit QPTL and its application modules with private-axiom regressions |
