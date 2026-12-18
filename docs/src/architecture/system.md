@@ -6,6 +6,9 @@ the system and follows one of your projects through them. The two chapters
 after it look inside the [compiler](compiler.md) and the
 [verifier](verifier.md).
 
+The [Qleisli v0.4 specification](../design/qleisli-v0.4.md) describes the
+target architecture and its [proof obligations](../design/qleisli-v0.4.md#proof-scope).
+
 ## Two programs and one decision
 
 Qleisli uses a Rust host and a separate native Lean verifier. The **host** is

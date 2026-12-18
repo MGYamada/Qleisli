@@ -6,6 +6,11 @@ development milestones from the scope of their evidence.
 
 ## Unreleased
 
+- Document the [Qleisli v0.4 design](docs/src/design/qleisli-v0.4.md),
+  its migration rules, qualification criteria and staged issue coverage.
+  Specify the [ASCII startup banner](docs/src/design/qleisli-v0.4.md#repl-startup)
+  that precedes the first prompt when running `qleisli` without arguments.
+
 - Bound the memory of snapshot keys when decoding function evidence. Charge
   the encoded programs that each key repeats for its receipt's dependencies
   to one 64 MiB allowance per decoded graph. End decoding with `limit` at
