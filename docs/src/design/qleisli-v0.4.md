@@ -880,7 +880,7 @@ targets v0.4.5.
 
 | Task | Canonical entry point | Owner and scope |
 | --- | --- | --- |
-| Interactive session | `qleisli` with no arguments | Start the REPL directly through QLT. The bare command is the public entry point. |
+| Interactive session | `qleisli` with no arguments | Start the QLT-backed REPL and display the [startup banner](#repl-startup) before the first prompt. |
 | Check a source project | `qleisli check` | The compiler and the independent native verifier. |
 | Run or sample | `qleisli run`, `qleisli sample` | Bounded simulation of a checked subject. |
 | Mathematical tests | `qleisli test` | QLT discovers and runs `.qlt` suites. |
@@ -922,12 +922,27 @@ comparison, checked proof, structural count, estimate and certified
 bound. Give machine clients stable diagnostic codes and explicit
 version and exit behavior.
 
-### Interactive evaluation and sampling
+### REPL startup
 
-Running `qleisli` without arguments opens the interactive session.
-The [sample terminal banner](qleisli-mark-v0.4.txt) places an ASCII
-outline of the supplied Qleisli mark beside the session information.
-It fits in 78 columns and illustrates the layout only.
+Every time `qleisli` starts an interactive session with no arguments,
+the REPL **must display the [Qleisli ASCII logo banner](qleisli-mark-v0.4.txt)
+as its first output**, before the first `qleisli>` prompt. Display it
+exactly once per session. Keep the logo on the left and the session
+information on the right, using the running version and edition.
+
+The v0.4.0 banner fits in 78 columns. The first prompt follows it
+on a separate line after a blank line.
+
+```text
+{{#include qleisli-mark-v0.4.txt}}
+
+qleisli>
+```
+
+Subsequent prompts, including those after a rejected submission, omit
+the banner. Subcommands and machine-readable output never include it.
+
+### Interactive evaluation and sampling
 
 The REPL stores a deterministic multiline source snapshot. It retains
 no live quantum state. Build each candidate separately against pinned
@@ -1096,6 +1111,7 @@ ancillas and any restored catalyst. No such general bound is assumed.
 | Families | Replay the base, step and fold rules. Compare small exact instances and record large structural costs. Mutate a child, substitution, phase and ordered port separately. |
 | Cross-qrate | Check imported static use, synthesis, hidden private effects and derived reference origins. Repeat a locked workflow twice offline with unchanged lock bytes. Refuse altered captured inputs, incompatible tools and forged replies. |
 | Pipeline | Compare independent exact semantics across stages, including unnormalized outcome maps and joint reference states. Report the first divergent stage and retain both artifacts. |
+| REPL startup | Capture two independent launches of bare `qleisli`. Each must start with the banner followed by the first prompt. Check that subsequent prompts, subcommands and JSON output omit the banner. |
 | Analysis | Run the QLT protocol fixtures, QDB-5 offline qualification, QCP target and capacity checks, and interactive versus batch replay on the selected toolchain. |
 
 Two cross-qrate regressions isolate different failures. Replace an
@@ -1199,7 +1215,8 @@ The maintainer settled the named-call view forms, the two oracle lift
 spellings, the `spec` signature, ordinary surface extensions and binary
 callable combinators during this review. Both classical loops return
 `Unit`. Division and remainder await separate design. The selected CLI
-starts the REPL with bare `qleisli`, keeps counts text-only and uses
+starts the REPL with bare `qleisli` and displays the ASCII logo before
+the first prompt. It keeps counts text-only and uses
 `qlirgo check-interface` for the online check. These decisions take
 precedence over conflicting examples in the linked discussions.
 
@@ -1241,7 +1258,8 @@ precedence over conflicting examples in the linked discussions.
 | [Scalability and bounded structural builds](#scale-and-assurance) | [#751](https://github.com/MGYamada/Qleisli/issues/751) |
 | [Structured realization, synthesis and proof-carrying rewrites](#rewrites-and-targets) | [#132](https://github.com/MGYamada/Qleisli/issues/132), [#179](https://github.com/MGYamada/Qleisli/issues/179), [#282](https://github.com/MGYamada/Qleisli/issues/282) |
 | [Command ownership and project integration](#entry-points) | [#107](https://github.com/MGYamada/Qleisli/issues/107), [#232](https://github.com/MGYamada/Qleisli/issues/232) |
-| [Interactive evaluation and sampling](#interactive-evaluation-and-sampling) | [#220](https://github.com/MGYamada/Qleisli/issues/220), [#436](https://github.com/MGYamada/Qleisli/issues/436), [#442](https://github.com/MGYamada/Qleisli/issues/442) |
+| [REPL startup](#repl-startup) | [#436](https://github.com/MGYamada/Qleisli/issues/436) |
+| [Interactive evaluation and sampling](#interactive-evaluation-and-sampling) | [#220](https://github.com/MGYamada/Qleisli/issues/220), [#442](https://github.com/MGYamada/Qleisli/issues/442) |
 | [Mathematical testing and resource profiling](#qlt-qdb-and-qcp) | [#50](https://github.com/MGYamada/Qleisli/issues/50), [#103](https://github.com/MGYamada/Qleisli/issues/103) |
 | [Source diagnostics, call frames and check scope](#diagnostics) | [#216](https://github.com/MGYamada/Qleisli/issues/216), [#217](https://github.com/MGYamada/Qleisli/issues/217), [#218](https://github.com/MGYamada/Qleisli/issues/218), [#219](https://github.com/MGYamada/Qleisli/issues/219), [#702](https://github.com/MGYamada/Qleisli/issues/702), [#712](https://github.com/MGYamada/Qleisli/issues/712) |
 | [Cleanup studies and experimental suggestions](#qlt-qdb-and-qcp) | [#496](https://github.com/MGYamada/Qleisli/issues/496), [#746](https://github.com/MGYamada/Qleisli/issues/746) |
