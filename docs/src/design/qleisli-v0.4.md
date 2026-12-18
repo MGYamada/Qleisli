@@ -158,8 +158,7 @@ specialization independently of program execution cost.
   Reject a zero or unconstrained divisor at check time, so the operation
   stays total and can be synthesized. Rounding is Euclidean, as for `Nat`:
   `x = d·q + r` with `0 ≤ r < d`, so `−5 / 3 = −2` and `−5 % 3 = 1`.
-  Division by a runtime divisor belongs to v0.5.0
-  ([#1303](https://github.com/MGYamada/Qleisli/issues/1303)).
+  Division by a runtime divisor belongs to v0.5.0.
 - `Vector<T,N>` and `Matrix<T,M,N>` have fixed rank and static extents.
   `QuVector` and `QuMatrix` own the corresponding whole shape. Use
   zero-based, column-major coordinates, with offset `row + M * column`.
@@ -1221,7 +1220,8 @@ The maintainer settled the named-call view forms, the two oracle lift
 spellings, the `spec` signature, ordinary surface extensions and binary
 callable combinators during this review. Both classical loops return
 `Unit`. Division and remainder take only a static positive divisor and
-round Euclidean. The selected CLI starts the REPL with bare `qleisli`
+round Euclidean, and runtime divisors move to v0.5.0
+([#1303](https://github.com/MGYamada/Qleisli/issues/1303)). The selected CLI starts the REPL with bare `qleisli`
 and displays the ASCII logo before the first prompt. It keeps counts text-only and uses
 `qlirgo check-interface` for the online check. These decisions take
 precedence over conflicting examples in the linked discussions.
