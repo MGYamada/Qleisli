@@ -38,7 +38,7 @@
             const path_to_root = "../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../searchindex-ed3bc539.js";
+            window.path_to_searchindex_js = "../searchindex-62d7248a.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../toc-9a09d6fc.js"></script>
@@ -328,6 +328,39 @@ accepted. This bounded check is not an AST preservation theorem. Finite
 project also retains ordered classical elements and exact quantum register
 owners. <a href="#capacities">Capacities</a> gives the width limit of each profile.</p>
 </blockquote>
+<h3 id="bit-order-and-basis-indices"><a class="header" href="#bit-order-and-basis-indices">Bit order and basis indices</a></h3>
+<p>Qleisli follows the <a href="https://nvidia.github.io/cuda-quantum/latest/using/examples/executing_kernels.html#get-state">NVIDIA CUDA-Q bit order</a>
+for basis indices and measurement keys to support future interoperability.
+For an ordered sequence of bits, write the first bit on the left and give
+it weight one. Bit <code>i</code> has weight <code>2^i</code>, starting at zero. The basis index
+is the sum of the weights of the bits that are one.</p>
+<p>For a register, use its element order. For an ordered product of bits and
+registers, visit the fields recursively in written order. <code>Unit</code> and
+<code>Bits&lt;0&gt;</code> contribute no bits. Computing an index preserves the declared
+type tree and owner order.</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>First bit</th><th>Second bit</th><th>Printed key</th><th>Basis index</th></tr>
+</thead>
+<tbody>
+<tr><td>0</td><td>0</td><td><code>00</code></td><td>0</td></tr>
+<tr><td>1</td><td>0</td><td><code>10</code></td><td>1</td></tr>
+<tr><td>0</td><td>1</td><td><code>01</code></td><td>2</td></tr>
+<tr><td>1</td><td>1</td><td><code>11</code></td><td>3</td></tr>
+</tbody>
+</table>
+</div>
+<p>For example, the key <code>10</code> records the ordered result <code>(1, 0)</code>. Its index
+is 1, written <code>01</code> as a two-digit binary integer. The same index selects
+a row in a permutation matrix and an entry in a
+<a href="packages-and-artifacts.html#closed-program-simulation">QLT probability array</a>.</p>
+<p>For a future CUDA-Q adapter, map logical bit <code>i</code> to qubit <code>i</code> when comparing
+the <code>get_state</code> vector with a Qleisli basis. Compare <code>SampleResult</code> keys
+in that same logical order. An adapter that changes the wire or readout
+order must account for that mapping when it returns results. This
+convention does not provide a CUDA-Q backend or establish equivalence
+between implementations.</p>
 <h2 id="quantum-owners"><a class="header" href="#quantum-owners">Quantum owners</a></h2>
 <p>A program holds a quantum system through an owner. <code>Q&lt;A&gt;</code> is linear quantum
 ownership over the finite value space <code>A</code>. Typing keeps four things distinct:
@@ -1300,7 +1333,7 @@ control access.</li>
 diagnostic work limit. The diagnostic then shows the input basis value and
 the output basis value with the declared tree shapes:</p>
 <ul>
-<li>The first bit leaf is the least significant coordinate.</li>
+<li>The first bit leaf is the <a href="#bit-order-and-basis-indices">least significant coordinate</a>.</li>
 <li><code>Unit</code> contributes no bit and stays visible in the printed value.</li>
 <li>For an encoded equation the labels use the logical input type and the
 physical output type.</li>
