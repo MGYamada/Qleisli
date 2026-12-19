@@ -1,0 +1,8 @@
+unitary fn rk[const k: Nat](q: Q<Bit>) -> Q<Bit> {
+    phase[1, k](q)
+}
+
+pub unitary fn cphase[const k: Nat](control: Q<Bit>, target: Q<Bit>)
+        -> (Q<Bit>, Q<Bit>) {
+    controlled(rk[k])(control, target)
+}

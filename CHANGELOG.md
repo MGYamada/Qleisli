@@ -12,6 +12,10 @@ development milestones from the scope of their evidence.
   enum into `Bit` has the Isometry effect. Check the named three-label
   predicate under the shared exact-work ceiling (#1296, #547).
 
+- Identify the active phase specialization and the site of its caller in
+  finite project refusals. Explain which hierarchy entry to run when
+  the project uses `ctrl` (#1284).
+
 - Report unusable hierarchy and coefficient replies as `io` on the
   selected-entry route. Keep the diagnostic from a complete native
   refusal bound to the request (#1273).
@@ -33,7 +37,9 @@ development milestones from the scope of their evidence.
   JSON `probabilities` array use the basis ordinal. The first returned
   bit has weight one. Update multi-bit lists by reversing the bits of
   each old index at the full output width. Printed keys keep their
-  written order. `closed-probabilities-f64-v2` replaces v1.
+  written order. `closed-probabilities-f64-v2` replaces v1. The language
+  reference specifies how basis indices and printed keys align with
+  CUDA-Q for future interoperability.
 
 - Use the original runtime branch for named entries that select a quantum
   value with `if` (#1281). Check closed `with_computed` phase operations

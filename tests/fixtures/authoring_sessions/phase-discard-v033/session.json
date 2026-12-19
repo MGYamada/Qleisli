@@ -1,0 +1,29 @@
+{
+  "format": 1,
+  "kind": "curated_repair_replay",
+  "task": "Compare the project phase refusal with selected entries before using measurement (#1284).",
+  "author": "Codex (GPT-6)",
+  "project_version": "0.3.3",
+  "baseline_commit": "ec68955e78b55b8aa8d9e56833bbbe3162e09316",
+  "context": "README.md",
+  "attempts": [
+    {
+      "id": "attempt-01",
+      "reason": "Reproduce project and selected routes on the unmodified v0.3.3 development baseline.",
+      "sha256": {
+        "steps4/fourier.qli": "6abd65766a7c1f8631b47787ec0f9abb150cda2049486dc75f3ac7b82de8fae5",
+        "steps4/main.qli": "996805d0685dd447ab189f1647ceeef965abec2ccc3425c1aba5809642480a89",
+        "steps4/turns.qli": "51b8949882420505972b57a711dc9f169b6ba6476b2dae7a9c19bc257d70f90e"
+      },
+      "manifest_sha256": {
+        "attempt-01/steps4/Qlirgo.toml": "680bb4c9356ba638c4fe2dbeba1bd53c0dff644a3b7a5a985fc4cb89eec63b37"
+      },
+      "observations": [
+        "steps4-check-2.json",
+        "steps4-run-3.json",
+        "steps4-run-4.json",
+        "steps4-run-5.json"
+      ]
+    }
+  ]
+}

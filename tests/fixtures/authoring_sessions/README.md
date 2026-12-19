@@ -6,6 +6,10 @@ The [named Coin study](named-coin-v033/README.md) compares a named
 permutation with the inline form and records the effect of a recoding
 from a nominal basis to Bit (#1296).
 
+The [phase specialization study](phase-instantiation-v033/README.md)
+and the [discard control](phase-discard-v033/README.md) show which
+hierarchy entries can run a four-bit register transform (#1284).
+
 The [selected reply study](selected-frames-v033/README.md) records the
 diagnostic codes from Raw and hierarchy when a reply ends immediately
 after its matching request digest (#1273).

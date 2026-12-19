@@ -1,0 +1,4 @@
+unitary fn twist[const k: Nat](q: Q<Bit>) -> Q<Bit> {
+    phase[1, k](q)
+}
+pub observe fn main() -> Bit { measure_z(twist[4](init0())) }
