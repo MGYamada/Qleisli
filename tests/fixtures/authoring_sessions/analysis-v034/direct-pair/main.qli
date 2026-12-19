@@ -1,0 +1,7 @@
+#![no_implicit_prelude]
+// Copyright 2026 Qleisli Project Contributors. SPDX-License-Identifier: Apache-2.0
+classical fn both(a: Bit, b: Bit) -> Bit { a and b }
+classical fn predicate((a, (_, b)): (Bit, (Bits<2>, Bit))) -> Bit { not both(b, a) }
+pub unitary fn keep(q: Q<(Bit, (Bits<2>, Bit))>) -> Q<(Bit, (Bits<2>, Bit))> {
+    with_computed(q, predicate) { |flag| phase[1,1](flag) }
+}

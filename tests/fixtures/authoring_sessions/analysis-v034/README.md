@@ -30,3 +30,24 @@ Both calls reuse slot zero with distinct fresh wire identities. Check with
 `qcp tests/fixtures/authoring_sessions/analysis-v034/attempt-02 --entry=main::reuse --lifetimes --format=json`.
 There is no expected depth without a probability model. Branch scheduling
 and wider coefficient domains are outside this profile.
+
+## Direct structural scopes
+
+This follow-up isolates the earlier native refusal. Changing only the
+[phase spelling](direct-phase/main.qli) in the multi-declaration source
+gave the [same refusal](direct-phase/result.json). QCP reports the source
+error before scheduling. The isolated [Z](direct-single/main.qli) and
+[phase](direct-standalone/main.qli) entries passed native checking but
+the table-only schedule [refused Z](direct-single/result.json) and
+[refused phase](direct-standalone/result.json). Both have one source
+control and one scratch toggle per direction, with one use between them.
+They take three layers, two live wires and 11 units of analysis work.
+
+The [two-step example](direct-pair/main.qli) adapts the selected runtime
+test for a negated conjunction. Its [first result](direct-pair/result.json)
+records the missing rule. The forward circuit toggles scratch, then
+toggles it under controls 3 and 0. The phase use occupies layer three.
+The inverse takes two more layers on the same scratch. Peak live width
+is five. The work charge is eight base units plus six per circuit.
+Run `qleisli profile tests/fixtures/authoring_sessions/analysis-v034/direct-pair --entry=main::keep --lifetimes --format=json`
+or the analysis tests above.

@@ -393,11 +393,17 @@ QLT `cost(f)` uses these logical metric names, identity and units.
 Pass `--lifetimes` to select `raw-workspace-v1` instead of the hierarchy
 profile. This requests ordinary runtime checking on the original R₃
 source and binds the resulting Raw artifact and native request. It uses
-the straight-line wire rules above and adds table-backed
-`ComputeUseUncompute` scopes. Each forward and inverse XOR table is one
-logical action on the entire source and its fresh scratch wires. Each
-protected use takes one layer on its controls and target, or its protected
-bit. The model charges no layer for allocation or clean release.
+the straight-line wire rules above and supports two kinds of scope.
+
+- For `ComputeUseUncompute`, each forward and inverse XOR table is one
+  logical action on the entire source and its fresh scratch wires.
+- For `StructuralCompute`, each literal XOR step in the forward and inverse
+  circuits is one action on its listed source controls and the single
+  scratch wire. Both circuits must be nonempty. The first forward step
+  starts the lifetime and the last inverse step ends it.
+
+Each protected use takes one layer on its controls and target, or its
+protected bit. The model charges no layer for allocation or clean release.
 
 Data wires are live throughout. The ith ancilla of every scope uses
 scratch slot i. The next use depends on the last layer of that slot
@@ -406,7 +412,9 @@ identity, zero-based slot and inclusive first and last layers starting at
 one. Peak workspace is the maximum simultaneous scratch count. Peak live
 adds data width. The limit is 16 live wires. Each scope additionally
 charges one work unit per ancilla, target, protected use and individual
-control against the same 8,192 units. Arithmetic overflow fails the request.
+control against the same 8,192 units. Each structural XOR step adds one
+unit for the step and one for its scratch target. Arithmetic overflow fails
+the request.
 
 Unsupported operations, wireless scalar actions, measurement, classical
 feedback and coherent branches receive no schedule. The report leaves
