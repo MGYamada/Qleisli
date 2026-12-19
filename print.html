@@ -39,7 +39,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-157ad984.js";
+            window.path_to_searchindex_js = "searchindex-f03caa42.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-9a09d6fc.js"></script>
@@ -6097,11 +6097,17 @@ QLT <code>cost(f)</code> uses these logical metric names, identity and units.</p
 <p>Pass <code>--lifetimes</code> to select <code>raw-workspace-v1</code> instead of the hierarchy
 profile. This requests ordinary runtime checking on the original R₃
 source and binds the resulting Raw artifact and native request. It uses
-the straight-line wire rules above and adds table-backed
-<code>ComputeUseUncompute</code> scopes. Each forward and inverse XOR table is one
-logical action on the entire source and its fresh scratch wires. Each
-protected use takes one layer on its controls and target, or its protected
-bit. The model charges no layer for allocation or clean release.</p>
+the straight-line wire rules above and supports two kinds of scope.</p>
+<ul>
+<li>For <code>ComputeUseUncompute</code>, each forward and inverse XOR table is one
+logical action on the entire source and its fresh scratch wires.</li>
+<li>For <code>StructuralCompute</code>, each literal XOR step in the forward and inverse
+circuits is one action on its listed source controls and the single
+scratch wire. Both circuits must be nonempty. The first forward step
+starts the lifetime and the last inverse step ends it.</li>
+</ul>
+<p>Each protected use takes one layer on its controls and target, or its
+protected bit. The model charges no layer for allocation or clean release.</p>
 <p>Data wires are live throughout. The ith ancilla of every scope uses
 scratch slot i. The next use depends on the last layer of that slot
 even after release. A lifetime records the zero-based operation, fresh wire
@@ -6109,7 +6115,9 @@ identity, zero-based slot and inclusive first and last layers starting at
 one. Peak workspace is the maximum simultaneous scratch count. Peak live
 adds data width. The limit is 16 live wires. Each scope additionally
 charges one work unit per ancilla, target, protected use and individual
-control against the same 8,192 units. Arithmetic overflow fails the request.</p>
+control against the same 8,192 units. Each structural XOR step adds one
+unit for the step and one for its scratch target. Arithmetic overflow fails
+the request.</p>
 <p>Unsupported operations, wireless scalar actions, measurement, classical
 feedback and coherent branches receive no schedule. The report leaves
 expected depth unavailable without a branch probability model. Logical
