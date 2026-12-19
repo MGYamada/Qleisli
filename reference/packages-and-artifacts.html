@@ -38,7 +38,7 @@
             const path_to_root = "../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../searchindex-788284ee.js";
+            window.path_to_searchindex_js = "../searchindex-b19f1235.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../toc-9a09d6fc.js"></script>
@@ -394,17 +394,52 @@ fn even_parity_in_x_basis() {
     assert_close!(probabilities(ghz), even);
 }
 </code></pre>
-<p>The list gives nonnegative integer numerators in lexicographic order
-(<code>000</code> through <code>111</code> here), with the first returned bit on the left.
-The sum must equal the positive denominator. The output contains one
-through eight classical bits. The typed native compiler checks the closed
+<p>The list gives nonnegative integer numerators in
+<a href="type-model.html#function-contracts">basis ordinal order</a>.
+The first returned bit has weight one, just as in <code>permutation</code>.
+Flatten a nested result in written order. Bit <code>i</code> has weight <code>2^i</code>,
+counting from zero. The <code>probabilities</code> array in JSON uses the same order.
+Printed keys and the mismatch field <code>bits</code> put the first bit on the left,
+as <code>qleisli run</code> does.</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Index</th><th>Two output bits</th><th>Three output bits</th></tr>
+</thead>
+<tbody>
+<tr><td>0</td><td><code>00</code></td><td><code>000</code></td></tr>
+<tr><td>1</td><td><code>10</code></td><td><code>100</code></td></tr>
+<tr><td>2</td><td><code>01</code></td><td><code>010</code></td></tr>
+<tr><td>3</td><td><code>11</code></td><td><code>110</code></td></tr>
+<tr><td>4</td><td></td><td><code>001</code></td></tr>
+<tr><td>5</td><td></td><td><code>101</code></td></tr>
+<tr><td>6</td><td></td><td><code>011</code></td></tr>
+<tr><td>7</td><td></td><td><code>111</code></td></tr>
+</tbody>
+</table>
+</div>
+<p>For example, a certain result <code>10</code> uses <code>distribution([0, 1, 0, 0], 1)</code>.
+For <code>(phase, parity, receiver)</code> with two uniform independent message bits
+and a receiver fixed at zero, use <code>distribution([1, 1, 1, 1, 0, 0, 0, 0], 4)</code>.
+The simulation settings report <code>probability_order</code> as <code>basis_ordinal</code>.
+The first mismatch reports the lowest differing <code>index</code> and its written
+key in <code>bits</code>.</p>
+<p>To migrate a v1 reference, move each numerator from its old index to
+the index obtained by reversing exactly the output width in bits,
+including leading zeros. Keep the denominator and the source return
+order. The profile and reference identifiers change even when the list
+is symmetric. The distribution import is unchanged.</p>
+<p>The sum must equal the positive denominator. The comparison accepts one
+through eight classical bits. The selected compiler also enforces its
+<a href="type-model.html#capacities">carrier capacity</a> of six physical bits for a
+single ordinary result type. The typed native compiler checks the closed
 function before <code>sim::run_closed</code> evaluates that same accepted program.
 The function can use a named <code>adjoint</code> or a <code>with_computed</code> phase
 operation. When the computed predicate requires the original source-body
 check, the compiler retains the entry’s input description even for a
 closed function. A failed cleanup check stops the assertion before
 simulation.</p>
-<p><code>closed-probabilities-f64-v1</code> compares every joint probability with absolute
+<p><code>closed-probabilities-f64-v2</code> compares every joint probability with absolute
 tolerance <code>1e-12</code>. Missing outcomes have weight zero. The analysis retains
 small residues. Negative or nonfinite weights and totals differing from one
 by more than <code>1e-10</code> are inconclusive. JSON carries round-trip decimal
