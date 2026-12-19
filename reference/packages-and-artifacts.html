@@ -38,7 +38,7 @@
             const path_to_root = "../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../searchindex-62d7248a.js";
+            window.path_to_searchindex_js = "../searchindex-7372de5b.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../toc-9a09d6fc.js"></script>
@@ -328,7 +328,7 @@ replay and wire encoding require a versioned protocol that binds both actual
 executable images.</p>
 <h4 id="development-commands"><a class="header" href="#development-commands">Development commands</a></h4>
 <p>The development build accepts <code>qleisli test ROOT</code> and
-<code>qleisli profile ROOT --entry=MODULE::FUNCTION [--nat=NAME=N]...</code>.
+<code>qleisli profile ROOT --entry=MODULE::FUNCTION [--nat=NAME=N]... [--paradigm=R_3|R_infty]</code>.
 <a href="https://github.com/MGYamada/Qleisli/blob/main/qdb/PLAN.md#development-cargo-environments">Standalone builds</a>
 provide <code>qlt ROOT</code> and <code>qcp ROOT --entry=MODULE::FUNCTION</code> with the same
 options. Choose a source directory with the ordinary edition manifest.
@@ -476,6 +476,20 @@ identifies the source call by file, line and column when available.
 Ordinary project execution can <a href="functional-boundary.html#recursion-and-finite-elaboration">suspend a decreasing self-call</a>
 and uses separate expansion limits.</p>
 <h5 id="qcp-metrics-and-qdb-handoff"><a class="header" href="#qcp-metrics-and-qdb-handoff">QCP metrics and QDB handoff</a></h5>
+<p>The logical profiler requests exact native checking in <code>R_3</code> by default.
+Pass <code>--paradigm=R_infty</code> to select the wider coefficient domain for this
+invocation. The alias <code>R_infinity</code> selects the same domain. A refused
+coefficient produces <code>unsupported</code> with <code>coefficient_domain</code>. For a native
+hierarchy refusal the location identifies the selected declaration. The
+profiler does not retry the request. For example, the
+<a href="https://github.com/MGYamada/Qleisli/blob/main/tests/fixtures/authoring_sessions/qcp-profiles-v033/attempt-01/fourier/main.qli">four-wire Fourier transform</a>
+requires the wider domain. Its logical width is four. The profile supplies
+no exact target decomposition or target T count.</p>
+<p>Counts refer to the selected implementation. Source checking includes
+the whole loaded project. In particular, every original <code>ctrl</code> access
+requires its own checked interval. A declaration outside the selected
+calls can lack a retained instance. In that case the profile stops and
+names the declaration, the selected entry and the source location.</p>
 <p>The CLI uses <code>hierarchy-logical-v1</code> on the checked pure implementation.
 It summarizes each stored definition once in dependency order. Every child
 reference contributes one definition call per invocation. A repeat scales
@@ -485,6 +499,19 @@ cost zero primitive gates. Gate leaves and dyadic phases each count as one.
 A control wrapper adds one control. Direct CNOT and Toffoli leaves carry one
 and two controls respectively. An operation lowered into multiple primitives
 is counted in its emitted form. The logical width is the input axis count.</p>
+<p>JSON lists <code>stored_primitives</code> in definition order, with zero-based
+definition and Raw operation indices. A dyadic phase carries <code>j</code> and <code>k</code>
+directly on its definition. <code>stored_definition_counts</code> groups the compact
+definitions by their implementation kind. Child calls and repetitions
+increase expanded counts without duplicating the stored list.</p>
+<p>For example, <a href="https://github.com/MGYamada/Qleisli/blob/main/tests/fixtures/authoring_sessions/qcp-profiles-v033/attempt-01/cnot/main.qli">one standard CNOT</a>
+calls <code>std::gate::cnot</code>. The library controls <code>x</code>, which applies H, Z and H.
+The library represents Z by a dyadic phase with <code>j = k = 1</code>. This gives
+three stored primitives and one control. The two gate leaves, one phase,
+one control, ten rewires and ten sequences form 24 definitions. In this
+example each definition below the root is invoked once, for 23 definition
+calls and one direct source call. QASM export can emit a single <code>cx</code>
+for the same operation because it counts a different representation.</p>
 <p>The report separates stored primitives, expanded counts and direct source
 call sites in the selected entry. Without a target decomposition the target
 T count is unavailable. The 8,192-unit analysis budget charges stored
