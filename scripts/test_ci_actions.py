@@ -3,12 +3,14 @@
 Copyright 2026 Qleisli Project Contributors. SPDX-License-Identifier: Apache-2.0
 """
 from hashlib import sha256
+import io
 import json
 import os
 from pathlib import Path
 import re
 import subprocess
 import sys
+import tarfile
 import tempfile
 import textwrap
 import unittest
@@ -174,14 +176,60 @@ class CIActions(unittest.TestCase):
         self.assertIn('    timeout-minutes: 15\n', jobs)
         self.assertIn('          persist-credentials: false\n', jobs)
         uses = re.findall(r'(?m)^\s+(?:- )?uses: (\S+)', jobs)
-        self.assertEqual(len(uses), 2)
-        for reference in uses:
-            self.assertRegex(reference, r'@[0-9a-f]{40}$')
+        self.assertEqual(len(uses), 1)
+        self.assertRegex(uses[0], r'^actions/checkout@[0-9a-f]{40}$')
+        self.assertIn('MANIFEST: ${{ matrix.manifest }}', jobs)
+        self.assertNotIn('continue-on-error:', jobs)
         manifests = re.findall(r'(?m)^          - (\S*Cargo\.toml)$', jobs)
         locks = subprocess.run(['git', 'ls-files', '*Cargo.lock'], cwd=ROOT, check=True,
                                capture_output=True, text=True).stdout.split()
         self.assertEqual(sorted(manifests), sorted(lock[:-len('lock')] + 'toml' for lock in locks))
         self.assertTrue((ROOT / 'deny.toml').is_file())
+
+    def test_dependency_audit_verifies_the_archive_before_extraction(self):
+        workflow = (ROOT / '.github/workflows/audit.yml').read_text()
+        step = textwrap.dedent(workflow.split('        run: |\n', 1)[1])
+        version = '0.22.2'
+        digest = '9f831cfb5d03a5093c0810091a7bd3b5e4724a1288cbe5718d8ce8cef2590adf'
+        self.assertIn('release=' + version + '\n', step)
+        self.assertIn('digest=' + digest + '\n', step)
+        package = f'cargo-deny-{version}-x86_64-unknown-linux-musl'
+        url = f'https://github.com/EmbarkStudios/cargo-deny/releases/download/{version}/{package}.tar.gz'
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            fixture = root / 'release.tar.gz'
+            program = b'#!/bin/sh\nprintf "%s\\n" "$@" > "$ARGS"\nexit 23\n'
+            with tarfile.open(fixture, 'w:gz') as archive:
+                member = tarfile.TarInfo(f'{package}/cargo-deny')
+                member.size = len(program)
+                archive.addfile(member, io.BytesIO(program))
+            curl = root / 'curl'
+            curl.write_text('''#!/bin/sh
+set -eu
+while [ "$1" != --output ]; do shift; done
+test "$3" = "$URL"
+cp "$FIXTURE" "$2"
+''')
+            curl.chmod(0o755)
+            args = root / 'args'
+            env = os.environ | dict(PATH=tmp + os.pathsep + os.environ['PATH'],
+                                    RUNNER_TEMP=tmp, GITHUB_WORKSPACE=tmp, MANIFEST='qlt/cli/Cargo.toml',
+                                    ARGS=str(args), URL=url, FIXTURE=str(fixture))
+            def run(script):
+                return subprocess.run(['bash', '-c', script], cwd=tmp, env=env,
+                                      text=True, capture_output=True)
+
+            # The fixture cannot match the real release. It must never be unpacked.
+            result = run(step)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertEqual(list(root.glob('cargo-deny.*/cargo-deny')), [])
+            self.assertFalse(args.exists())
+            result = run(step.replace(digest, sha256(fixture.read_bytes()).hexdigest()))
+            self.assertEqual(result.returncode, 23, result.stderr)
+            self.assertEqual(args.read_text().splitlines(), [
+                '--manifest-path', tmp + '/qlt/cli/Cargo.toml', '--config', tmp + '/deny.toml',
+                '--all-features', '--locked', 'check', 'advisories', 'licenses', 'sources',
+            ])
 
     def test_macos_signing_readiness_requires_manual_and_environment_approval(self):
         workflow = (ROOT / '.github/workflows/macos-signing-readiness.yml').read_text()

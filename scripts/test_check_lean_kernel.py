@@ -249,6 +249,53 @@ def apostrophe' := true
         self.assertTrue(source_errors('def text := s!"{by sorry}"'))
         self.assertEqual(source_errors('def text := s!"result {1 + 2}"'), [])
 
+    def test_plain_strings_keep_subsequent_policy_locations(self):
+        for expression in ['!"{x".isEmpty', 'panic! "{x"', 'user! "{x"',
+                           'f! "{x"', 'by dbg_trace "{x"']:
+            with self.subTest(expression=expression):
+                text = (f'def a := {expression}\n#eval "marker"\n'
+                        'set_option «debug».skipKernelTC true in\n'
+                        'example : True := by trivial\ndef b := "}"\n')
+                errors = source_errors(text)
+                self.assertIn("line 2: forbidden executable-source command #eval", errors)
+                self.assertIn("line 3: forbidden executable-source token debug.skipKernelTC", errors)
+        for expression in ['!"{x".isEmpty', 'panic! "{x"', 'user! "{x"']:
+            self.assertEqual(source_errors('def a := ' + expression), [])
+
+    def test_interpolation_syntax_and_ambiguous_delimiters(self):
+        for prefix in ['s!', 'm!', 'f!', 'println!', 'throwError', 'dbg_trace',
+                       'Macro.trace[parser.info]', 'trace[parser.info]', 'throwErrorAt ref',
+                       'throwNamedError sample.name', 'throwNamedErrorAt (getRef "name") sample.name',
+                       'logNamedWarning sample.name', 'logNamedErrorAt ref sample.name']:
+            with self.subTest(prefix=prefix):
+                self.assertEqual(source_errors(prefix + ' /- gap -/ "{1 + 2}"'), [])
+                self.assertIn("line 2: forbidden executable-source token sorry",
+                              source_errors(prefix + ' /- gap -/ "{by\n sorry}"'))
+        for prefix in ['dbg_trace', 'f!']:
+            self.assertTrue(source_errors(prefix + ' "{x"'))
+        self.assertEqual(source_errors('let t := panic! "unsafe {x"'), [])
+        self.assertTrue(source_errors('throwError "{format "message"}"'))
+
+    def test_simplification_and_delaboration_hooks_are_forbidden(self):
+        hooks = ['simproc', 'dsimproc', 'simproc_decl', 'dsimproc_decl',
+                 'cbv_simproc', 'cbv_simproc_decl', 'simproc_pattern', 'cbv_simproc_pattern']
+        for builtin in ['', 'builtin_']:
+            for hook in hooks:
+                token = builtin + hook
+                self.assertTrue(source_errors(token + ' exampleHook'))
+                self.assertEqual(source_errors(f'-- {token}\ndef msg := "{token}"'), [])
+            for attr in ['@[' + builtin + 'delab app.Nat.succ]', 'attribute [' + builtin + 'delab app.Nat.succ]']:
+                self.assertTrue(source_errors(attr + ' display'))
+        for module in ['QleisliKernel/Check.lean', 'Protocol.lean', 'Main.lean']:
+            path = self.root / 'lean-kernel' / module
+            original = path.read_text()
+            for hook in ['simproc reduce (Nat.succ _) := fun _ => return .continue',
+                         '@[delab app.Nat.succ] def display := default']:
+                with self.subTest(module=module, hook=hook):
+                    self.write(module, original + hook + '\n')
+                    self.assertTrue(any(module in e and 'forbidden' in e for e in self.errors()))
+                    self.write(module, original)
+
     def test_escaped_names_keep_policy_checks_and_locations(self):
         for part in ['«q"»', '«a--»', '«/-»', '«p.quoted»']:
             with self.subTest(part=part):

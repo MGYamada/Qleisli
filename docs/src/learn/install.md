@@ -179,12 +179,37 @@ on GitHub Releases. Each package holds the CLI together with its matching
 checker. Cargo does not install these packages, and `cargo install qleisli`
 cannot select a release after v0.3.1.
 
-For [v0.3.3](https://github.com/MGYamada/Qleisli/releases/tag/v0.3.3),
-follow the [v0.3.3 installation and verification guide](https://github.com/MGYamada/Qleisli/releases/download/v0.3.3/INSTALL.md).
-Choose the signed installer for Apple Silicon or Intel on macOS 15,
-or the GNU archive for Ubuntu 24.04 on x86-64. Obtain the trusted
-selection and verification key independently. Keep the CLI, checker and
-notices together. Run the Bell example in the guide to check the installation.
+### Verifying the v0.3.3 packages
+
+[Qleisli v0.3.3](https://github.com/MGYamada/Qleisli/releases/tag/v0.3.3)
+was published on December 16, 2026. The draft notice in the attached
+[`INSTALL.md`](https://github.com/MGYamada/Qleisli/releases/download/v0.3.3/INSTALL.md)
+refers to the review stage. The verification requirements apply to the
+published packages.
+
+- The attached [`SHA256SUMS`](https://github.com/MGYamada/Qleisli/releases/download/v0.3.3/SHA256SUMS)
+  lets you check that a download matches the listed bytes. A checksum from
+  the same release cannot by itself authenticate the publisher or tell you
+  which installed files to trust.
+- On macOS 15, the Apple Silicon and Intel installers also carry a package
+  signature. Follow the checks in `INSTALL.md` for the expected Developer ID
+  Installer identity, team and notarization. This signature covers the
+  installer. It provides no verification of the Ubuntu 24.04 x86-64 GNU
+  archive or a separate inventory of installed files.
+- The v0.3.3 attachments omit `AUTHENTICATION.json` and `verify-qleisli.py`.
+  The v0.3.2 files apply only to that release.
+
+**Before extracting or installing**, obtain the authenticated selection
+for your host, verification key and expected file inventory through an
+independently trusted channel. Check the package size and digest against
+that record and the digest against `SHA256SUMS`. **Stop if the required
+trust material is missing or any check fails.**
+
+After verification, follow the host instructions in `INSTALL.md`. Check
+the installed files against the authenticated inventory. Keep the CLI,
+checker and notices together. Use the Bell example to test the installation.
+
+### Other versions and tools
 
 To reproduce v0.3.2, follow the
 [v0.3.2 installation guide](https://github.com/MGYamada/Qleisli/releases/download/v0.3.2/INSTALL.md).

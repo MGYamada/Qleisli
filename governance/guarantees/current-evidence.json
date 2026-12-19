@@ -18,7 +18,7 @@
     "lean_toolchain": "leanprover/lean4:v4.35.0",
     "source_revision": {
       "algorithm": "sha256-sorted-path-and-content-map-v1",
-      "sha256": "751f33fc6b5a687e032814e570035188f2d2eccc451302331dcb72eaa0d2cfa7",
+      "sha256": "d112219c776d7b45c3373f671d06e7a69f4ae85da6900e42dd11485d788e1b6e",
       "files": {
         "lean/Audit.lean": "769d64e8aa64d7e00217c3ca69857c07e86955cabc606b95621c8d068b7de87a",
         "lean/Qleisli/CallLowering.lean": "8c32e9499e5f66f6a214bec53c091dcdaafb881e57dcaaeadfaf912b03b0f95f",
@@ -1154,18 +1154,18 @@
         "lean-kernel/lake-manifest.json": "5eb05929ae45cf44747aceac9fd93aaa01ea3e7e12ac19c159d280fc5abe8e28",
         "lean-kernel/lakefile.toml": "e99b33c3a5e82c0e51516d2492ebae785e936895d0f44225430d22affeb06eb6",
         "lean-kernel/lean-toolchain": "ca5f1f601d34c49079e38d7e7041eb0f2a9c227fbc1df0f404820069a052330c",
-        "scripts/check_lean_kernel.py": "b099403834102d8fd1de8189ef514f7409d9acd61abcb4379a979c2742c957ab",
+        "scripts/check_lean_kernel.py": "2a917abf6d364b98e8fea16e973a550b829b1be463475befbd0ae1774c7031f5",
         "scripts/check_schema_registry.py": "ff9089e817b9e2b01890eab67b27f6733cf77ae9989827ebcf43a006391ef90b"
       }
     },
     "files": {
       "tests/fixtures/constitution_v030/initial-guarantees/Review.lean": "01648635d815afd9b268e84f67e474f7d5258181b43239695d9fc4588f7cffc4",
-      "lean/schema-registry.json": "9b14fe2aec78675699f99f321f75c82e152b46384ea8810a6fc96897f685ea14",
+      "lean/schema-registry.json": "9da0e013617b39de5e438194df3e839f2fd4b51bcc11956a0eb9ca46974e8158",
       "tests/fixtures/constitution_v030/initial-guarantees/review-types.stdout.txt": "7922e319d2d25bdcbe2e25dc2e7bcdde9d38a3cb0aeed279398fe51ee544ea2b",
       "tests/fixtures/constitution_v030/initial-guarantees/review-types.stderr.txt": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
       "tests/fixtures/constitution_v030/initial-guarantees/native-main-replay.stdout.txt": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
       "tests/fixtures/constitution_v030/initial-guarantees/native-main-replay.stderr.txt": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-      "tests/fixtures/constitution_v030/current-guarantee-registry.json": "fa3bc94a559c621728649aa55f56b6e3ee6a4a7561fda0714bbcb7ba818e084d"
+      "tests/fixtures/constitution_v030/current-guarantee-registry.json": "f5de6f9476232c9675f79e6952d4d2732a3588462b9bb6335bd5ed6f8de5e7c5"
     },
     "commands": [
       {
@@ -1178,7 +1178,7 @@
         ],
         "cwd": "lean",
         "exit_code": 0,
-        "seconds": 13.889114500023425,
+        "seconds": 13.322045708016958,
         "stdout": "tests/fixtures/constitution_v030/initial-guarantees/review-types.stdout.txt",
         "stderr": "tests/fixtures/constitution_v030/initial-guarantees/review-types.stderr.txt"
       },
@@ -1192,7 +1192,7 @@
         ],
         "cwd": "lean-kernel",
         "exit_code": 0,
-        "seconds": 83.12928291695425,
+        "seconds": 135.0406117499806,
         "stdout": "tests/fixtures/constitution_v030/initial-guarantees/native-main-replay.stdout.txt",
         "stderr": "tests/fixtures/constitution_v030/initial-guarantees/native-main-replay.stderr.txt"
       }
@@ -1235,7 +1235,7 @@
       ],
       "cwd": "lean",
       "exit_code": 0,
-      "seconds": 6.040562457987107,
+      "seconds": 9.309469542000443,
       "stdout": "tests/fixtures/constitution_v030/initial-guarantees/current-binding.stdout.txt",
       "stderr": "tests/fixtures/constitution_v030/initial-guarantees/current-binding.stderr.txt"
     }
@@ -1251,7 +1251,7 @@
       "path": "tests/fixtures/constitution_v030/initial-guarantees-continuity/RawExtractLean435.lean",
       "sha256": "4800a4c66ebd2050f8b126d6d1f3709656f925fa45bf6e36a1ffa8828d0e55ad"
     },
-    "source_revision_sha256": "751f33fc6b5a687e032814e570035188f2d2eccc451302331dcb72eaa0d2cfa7",
+    "source_revision_sha256": "d112219c776d7b45c3373f671d06e7a69f4ae85da6900e42dd11485d788e1b6e",
     "command": {
       "argv": [
         "lake",

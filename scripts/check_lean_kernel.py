@@ -7,6 +7,7 @@ Copyright 2026 Qleisli Project Contributors. SPDX-License-Identifier: Apache-2.0
 """
 
 import argparse
+from collections import deque
 import json
 from pathlib import Path
 import re
@@ -35,6 +36,12 @@ FORBIDDEN = {
     "builtin_term_elab", "builtin_tactic", "sorryAx", "ofReduceBool", "trustCompiler",
     "addDecl", "skipKernelTC",
 }
+FORBIDDEN.update(
+    prefix + name
+    for prefix in ("", "builtin_")
+    for name in ("simproc", "dsimproc", "simproc_decl", "dsimproc_decl", "simproc_pattern",
+                 "cbv_simproc", "cbv_simproc_decl", "cbv_simproc_pattern")
+)
 TOKEN = re.compile(r"[^\W\d][\w'.]*", re.UNICODE)
 RAW_START = re.compile(r'r(#*)"')
 CHAR_LITERAL = re.compile(r"'(?:\\(?:x[\da-fA-F]{2}|u[\da-fA-F]{4}|.)|[^'\\])'", re.DOTALL)
@@ -65,6 +72,36 @@ def lake_config_errors(package: Path) -> list[str]:
     return errors
 
 
+class AmbiguousInterpolation(ValueError):
+    """The ordinary and interpolated readings disagree on a closing quote."""
+
+
+def plain_end(text: str, opening: int) -> int:
+    index = opening + 1
+    while index < len(text) and text[index] != '"':
+        index += 2 if text[index] == "\\" else 1
+    if index >= len(text):
+        raise ValueError("unterminated string")
+    return index
+
+
+MESSAGE_SYNTAX = {
+    "throwErrorAt", "throwNamedError", "throwNamedErrorAt", "logNamedError",
+    "logNamedErrorAt", "logNamedWarning", "logNamedWarningAt",
+}
+
+
+def contextual_string(tokens: deque[str]) -> bool:
+    # In Lean 4.35 a tactic dbg_trace takes str, while term and do syntax
+    # accept interpolation. Imported syntax and a local f! can also differ.
+    if tokens[-1] in {"dbg_trace", "f!", "m!", "println!", "throwError",
+                      "reportIssue!", "reportDbgIssue!", "reportEMatchIssue!"}:
+        return True
+    if len(tokens) == 4 and tokens[0] in {"Macro.trace", "trace", "trace_goal"}:
+        return tokens[1] == "[" and tokens[3] == "]"
+    return False
+
+
 def lean_code(text: str) -> str:
     """Mask comments and plain/raw literals, preserving line coordinates.
 
@@ -72,6 +109,10 @@ def lean_code(text: str) -> str:
     must not hide a forbidden construct. This intentionally conservative
     scanner is a source-policy check, not a second Lean parser.
     """
+    return _mask_lean(text, diagnostic_plain=False)
+
+
+def _mask_lean(text: str, *, diagnostic_plain: bool) -> str:
     result = list(text)
 
     def mask(start, end):
@@ -83,15 +124,27 @@ def lean_code(text: str) -> str:
     # and a Lean expression (positive brace depth). Expressions can contain
     # other interpolations. Keep even literal text visible to token policy.
     interpolations = []
-    previous = ""
+    tokens = deque([""], maxlen=4)
+    # Named diagnostics and the At forms have a name or a position term
+    # before the message. A string inside a grouped position is separate.
+    groups = [False]
+    expected_end = None
     index = 0
     while index < len(text):
+        if expected_end is not None and index >= expected_end:
+            if index != expected_end or not interpolations or interpolations[-1]:
+                line = text.count("\n", 0, expected_end) + 1
+                raise AmbiguousInterpolation(f"line {line}: ambiguous interpolated string boundary")
+            expected_end = None
         if interpolations and not interpolations[-1]:
             char = text[index]
             if char == '"':
                 interpolations.pop()
+                tokens.append("")
             elif char == "{":
                 interpolations[-1] = 1
+                tokens.append("{")
+                groups.append(False)
             index += 2 if char == "\\" else 1
             continue
         if text[index].isspace():
@@ -121,41 +174,50 @@ def lean_code(text: str) -> str:
             if end < 0:
                 raise ValueError("unterminated raw string")
             index = end + len(terminator)
-            previous = ""
+            tokens.append("")
         elif name := LEAN_NAME.match(text, index):
             # Consume primes, final 'r' and «quoted» components as part of
             # the identifier before looking for a new literal or comment.
-            previous = name[0]
+            tokens.append(name[0])
+            if name[0] in MESSAGE_SYNTAX:
+                groups[-1] = True
             index = name.end()
-            if "«" in previous:
+            if "«" in name[0]:
                 # Keep every component together for the option and attribute
                 # checks below. A quoted identifier may itself contain tokens
                 # that would start a string or comment outside the identifier.
-                plain = re.sub(r"«([^»]*)»", r"\1", previous)
+                plain = re.sub(r"«([^»]*)»", r"\1", name[0])
                 result[start:index] = (" " + plain).ljust(index - start)
             continue
         elif text[index] == "«":
             raise ValueError("unterminated identifier escape")
-        elif text[index] == '"' and (previous.endswith("!") or previous == "dbg_trace"):
+        elif text[index] == '"' and (
+            tokens[-1] == "s!" or (not diagnostic_plain and (groups[-1] or contextual_string(tokens)))
+        ):
+            # Follow the unconditional s! grammar through nested quotations.
+            # For contextual syntax, never consume a later declaration on
+            # the assumption that the ordinary closing quote starts a term.
+            if tokens[-1] != "s!":
+                expected_end = plain_end(text, index)
+            groups[-1] = False
             interpolations.append(0)
-            previous = ""
+            tokens.append("")
             index += 1
             continue
         elif text[index] == '"':
-            index += 1
-            while index < len(text) and text[index] != '"':
-                index += 2 if text[index] == "\\" else 1
-            if index >= len(text):
-                raise ValueError("unterminated string")
-            index += 1
-            previous = ""
+            index = plain_end(text, index) + 1
+            tokens.append("")
         elif text[index] == "'" and (match := CHAR_LITERAL.match(text, index)):
             index = match.end()
-            previous = ""
+            tokens.append("")
         else:
+            if text[index] in "([{":
+                groups.append(False)
+            elif text[index] in ")]}" and len(groups) > 1:
+                groups.pop()
             if interpolations and text[index] in "{}":
                 interpolations[-1] += 1 if text[index] == "{" else -1
-            previous = text[index]
+            tokens.append(text[index])
             index += 1
             continue
         mask(start, index)
@@ -165,11 +227,17 @@ def lean_code(text: str) -> str:
 
 
 def source_errors(text: str) -> list[str]:
-    try:
-        code = lean_code(text)
-    except ValueError as error:
-        return [str(error)]
     errors = []
+    try:
+        try:
+            code = lean_code(text)
+        except AmbiguousInterpolation as error:
+            # Refuse unconditionally. The plain reading can additionally
+            # locate later commands, including a debug option on another line.
+            errors.append(str(error))
+            code = _mask_lean(text, diagnostic_plain=True)
+    except ValueError as error:
+        return [*errors, str(error)]
     # The identifier lexer omits '#'; command evaluation must be checked on the
     # masked source itself. Both forms can perform IO during elaboration.
     for match in re.finditer(r"#\s*eval\b!?", code):
@@ -177,6 +245,8 @@ def source_errors(text: str) -> list[str]:
         errors.append(f"line {line}: forbidden executable-source command {match[0]}")
     # Match attributes in lists without rejecting ordinary named arguments such as init :=.
     for attributes in re.finditer(r"@\[([^\]]*)\]|\battribute\s*\[([^\]]*)\]", code):
+        if re.search(r"\b(?:builtin_)?delab\b", attributes[0]):
+            errors.append(f"line {code.count(chr(10), 0, attributes.start()) + 1}: forbidden delab attribute")
         if re.search(r"\b(?:builtin_)?init\b", attributes[0]):
             errors.append(f"line {code.count(chr(10), 0, attributes.start()) + 1}: forbidden initializer attribute")
         if re.search(r"\bexport\b", attributes[0]):

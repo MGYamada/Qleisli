@@ -201,8 +201,12 @@ replacement examples; it does not claim an implemented backend.
 There are no Mathlib downloads or external package dependencies. The separate
 [proof package](../lean/README.md) retains its existing Mathlib models.
 The source check reads escaped name components before testing debug options.
-It rejects custom syntax, elaborator hooks and tactic execution hooks in both
-production and transport sources. Every native bundle lane and paired build
+It checks interpolated expressions, including trace and diagnostic messages.
+When syntax depends on the context or imports, the check rejects a string
+if its ordinary and interpolated readings disagree on the closing quote.
+It rejects custom syntax, elaborator hooks, tactic execution hooks, simplifier
+procedures and delaborator attributes in production and transport sources.
+Every native bundle lane and paired build
 uses the bundled `leanchecker` to replay `QleisliKernel` and `Main` through
 Lean's kernel. The replay complements the declaration and import audit.
 These checks do not prove native compiler correctness or sandbox arbitrary
