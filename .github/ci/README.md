@@ -40,6 +40,13 @@ every Cargo workspace that has its own lockfile. It runs weekly, on pushes to
 licenses and sources against the root `deny.toml`, allows 15 minutes per
 workspace, and is not a required check.
 
+The audit checks the SHA-256 of the Linux x86-64 `cargo-deny` release
+archive before extraction. To update the tool, review the upstream
+release and compare the downloaded archive with its published digest.
+Update the version and digest in the workflow and in
+`scripts/test_ci_actions.py` together. The test also runs the workflow
+step on a local archive and checks that changed bytes stop extraction.
+
 For a manual PR check set `completion_pr` to bind the checkout to the PR head.
 For other manual comparisons use `release_base` with the full reviewed commit.
 Normal PRs use their event base and pushes use the previous commit when available

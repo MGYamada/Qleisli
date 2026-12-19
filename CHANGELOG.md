@@ -10,6 +10,14 @@ development milestones from the scope of their evidence.
   installation. Check the authorized signing key before pushing a release
   tag and its exact object on the remote before publication (#1283, #1274).
 
+- Verify the pinned `cargo-deny` release archive before extracting
+  the dependency audit tool (#1272).
+
+- Check Lean string boundaries in source review and reject ambiguous
+  interpolation. Reject simplification procedure declarations and
+  delaborator attributes in the kernel and its transport modules
+  (#1269, #1271).
+
 - Recheck the original Raw body of a nongeneric project dependency when
   preparing repeated register calls. Report which local bodies consumed
   the most source work, including modules outside the entry's function
