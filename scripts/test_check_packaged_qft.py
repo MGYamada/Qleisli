@@ -16,6 +16,8 @@ class BookQFT(unittest.TestCase):
     def test_control_changes_only_the_final_permutation(self):
         original, control = lesson(True), lesson(False)
         self.assertEqual(set(original), {"Qlirgo.toml", "main.qli", "turns.qli", "fourier.qli"})
+        self.assertIn("pub unitary fn cphase[", original["turns.qli"])
+        self.assertNotIn("fn main(", original["turns.qli"])
         self.assertIn("adjoint(qft[3])(forward3(reg))", original["main.qli"])
         self.assertIn(SWAP, original["fourier.qli"])
         original["fourier.qli"] = original["fourier.qli"].replace(SWAP, "qft_stages[3](q)")

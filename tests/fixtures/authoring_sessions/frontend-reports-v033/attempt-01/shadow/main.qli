@@ -1,0 +1,3 @@
+use std::gate::x;
+unitary fn g(a: Q<Bit>) -> Q<Bit> { x(excl a); let a = x(a); a }
+observe fn main() -> Bit { measure_z(g(init0())) }

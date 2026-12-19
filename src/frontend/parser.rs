@@ -718,6 +718,17 @@ impl Parser<'_> {
             let end = self.expect(&TokenKind::RBrace)?.span.end;
             (FnBody::Natural(value), end)
         } else if kind == FnKind::Classical {
+            if self.at(&TokenKind::LBrace)
+                && self
+                    .tokens
+                    .get(self.pos + 1)
+                    .is_some_and(|t| t.kind == TokenKind::Let)
+            {
+                return Err(ParseError {
+                    message: "A `classical fn` body is a single expression without `let`. Inline the computation, for example `not (a xor b)`.".into(),
+                    span: self.tokens[self.pos + 1].span,
+                });
+            }
             let (basis, block_span) = self.basis_block()?;
             (FnBody::Basis(basis), block_span.end)
         } else {
@@ -2266,6 +2277,11 @@ impl Parser<'_> {
                     .into(),
                 span: if_span,
             });
+        }
+        if self.at(&TokenKind::If) {
+            return Err(self.error(
+                "`else if` is unsupported. Put the nested condition inside braces, as in `else { if … { … } else { … } }`. The same rule applies to `if static`.",
+            ));
         }
         Ok(())
     }

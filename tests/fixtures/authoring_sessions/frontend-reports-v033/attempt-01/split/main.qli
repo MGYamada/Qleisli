@@ -1,0 +1,5 @@
+observe fn main() -> (Bit, Bit, Bit) {
+    let q = join(join(init0(), init0()), init0());
+    let (a, b, c) = split(q);
+    (measure_z(a), measure_z(b), measure_z(c))
+}

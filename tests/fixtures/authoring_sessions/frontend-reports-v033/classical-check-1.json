@@ -1,0 +1,11 @@
+{
+  "recorded_utc": "2026-12-19T11:24:49+00:00",
+  "cwd": "attempt-01/classical",
+  "command": [
+    "qleisli",
+    "check",
+    "."
+  ],
+  "exit_code": 1,
+  "transcript": "$REPO/tests/fixtures/authoring_sessions/frontend-reports-v033/attempt-01/classical/main.qli:2:5: parse: expected `(`, found `let`\n"
+}

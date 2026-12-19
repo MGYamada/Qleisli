@@ -1,0 +1,3 @@
+unitary fn pick[const k: Nat](q: Q<Bit>) -> Q<Bit> {
+    if static k == 0 { h(q) } else if static k == 1 { x(q) } else { q }
+}

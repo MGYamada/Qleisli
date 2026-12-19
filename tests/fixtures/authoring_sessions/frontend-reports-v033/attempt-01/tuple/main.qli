@@ -1,0 +1,8 @@
+use std::gate::z;
+observe fn main() -> (Bit, Bit, Bit) {
+    let a = init0();
+    let b = init0();
+    let c = init0();
+    let (a, bc) = controlled(controlled(z))(a, (b, c));
+    (measure_z(a), measure_z(b), measure_z(c))
+}

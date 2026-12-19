@@ -53,6 +53,10 @@ refusal and the three bounded phase/entanglement distributions.
 
 # Authoring and repair observations
 
+The [v0.3.3 frontend reports](frontend-reports-v033/README.md) retain
+the original diagnostics for ten rejected forms and two cases of
+rebinding a consumed parameter after an access update.
+
 The [counting and amplitude lessons](book-counting-v032/README.md) retain
 the first two readouts, a missing import in an intermediate project and
 the repair that delays copying the meter.

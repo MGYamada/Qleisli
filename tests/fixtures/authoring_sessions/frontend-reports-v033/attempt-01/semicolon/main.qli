@@ -1,0 +1,4 @@
+observe fn main() -> Bit {
+    let q = h(init0());
+    measure_z(q);
+}

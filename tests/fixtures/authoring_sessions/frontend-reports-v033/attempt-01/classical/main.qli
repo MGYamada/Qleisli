@@ -1,0 +1,4 @@
+classical fn f((a, b): (Bit, Bit)) -> Bit {
+    let c = a xor b;
+    not c
+}

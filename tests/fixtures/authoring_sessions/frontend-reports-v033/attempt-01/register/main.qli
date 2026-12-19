@@ -1,0 +1,28 @@
+use std::gate::x;
+use std::structure::{consume_empty, empty};
+
+/// Flip axis 0 if s0 is set, then axis 1 if s1 is set.
+observe fn correct(reg: Q<Bits<2>>, (s0, s1): (Bit, Bit)) -> Q<Bits<2>> {
+    let reg = if s0 {
+        x(excl reg[0]);
+        reg
+    } else {
+        reg
+    };
+    if s1 {
+        x(excl reg[1]);
+        reg
+    } else {
+        reg
+    }
+}
+
+observe fn main() -> (Bit, Bit) {
+    let reg = put_bit[2, 1](init0(), put_bit[1, 0](init0(), empty()));
+    let s = (measure_z(h(init0())), measure_z(h(init0())));
+    let reg = correct(reg, s);
+    let (b, reg) = take_bit[2, 1](reg);
+    let (a, reg) = take_bit[1, 0](reg);
+    consume_empty(reg);
+    (measure_z(a), measure_z(b))
+}

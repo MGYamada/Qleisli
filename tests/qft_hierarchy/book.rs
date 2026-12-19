@@ -39,7 +39,7 @@ fn textbook_qft_preserves_phase_and_order() {
         .flat_map(|y| (0..8).map(move |x| scale.mul(Exact::phase(x * y)).unwrap()))
         .collect();
     let expected = Matrix::new(8, 8, entries).unwrap();
-    let [_, turns, _] = listings(PHASE);
+    let [_, turns, _, _] = listings(PHASE);
     let [_, _, fourier, _] = listings(QFT);
     let compare = |body: &str, lesson: Option<(&str, &str)>| {
         let mut modules = BTreeMap::new();
@@ -162,7 +162,7 @@ fn lesson_projects_reproduce_the_printed_bits() {
     check(&looped, &[], &["000", "111"]);
     check(&looped.replace("0..2", "0..1"), &[], &["000", "110"]);
 
-    let [sign, turns, controlled] = listings(PHASE);
+    let [sign, turns, controlled, ccz] = listings(PHASE);
     let rotations = [("turns.qli", turns)];
     check(sign, &[], &["0", "1"]);
     check(
@@ -178,6 +178,19 @@ fn lesson_projects_reproduce_the_printed_bits() {
         &rotations,
         &["10", "11"],
     );
+
+    check(ccz, &rotations, &["111"]);
+    check(
+        &ccz.replace("a = x(init0())", "a = init0()"),
+        &rotations,
+        &["010"],
+    );
+    check(
+        &ccz.replace("b = x(init0())", "b = init0()"),
+        &rotations,
+        &["100"],
+    );
+    check(&ccz.replace("x(init0())", "init0()"), &rotations, &["000"]);
 
     let [one, pair, fourier, readout] = listings(QFT);
     check(one, &rotations, &["0", "1"]);

@@ -33,6 +33,11 @@ groups their owners into a single owner of type `Q<(Bit, Bit)>`.
 that gives each candidate an equal chance. `measure_z2` measures both
 and returns their bits in order.
 
+`join` takes two owners at a time. To group three, write
+`let q = join(join(a, b), c);`. Undo the outer pair first with
+`let (ab, c) = split(q);`, then use `let (a, b) = split(ab);`.
+After the first split, `ab` owns the first two qubits together.
+
 ```sh
 qleisli check search-lab
 qleisli run search-lab

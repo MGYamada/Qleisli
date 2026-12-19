@@ -65,6 +65,128 @@ fn check_refusal(root: &SourceRoot, json: bool) -> String {
 }
 
 #[test]
+fn authoring_reports_point_to_the_rejected_construct_on_both_routes() {
+    for (case, token, code, guidance) in [
+        ("macro", "!", "parse", "qleisli run"),
+        ("classical", "let", "parse", "not (a xor b)"),
+        ("integer", "u8", "type_mismatch", "Bits<N>"),
+        ("runtime", "if", "parse", "else { if"),
+        ("static", "if", "parse", "else { if"),
+        ("semicolon", ";", "type_mismatch", "Remove this semicolon"),
+        (
+            "join",
+            "join(init0(), init0(), init0())",
+            "arity",
+            "join(join(a, b), c)",
+        ),
+        (
+            "split",
+            "(a, b, c)",
+            "type_mismatch",
+            "let (ab, c) = split(q)",
+        ),
+        (
+            "controls",
+            "controlled(controlled(z))(a, b, c)",
+            "arity",
+            "join(b, c)",
+        ),
+        ("tuple", "(b, c)", "type_mismatch", "join(b, c)"),
+    ] {
+        let path = format!(
+            "tests/fixtures/authoring_sessions/frontend-reports-v033/attempt-01/{case}/main.qli"
+        );
+        let source = std::fs::read_to_string(path).unwrap();
+        let start = match token {
+            "if" | ";" => source.rfind(token),
+            _ => source.find(token),
+        }
+        .unwrap();
+        refusal(
+            &source,
+            code,
+            Span::new(start, start + token.len()),
+            guidance,
+        );
+        let root = SourceRoot::new(&source);
+        for json in [false, true] {
+            let text = check_refusal(&root, json);
+            assert!(text.contains(guidance), "{case}: {text}");
+        }
+    }
+}
+
+#[test]
+fn semicolon_help_needs_an_implicit_result_and_matching_type() {
+    for source in [
+        "fn f()->Bit { 1 /* gap */ ; // tail\r\n}",
+        "fn f(b: Bit)->Bit { if b { 1; } else { 0 } }",
+        "fn pair()->(Bit, Bit) { (1, 0); }",
+        "unitary fn id(q:Q<Bit>)->Q<Bit> { q; }",
+    ] {
+        let semi = source.find(';').unwrap();
+        let code = if source.starts_with("unitary") {
+            "ownership"
+        } else {
+            "type_mismatch"
+        };
+        refusal(
+            source,
+            code,
+            Span::new(semi, semi + 1),
+            "Remove this semicolon",
+        );
+    }
+    for source in [
+        "fn f()->Bit { 1; () }",
+        "fn f()->Bit { let b=1; }",
+        "fn f()->Bit { 1; (1, 0); }",
+        "fn f()->Bit { () ; }",
+        "fn f()->Bit { missing(); }",
+        "fn f()->Unit { init0(); }",
+    ] {
+        let text = check_refusal(&SourceRoot::new(source), false);
+        assert!(!text.contains("Remove this semicolon"), "{text}");
+    }
+}
+
+#[test]
+fn rust_hints_do_not_override_resolved_names_or_specific_diagnostics() {
+    for name in ["i32", "u128"] {
+        let source = format!("fn f(b:{name})->Bit{{0}}");
+        let start = source.find(name).unwrap();
+        refusal(
+            &source,
+            "type_mismatch",
+            Span::new(start, start + name.len()),
+            "fixed-width integer",
+        );
+    }
+    for source in [
+        "enum u8 { A, B } fn id(a:u8)->u8{a}",
+        "unitary fn id[const i32:Basis](q:Q<i32>)->Q<i32>{q}",
+        "fn f()->Bit { if 1 { 0 } else { if 0 { 1 } else { 0 } } }",
+        "classical fn f((a,b):(Bit,Bit))->Bit{not (a xor b)}",
+    ] {
+        ParsedProgram::parse(
+            qleisli::edition::Edition::E2026,
+            BTreeMap::from([("main".into(), source.into())]),
+        )
+        .unwrap();
+    }
+    for (source, unwanted) in [
+        ("fn f()->Unit{panic!()}", "no macros"),
+        ("fn f(b:i7)->Bit{0}", "fixed-width"),
+        ("fn f()->Unit{let (a,b,c)=(1,0);()}", "split(q)"),
+        ("fn f()->Unit{let (a,b,c)=split(missing);()}", "split(q)"),
+        ("fn f()->Unit{controlled(h)(init0(), (1, 0))}", "join(b, c)"),
+    ] {
+        let text = check_refusal(&SourceRoot::new(source), false);
+        assert!(!text.contains(unwanted), "{text}");
+    }
+}
+
+#[test]
 fn non_endomorphic_adjoint_names_the_effect_obligation_without_guessing_body_effects() {
     for source in [
         ADJOINT.as_str().to_owned(),
