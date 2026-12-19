@@ -1,0 +1,11 @@
+{
+  "recorded_utc": "2026-12-19T15:13:34+00:00",
+  "cwd": "attempt-01/two-7",
+  "command": [
+    "qleisli",
+    "check",
+    "."
+  ],
+  "exit_code": 1,
+  "transcript": "<bundled>/std/transform.qli:44:1: limit: source expansion exceeds the project-wide work limit of 1000000 while checking std::transform::qft2; expanding std::transform::qft; 999997 units used, 8 requested at std::transform:25:58; each declaration is checked and each call is expanded separately\n"
+}

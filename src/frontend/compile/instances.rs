@@ -108,7 +108,7 @@ pub(super) struct Context {
     pub selected_self_call: Option<(Key, Span)>,
     // Top-level declaration whose body is being expanded. Nested instances
     // update the active owner without replacing this diagnostic context.
-    pub expansion_root: Option<Key>,
+    pub body_work: super::work::BodyWork,
     pub owner: Option<Key>,
     pub finite_transform: bool,
     pub project_library_call: Option<(Arc<str>, Span)>,

@@ -6,6 +6,11 @@ development milestones from the scope of their evidence.
 
 ## Unreleased
 
+- Recheck the original Raw body of a nongeneric project dependency when
+  preparing repeated register calls. Report which local bodies consumed
+  the most source work, including modules outside the entry's function
+  dependencies (#1290).
+
 - Identify the active phase specialization and the site of its caller in
   finite project refusals. Explain which hierarchy entry to run when
   the project uses `ctrl` (#1284).

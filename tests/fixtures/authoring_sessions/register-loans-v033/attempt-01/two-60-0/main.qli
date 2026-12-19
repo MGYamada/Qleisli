@@ -1,0 +1,5 @@
+use m0::run;
+
+fn main() -> Bit {
+    run()
+}

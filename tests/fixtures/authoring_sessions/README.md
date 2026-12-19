@@ -1,3 +1,9 @@
+The [register study](register-loans-v033/README.md) compares in-place
+and owned CNOT calls. The [first syndrome helpers](syndrome-draft-v033/README.md)
+and the [revised round](syndrome-round-v033/README.md) exercise six
+separate measurements. The [limit study](expansion-roots-v033/README.md)
+isolates source work in an unreferenced module (#1290).
+
 The [phase specialization study](phase-instantiation-v033/README.md)
 and the [discard control](phase-discard-v033/README.md) show which
 hierarchy entries can run a four-bit register transform (#1284).

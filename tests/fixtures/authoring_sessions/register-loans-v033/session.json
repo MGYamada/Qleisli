@@ -1,0 +1,39 @@
+{
+  "format": 1,
+  "kind": "curated_repair_replay",
+  "task": "Compare in-place and owned CNOT calls in single- and two-module projects.",
+  "author": "Codex (GPT-6)",
+  "project_version": "0.3.3",
+  "baseline_commit": "ec68955e78b55b8aa8d9e56833bbbe3162e09316",
+  "context": "README.md",
+  "attempts": [
+    {
+      "id": "attempt-01",
+      "reason": "Preserve the observed project refusals and passing controls before changing the frontend budget accounting.",
+      "sha256": {
+        "one-75/m0.qli": "906900b7541371f2c7c26209e5b6a07b6f8de5c2f65ebef8b817b38c8993f45d",
+        "one-75/main.qli": "5a0eac79d57341dcc5ed4300114ac8074ed0c20cf679b331cf9f9c80e9ce2e15",
+        "owned-75/m0.qli": "44c867759c1ed15050a8f065d6788aa4559413855adb0147ea135f8e4c3a3fbf",
+        "owned-75/main.qli": "5a0eac79d57341dcc5ed4300114ac8074ed0c20cf679b331cf9f9c80e9ce2e15",
+        "two-60-0/m0.qli": "75d61ada91814ca12b4d1952d6835de36f7e255409090e9a4e117bed6fe531ec",
+        "two-60-0/m1.qli": "e478df057614770a86281bc7545fa9892a81c2baa6914d60034141000f3335f1",
+        "two-60-0/main.qli": "5a0eac79d57341dcc5ed4300114ac8074ed0c20cf679b331cf9f9c80e9ce2e15",
+        "two-60-60/m0.qli": "75d61ada91814ca12b4d1952d6835de36f7e255409090e9a4e117bed6fe531ec",
+        "two-60-60/m1.qli": "75d61ada91814ca12b4d1952d6835de36f7e255409090e9a4e117bed6fe531ec",
+        "two-60-60/main.qli": "5a0eac79d57341dcc5ed4300114ac8074ed0c20cf679b331cf9f9c80e9ce2e15"
+      },
+      "manifest_sha256": {
+        "attempt-01/one-75/Qlirgo.toml": "680bb4c9356ba638c4fe2dbeba1bd53c0dff644a3b7a5a985fc4cb89eec63b37",
+        "attempt-01/owned-75/Qlirgo.toml": "680bb4c9356ba638c4fe2dbeba1bd53c0dff644a3b7a5a985fc4cb89eec63b37",
+        "attempt-01/two-60-0/Qlirgo.toml": "680bb4c9356ba638c4fe2dbeba1bd53c0dff644a3b7a5a985fc4cb89eec63b37",
+        "attempt-01/two-60-60/Qlirgo.toml": "680bb4c9356ba638c4fe2dbeba1bd53c0dff644a3b7a5a985fc4cb89eec63b37"
+      },
+      "observations": [
+        "one-75-run-6.json",
+        "two-60-0-run-12.json",
+        "two-60-60-run-13.json",
+        "owned-75-run-17.json"
+      ]
+    }
+  ]
+}

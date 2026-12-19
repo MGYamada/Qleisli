@@ -1,0 +1,30 @@
+{
+  "format": 1,
+  "kind": "curated_repair_replay",
+  "task": "Check active corrections with a shared project budget and an unreferenced module.",
+  "author": "Codex (GPT-6)",
+  "project_version": "0.3.3",
+  "baseline_commit": "ec68955e78b55b8aa8d9e56833bbbe3162e09316",
+  "context": "README.md",
+  "attempts": [
+    {
+      "id": "attempt-01",
+      "reason": "The first correction changed the register only in one arm. Both revised forms name the returned owner explicitly.",
+      "sha256": {
+        "bystander/checks.qli": "abe66a85276148efeb475051c1bd7729c28905c35357fd9229dbd7d28e5bd78a",
+        "bystander/main.qli": "e4cf2835af1ef5efa1c14f4c192e0807f33fd3b12b14613ca78b04614eec0fbc",
+        "bystander/spare.qli": "c8a17a195455d4d3b5e14152af23e38c6353b29767347b16f8fe2d72f498e80b",
+        "whole/checks.qli": "abe66a85276148efeb475051c1bd7729c28905c35357fd9229dbd7d28e5bd78a",
+        "whole/main.qli": "e4cf2835af1ef5efa1c14f4c192e0807f33fd3b12b14613ca78b04614eec0fbc"
+      },
+      "manifest_sha256": {
+        "attempt-01/bystander/Qlirgo.toml": "680bb4c9356ba638c4fe2dbeba1bd53c0dff644a3b7a5a985fc4cb89eec63b37",
+        "attempt-01/whole/Qlirgo.toml": "680bb4c9356ba638c4fe2dbeba1bd53c0dff644a3b7a5a985fc4cb89eec63b37"
+      },
+      "observations": [
+        "whole-run-1.json",
+        "bystander-run-3.json"
+      ]
+    }
+  ]
+}
