@@ -38,6 +38,48 @@ fn selected(action: &str, path: &Path, entry: &str) -> Command {
     command
 }
 
+#[cfg(all(unix, not(feature = "packaged-kernel")))]
+#[test]
+fn incomplete_native_decisions_are_io_for_raw_hierarchy_and_coefficients() {
+    use qleisli::edition::Edition;
+    use qleisli::interchange::native::{CoefficientParadigm, Kernel};
+
+    let root = SourceRoot::new(include_str!(
+        "fixtures/authoring_sessions/selected-frames-v033/attempt-01/turn/main.qli"
+    ));
+    let checker = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("tests/fixtures/verification_v030/native-edition-context/request-failure.py");
+    // The test checker writes a valid header and request digest, then stops.
+    for options in [
+        &["--ir-profile=raw"][..],
+        &["--ir-profile=hierarchy"],
+        &["--ir-profile=hierarchy", "--paradigm=R_infty"],
+    ] {
+        let output = selected("check", &root.0.join("main.qli"), "main::turn")
+            .args(options)
+            .arg(format!("--lean-kernel={}", checker.display()))
+            .output()
+            .unwrap();
+        assert_eq!(output.status.code(), Some(1));
+        let failure = result(output, "check", false);
+        assert!(failure.contains(r#""code":"io""#), "{options:?} {failure}");
+        assert!(
+            failure.contains("truncated or trailing native response"),
+            "{failure}"
+        );
+    }
+    let error = Kernel::new(checker, Edition::E2026)
+        .check_coefficient(CoefficientParadigm::RInfinity, b"rinfty-sparse-v1\n0\n")
+        .err()
+        .unwrap();
+    assert_eq!(error.code, "io");
+    assert!(
+        error
+            .message
+            .contains("truncated or trailing native response")
+    );
+}
+
 #[cfg_attr(
     not(qleisli_native_tests),
     ignore = "native-kernel gate: requires QLEISLI_KERNEL"

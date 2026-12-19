@@ -1122,6 +1122,7 @@ fn instrument_host_rejects_missing_duplicate_and_malformed_runtime_obligations()
         ("pending", "0\n0\n1\n0\n1\n99\n"),       // unknown equation
         ("pending", "0\n0\n1\n0\n1\n2\nextra\n"), // trailing response data
         ("pending", "01\n0\n0\n0\n"),             // noncanonical counter
+        ("pending", "2000001\n0\n0\n0\n"),        // impossible work report
         ("checked", "0\n0\n0\n0\n"),              // a claimed final result is not the protocol
     ] {
         let response = format!(
@@ -1146,7 +1147,7 @@ print({response:?}, end="")
         let error = kernel
             .check_instrument_native(&payload, &request)
             .unwrap_err();
-        assert_eq!(error.code, "format", "{body}: {error}");
+        assert_eq!(error.code, "io", "{body}: {error}");
         assert!(
             !error.message.contains("native response protocol")
                 && (claim != "pending" || !error.message.contains("native reply context")),
@@ -1159,7 +1160,7 @@ print({response:?}, end="")
                 .check_instrument(&payload, &request)
                 .unwrap_err()
                 .code,
-            "format",
+            "io",
             "{body}"
         );
     }

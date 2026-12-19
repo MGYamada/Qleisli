@@ -1,0 +1,15 @@
+{
+  "recorded_utc": "2026-12-19T13:49:10+00:00",
+  "cwd": "attempt-01/turn",
+  "command": [
+    "qleisli",
+    "check",
+    "--entry=main::turn",
+    "--module=main=main.qli",
+    "--ir-profile=raw",
+    "--format=json",
+    "--lean-kernel=$REPO/tests/fixtures/verification_v030/native-edition-context/request-failure.py"
+  ],
+  "exit_code": 1,
+  "transcript": "{\"format\":\"qleisli.result\",\"version\":1,\"command\":\"check\",\"outcome\":\"error\",\"diagnostics\":[{\"code\":\"io\",\"severity\":\"error\",\"message\":\"truncated or trailing native response\",\"primary\":null,\"related\":[]}],\"result\":null}\n"
+}

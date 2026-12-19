@@ -193,8 +193,14 @@ Rules:
 
 - The project route reports a native setup or transport failure, such as a
   missing checker executable, with the code `project`.
-- The selected-entry route applies no such mapping. A missing checker
-  executable there has the code `io`.
+- A selected entry reports `io` for a missing checker executable or an
+  unusable reply. This applies to Raw and hierarchy, including explicit
+  coefficient checks. Examples include a wrong header or request digest,
+  a truncated or extra frame, a different context, a missing or duplicate
+  obligation and a process status inconsistent with the decision.
+  A complete refusal bound to the request with exit status 1 keeps its
+  code, including `format` for a malformed request. Transport timeouts
+  and byte ceilings retain `limit`.
 - Target operations may report `unsupported` and `limit`. The command and the
   reported profile identify the target restriction.
 

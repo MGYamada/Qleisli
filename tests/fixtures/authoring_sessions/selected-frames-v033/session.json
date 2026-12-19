@@ -1,0 +1,26 @@
+{
+  "format": 1,
+  "kind": "curated_repair_replay",
+  "task": "Distinguish a truncated selected-entry reply from a native refusal (#1273).",
+  "author": "Codex (GPT-6)",
+  "project_version": "0.3.3",
+  "baseline_commit": "ec68955e78b55b8aa8d9e56833bbbe3162e09316",
+  "context": "README.md",
+  "attempts": [
+    {
+      "id": "attempt-01",
+      "reason": "Explicitly select both profiles using one source that needs no fine phase.",
+      "sha256": {
+        "turn/main.qli": "20f0be825927c4dee75de30e03d06f37a959e2697a6359ed18e581e80652a90c"
+      },
+      "manifest_sha256": {
+        "attempt-01/turn/Qlirgo.toml": "680bb4c9356ba638c4fe2dbeba1bd53c0dff644a3b7a5a985fc4cb89eec63b37"
+      },
+      "observations": [
+        "turn-check-1.json",
+        "turn-check-2.json",
+        "turn-check-3.json"
+      ]
+    }
+  ]
+}

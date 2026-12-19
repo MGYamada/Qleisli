@@ -9,7 +9,7 @@ use crate::edition::Edition;
 use crate::exact_scalar::MAX_WIRE_BYTES;
 use crate::interchange::native_context::{self, Mode, Reply};
 use crate::interchange::native_packet;
-use crate::interchange::process::TransportLimits;
+use crate::interchange::process::{Rejection, TransportLimits};
 
 /// The initial exact domains over the shared sparse cyclotomic representation.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -176,41 +176,39 @@ impl Kernel {
         let mode = Mode::Coefficient;
         let checker = std::fs::canonicalize(&self.executable)
             .map_err(|error| Error::new("io", format!("cannot resolve Lean checker: {error}")))?;
-        TransportLimits::FINITE.invoke(&checker, packet, mode.argument(), |reply| {
+        TransportLimits::FINITE.invoke_decision(&checker, packet, mode.argument(), |reply| {
             match native_context::parse(reply, self.edition, mode, scope)? {
                 Reply::Checked { context, payload }
                     if payload == [paradigm.as_str(), obligation] =>
                 {
-                    Ok(CheckedCoefficient {
+                    Ok(Ok(CheckedCoefficient {
                         edition: context.edition(),
                         checker: checker.clone(),
                         paradigm,
                         scalar: Arc::from(scalar),
                         inclusion_source: inclusion_source.map(Arc::from),
-                    })
+                    }))
                 }
                 Reply::Checked { .. } => Err(Error::format(
                     "native coefficient decision has a different domain or obligation",
                 )),
-                Reply::Rejected("coefficient_domain") => Err(Error::new(
-                    "coefficient_domain",
-                    format!(
-                        "Lean rejected a coefficient outside {}",
-                        if inclusion_source.is_some() {
-                            CoefficientParadigm::R3.as_str()
-                        } else {
-                            paradigm.as_str()
-                        }
-                    ),
-                )),
-                Reply::Rejected("contract") if obligation != "phase-computation" => {
-                    Err(Error::new(
-                        "contract",
-                        "Lean rejected the exact R_3 inclusion because the scalars differ",
-                    ))
-                }
                 Reply::Rejected(code) => {
-                    Err(Error::new(code, "Lean rejected the coefficient request"))
+                    let message = match code {
+                        "coefficient_domain" => format!(
+                            "Lean rejected a coefficient outside {}",
+                            if inclusion_source.is_some() {
+                                CoefficientParadigm::R3.as_str()
+                            } else {
+                                paradigm.as_str()
+                            }
+                        ),
+                        "contract" if obligation != "phase-computation" => {
+                            "Lean rejected the exact R_3 inclusion because the scalars differ"
+                                .to_owned()
+                        }
+                        _ => "Lean rejected the coefficient request".to_owned(),
+                    };
+                    Ok(Err(Rejection::unlocated(Error::new(code, message))))
                 }
             }
         })

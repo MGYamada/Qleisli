@@ -206,6 +206,33 @@ pub(super) struct Rejection {
 
 pub(super) type Reply<T> = std::result::Result<T, Rejection>;
 
+impl Rejection {
+    pub(super) fn unlocated(diagnostic: Error) -> Self {
+        Self {
+            code: diagnostic.code,
+            diagnostic,
+            locator: None,
+        }
+    }
+}
+
+/// Only the outer error describes a failed exchange. A bound refusal
+/// carrying "format" describes the request and keeps the checker's code.
+pub(super) fn classify_reply<T>(executable: &Path, reply: Result<Reply<T>>) -> Result<Reply<T>> {
+    let reply = reply.map_err(|mut error| {
+        if error.code == "format" {
+            error.code = "io";
+        }
+        error
+    });
+    match &reply {
+        Err(error) => record_failure(executable, error),
+        Ok(Err(rejection)) => record_failure(executable, &rejection.diagnostic),
+        Ok(Ok(_)) => {}
+    }
+    reply
+}
+
 pub(super) fn invoke_reply<T>(
     executable: &Path,
     packet: Vec<u8>,

@@ -6,7 +6,7 @@ use super::{Error, Result};
 use crate::interchange::native::CoefficientParadigm;
 use crate::interchange::native_context::Mode as ContextMode;
 use crate::interchange::native_packet::{self, Scope, View};
-use crate::interchange::process::TransportLimits;
+use crate::interchange::process::{Rejection, Reply as ProcessReply, TransportLimits};
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(super) enum Mode {
@@ -123,7 +123,8 @@ fn response_indices(bytes: &[u8], mode: Mode) -> Result<Response> {
         Path::new(""),
         crate::edition::Edition::E2026,
         None,
-    )
+    )?
+    .map_err(|r| r.diagnostic)
 }
 
 fn response_bound(
@@ -133,7 +134,7 @@ fn response_bound(
     checker: &Path,
     edition: crate::edition::Edition,
     selection: Option<(CoefficientCheck, u8)>,
-) -> Result<Response> {
+) -> Result<ProcessReply<Response>> {
     use crate::interchange::native_context::{self, Reply};
     let context_mode = if selection.is_some() {
         ContextMode::HierarchyCoefficient
@@ -167,10 +168,8 @@ fn response_bound(
             } else {
                 "the native checker rejected the artifact or request".to_owned()
             };
-            return Err(Error::new(
-                code,
-                format!("Lean {}: {detail}", mode.description()),
-            ));
+            let diagnostic = Error::new(code, format!("Lean {}: {detail}", mode.description()));
+            return Ok(Err(Rejection::unlocated(diagnostic)));
         }
     };
     let mut lines = payload.into_iter();
@@ -206,9 +205,9 @@ fn response_bound(
         }
         let n = s
             .parse::<usize>()
-            .map_err(|_| Error::limit("runtime integer overflow"))?;
+            .map_err(|_| Error::format("runtime integer overflow"))?;
         if n > maximum {
-            return Err(Error::limit("runtime response exceeds its bound"));
+            return Err(Error::format("runtime response exceeds its bound"));
         }
         Ok(n)
     };
@@ -249,7 +248,7 @@ fn response_bound(
     if lines.next().is_some() {
         return Err(Error::format("trailing runtime response data"));
     }
-    Ok(Response {
+    Ok(Ok(Response {
         mode,
         paradigm,
         inclusion_source,
@@ -260,7 +259,7 @@ fn response_bound(
         indices,
         pairs,
         hadamards,
-    })
+    }))
 }
 
 pub(super) fn check(
@@ -318,7 +317,7 @@ pub(super) fn check_with_coefficient(
     let checker = std::fs::canonicalize(executable)
         .map_err(|error| Error::new("io", format!("cannot start Lean native checker: {error}")))?;
     mode.transport_limits()
-        .invoke(&checker, bytes, argument, |bytes| {
+        .invoke_decision(&checker, bytes, argument, |bytes| {
             response_bound(bytes, mode, scope, &checker, edition, selection)
         })
 }
@@ -349,7 +348,7 @@ mod response_diagnostics_tests {
                 Edition::E2026,
                 Some((CoefficientCheck::Membership(CoefficientParadigm::R3), 0)),
             );
-            assert_eq!(checked.is_ok(), valid);
+            assert_eq!(matches!(checked, Ok(Ok(_))), valid);
         }
     }
 
@@ -381,7 +380,11 @@ mod response_diagnostics_tests {
             );
             if valid {
                 assert_eq!(
-                    decision.unwrap().inclusion_source,
+                    decision
+                        .unwrap()
+                        .map_err(|r| r.diagnostic)
+                        .unwrap()
+                        .inclusion_source,
                     Some(CoefficientParadigm::R3)
                 );
             } else {
@@ -465,31 +468,45 @@ mod response_diagnostics_tests {
     #[cfg(unix)]
     #[test]
     fn nonzero_runtime_exit_preserves_framing_errors_and_checker_rejections() {
+        use super::{Path, Scope, response_bound};
+        use crate::edition::Edition;
+
         // Never rewrite an executable while parallel tests can spawn children:
         // inherited write descriptors can cause Linux ETXTBSY even after the
         // parent's write has closed. This immutable fixture varies via stdin.
         let executable = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
             .join("tests/fixtures/verification_v030/native-edition-context/request-failure.py");
+        let decode = |bytes: &[u8], mode| {
+            response_bound(
+                bytes,
+                mode,
+                Scope::Inspection,
+                Path::new(""),
+                Edition::E2026,
+                None,
+            )
+        };
         for mode in [
             Mode::Inspect,
             Mode::Request,
+            Mode::ControlRequest,
             Mode::Fourier,
             Mode::Instrument,
             Mode::QpeInstrument,
         ] {
             for (case, expected) in [
                 ("complete", "contract"),
-                ("extra", "format"),
-                ("missing-newline", "format"),
+                ("extra", "io"),
+                ("missing-newline", "io"),
             ] {
                 let error = mode
                     .transport_limits()
                     .with_timeout(std::time::Duration::from_secs(5))
-                    .invoke(
+                    .invoke_decision(
                         &executable,
                         format!("{case}\n").into_bytes(),
                         mode.argument(),
-                        |bytes| response_indices(bytes, mode),
+                        |bytes| decode(bytes, mode),
                     )
                     .err()
                     .unwrap();
@@ -500,15 +517,15 @@ mod response_diagnostics_tests {
             .join("tests/fixtures/verification_v030/native-edition-context/framing-rejection.sh");
         let error = Mode::Inspect
             .transport_limits()
-            .invoke(
+            .invoke_decision(
                 &legacy,
                 b"complete\n".to_vec(),
                 Mode::Inspect.argument(),
-                |bytes| response_indices(bytes, Mode::Inspect),
+                |bytes| decode(bytes, Mode::Inspect),
             )
             .err()
             .expect("a version-3 checker must not produce a version-4 decision");
-        assert_eq!(error.code, "format");
+        assert_eq!(error.code, "io");
     }
 
     #[test]
