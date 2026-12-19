@@ -86,6 +86,31 @@ fn nominal_table_deferral_preserves_actual_consumers_and_unused_body_checks() {
     not(qleisli_native_tests),
     ignore = "native-kernel gate: requires QLEISLI_KERNEL"
 )]
+fn named_nominal_permutation_keeps_the_sibling_prelude_lookup() {
+    let study = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("tests/fixtures/authoring_sessions/named-coin-v033/attempt-01");
+    for case in ["named", "inline", "embedded"] {
+        let root = study.join(case);
+        check_project(&root).unwrap_or_else(|err| panic!("{case}: {err}"));
+        let program = compile_project(&root).unwrap_or_else(|err| panic!("{case}: {err}"));
+        assert_eq!(
+            run_closed(&program, SimulationLimits::default()).unwrap(),
+            std::collections::BTreeMap::from([(vec![true], 1.0)]),
+            "{case}"
+        );
+    }
+    check_project(&study.join("uninvoked")).unwrap();
+    for (case, expected) in [("fixed", "not injective"), ("enc", "Isometry")] {
+        let message = check_project(&study.join(case)).unwrap_err().to_string();
+        assert!(message.contains(expected), "{case}: {message}");
+    }
+}
+
+#[test]
+#[cfg_attr(
+    not(qleisli_native_tests),
+    ignore = "native-kernel gate: requires QLEISLI_KERNEL"
+)]
 fn project_runs_standalone_nominal_basis_with_the_original_body_scope() {
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("tests/fixtures/authoring_sessions/standalone-nominal-basis-v030/attempt-01/project");

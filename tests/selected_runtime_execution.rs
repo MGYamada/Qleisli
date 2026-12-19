@@ -2130,6 +2130,95 @@ fn certified_nominal_predicate_binds_both_original_actions() {
     not(qleisli_native_tests),
     ignore = "native-kernel gate: requires QLEISLI_KERNEL"
 )]
+fn named_compute_and_inline_predicates_fit_the_shared_budget_independently() {
+    let studies =
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/authoring_sessions");
+    let study = studies.join("named-predicate-v033/attempt-01");
+    let controls = studies.join("predicate-controls-v033/attempt-01");
+    let named = compile_project(&study.join("named")).unwrap();
+    let inline = compile_project(&study.join("inline")).unwrap();
+    for program in [&named, &inline] {
+        assert_eq!(
+            program.source_body_scope(),
+            Some("finite-source-basis-context-v5")
+        );
+        let probabilities = run_closed(program, SimulationLimits::default()).unwrap();
+        assert_eq!(probabilities.len(), 1);
+        assert!((probabilities[&Vec::new()] - 1.0).abs() < 1e-12);
+    }
+    let original = std::str::from_utf8(named.artifact()).unwrap();
+    let request = named.request().unwrap();
+    let checker = kernel();
+    checker
+        .check_qmatch_source_v5(original.as_bytes(), request)
+        .unwrap();
+    // The same public distribution cannot justify a different invocation,
+    // changed emitted action or stale evidence for the original helper.
+    let changed = original.replace("Mode::B,0", "Mode::A,0");
+    assert_ne!(changed, original);
+    assert!(
+        checker
+            .check_qmatch_source_v5(changed.as_bytes(), request)
+            .is_err()
+    );
+    assert!(
+        checker
+            .check_qmatch_source_v5(original.as_bytes(), inline.request().unwrap())
+            .is_err()
+    );
+    for (case, changed, intended) in [
+        ("altered", "Mode::A,0", "Mode::B,0"),
+        ("phase", "global_phase_eighth(h(b))", "h(b)"),
+    ] {
+        let other = compile_project(&controls.join(case)).unwrap();
+        assert_eq!(other.source_body_scope(), named.source_body_scope());
+        let written = std::str::from_utf8(other.artifact()).unwrap();
+        let stale = written.replace(changed, intended);
+        assert_ne!(written, stale);
+        let error = checker
+            .check_qmatch_source_v5(stale.as_bytes(), request)
+            .unwrap_err();
+        assert_eq!(error.code, "contract", "{case}: {error}");
+    }
+    let exhausted = compile_project(&controls.join("more")).unwrap_err();
+    assert_eq!(exhausted.code, qleisli::frontend::compile::ErrorCode::Limit);
+    assert!(
+        exhausted
+            .message
+            .contains("exact matrix work budget exhausted"),
+        "{exhausted}"
+    );
+}
+
+// Audit the retained comparison separately from the live budget and contract tests.
+#[test]
+fn named_predicate_measurements_include_each_reply_and_host_work() {
+    let report = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("tests/fixtures/authoring_sessions/named-predicate-v033/work.csv");
+    let data = std::fs::read_to_string(report).unwrap();
+    let (mut source, mut host, mut replies) = (0, 0, 0);
+    let mut native = [0, 0];
+    for row in data.lines().skip(1) {
+        let fields: [&str; 6] = row.split(',').collect::<Vec<_>>().try_into().unwrap();
+        source += fields[1].parse::<usize>().unwrap();
+        host += fields[2].parse::<usize>().unwrap();
+        let count = fields[3].split_ascii_whitespace().count();
+        replies += count;
+        for (total, charges) in native.iter_mut().zip(&fields[4..]) {
+            let work = charges.split_ascii_whitespace();
+            assert_eq!(work.clone().count(), count, "{}", fields[0]);
+            *total += work.map(|v| v.parse::<usize>().unwrap()).sum::<usize>();
+        }
+    }
+    assert_eq!((source, host, replies), (267_444, 10_266, 76));
+    assert_eq!(native.map(|n| n + host), [17_160_301, 16_811_917]);
+}
+
+#[test]
+#[cfg_attr(
+    not(qleisli_native_tests),
+    ignore = "native-kernel gate: requires QLEISLI_KERNEL"
+)]
 fn certified_nominal_predicate_preserves_split_join_axes() {
     use qleisli::ir::{CircuitAction, RawOp};
     let source = "#![no_implicit_prelude]

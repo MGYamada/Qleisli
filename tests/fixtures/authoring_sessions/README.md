@@ -1,3 +1,11 @@
+The [named predicate replay](named-predicate-v033/README.md) and
+[changed inputs](predicate-controls-v033/README.md) retain the measured
+work and the aggregate limit control for #547.
+
+The [named Coin study](named-coin-v033/README.md) compares a named
+permutation with the inline form and records the effect of a recoding
+from a nominal basis to Bit (#1296).
+
 The [phase specialization study](phase-instantiation-v033/README.md)
 and the [discard control](phase-discard-v033/README.md) show which
 hierarchy entries can run a four-bit register transform (#1284).

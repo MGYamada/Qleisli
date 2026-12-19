@@ -6,6 +6,12 @@ development milestones from the scope of their evidence.
 
 ## Unreleased
 
+- Check named nominal basis maps when another function in the same module
+  uses the implicit prelude. Account for the selected declaration's module
+  when checking nominal origins. Explain why a recoding from a two-label
+  enum into `Bit` has the Isometry effect. Check the named three-label
+  predicate under the shared exact-work ceiling (#1296, #547).
+
 - Identify the active phase specialization and the site of its caller in
   finite project refusals. Explain which hierarchy entry to run when
   the project uses `ctrl` (#1284).

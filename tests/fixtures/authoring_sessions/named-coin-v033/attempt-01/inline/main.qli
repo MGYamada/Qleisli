@@ -1,0 +1,8 @@
+enum Coin { Heads, Tails }
+classical fn other(c: Coin) -> Coin { match c { Coin::Heads => Coin::Tails, Coin::Tails => Coin::Heads } }
+classical fn code(c: Coin) -> Bit { match c { Coin::Heads => 0, Coin::Tails => 1 } }
+observe fn main() -> Bit {
+    let q = basis unit(()) as _ { Coin::Heads };
+    let q = basis q as c { other(c) };
+    measure_z(basis q as c { code(c) })
+}

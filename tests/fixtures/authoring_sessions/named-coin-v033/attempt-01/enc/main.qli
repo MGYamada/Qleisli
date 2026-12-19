@@ -1,0 +1,3 @@
+enum Coin { Heads, Tails }
+classical fn code(c: Coin) -> Bit { match c { Coin::Heads => 0, Coin::Tails => 1 } }
+unitary fn enc(q: Q<Coin>) -> Q<Bit> { basis q as c { code(c) } }

@@ -1,0 +1,11 @@
+{
+  "recorded_utc": "2026-12-19T14:41:03+00:00",
+  "cwd": "attempt-01/altered",
+  "command": [
+    "qleisli",
+    "run",
+    "."
+  ],
+  "exit_code": 0,
+  "transcript": "(): 1.000000000000e0\n"
+}

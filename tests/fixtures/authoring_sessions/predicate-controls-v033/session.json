@@ -1,0 +1,30 @@
+{
+  "format": 1,
+  "kind": "curated_repair_replay",
+  "task": "Keep distinct invocation, phase and exhaustion controls for a named predicate (#547).",
+  "author": "Codex (GPT-6)",
+  "project_version": "0.3.3",
+  "baseline_commit": "ec68955e78b55b8aa8d9e56833bbbe3162e09316",
+  "context": "README.md",
+  "attempts": [
+    {
+      "id": "attempt-01",
+      "reason": "Retain exhausted and distinct controls for the aggregate exact budget.",
+      "sha256": {
+        "altered/main.qli": "b720e6d69c1c2a4f650157c55a2a244336bacaaa7258ceeba9e6e9b6fec765ad",
+        "more/main.qli": "929cfd2f73d628f19d485b662175cdb304425b07c14e5fbb2d4f8a33cce60f14",
+        "phase/main.qli": "17cd56a1edc7e15a683aa84e810c1a73440d88011c9901ac0ed09322b37fb2ee"
+      },
+      "manifest_sha256": {
+        "attempt-01/altered/Qlirgo.toml": "680bb4c9356ba638c4fe2dbeba1bd53c0dff644a3b7a5a985fc4cb89eec63b37",
+        "attempt-01/more/Qlirgo.toml": "680bb4c9356ba638c4fe2dbeba1bd53c0dff644a3b7a5a985fc4cb89eec63b37",
+        "attempt-01/phase/Qlirgo.toml": "680bb4c9356ba638c4fe2dbeba1bd53c0dff644a3b7a5a985fc4cb89eec63b37"
+      },
+      "observations": [
+        "more-run-1.json",
+        "altered-run-2.json",
+        "phase-run-3.json"
+      ]
+    }
+  ]
+}
