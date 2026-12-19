@@ -39,7 +39,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-b19f1235.js";
+            window.path_to_searchindex_js = "searchindex-ed3bc539.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-9a09d6fc.js"></script>
@@ -5975,6 +5975,28 @@ and 65,536 amplitude cells. Each call reserves 1,000,000 simulator steps from
 a 10,000,000-step suite budget because the evaluator returns no measured
 work total. The <a href="https://github.com/MGYamada/Qleisli/blob/main/tests/fixtures/authoring_sessions/analysis-v033/simulation/tests/protocols.qlt">protocol tests</a>
 also check teleportation with classical feedback.</p>
+<h5 id="recursive-calls-in-qlt"><a class="header" href="#recursive-calls-in-qlt">Recursive calls in QLT</a></h5>
+<p>A decreasing <code>Nat</code> argument proves termination for a checked self-call.
+Each QLT profile also limits the expansion of the selected program before
+any assertion work or simulation begins.</p>
+<ul>
+<li><code>denote</code> allows call depth 16 and up to 64 combined traversal frames.
+Function bodies, blocks, expressions and static arguments can occupy
+several frames per call.</li>
+<li><code>probabilities</code> checks a depth limit of 16 on function entry. Its counter
+includes enclosing expressions and calls made by library functions.
+For example, expanding <code>x</code> also requires calls to <code>h</code> and <code>z</code>.</li>
+</ul>
+<p>Consider a function <code>flips</code> that returns its qubit at zero and otherwise
+applies <code>x</code> to the recursive result at <code>n - 1</code>. For the
+<a href="https://github.com/MGYamada/Qleisli/blob/main/tests/fixtures/authoring_sessions/qlt-depth-v033/attempt-01/recursive/main.qli">depth example</a>,
+<code>denote</code> accepts nine steps and reaches the traversal limit at ten.
+With a closed wrapper that prepares zero and measures the result,
+<code>probabilities</code> accepts two steps and reaches the entry limit at three.
+These counts depend on the body and wrapper. A <code>work_limit</code> report
+identifies the source call by file, line and column when available.
+Ordinary project execution can <a href="#recursion-and-finite-elaboration">suspend a decreasing self-call</a>
+and uses separate expansion limits.</p>
 <h5 id="qcp-metrics-and-qdb-handoff"><a class="header" href="#qcp-metrics-and-qdb-handoff">QCP metrics and QDB handoff</a></h5>
 <p>The CLI uses <code>hierarchy-logical-v1</code> on the checked pure implementation.
 It summarizes each stored definition once in dependency order. Every child
@@ -11393,7 +11415,9 @@ not quantum resource bounds.</p>
 <tr><td>Elimination pairs of the constraint procedure</td><td>50,000</td><td>Common judgment</td></tr>
 <tr><td>Retained constraints of the constraint procedure</td><td>4,096</td><td>Common judgment</td></tr>
 <tr><td>Aggregate function calls, with Nat helper calls</td><td>1,024</td><td>Selected-entry route</td></tr>
-<tr><td>Call depth</td><td>16</td><td>Selected-entry route</td></tr>
+<tr><td>Call depth</td><td>16</td><td>Selected source elaboration</td></tr>
+<tr><td>Combined concrete traversal frames</td><td>64</td><td>Selected source elaboration, including QLT <code>denote</code></td></tr>
+<tr><td>Depth on function entry, including expressions</td><td>16</td><td>Selected typed runtime, including QLT <code>probabilities</code></td></tr>
 <tr><td>Aggregate fold iterations</td><td>1,024</td><td>Selected-entry route</td></tr>
 <tr><td>Emitted source-order steps</td><td>10,000</td><td>Selected-entry route</td></tr>
 <tr><td>Charged storage</td><td>100,000 cells</td><td>Selected-entry route</td></tr>
@@ -11424,6 +11448,10 @@ not import the counters of the selected-entry route.</li>
 self-calls without operation parameters consumes work and storage but
 no ordinary specialization slot. Its first ordinary use consumes one
 slot, even when a recursive call already used the same complete identity.</li>
+<li>A direct self-call that forwards an operation consumes one of the
+256 ordinary slots for each distinct closed identity. The
+<a href="#recursion-and-finite-elaboration">recursion rules</a>
+describe when its body can use iterative expansion.</li>
 <li>Cache reuse does not remove call accounting.</li>
 <li>A capacity failure introduces no modular arithmetic.</li>
 <li>The parser, the constraint procedure, lowering, native checking and
@@ -12256,6 +12284,19 @@ separate recursion depth limit. It handles direct calls in statements,
 block results, selected <code>if static</code> arms, static fold initializers and
 iteration bodies, call arguments, Boolean operands, runtime conditions,
 tuple and record fields, and field receivers.</li>
+<li>Operation parameters can require separate materialization before that
+suspension. One supported project case is a unitary <code>Q&lt;Bit&gt; -&gt; Q&lt;Bit&gt;</code>
+function with a decreasing <code>Nat</code> and one <code>Op&lt;Bit&gt;</code>. For example, it can
+return <code>q</code> at zero and otherwise call itself on <code>U(q)</code> with <code>n - 1</code>
+and the same plain, independently checked provider <code>U</code>.
+This case uses names, ordinary calls and static branches, with no other
+declaration dependencies in the recursive body. Each distinct closed
+suffix requires its own native body check and an operation specialization
+slot. The total size of the submitted circuits can grow quadratically.</li>
+<li>Constructed operations, specialized providers, additional parameters,
+Meaning requirements and bodies requiring original selection or access
+evidence are outside that case. Separate materialization can reach the
+concrete depth limit of 64 or exhaust the work budget earlier.</li>
 <li>Calls inside runtime branch bodies, marked access, transforms and other
 specialized forms retain their existing nesting checks. The depth-64
 expression counter can reject these forms. The independent depth

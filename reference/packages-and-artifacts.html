@@ -38,7 +38,7 @@
             const path_to_root = "../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../searchindex-b19f1235.js";
+            window.path_to_searchindex_js = "../searchindex-ed3bc539.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../toc-9a09d6fc.js"></script>
@@ -450,6 +450,28 @@ and 65,536 amplitude cells. Each call reserves 1,000,000 simulator steps from
 a 10,000,000-step suite budget because the evaluator returns no measured
 work total. The <a href="https://github.com/MGYamada/Qleisli/blob/main/tests/fixtures/authoring_sessions/analysis-v033/simulation/tests/protocols.qlt">protocol tests</a>
 also check teleportation with classical feedback.</p>
+<h5 id="recursive-calls-in-qlt"><a class="header" href="#recursive-calls-in-qlt">Recursive calls in QLT</a></h5>
+<p>A decreasing <code>Nat</code> argument proves termination for a checked self-call.
+Each QLT profile also limits the expansion of the selected program before
+any assertion work or simulation begins.</p>
+<ul>
+<li><code>denote</code> allows call depth 16 and up to 64 combined traversal frames.
+Function bodies, blocks, expressions and static arguments can occupy
+several frames per call.</li>
+<li><code>probabilities</code> checks a depth limit of 16 on function entry. Its counter
+includes enclosing expressions and calls made by library functions.
+For example, expanding <code>x</code> also requires calls to <code>h</code> and <code>z</code>.</li>
+</ul>
+<p>Consider a function <code>flips</code> that returns its qubit at zero and otherwise
+applies <code>x</code> to the recursive result at <code>n - 1</code>. For the
+<a href="https://github.com/MGYamada/Qleisli/blob/main/tests/fixtures/authoring_sessions/qlt-depth-v033/attempt-01/recursive/main.qli">depth example</a>,
+<code>denote</code> accepts nine steps and reaches the traversal limit at ten.
+With a closed wrapper that prepares zero and measures the result,
+<code>probabilities</code> accepts two steps and reaches the entry limit at three.
+These counts depend on the body and wrapper. A <code>work_limit</code> report
+identifies the source call by file, line and column when available.
+Ordinary project execution can <a href="functional-boundary.html#recursion-and-finite-elaboration">suspend a decreasing self-call</a>
+and uses separate expansion limits.</p>
 <h5 id="qcp-metrics-and-qdb-handoff"><a class="header" href="#qcp-metrics-and-qdb-handoff">QCP metrics and QDB handoff</a></h5>
 <p>The CLI uses <code>hierarchy-logical-v1</code> on the checked pure implementation.
 It summarizes each stored definition once in dependency order. Every child

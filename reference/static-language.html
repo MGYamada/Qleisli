@@ -38,7 +38,7 @@
             const path_to_root = "../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../searchindex-b19f1235.js";
+            window.path_to_searchindex_js = "../searchindex-ed3bc539.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../toc-9a09d6fc.js"></script>
@@ -1380,7 +1380,9 @@ not quantum resource bounds.</p>
 <tr><td>Elimination pairs of the constraint procedure</td><td>50,000</td><td>Common judgment</td></tr>
 <tr><td>Retained constraints of the constraint procedure</td><td>4,096</td><td>Common judgment</td></tr>
 <tr><td>Aggregate function calls, with Nat helper calls</td><td>1,024</td><td>Selected-entry route</td></tr>
-<tr><td>Call depth</td><td>16</td><td>Selected-entry route</td></tr>
+<tr><td>Call depth</td><td>16</td><td>Selected source elaboration</td></tr>
+<tr><td>Combined concrete traversal frames</td><td>64</td><td>Selected source elaboration, including QLT <code>denote</code></td></tr>
+<tr><td>Depth on function entry, including expressions</td><td>16</td><td>Selected typed runtime, including QLT <code>probabilities</code></td></tr>
 <tr><td>Aggregate fold iterations</td><td>1,024</td><td>Selected-entry route</td></tr>
 <tr><td>Emitted source-order steps</td><td>10,000</td><td>Selected-entry route</td></tr>
 <tr><td>Charged storage</td><td>100,000 cells</td><td>Selected-entry route</td></tr>
@@ -1411,6 +1413,10 @@ not import the counters of the selected-entry route.</li>
 self-calls without operation parameters consumes work and storage but
 no ordinary specialization slot. Its first ordinary use consumes one
 slot, even when a recursive call already used the same complete identity.</li>
+<li>A direct self-call that forwards an operation consumes one of the
+256 ordinary slots for each distinct closed identity. The
+<a href="functional-boundary.html#recursion-and-finite-elaboration">recursion rules</a>
+describe when its body can use iterative expansion.</li>
 <li>Cache reuse does not remove call accounting.</li>
 <li>A capacity failure introduces no modular arithmetic.</li>
 <li>The parser, the constraint procedure, lowering, native checking and
