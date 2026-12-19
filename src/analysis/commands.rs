@@ -1,7 +1,7 @@
 //! Shared entry points for the product and standalone analysis executables.
 // Copyright 2026 Qleisli Project Contributors. SPDX-License-Identifier: Apache-2.0.
 
-use super::{Error, SubjectIdentity, hierarchy, suite};
+use super::{CheckedSubject, Error, SubjectIdentity, hierarchy, qcp, suite};
 use crate::frontend::{
     compile,
     diagnostic::{Diagnostic, SourceLocation},
@@ -54,12 +54,12 @@ impl Tool {
             Tool::Test => [
                 "Usage: qlt <source-root> [--qrate] [--format=json]",
                 checker,
-                "\n       qleisli test <source-root> [options]\nRun exact permutation and numerical probability assertions under tests/**/*.qlt.\nWith --qrate, pass the directory declaring [source].root and [tests].root.",
+                "\n       qleisli test <source-root> [options]\nRun exact DFT, permutation and numerical probability assertions under tests/**/*.qlt.\nWith --qrate, pass the directory declaring [source].root and [tests].root.",
             ].concat(),
             Tool::Profile => [
-                "Usage: qcp <source-root> --entry=MODULE::FUNCTION [--nat=NAME=N]... [--paradigm=R_3|R_infty] [--format=json]",
+                "Usage: qcp <source-root> --entry=MODULE::FUNCTION [--nat=NAME=N]... [--paradigm=R_3|R_infty] [--lifetimes] [--format=json]",
                 checker,
-                "\n       qleisli profile <source-root> --entry=MODULE::FUNCTION [options]\nCount operations in the checked logical hierarchy. The default coefficient domain is R_3.",
+                "\n       qleisli profile <source-root> --entry=MODULE::FUNCTION [options]\nCount operations in the checked logical hierarchy. The default coefficient domain is R_3. Use --lifetimes for bounded Raw workspace scheduling.",
             ].concat(),
         }
     }
@@ -191,11 +191,14 @@ fn execute(args: &[OsString], tool: Tool) -> Result<Report, Failure> {
     let mut paradigm = None;
     let mut naturals = BTreeMap::new();
     let mut qrate = false;
+    let mut lifetimes = false;
     let mut json = false;
     for arg in args {
         let arg = arg.to_str().ok_or_else(usage)?;
         if arg == "--format=json" && !json {
             json = true;
+        } else if arg == "--lifetimes" && matches!(tool, Tool::Profile) && !lifetimes {
+            lifetimes = true;
         } else if arg == "--qrate" && matches!(tool, Tool::Test) && !qrate {
             qrate = true;
         } else if let Some(path) = arg
@@ -259,9 +262,36 @@ fn execute(args: &[OsString], tool: Tool) -> Result<Report, Failure> {
             suite::run(&tests, &program, base, checker.as_deref())
         }
         Tool::Profile => {
-            let selection =
-                program.instantiate(entry.ok_or_else(usage)?, naturals, BTreeMap::new())?;
+            let entry = entry.ok_or_else(usage)?;
             let path = Kernel::select_executable(checker.as_deref())?;
+            if lifetimes {
+                if paradigm == Some(CoefficientParadigm::RInfinity) {
+                    return Err(Error::Unsupported("workspace analysis requires R_3").into());
+                }
+                let kernel = Kernel::new(&path, program.edition())
+                    .with_coefficient_paradigm(CoefficientParadigm::R3);
+                let selection = program.instantiate_runtime_with_types(
+                    entry,
+                    BTreeMap::new(),
+                    naturals,
+                    BTreeMap::new(),
+                )?;
+                let compiled = selection.compile_runtime_with_kernel(&kernel)?;
+                let checked = compiled.program();
+                let identity = super::identify(
+                    &selection,
+                    selection.entry(),
+                    checked.artifact(),
+                    checked.request(),
+                    checked.coefficient_paradigm(),
+                )?;
+                let subject = CheckedSubject {
+                    identity,
+                    program: checked.clone(),
+                };
+                return workspace_report(&subject);
+            }
+            let selection = program.instantiate(entry, naturals, BTreeMap::new())?;
             hierarchy::profile(
                 &selection,
                 &path,
@@ -270,6 +300,64 @@ fn execute(args: &[OsString], tool: Tool) -> Result<Report, Failure> {
             )
         }
     }
+}
+
+fn workspace_report(subject: &CheckedSubject) -> Result<Report, Failure> {
+    let result = qcp::lifetimes(subject, subject.identity(), qcp::MAX_WORK)?;
+    let m = result.result;
+    let intervals = m
+        .lifetimes
+        .iter()
+        .map(|life| {
+            Value::object([
+                ("operation", Value::Number(life.operation as u64)),
+                ("wire", Value::Number(life.wire.0 as u64)),
+                ("slot", Value::Number(life.slot as u64)),
+                ("first_layer", Value::Number(life.first_layer)),
+                ("last_layer", Value::Number(life.last_layer)),
+            ])
+        })
+        .collect();
+    let mut summary = format!(
+        "{} ({})\npeak live qubits: {}\npeak workspace: {}\ndependency depth: {}\n",
+        result.subject.entry,
+        result.analysis_profile,
+        m.peak_live,
+        m.peak_workspace,
+        m.dependency_depth
+    );
+    for life in &m.lifetimes {
+        use std::fmt::Write as _;
+        writeln!(
+            &mut summary,
+            "wire {} in slot {} at layers {}..={} (operation {})",
+            life.wire.0, life.slot, life.first_layer, life.last_layer, life.operation
+        )
+        .expect("string formatting");
+    }
+    let data = Value::object([
+        ("profile", string(result.analysis_profile)),
+        ("subject", identity(&result.subject)),
+        ("assurance", string("structural_measurement")),
+        ("data_width", Value::Number(m.data_width as u64)),
+        ("peak_live", Value::Number(m.peak_live as u64)),
+        ("peak_workspace", Value::Number(m.peak_workspace as u64)),
+        ("dependency_depth", Value::Number(m.dependency_depth)),
+        ("logical_actions", Value::Number(m.logical_actions)),
+        ("lifetimes", Value::Array(intervals)),
+        ("expected_depth", Value::Null),
+        (
+            "expected_depth_reason",
+            string("no branch probability model"),
+        ),
+        ("work_used", Value::Number(result.work_used as u64)),
+        ("work_limit", Value::Number(result.work_limit as u64)),
+    ]);
+    Ok(Report {
+        ok: true,
+        summary,
+        data,
+    })
 }
 
 fn run(args: &[OsString], tool: Tool) -> ExitCode {

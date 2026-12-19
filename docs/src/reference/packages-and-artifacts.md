@@ -152,7 +152,7 @@ executable images.
 #### Development commands
 
 The development build accepts `qleisli test ROOT` and
-`qleisli profile ROOT --entry=MODULE::FUNCTION [--nat=NAME=N]... [--paradigm=R_3|R_infty]`.
+`qleisli profile ROOT --entry=MODULE::FUNCTION [--nat=NAME=N]... [--paradigm=R_3|R_infty] [--lifetimes]`.
 [Standalone builds](https://github.com/MGYamada/Qleisli/blob/main/qdb/PLAN.md#development-cargo-environments)
 provide `qlt ROOT` and `qcp ROOT --entry=MODULE::FUNCTION` with the same
 options. Choose a source directory with the ordinary edition manifest.
@@ -214,6 +214,19 @@ There is no numerical tolerance. Each assertion has at most 1,000,000 charged
 work units. The report distinguishes a pass, a mismatch with the first exact
 differing entry in column-then-row order, an invalid reference, an unsupported
 profile or exhausted budget, and ordinary compiler/checker failure.
+
+Import `use qlt::math::dft;` to write
+`assert_eq!(denote(four), dft(4));` for an imported transform. The
+`exact-dft-r3-v1` profile constructs entry (row r, column c) as
+`exp(2πi rc / d) / √d`, with the first bit of the checked basis
+carrying weight one. It preserves full phase and compares all entries
+in the same order as the permutation profile. The positive sign and
+final output order are significant. No circuit generator supplies
+reference entries. For d = 1, 2, 4 or 8 the exponent uses an integral
+number of eighth turns. A dimension differing from the selected basis
+is an invalid reference. Larger matching transforms require coefficients
+outside this profile. Reference construction charges log₂(d) + 3d² units
+before allocation, sharing the exact assertion limit with evaluation.
 
 ##### Closed-program simulation
 
@@ -376,6 +389,32 @@ one unit per input owner, input wire and Raw operation, with a ceiling of
 8,192 units. Other Raw operations receive an explicit unsupported outcome.
 The target T count is unavailable without a target decomposition. The future
 QLT `cost(f)` uses these logical metric names, identity and units.
+
+Pass `--lifetimes` to select `raw-workspace-v1` instead of the hierarchy
+profile. This requests ordinary runtime checking on the original R₃
+source and binds the resulting Raw artifact and native request. It uses
+the straight-line wire rules above and adds table-backed
+`ComputeUseUncompute` scopes. Each forward and inverse XOR table is one
+logical action on the entire source and its fresh scratch wires. Each
+protected use takes one layer on its controls and target, or its protected
+bit. The model charges no layer for allocation or clean release.
+
+Data wires remain live throughout. Scratch slot i is reused by the ith
+ancilla of each successive scope. Its last layer remains a dependency
+after release. A lifetime records the zero-based operation, fresh wire
+identity, zero-based slot and inclusive first and last layers starting at
+one. Peak workspace is the maximum simultaneous scratch count. Peak live
+adds data width. The limit is 16 live wires. Each scope additionally
+charges one work unit per ancilla, target, protected use and individual
+control against the same 8,192 units. Arithmetic overflow fails the request.
+
+Unsupported operations, wireless scalar actions, measurement, classical
+feedback and coherent branches receive no schedule. The report leaves
+expected depth unavailable without a branch probability model. Logical
+action counts exclude synthesis, routing and device timing. For example,
+two disjoint H gates have depth one. Two H gates on one wire have depth
+two. Two consecutive one-bit compute, Z and uncompute scopes on that wire
+occupy slot zero at layers 1–3 and 4–6, with peak live width two.
 
 The QLT mismatch supplies exact row and column coordinates, basis labels, and
 coefficients for the checked artifact. QDB can later start from that observation

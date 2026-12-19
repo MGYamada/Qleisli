@@ -752,3 +752,108 @@ fn probabilities_checks_the_named_transform_before_comparing_outcomes() {
         assert!(wrong.contains("\"bits\":\"0\""), "{wrong}");
     }
 }
+
+const ANALYSIS_034: &str = "tests/fixtures/authoring_sessions/analysis-v034/attempt-02";
+const SOURCE_034: &str =
+    include_str!("fixtures/authoring_sessions/analysis-v034/attempt-02/main.qli");
+
+#[test]
+#[cfg_attr(
+    not(qleisli_native_tests),
+    ignore = "native-kernel gate: requires QLEISLI_KERNEL"
+)]
+fn exact_fourier_sign_axis_phase_and_arithmetic() {
+    let report = suite(Path::new(ANALYSIS_034), 0);
+    assert_eq!(report.matches("exact-dft-r3-v1").count(), 2, "{report}");
+    assert!(report.contains("\"passed\":3"), "{report}");
+    let root = project(SOURCE_034);
+    let tests = root.0.join("tests/faults.qlt");
+    let faults = include_str!("fixtures/authoring_sessions/analysis-v034/faults.qlt");
+    fs::write(&tests, faults).unwrap();
+    let mismatches = suite(&root.0, 1);
+    assert_eq!(
+        mismatches.matches("\"outcome\":\"mismatch\"").count(),
+        3,
+        "{mismatches}"
+    );
+    assert_eq!(
+        mismatches.matches("\"input_column\":").count(),
+        3,
+        "{mismatches}"
+    );
+    assert!(
+        mismatches.contains("\"outcome\":\"invalid_reference\""),
+        "{mismatches}"
+    );
+
+    let test = "use qli::main::four; use qlt::math::dft; #[test] fn f() { assert_eq!(denote(four), dft(4)); }";
+    fs::write(&tests, test).unwrap();
+    let original = suite(&root.0, 0);
+    let edited = SOURCE_034.replacen("{ qft2(q) }", "{ q }", 1);
+    let changed = project(&edited);
+    fs::write(changed.0.join("tests/faults.qlt"), test).unwrap();
+    let result = suite(&changed.0, 1);
+    let field = |s: &str, key: &str| {
+        s.split_once(key)
+            .unwrap()
+            .1
+            .split('"')
+            .next()
+            .unwrap()
+            .to_owned()
+    };
+    assert!(result.contains("\"outcome\":\"mismatch\""), "{result}");
+    for key in ["\"case_id\":\"", "\"artifact_sha256\":\""] {
+        assert_ne!(field(&original, key), field(&result, key));
+    }
+    assert_eq!(
+        field(&original, "\"reference_sha256\":\""),
+        field(&result, "\"reference_sha256\":\"")
+    );
+}
+
+#[test]
+#[cfg_attr(
+    not(qleisli_native_tests),
+    ignore = "native-kernel gate: requires QLEISLI_KERNEL"
+)]
+fn workspace_schedule_matches_hand_traces() {
+    let root = Path::new(ANALYSIS_034);
+    for (entry, live, scratch, actions, depth) in [
+        ("parallel", 2, 0, 2, 1),
+        ("serial", 1, 0, 2, 2),
+        ("work", 2, 1, 3, 3),
+        ("reuse", 2, 1, 6, 6),
+    ] {
+        let output = profile(root, entry, &["--lifetimes"], 0);
+        for field in [
+            format!("\"peak_live\":{live},"),
+            format!("\"peak_workspace\":{scratch},"),
+            format!("\"dependency_depth\":{depth},"),
+            format!("\"logical_actions\":{actions},"),
+            "\"expected_depth\":null".into(),
+            "\"expected_depth_reason\":\"no branch probability model\"".into(),
+        ] {
+            assert!(output.contains(&field), "{field}: {output}");
+        }
+        if entry == "reuse" {
+            assert_eq!(output.matches("\"slot\":0").count(), 2);
+            for part in [
+                "\"first_layer\":1,\"last_layer\":3",
+                "\"first_layer\":4,\"last_layer\":6",
+            ] {
+                assert!(output.contains(part), "{output}");
+            }
+        }
+    }
+    for (entry, flags) in [
+        ("branch", vec!["--lifetimes"]),
+        ("work", vec!["--lifetimes", "--paradigm=R_infty"]),
+    ] {
+        let output = profile(root, entry, &flags, 1);
+        assert!(output.contains("\"code\":\"unsupported\""), "{output}");
+    }
+    assert!(
+        profile(root, "serial", &["--lifetimes", "--lifetimes"], 2).contains("\"code\":\"usage\"")
+    );
+}

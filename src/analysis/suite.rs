@@ -26,6 +26,7 @@ const MAX_ASSERTIONS: usize = 256;
 #[derive(Clone)]
 enum Reference {
     Permutation(Rc<[u16]>),
+    Dft(u32),
     Distribution(Rc<[u16]>, u32),
 }
 
@@ -134,6 +135,7 @@ impl<'a> Parser<'a> {
         bindings: &BTreeMap<&str, Reference>,
         permutation: bool,
         distribution: bool,
+        dft: bool,
     ) -> Result<Reference, Failure> {
         let name = self.ident()?;
         if !self.eat("(") {
@@ -141,6 +143,16 @@ impl<'a> Parser<'a> {
                 .get(name)
                 .cloned()
                 .ok_or_else(|| self.error("unknown reference binding"));
+        }
+        if name == "dft" && dft {
+            self.skip();
+            let len = self.rest.bytes().take_while(u8::is_ascii_digit).count();
+            let dimension = self.rest[..len]
+                .parse()
+                .map_err(|_| self.error("expected decimal DFT dimension"))?;
+            self.rest = &self.rest[len..];
+            self.need(")")?;
+            return Ok(Reference::Dft(dimension));
         }
         let values = self.numbers()?.into();
         let reference = match name {
@@ -164,6 +176,7 @@ impl<'a> Parser<'a> {
     fn parse(&mut self, program: &ParsedProgram, cases: &mut Vec<Case<'a>>) -> Result<(), Failure> {
         let mut imports = BTreeMap::new();
         let mut permutation = false;
+        let mut dft = false;
         let mut distribution = false;
         while self.eat("use") {
             let origin = self.ident()?;
@@ -177,6 +190,7 @@ impl<'a> Parser<'a> {
             }
             self.need(";")?;
             match origin {
+                "qlt" if path == "math::dft" && !dft => dft = true,
                 "qlt" if path == "math::permutation" && !permutation => permutation = true,
                 "qlt" if path == "sim::distribution" && !distribution => distribution = true,
                 "qli" if path.contains("::") => {
@@ -190,7 +204,7 @@ impl<'a> Parser<'a> {
                 _ => return Err(self.error("unknown or duplicate import")),
             }
         }
-        if (!permutation && !distribution) || imports.is_empty() {
+        if (!permutation && !distribution && !dft) || imports.is_empty() {
             return Err(self.error("expected function and reference imports"));
         }
         let digest = Rc::<str>::from(sha256(self.source.as_bytes()));
@@ -212,7 +226,7 @@ impl<'a> Parser<'a> {
                 if self.eat("let") {
                     let binding = self.ident()?;
                     self.need("=")?;
-                    let rows = self.reference(&bindings, permutation, distribution)?;
+                    let rows = self.reference(&bindings, permutation, distribution, dft)?;
                     self.need(";")?;
                     if bindings.insert(binding, rows).is_some() {
                         return Err(self.error("duplicate binding"));
@@ -251,7 +265,7 @@ impl<'a> Parser<'a> {
                 };
                 self.need(")")?;
                 self.need(",")?;
-                let reference = self.reference(&bindings, permutation, distribution)?;
+                let reference = self.reference(&bindings, permutation, distribution, dft)?;
                 if numerical != matches!(reference, Reference::Distribution(..)) {
                     return Err(self.error("assertion and reference profiles differ"));
                 }
@@ -359,6 +373,7 @@ impl Case<'_> {
         remaining: &mut usize,
     ) -> (bool, Value) {
         let (profile, assurance, limit) = match self.reference {
+            Reference::Dft(_) => (qlt::DFT_PROFILE, "exact_comparison", qlt::MAX_WORK),
             Reference::Permutation(_) => (qlt::PROFILE, "exact_comparison", qlt::MAX_WORK),
             Reference::Distribution(..) => (
                 simulation::PROFILE,
@@ -389,19 +404,16 @@ impl Case<'_> {
                     .unwrap_or_default()
                     .as_bytes(),
             );
-            let rows = match &self.reference {
-                Reference::Distribution(weights, denominator) => {
-                    reference = string(simulation::reference(weights, *denominator));
-                    return simulation::compare(
-                        &checked.program,
-                        weights,
-                        *denominator,
-                        remaining,
-                        &mut probabilities,
-                    );
-                }
-                Reference::Permutation(rows) => rows,
-            };
+            if let Reference::Distribution(weights, denominator) = &self.reference {
+                reference = string(simulation::reference(weights, *denominator));
+                return simulation::compare(
+                    &checked.program,
+                    weights,
+                    *denominator,
+                    remaining,
+                    &mut probabilities,
+                );
+            }
             let io = checked
                 .program
                 .root_interface()
@@ -409,8 +421,13 @@ impl Case<'_> {
             if io.input != io.output {
                 return Err(Error::Unsupported("input and output basis must match").into());
             }
-            let observation =
-                qlt::compare_permutation(&checked, id, &io.input, rows, qlt::MAX_WORK)?;
+            let observation = match &self.reference {
+                Reference::Permutation(rows) => {
+                    qlt::compare_permutation(&checked, id, &io.input, rows, qlt::MAX_WORK)?
+                }
+                Reference::Dft(n) => qlt::compare_dft(&checked, id, &io.input, *n, qlt::MAX_WORK)?,
+                Reference::Distribution(..) => unreachable!("handled by the simulation profile"),
+            };
             used = Value::Number(observation.work_used as u64);
             reference = observation.reference_sha256.map_or(Value::Null, string);
             match observation.result {
