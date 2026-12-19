@@ -105,6 +105,49 @@ unproved. [Regressions](QPTLTests/UnitaryEquiv.lean) exercise reversed axes,
 opposite phase, unsupported goals and exhausted work. A proof of this Lean
 equation does not connect a source artifact to the proposition.
 
+### Natural families and fixed QDB replay
+
+For one fixed ordered block on basis `b`, supply `U` of type
+`Nat → Matrix b.Label b.Label ℂ`, then `base : U 0 = 1` and
+`step : ∀ n, U (n + 1) = denote block * U n`. On the goal
+`∀ n, U n = 1`, run `unitary_equiv_family base step`. The theorem
+`repeat_identity` uses natural induction. Its successor proof substitutes
+the inductive hypothesis. The tactic must still prove the block denotes
+identity, with the same 4,096-step bound independent of `n`.
+`hadamard_family` exposes the one-bit specialization with the explicit
+product `(denote .h * denote .h) * U n`. A changed base or goal fails
+unification. A noncancelling block leaves an unproved equation.
+
+[The replay tool](replay.py) fixes two ordered one-bit examples in
+`qptl.ordered-examples.v1`. The first compares H followed by H with
+identity without assumptions. The second proves the family above for
+`.seq .h .h`, with parameters in the displayed order. Only the two
+specified tactic invocations are used. This is a Lean model handoff to
+[QDB](../qdb/QPTL-PLAN.md), without source-to-artifact correspondence
+or a production acceptance claim.
+
+In the reviewed checkout, run the build and audit above. Set `REV` to
+the full reviewed source commit and choose a new external file for
+`RECEIPT`. Run these commands from `qptl/` in the producer checkout and
+a second clean checkout of the same revision, respectively.
+
+```sh
+python3 replay.py --commit "$REV" --record "$RECEIPT"
+# In the second checkout, resolve the pinned dependencies before replay.
+python3 ../scripts/fetch_mathlib.py QPTL QPTL.lean QPTLTests QPTLTests.lean
+lake build QPTL.UnitaryEquiv
+python3 replay.py --commit "$REV" --replay "$RECEIPT"
+```
+
+Use the same platform and Lean build. The compatibility record binds the
+pinned Lean toolchain, actual Lean version and build, locked Mathlib revision,
+manifest digest, source commit, proof sources and compiled module digests.
+It assumes a clean trusted build and dependency cache. The tool checks the
+dependency revisions, compares the canonical record byte for byte and tests
+eleven substitutions. A mismatch refuses replay even for a provable
+alternative. Only locally reconstructed goals and proofs go to Lean.
+A matching record alone cannot establish a result.
+
 ## Symmetric monoidal coherence
 
 Import `QPTL.Coherence` or the full `QPTL` umbrella. In `QPTL.Coherence`,

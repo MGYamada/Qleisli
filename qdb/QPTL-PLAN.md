@@ -38,7 +38,9 @@ supplies the v0.3.2 equality and counterexample proofs.
 The [bounded tactic](../qptl/QPTL/UnitaryEquiv.lean) and
 [proof regressions](../qptl/QPTLTests/UnitaryEquiv.lean) implement the
 ordered H/X/Z fragment. See the [invocation and limits](../qptl/README.md#ordered-finite-circuit-equations).
-Artifact-to-goal reconstruction remains a later QDB obligation.
+The [natural induction and replay procedure](../qptl/README.md#natural-families-and-fixed-qdb-replay)
+covers the two v1 proof examples. Artifact-to-goal reconstruction remains
+a later QDB obligation.
 
 ## Handoff to QDB
 

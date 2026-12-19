@@ -6,6 +6,9 @@ development milestones from the scope of their evidence.
 
 ## Unreleased
 
+- Prove fixed identity-block families by natural induction in QPTL. Replay
+  two exact ordered propositions against a pinned Lean environment (#51).
+
 - Add nine finite corpus translations and paired semantic faults from the
   three pinned sources. Eight return measured bit registers. Check every
   complex entry, including the phase of a controlled reflection and both
