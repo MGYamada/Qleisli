@@ -39,7 +39,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-3d5357be.js";
+            window.path_to_searchindex_js = "searchindex-4e3e8714.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-9a09d6fc.js"></script>
@@ -13903,12 +13903,18 @@ conversion or axis permutation.</li>
 </ul>
 <h2 id="effects-1"><a class="header" href="#effects-1">Effects</a></h2>
 <p>This section gives the effect that the checker assigns to a coherent basis
-map. Injectivity makes the map an isometry. A bijection between equal finite
-domains is unitary. A map into a larger basis space has the Isometry effect.</p>
+map. Injectivity makes the map an isometry. The checker assigns the map
+the Unitary effect when the input and output basis types are equivalent
+or when it can prove their structural bit widths equal. In other cases it
+assigns the Isometry effect. The input expression contributes its own effect.</p>
+<p>For example, a permutation of <code>Coin</code> with variants <code>Heads</code> and <code>Tails</code>
+can have the Unitary effect in a named function or inline. A recoding
+from <code>Coin</code> to <code>Bit</code> has the Isometry effect even when it sends the two
+variants to distinct bits. Equal numbers of labels do not establish type
+equivalence. The width check covers <code>Unit</code>, <code>Bit</code>, <code>Bits&lt;N&gt;</code> and products
+of these types. It assigns no structural width to a nominal type.</p>
 <p>Rules:</p>
 <ul>
-<li>The effect of the expression includes every operation that the input
-expression performs.</li>
 <li>The checker records an injectivity obligation. It determines the effect
 conservatively from the basis premises and the width premises that are
 available.</li>
@@ -20848,6 +20854,14 @@ selects. The accepted program records the checked profile, which
 <li>The checker checks the original nominal declarations and import paths that
 constructors and field projections use in the body, even when the types do
 not occur in the selected interface.</li>
+<li>The checker visits the other functions in each retained module. A lookup
+in the <a href="#prelude-imports-and-qualified-names">implicit prelude</a> by one of those functions can require
+the original prelude module even when the selected function uses only
+local names. This includes a lookup that precedes primitive resolution.
+An enabled prelude alone does not justify adding it to the source table.</li>
+<li>A nominal origin selects a unique module by name. The checker compares
+its original bytes and reads the declaration in that module. A missing
+or repeated module name fails the check.</li>
 <li>The check spends from the
 <a href="#shared-exact-work-ceiling">shared exact-work ceiling</a>.</li>
 </ul>

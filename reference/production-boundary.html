@@ -38,7 +38,7 @@
             const path_to_root = "../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../searchindex-3d5357be.js";
+            window.path_to_searchindex_js = "../searchindex-4e3e8714.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../toc-9a09d6fc.js"></script>
@@ -1325,6 +1325,14 @@ selects. The accepted program records the checked profile, which
 <li>The checker checks the original nominal declarations and import paths that
 constructors and field projections use in the body, even when the types do
 not occur in the selected interface.</li>
+<li>The checker visits the other functions in each retained module. A lookup
+in the <a href="prelude.html">implicit prelude</a> by one of those functions can require
+the original prelude module even when the selected function uses only
+local names. This includes a lookup that precedes primitive resolution.
+An enabled prelude alone does not justify adding it to the source table.</li>
+<li>A nominal origin selects a unique module by name. The checker compares
+its original bytes and reads the declaration in that module. A missing
+or repeated module name fails the check.</li>
 <li>The check spends from the
 <a href="#shared-exact-work-ceiling">shared exact-work ceiling</a>.</li>
 </ul>
