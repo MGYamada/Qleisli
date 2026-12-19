@@ -1739,8 +1739,13 @@ refusal is a limit of the profile. It is not an error in the source.
 - This profile restriction is separate from the language contract. It is
   also separate from the shared judgment of ownership and effects on the
   original body.
-- Nongeneric public selected roots that use the common emitter execute an
-  ordinary `if` on a measured Bit.
+- For `--ir-profile=auto` or `raw` without a hierarchy request or provider,
+  the named CLI uses the common emitter when the entry or one of its
+  dependencies contains a runtime `if`. Its condition can be a measured
+  Bit or a parameter. The branches can return a quantum owner when both
+  arms agree on type and ownership. An unrelated branch in another
+  declaration does not select this route. An explicit hierarchy request
+  keeps its own preparation and checking rules.
 - A concrete profile may refuse a contract that is valid as source. The
   observing FunctionEquality profile requires genuinely observing original
   artifacts. A conservative Observe annotation on a pure body therefore

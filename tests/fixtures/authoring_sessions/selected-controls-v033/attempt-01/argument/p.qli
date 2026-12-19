@@ -1,0 +1,15 @@
+use std::gate::x;
+
+observe fn flip_if(b: Bit) -> Bit {
+    let q = init0();
+    let q = if b {
+        x(q)
+    } else {
+        q
+    };
+    measure_z(q)
+}
+
+pub observe fn run() -> Bit {
+    flip_if(1)
+}

@@ -1,0 +1,7 @@
+use qli::main::deutsch;
+use qlt::sim::distribution;
+
+#[test]
+fn deutsch_is_balanced() {
+    assert_close!(probabilities(deutsch), distribution([0, 1], 1));
+}

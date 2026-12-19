@@ -1,0 +1,7 @@
+use qli::main::main;
+use qlt::sim::distribution;
+
+#[test]
+fn flipped() {
+    assert_close!(probabilities(main), distribution([0, 1], 1));
+}

@@ -2674,7 +2674,10 @@ fn lower_function_in_context(
         .collect::<Result<Vec<_>, _>>()?;
     let runtime_interface =
         return_type.linear() || params.iter().any(Ty::linear) || !decl.static_params.is_empty();
-    let runtime_inputs = if runtime_interface || planned_basis || require_qmatch_v5 {
+    // An ordinary selected entry can discover a required source-body
+    // check while lowering a computed predicate. Retain its inputs before
+    // call expansion, including the empty forest of a closed program.
+    let runtime_inputs = if runtime_interface || typed_basis || require_qmatch_v5 {
         Some(runtime::inputs(&mut lower, *key, &args)?)
     } else {
         None

@@ -1,0 +1,12 @@
+{
+  "recorded_utc": "2026-12-19T11:44:00+00:00",
+  "cwd": "attempt-01/argument",
+  "command": [
+    "qleisli",
+    "run",
+    "--entry=p::run",
+    "--module=p=p.qli"
+  ],
+  "exit_code": 1,
+  "transcript": "p.qli:5:13: unsupported: sized preparation profile: unsupported runtime expression\n"
+}

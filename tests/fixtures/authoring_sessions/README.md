@@ -1,3 +1,7 @@
+The [selected-entry controls](selected-controls-v033/README.md) retain
+the two passing adjoint controls and the original runtime branch and
+computed predicate refusals for #1278 and #1280–#1282.
+
 The [qrate test replay](qrate-tests-v033/README.md) preserves the reported
 source and test roots and both failed QLT invocations for #1279.
 

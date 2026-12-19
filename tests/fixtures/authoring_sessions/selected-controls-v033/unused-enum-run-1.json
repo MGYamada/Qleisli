@@ -1,0 +1,12 @@
+{
+  "recorded_utc": "2026-12-19T11:43:58+00:00",
+  "cwd": "attempt-01/unused-enum",
+  "command": [
+    "qleisli",
+    "run",
+    "--entry=main::main",
+    "--module=main=main.qli"
+  ],
+  "exit_code": 0,
+  "transcript": "{\"distribution\":[{\"bits\":[false],\"probability\":1}],\"checker_path\":\"$REPO/lean-kernel/.lake/build/bin/qleisli-kernel\",\"checker_identity\":\"unpinned\",\"request_checked\":true,\"ordinary_result_checked\":true,\"runtime_result_checked\":false,\"source_preservation_verified\":false,\"coefficient_paradigm\":\"R_infty\",\"verification\":{\"scope\":\"finite-ordinary-root-v2\",\"request_origin\":\"producer\",\"source_steps_checked\":false,\"source_meaning_verified\":false},\"execution_authority\":\"checked-produced-ir\",\"entry\":\"main::main\",\"ir_profile\":\"raw\",\"source_check_scope\":\"all-supplied-module-declarations\",\"native_check_scope\":\"selected-specialization\"}\n"
+}

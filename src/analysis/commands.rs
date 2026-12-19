@@ -89,7 +89,11 @@ impl From<compile::Error> for Failure {
 
 impl From<Diagnostic> for Failure {
     fn from(d: Diagnostic) -> Self {
-        Self::diagnostic(d.code, format!("{}: {}", d.code, d.message))
+        let mut failure = Self::diagnostic(d.code, d.message);
+        if failure.0 != d.code {
+            failure.1 = format!("{}: {}", d.code, failure.1);
+        }
+        failure
     }
 }
 

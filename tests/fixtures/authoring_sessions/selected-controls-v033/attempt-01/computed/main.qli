@@ -1,0 +1,16 @@
+classical fn flip(b: Bit) -> Bit {
+    not b
+}
+
+/// Deutsch's algorithm with the balanced oracle f(b) = not b: always 1.
+pub observe fn deutsch() -> Bit {
+    let q = h(init0());
+    let q = with_computed(q, flip) {
+        |ancilla| z(ancilla)
+    };
+    measure_z(h(q))
+}
+
+fn main() -> Bit {
+    deutsch()
+}
