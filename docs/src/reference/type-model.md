@@ -147,6 +147,38 @@ Rules:
 > project also retains ordered classical elements and exact quantum register
 > owners. [Capacities](#capacities) gives the width limit of each profile.
 
+### Bit order and basis indices
+
+Qleisli follows the [NVIDIA CUDA-Q bit order](https://nvidia.github.io/cuda-quantum/latest/using/examples/executing_kernels.html#get-state)
+for basis indices and measurement keys to support future interoperability.
+For an ordered sequence of bits, write the first bit on the left and give
+it weight one. Bit `i` has weight `2^i`, starting at zero. The basis index
+is the sum of the weights of the bits that are one.
+
+For a register, use its element order. For an ordered product of bits and
+registers, visit the fields recursively in written order. `Unit` and
+`Bits<0>` contribute no bits. Computing an index preserves the declared
+type tree and owner order.
+
+| First bit | Second bit | Printed key | Basis index |
+| --- | --- | --- | --- |
+| 0 | 0 | `00` | 0 |
+| 1 | 0 | `10` | 1 |
+| 0 | 1 | `01` | 2 |
+| 1 | 1 | `11` | 3 |
+
+For example, the key `10` records the ordered result `(1, 0)`. Its index
+is 1, written `01` as a two-digit binary integer. The same index selects
+a row in a permutation matrix and an entry in a
+[QLT probability array](packages-and-artifacts.md#closed-program-simulation).
+
+For a future CUDA-Q adapter, map logical bit `i` to qubit `i` when comparing
+the `get_state` vector with a Qleisli basis. Compare `SampleResult` keys
+in that same logical order. An adapter that changes the wire or readout
+order must account for that mapping when it returns results. This
+convention does not provide a CUDA-Q backend or establish equivalence
+between implementations.
+
 ## Quantum owners
 
 A program holds a quantum system through an owner. `Q<A>` is linear quantum
@@ -1181,7 +1213,7 @@ A rejected exact equation can yield a mismatched coefficient within the
 diagnostic work limit. The diagnostic then shows the input basis value and
 the output basis value with the declared tree shapes:
 
-- The first bit leaf is the least significant coordinate.
+- The first bit leaf is the [least significant coordinate](#bit-order-and-basis-indices).
 - `Unit` contributes no bit and stays visible in the printed value.
 - For an encoded equation the labels use the logical input type and the
   physical output type.
