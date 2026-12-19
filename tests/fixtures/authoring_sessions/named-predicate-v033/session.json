@@ -1,0 +1,28 @@
+{
+  "format": 1,
+  "kind": "curated_repair_replay",
+  "task": "Exercise the two original nominal compute routes under the shared exact budget (#547).",
+  "author": "Codex (GPT-6)",
+  "project_version": "0.3.3",
+  "baseline_commit": "ec68955e78b55b8aa8d9e56833bbbe3162e09316",
+  "context": "README.md",
+  "attempts": [
+    {
+      "id": "attempt-01",
+      "reason": "Reproduce both checked routes with the unmodified baseline before considering additional sharing.",
+      "sha256": {
+        "inline/main.qli": "5052c560a1881e48f2defee5edaa67ca70164621924f3550d3b6aa766f51403c",
+        "named/main.qli": "6d78444b2cacb013f36a4c0f1721d63270a7627e431802fc508dbaf4973cfaf7"
+      },
+      "manifest_sha256": {
+        "attempt-01/inline/Qlirgo.toml": "680bb4c9356ba638c4fe2dbeba1bd53c0dff644a3b7a5a985fc4cb89eec63b37",
+        "attempt-01/named/Qlirgo.toml": "680bb4c9356ba638c4fe2dbeba1bd53c0dff644a3b7a5a985fc4cb89eec63b37"
+      },
+      "observations": [
+        "named-run-1.json",
+        "named-check-2.json",
+        "inline-run-3.json"
+      ]
+    }
+  ]
+}

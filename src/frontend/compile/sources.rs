@@ -276,6 +276,61 @@ struct Collector<'a, 'project> {
     runtime_lookup: bool,
 }
 impl<'a> Collector<'a, '_> {
+    // The v5 catalogue checks all original bodies in each retained module.
+    // A sibling can consult the prelude even if the selected body does not.
+    // A primitive needs the negative lookup, a reexport its original path.
+    fn catalogue_uses_prelude(
+        &mut self,
+        caller: crate::frontend::resolve::ModuleId,
+        ast: &Module,
+    ) -> Result<bool, CompileError> {
+        self.charge(self.modules.len() + 1)?;
+        if ast.no_implicit_prelude || self.modules.contains("std::prelude") {
+            return Ok(false);
+        }
+        let resolution = &self.compiler.source.resolution;
+        for decl in &ast.decls {
+            self.charge(decl.name.text.len().saturating_add(1))?;
+            if matches!(decl.kind, FnKind::Static | FnKind::Meaning) {
+                continue;
+            }
+            self.charge(self.compiler.source.lexical.len() + 1)?;
+            let Some(key) = resolution.local(caller, &decl.name.text) else {
+                return self.refusal("catalogue body lacks its original declaration");
+            };
+            let Some(table) = self.compiler.source.lexical.get(&key) else {
+                return self.refusal("catalogue body lacks its original lexical table");
+            };
+            if !self.compiler.locals().original_table_is(key, table) {
+                return self.refusal("catalogue body belongs to another original collection");
+            }
+            self.charge(table.resolved_uses().len().saturating_add(1))?;
+            for usage in table.resolved_uses() {
+                let ResolvedUse::Global(target) = usage.target else {
+                    continue;
+                };
+                self.charge(usage.name.len() + 1)?;
+                if usage.name.contains("::") {
+                    continue;
+                }
+                if matches!(target, Target::Primitive(_)) {
+                    return Ok(true);
+                }
+                let mut prelude = false;
+                resolution.visit_name_sources(caller, &usage.name, |owner| {
+                    let name = resolution.module_name(owner);
+                    self.charge(name.len() + 1)?;
+                    prelude |= name == "std::prelude";
+                    Ok::<_, CompileError>(())
+                })?;
+                if prelude {
+                    return Ok(true);
+                }
+            }
+        }
+        Ok(false)
+    }
+
     fn catalogue_imports(&mut self) -> Result<(), CompileError> {
         self.charge(self.modules.len().saturating_add(1))?;
         let mut pending = self.modules.iter().copied().collect::<Vec<_>>();
@@ -287,6 +342,10 @@ impl<'a> Collector<'a, '_> {
             let Some(caller) = resolution.module(name) else {
                 return self.refusal("catalogue imports lack their original resolution");
             };
+            if self.catalogue_uses_prelude(caller, original.ast)? {
+                self.source("std::prelude", None)?;
+                pending.push("std::prelude");
+            }
             for import in &original.ast.uses {
                 self.charge(
                     import
@@ -328,7 +387,7 @@ impl<'a> Collector<'a, '_> {
         self.compiler
             .charge_at(self.work, self.module, self.span, amount)
     }
-    fn refusal(&mut self, message: &'static str) -> Result<(), CompileError> {
+    fn refusal<T>(&mut self, message: &'static str) -> Result<T, CompileError> {
         self.charge(message.len() + 1)?;
         Err(self
             .compiler

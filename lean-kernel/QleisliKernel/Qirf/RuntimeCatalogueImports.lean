@@ -1,8 +1,8 @@
 import QleisliKernel.SourceTypes.GenericCatalogue
 import QleisliKernel.SourceTypes.SourceRows
 
-/-! Keep source rows required by imports that the original catalogue actually
-resolved. Only a row already justified by the body or an earlier import may
+/-! Keep source rows required by imports and prelude lookups in the checked
+catalogue. Only a row already justified by the body or an earlier lookup may
 anchor a path. Copyright 2026 Qleisli Project Contributors.
 SPDX-License-Identifier: Apache-2.0 -/
 namespace QleisliKernel.Qirf.RuntimeCatalogueImports
@@ -11,7 +11,7 @@ open Finite SourceTypes
 abbrev Row := SourceRows.Row
 abbrev Edge := Row × Row
 
-def edges {sources} (catalogue : GenericCatalogue.Checked sources) : List Edge :=
+private def importEdges {sources} (catalogue : GenericCatalogue.Checked sources) : List Edge :=
   catalogue.auxiliary.flatMap fun item =>
     match item with
     | .imported _ _ resolved _ =>
@@ -21,6 +21,28 @@ def edges {sources} (catalogue : GenericCatalogue.Checked sources) : List Edge :
         ((first.moduleName,first.source),(target.moduleName,target.source))
     | _ => []
 
+/-- A sibling declaration in a retained module is also audited. Its
+unqualified calls may have required a prelude lookup, including a negative
+lookup before primitive resolution. Use the actual checked row. -/
+private def preludeEdges {sources} (catalogue : GenericCatalogue.Checked sources) : List Edge :=
+  catalogue.records.filterMap fun body =>
+    (body.outcome.rows.find? (fun row => row.1 == "std::prelude")).map fun row =>
+      ((body.owner,body.definition.original.envelope.source),row)
+
+def edges {sources} (catalogue : GenericCatalogue.Checked sources) : List Edge :=
+  importEdges catalogue ++ preludeEdges catalogue
+
+theorem added_edge_checked {sources} (catalogue : GenericCatalogue.Checked sources) (edge : Edge)
+    (used : edge ∈ edges catalogue) (fresh : edge ∉ importEdges catalogue) :
+    ∃ body ∈ catalogue.records, edge.1 = (body.owner,body.definition.original.envelope.source) ∧
+      edge.2.1 = "std::prelude" ∧ edge.2 ∈ body.outcome.rows := by
+  have member : edge ∈ preludeEdges catalogue := (List.mem_append.mp used).resolve_left fresh
+  obtain ⟨body,checked,selected⟩ := List.mem_filterMap.mp member
+  obtain ⟨row,found,same⟩ := Option.map_eq_some_iff.mp selected
+  subst edge
+  have hit := List.find?_some found
+  exact ⟨body,checked,rfl,beq_iff_eq.mp hit,List.mem_of_find?_eq_some found⟩
+
 inductive Reachable (base : List Row) (paths : List Edge) : Row → Prop where
   | body {row} (original : row ∈ base) : Reachable base paths row
   | imported {origin target} (original : (origin,target) ∈ paths)
@@ -29,6 +51,7 @@ inductive Reachable (base : List Row) (paths : List Edge) : Row → Prop where
 structure Rows (base : List Row) (paths : List Edge) where
   rows : List Row
   reachable : ∀ row, row ∈ rows → Reachable base paths row
+  waiting : List {edge // edge ∈ paths}
 
 private def add {base paths} (held : Rows base paths) (path : {edge // edge ∈ paths}) :
     WorkM (Rows base paths) := do
@@ -47,8 +70,8 @@ private def add {base paths} (held : Rows base paths) (path : {edge // edge ∈ 
       rcases List.mem_cons.mp member with equal | older
       · subst row
         exact .imported path.property reached
-      · exact held.reachable row older⟩
-  else return held
+      · exact held.reachable row older,held.waiting⟩
+  else return {held with waiting := path :: held.waiting}
 
 private theorem contains_membership (row : Row) (seen : List Row) (before after : Nat)
     (answer : Bool) (ran : (SourceRows.contains row seen).run before = (.ok answer,after)) :
@@ -62,7 +85,8 @@ private theorem contains_membership (row : Row) (seen : List Row) (before after 
 
 private theorem add_preserves {base paths} (held output : Rows base paths) (path : {edge // edge ∈ paths})
     (before after : Nat) (ran : (add held path).run before = (.ok output,after)) :
-    List.Sublist held.rows output.rows ∧ (path.val.1 ∈ held.rows → path.val.2 ∈ output.rows) := by
+    List.Sublist held.rows output.rows ∧ held.waiting ⊆ output.waiting ∧
+      (path.val.2 ∈ output.rows ∨ (path ∈ output.waiting ∧ path.val.1 ∉ held.rows)) := by
   obtain ⟨anchor,middle,_,tail⟩ := bind_success _ _ _ _ _ ran
   obtain ⟨first,last,read⟩ := anchor.property
   have anchorMember := contains_membership path.val.1 held.rows first last anchor.val read
@@ -73,73 +97,88 @@ private theorem add_preserves {base paths} (held output : Rows base paths) (path
     · simp only [already,ite_true] at rest
       have same := (pure_success _ _ _ _ rest).1
       rw [same]
-      exact ⟨List.Sublist.refl _,fun _ =>
-        (contains_membership path.val.2 held.rows middle paid present test).mp already⟩
+      exact ⟨List.Sublist.refl _,List.Subset.refl _,Or.inl
+        ((contains_membership path.val.2 held.rows middle paid present test).mp already)⟩
     · simp only [already] at rest
       have same := (pure_success _ _ _ _ rest).1
       rw [same]
-      exact ⟨List.sublist_cons_self _ _,fun _ => List.mem_cons_self⟩
+      exact ⟨List.sublist_cons_self _ _,List.Subset.refl _,Or.inl List.mem_cons_self⟩
   · simp only [found] at tail
     have same := (pure_success _ _ _ _ tail).1
     rw [same]
-    exact ⟨List.Sublist.refl _,fun member => False.elim (found (anchorMember.mpr member))⟩
+    exact ⟨List.Sublist.refl _,List.subset_cons_of_subset _ (List.Subset.refl _),
+      Or.inr ⟨List.mem_cons_self,fun member => found (anchorMember.mpr member)⟩⟩
 
 private theorem fold_preserves {base paths} (worklist : List {edge // edge ∈ paths})
     (held output : Rows base paths) (before after : Nat)
     (ran : (worklist.foldlM add held).run before = (.ok output,after)) :
-    List.Sublist held.rows output.rows ∧
-      ∀ path ∈ worklist, path.val.1 ∈ held.rows → path.val.2 ∈ output.rows := by
+    List.Sublist held.rows output.rows ∧ held.waiting ⊆ output.waiting ∧
+      ∀ path ∈ worklist, path.val.2 ∈ output.rows ∨ (path ∈ output.waiting ∧ path.val.1 ∉ held.rows) := by
   induction worklist generalizing held before with
   | nil =>
     have same := (pure_success held output before after ran).1
     subst output
-    exact ⟨List.Sublist.refl _,by simp⟩
+    exact ⟨List.Sublist.refl _,List.Subset.refl _,by simp⟩
   | cons head tail ih =>
     obtain ⟨step,middle,first,last⟩ := bind_success _ _ _ _ _ ran
-    obtain ⟨headExtends,headTarget⟩ := add_preserves held step head before middle first
-    obtain ⟨tailExtends,tailTargets⟩ := ih step middle last
-    refine ⟨headExtends.trans tailExtends,?_⟩
-    intro path member anchor
+    obtain ⟨headExtends,headWaiting,headTarget⟩ := add_preserves held step head before middle first
+    obtain ⟨tailExtends,tailWaiting,tailTargets⟩ := ih step middle last
+    refine ⟨headExtends.trans tailExtends,List.Subset.trans headWaiting tailWaiting,?_⟩
+    intro path member
     rcases List.mem_cons.mp member with same | later
     · subst path
-      exact tailExtends.subset (headTarget anchor)
-    · exact tailTargets path later (headExtends.subset anchor)
+      rcases headTarget with done | ⟨waiting,absent⟩
+      · exact Or.inl (tailExtends.subset done)
+      · exact Or.inr ⟨tailWaiting waiting,absent⟩
+    · rcases tailTargets path later with done | ⟨waiting,absent⟩
+      · exact Or.inl done
+      · exact Or.inr ⟨waiting,fun member => absent (headExtends.subset member)⟩
 
+/-- Once a target has been reached, its incoming edge can be retired.
+Only edges with an absent anchor need another pass. -/
 private def close {base paths} : Nat → Rows base paths → WorkM (Rows base paths) :=
   Nat.rec (fun _ => throw .limit) fun _ next held => do
-    exactWork (Exact.charge (8*(paths.length+held.rows.length+1)))
-    let extended ← paths.attach.foldlM add held
+    exactWork (Exact.charge (16*(held.waiting.length+held.rows.length+1)))
+    let extended ← held.waiting.foldlM add {held with waiting := []}
     if extended.rows.length == held.rows.length then return extended
     next extended
 
 private theorem close_closed {base paths} (fuel : Nat) (held output : Rows base paths)
     (before after : Nat) (ran : (close fuel held).run before = (.ok output,after)) :
     List.Sublist held.rows output.rows ∧
-      ∀ edge ∈ paths, edge.1 ∈ output.rows → edge.2 ∈ output.rows := by
+      ∀ path ∈ held.waiting, path.val.1 ∈ output.rows → path.val.2 ∈ output.rows := by
   induction fuel generalizing held before with
   | zero => cases ran
   | succ fuel ih =>
     obtain ⟨_,charged,_,rest⟩ := bind_success _ _ _ _ _ ran
     obtain ⟨extended,paid,folded,finish⟩ := bind_success _ _ _ _ _ rest
-    obtain ⟨extension,targets⟩ := fold_preserves paths.attach held extended charged paid folded
+    obtain ⟨extension,_,targets⟩ :=
+      fold_preserves held.waiting {held with waiting := []} extended charged paid folded
     by_cases stopped : (extended.rows.length == held.rows.length) = true
     · simp only [stopped,ite_true] at finish
       have same := (pure_success extended output paid after finish).1
       subst output
-      have unchanged := extension.eq_of_length (beq_iff_eq.mp stopped).symm
-      refine ⟨extension,fun edge member anchor => ?_⟩
-      exact targets ⟨edge,member⟩ (List.mem_attach _ _) (unchanged.symm ▸ anchor)
+      have unchanged : held.rows = extended.rows := extension.eq_of_length (beq_iff_eq.mp stopped).symm
+      refine ⟨extension,fun path member anchor => ?_⟩
+      exact (targets path member).resolve_right (fun waiting => waiting.2 (unchanged.symm ▸ anchor))
     · simp only [stopped] at finish
       obtain ⟨later,closed⟩ := ih extended paid finish
-      exact ⟨extension.trans later,closed⟩
+      refine ⟨extension.trans later,fun path member anchor => ?_⟩
+      rcases targets path member with done | ⟨waiting,_⟩
+      · exact later.subset done
+      · exact closed path waiting anchor
 
 private def closeOriginal {sources} (catalogue : GenericCatalogue.Checked sources)
     (base : List Row) : WorkM (Rows base (edges catalogue)) := do
-  exactWork (Exact.charge (8*(catalogue.auxiliary.length+1)))
+  exactWork (Exact.charge (8*(catalogue.auxiliary.length+catalogue.records.length+1)))
+  -- Bound the scan before constructing the edges. The comparison is
+  -- against one fixed name. Source byte comparisons are metered in add.
+  for body in catalogue.records do
+    exactWork (Exact.charge (16*(body.outcome.rows.length+1)))
   for item in catalogue.auxiliary do
     if let .imported _ _ resolved _ := item then
       exactWork (Exact.charge (8*(resolved.visited.length+1)))
-  close (sources.size+1) ⟨base,fun _ member => .body member⟩
+  close (sources.size+1) ⟨base,(fun _ member => .body member),(edges catalogue).attach⟩
 
 /-- The executable import walk returns exactly the rows reachable from the
 original seeds. Multiplicity affects the work paid, not which rows qualify. -/
@@ -149,13 +188,14 @@ private theorem closeOriginal_exact {sources} (catalogue : GenericCatalogue.Chec
     row ∈ output.rows ↔ Reachable base (edges catalogue) row := by
   refine ⟨output.reachable row,?_⟩
   obtain ⟨_,charged,_,rest⟩ := bind_success _ _ _ _ _ ran
-  obtain ⟨_,paid,_,closedRun⟩ := bind_success _ _ _ _ _ rest
+  obtain ⟨_,scanned,_,imports⟩ := bind_success _ _ _ _ _ rest
+  obtain ⟨_,paid,_,closedRun⟩ := bind_success _ _ scanned _ _ imports
   obtain ⟨extension,closed⟩ :=
-    close_closed (sources.size+1) ⟨base,fun _ member => .body member⟩ output paid after closedRun
+    close_closed (sources.size+1) ⟨base,(fun _ member => .body member),(edges catalogue).attach⟩ output paid after closedRun
   intro original
   induction original with
   | body member => exact extension.subset member
-  | imported member _ ih => exact closed _ member ih
+  | imported member _ ih => exact closed ⟨_,member⟩ (List.mem_attach _ _) ih
 
 private def selectRow (related kept : List Row) (row : Row) : WorkM (List Row) := do
   let includeRow ← SourceRows.contains row related
@@ -236,6 +276,7 @@ def read {sources} (catalogue : GenericCatalogue.Checked sources)
     exact (selectRows_exact _ _ _ c d selectedRun row).trans
       (and_congr_right' (closeOriginal_exact _ _ _ a b closedRun row))⟩
 
+#print axioms added_edge_checked
 #print axioms read
 
 end QleisliKernel.Qirf.RuntimeCatalogueImports

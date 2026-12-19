@@ -1,0 +1,7 @@
+enum Coin { Heads, Tails }
+classical fn code(c: Coin) -> Bit { match c { Coin::Heads => 0, Coin::Tails => 1 } }
+isometry fn enc(q: Q<Coin>) -> Q<Bit> { basis q as c { code(c) } }
+observe fn main() -> Bit {
+    let q = basis unit(()) as _ { Coin::Tails };
+    measure_z(enc(q))
+}

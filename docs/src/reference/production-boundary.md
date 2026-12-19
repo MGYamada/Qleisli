@@ -1079,6 +1079,14 @@ Rules:
 - The checker checks the original nominal declarations and import paths that
   constructors and field projections use in the body, even when the types do
   not occur in the selected interface.
+- The checker visits the other functions in each retained module. A lookup
+  in the [implicit prelude](prelude.md) by one of those functions can require
+  the original prelude module even when the selected function uses only
+  local names. This includes a lookup that precedes primitive resolution.
+  An enabled prelude alone does not justify adding it to the source table.
+- A nominal origin selects a unique module by name. The checker compares
+  its original bytes and reads the declaration in that module. A missing
+  or repeated module name fails the check.
 - The check spends from the
   [shared exact-work ceiling](#shared-exact-work-ceiling).
 

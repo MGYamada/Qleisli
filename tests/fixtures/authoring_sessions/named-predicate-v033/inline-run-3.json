@@ -1,0 +1,12 @@
+{
+  "recorded_utc": "2026-12-19T14:31:55+00:00",
+  "cwd": "attempt-01/inline",
+  "command": [
+    "qleisli",
+    "run",
+    ".",
+    "--format=json"
+  ],
+  "exit_code": 0,
+  "transcript": "{\"format\":\"qleisli.result\",\"version\":1,\"command\":\"run\",\"outcome\":\"ok\",\"diagnostics\":[],\"result\":{\"distribution\":[{\"bits\":[],\"probability\":1}],\"coefficient_paradigm\":\"R_infty\"}}\n"
+}

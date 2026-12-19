@@ -1,0 +1,5 @@
+enum Coin { Heads, Tails }
+classical fn other(c: Coin) -> Coin { match c { Coin::Heads => Coin::Tails, Coin::Tails => Coin::Heads } }
+classical fn code(c: Coin) -> Bit { match c { Coin::Heads => 0, Coin::Tails => 1 } }
+unitary fn flip(q: Q<Coin>) -> Q<Coin> { basis q as c { other(c) } }
+observe fn main() -> Bit { measure_z(init0()) }

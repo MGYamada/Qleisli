@@ -1,0 +1,40 @@
+{
+  "format": 1,
+  "kind": "curated_repair_replay",
+  "task": "Check a named nominal permutation in a project whose entry needs the prelude (#1296).",
+  "author": "Codex (GPT-6)",
+  "project_version": "0.3.3",
+  "baseline_commit": "ec68955e78b55b8aa8d9e56833bbbe3162e09316",
+  "context": "README.md",
+  "attempts": [
+    {
+      "id": "attempt-01",
+      "reason": "Check the original program, nearby clients and refusals before editing the compiler.",
+      "sha256": {
+        "embedded/main.qli": "d57aadf594070d18eec5ba68a8e00019c58d417c9e2569a5cd196adf957121c3",
+        "enc/main.qli": "067dcd2f0d695b8c6db2c4b7e12635f7ece4f147d05a47aeb318f1df0df7a618",
+        "fixed/main.qli": "5e04ed88d46de2ef74fdbf04bfe1b3b3d2b64e433c9558922f82281c48f3f67b",
+        "inline/main.qli": "1b62e05e2ed096731f87199b757a4e866e7e767c2f1c5ac0b1b989fe294470d7",
+        "named/main.qli": "41974b7d6714b8cde1c3befaf46c901e8ab9c118eeb9d026b46c98f3d3969023",
+        "uninvoked/main.qli": "92df9c9fd283899ae9561aae5eb6ddf71379de876b5349701cf677d42e084beb"
+      },
+      "manifest_sha256": {
+        "attempt-01/embedded/Qlirgo.toml": "680bb4c9356ba638c4fe2dbeba1bd53c0dff644a3b7a5a985fc4cb89eec63b37",
+        "attempt-01/enc/Qlirgo.toml": "680bb4c9356ba638c4fe2dbeba1bd53c0dff644a3b7a5a985fc4cb89eec63b37",
+        "attempt-01/fixed/Qlirgo.toml": "680bb4c9356ba638c4fe2dbeba1bd53c0dff644a3b7a5a985fc4cb89eec63b37",
+        "attempt-01/inline/Qlirgo.toml": "680bb4c9356ba638c4fe2dbeba1bd53c0dff644a3b7a5a985fc4cb89eec63b37",
+        "attempt-01/named/Qlirgo.toml": "680bb4c9356ba638c4fe2dbeba1bd53c0dff644a3b7a5a985fc4cb89eec63b37",
+        "attempt-01/uninvoked/Qlirgo.toml": "680bb4c9356ba638c4fe2dbeba1bd53c0dff644a3b7a5a985fc4cb89eec63b37"
+      },
+      "observations": [
+        "named-check-1.json",
+        "named-run-2.json",
+        "enc-check-3.json",
+        "inline-run-4.json",
+        "embedded-run-7.json",
+        "fixed-check-8.json",
+        "uninvoked-check-9.json"
+      ]
+    }
+  ]
+}

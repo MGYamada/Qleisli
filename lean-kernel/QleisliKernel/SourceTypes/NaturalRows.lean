@@ -66,12 +66,35 @@ private def declarationRows (sources : Sources) (entries : List NaturalHelpers.E
     else pure []
   pure ((owner,source) :: helpers)
 
+private def ownerRows (sources : Sources) (owner : String) : Sources :=
+  (sources.toList.filter (fun row => row.1 == owner)).toArray
+
+/-- Original lookup inspects only the named module. Filtering preserves
+missing and ambiguous bindings as well as every successful declaration. -/
+theorem lookup_ownerRows (sources : Sources) (owner name : String) :
+    lookup (ownerRows sources owner) owner name = lookup sources owner name := by
+  simp [lookup,originalBinding,ownerRows,List.filter_filter]
+
+private def originDeclaration (sources : Sources) (origin : Semantics.FiniteCarrier.Origin) :
+    WorkM Declaration := do
+  -- Scan module names, retaining every match. Repeated owners are ambiguous
+  -- even if both copies have identical bytes. Only one body is ever parsed.
+  exactWork (Exact.charge (8*((sources.toList.map fun row => row.1.utf8ByteSize+1).sum+
+    (sources.size+1)*(origin.moduleName.utf8ByteSize+1))))
+  let selected := ownerRows sources origin.moduleName
+  let [(_,source)] := selected.toList | throw .request
+  exactWork (Exact.charge (8*(source.utf8ByteSize+origin.source.utf8ByteSize+1)))
+  guard (source == origin.source) .request
+  exactWork (Exact.charge (32*(source.utf8ByteSize+origin.moduleName.utf8ByteSize+
+    origin.declarationName.utf8ByteSize+1)))
+  let (_,declaration) ← lift ((lookup selected origin.moduleName origin.declarationName).mapError fun _ => .request)
+  pure declaration
+
 /-- Nominal fields use their own original closed scope. Exact source origins
 in an already checked type forest identify those declarations; only actual
 field-width helper calls and their dependency routes contribute rows. -/
 def nominalOrigins (sources : Sources) (entries : List NaturalHelpers.Entry)
     (basis : Semantics.FiniteCarrier.Basis) : WorkM (List (String × String)) := do
-  let bytes := (sources.toList.map fun row => row.1.utf8ByteSize+row.2.utf8ByteSize).sum
   let rows ← basis.mapM fun atom => do
     let origin := match atom with
       | .enumeration origin _ | .record origin _ => some origin
@@ -79,12 +102,10 @@ def nominalOrigins (sources : Sources) (entries : List NaturalHelpers.Entry)
     match origin with
     | none => pure []
     | some origin =>
-      exactWork (Exact.charge (32*(bytes+origin.source.utf8ByteSize+1)))
-      let (source,declaration) ← lift ((lookup sources origin.moduleName origin.declarationName).mapError fun _ => .request)
-      guard (source == origin.source) .request
+      let declaration ← originDeclaration sources origin
       let expected := match atom with | .record .. => "struct" | _ => "enum"
       guard (declaration.kind == expected) .request
-      declarationRows sources entries origin.moduleName source declaration
+      declarationRows sources entries origin.moduleName origin.source declaration
   pure rows.flatten
 
 private def knownRecordRows (sources : Sources) (entries : List NaturalHelpers.Entry)

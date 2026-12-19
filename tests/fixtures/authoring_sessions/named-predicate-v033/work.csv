@@ -1,0 +1,52 @@
+root,source_work,host_exact,native_modes,baseline_native_exact,revised_native_exact
+preparation,2075,0,,,
+main::is_b,0,0,,,
+main::logical,10191,0,--runtime-root-check+R_infty,264445,249853
+main::keep,26525,0,--qirf-native+R_infty --qirf-native+R_infty --qmatch-source-v5-check+R_infty,71 131 6181539,71 131 6021891
+main::main,21543,0,--qirf-native+R_infty --qirf-native+R_infty --qmatch-source-v5-check+R_infty,71 131 10643118,71 131 10468974
+std::classical::add_with_carry,982,0,--qirf-native+R_infty,99,99
+std::classical::decode_le_bits,336,0,--qirf-native+R_infty,35,35
+std::classical::nonzero,0,0,,,
+std::classical::select_word,825,0,--qirf-native+R_infty,77,77
+std::classical::subtract,1615,0,--qirf-native+R_infty,109,109
+std::classical::add_mod,4124,0,--qirf-native+R_infty,207,207
+std::classical::bounded,2947,0,--qirf-native+R_infty,147,147
+std::classical::continued_fraction_candidates,14900,0,--qirf-native+R_infty,739,739
+std::classical::divide_step,3106,0,--qirf-native+R_infty,149,149
+std::classical::double_mod,3005,0,--qirf-native+R_infty,147,147
+std::classical::multiply_by,0,0,,,
+std::classical::quotient_remainder,15945,0,--qirf-native+R_infty,565,565
+std::classical::to_word,0,0,,,
+std::classical::constant_remainder,0,0,,,
+std::classical::gcd,0,0,,,
+std::classical::pow_mod,0,0,,,
+std::gate::id,0,0,,,
+std::gate::phase_leaf,0,0,,,
+std::gate::controlled_phase,0,0,,,
+std::gate::s,402,0,--qirf-native+R_infty,31,31
+std::gate::sdg,989,61,--qirf-native+R_infty --qirf-native+R_infty,31 31,31 31
+std::gate::t,406,0,--qirf-native+R_infty,31,31
+std::gate::tdg,1005,61,--qirf-native+R_infty --qirf-native+R_infty,31 31,31 31
+std::gate::z,410,0,--qirf-native+R_infty,31,31
+std::gate::x,846,0,--qirf-native+R_infty,53,53
+std::gate::cnot,4923,2940,--qirf-native+R_infty --qirf-native+R_infty --qirf-native+R_infty,53 3375 3499,53 3375 3499
+std::gate::cnot_pair,2655,112,--qirf-native+R_infty --qirf-native+R_infty --qirf-native+R_infty,53 53 3533,53 53 3533
+std::gate::swap,7044,336,--qirf-native+R_infty --qirf-native+R_infty --qirf-native+R_infty --qirf-native+R_infty --qirf-native+R_infty --qirf-native+R_infty --qirf-native+R_infty,53 53 53 53 53 53 3669,53 53 53 53 53 53 3669
+std::gate::toffoli,22244,996,--qirf-native+R_infty --qirf-native+R_infty --qirf-native+R_infty --qirf-native+R_infty --qirf-native+R_infty,53 53 3533 7445 7732,53 53 3533 7445 7732
+std::measurement::measure_x,286,0,--qirf-native+R_infty,37,37
+std::measurement::measure_z2,418,0,--qirf-native+R_infty,59,59
+std::reflection::nonzero2,0,0,,,
+std::state::init0,204,0,--qirf-native+R_infty,31,31
+std::measurement::parity_zz,5348,224,--qirf-native+R_infty --qirf-native+R_infty --qirf-native+R_infty --qirf-native+R_infty --qirf-native+R_infty,53 53 53 53 3672,53 53 53 53 3672
+std::state::reset,523,0,--qirf-native+R_infty,49,49
+std::structure::consume_empty,322,0,--qirf-native+R_infty,33,33
+std::structure::empty,274,0,--qirf-native+R_infty,29,29
+std::structure::permute_axes,430,0,--qirf-native+R_infty,47,47
+std::structure::transpose_axes,0,0,,,
+std::transform::hadamard2,446,0,--qirf-native+R_infty,81,81
+std::reflection::reflect_uniform2,9222,3384,--qirf-native+R_infty --qirf-contract+R_infty --qirf-contract+R_infty --qirf-native+R_infty,31 170 191 227,31 170 191 227
+std::transform::phase_gradient,0,0,,,
+std::transform::qft,0,0,,,
+std::transform::qft2,17960,93,--qirf-native+R_infty --qirf-native+R_infty,147 3579,147 3579
+std::transform::qft3,82887,2059,--qirf-native+R_infty --qirf-native+R_infty --qirf-native+R_infty --qirf-native+R_infty --qirf-native+R_infty --qirf-native+R_infty --qirf-native+R_infty --qirf-native+R_infty --qirf-native+R_infty --qirf-native+R_infty --qirf-native+R_infty --qirf-native+R_infty --qirf-native+R_infty --qirf-native+R_infty,443 163 6767 53 31 31 53 53 3533 146 1507 442 162 2637,443 163 6767 53 31 31 53 53 3533 146 1507 442 162 2637
+remaining checks,81,0,,,
