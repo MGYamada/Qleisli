@@ -1,0 +1,29 @@
+{
+  "format": 1,
+  "kind": "curated_repair_replay",
+  "task": "Check six parity measurements and retain an ownership refusal in a first correction attempt.",
+  "author": "Codex (GPT-6)",
+  "project_version": "0.3.3",
+  "baseline_commit": "ec68955e78b55b8aa8d9e56833bbbe3162e09316",
+  "context": "README.md",
+  "attempts": [
+    {
+      "id": "attempt-01",
+      "reason": "Use three X and three Z checks, consume the meter after each check and inspect the decoded output.",
+      "sha256": {
+        "correct/checks.qli": "09d307fcfc6b9fba6f1576f83486cc81fa3bc2a28ac90ba80aca34ac0ce0c6a0",
+        "correct/main.qli": "e4cf2835af1ef5efa1c14f4c192e0807f33fd3b12b14613ca78b04614eec0fbc",
+        "six/checks.qli": "c8a17a195455d4d3b5e14152af23e38c6353b29767347b16f8fe2d72f498e80b",
+        "six/main.qli": "e4cf2835af1ef5efa1c14f4c192e0807f33fd3b12b14613ca78b04614eec0fbc"
+      },
+      "manifest_sha256": {
+        "attempt-01/correct/Qlirgo.toml": "680bb4c9356ba638c4fe2dbeba1bd53c0dff644a3b7a5a985fc4cb89eec63b37",
+        "attempt-01/six/Qlirgo.toml": "680bb4c9356ba638c4fe2dbeba1bd53c0dff644a3b7a5a985fc4cb89eec63b37"
+      },
+      "observations": [
+        "six-run-1.json",
+        "correct-run-2.json"
+      ]
+    }
+  ]
+}

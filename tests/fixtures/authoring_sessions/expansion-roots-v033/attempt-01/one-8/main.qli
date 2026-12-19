@@ -1,0 +1,3 @@
+use live::run;
+
+fn main() -> Bit { run() }

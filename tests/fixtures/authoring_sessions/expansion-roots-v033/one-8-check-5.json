@@ -1,0 +1,11 @@
+{
+  "recorded_utc": "2026-12-19T15:13:34+00:00",
+  "cwd": "attempt-01/one-8",
+  "command": [
+    "qleisli",
+    "check",
+    "."
+  ],
+  "exit_code": 1,
+  "transcript": "$STUDY/attempt-01/one-8/main.qli:3:1: limit: source expansion exceeds the project-wide work limit of 1000000 while checking main::main; expanding std::gate::t; 999989 units used, 20 requested at std::gate:13:5; each declaration is checked and each call is expanded separately\n"
+}

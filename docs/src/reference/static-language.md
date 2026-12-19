@@ -1306,6 +1306,13 @@ Rules:
   native request data or view data.
 - Each representation undergoes its original checks. Reuse within one
   representation requires the complete accepted artifact to match.
+- For a project function without static parameters, the producer can
+  use the immutable Raw body checked earlier in the same project. The
+  substitution must be empty and the caller must see the same source
+  effect. The native checker compares the original artifact and the
+  retained execution graph again. Each `ctrl` call requires its own
+  sector check on the ordered ports. A typed root or a finite transform
+  uses its own preparation.
 
 > **Implementation note.** The distinct-specialization counter of the project
 > route compares specialization identities within its shared work budget. The
@@ -1388,6 +1395,15 @@ Limits that apply to these capacities:
 - On the project route, finite lowering charges its original natural visits
   and its helper work to the project-wide 1,000,000-unit allowance. It does
   not import the counters of the selected-entry route.
+- The project checks declarations in every loaded module, including ones
+  that `main::main` never calls. When finite source work runs out, the
+  diagnostic identifies the charge that reached the limit. It also lists
+  up to three of the largest local body checks so far and the work spent
+  on bundled bodies. Each body includes its nested calls. Preparation and
+  separate checks of inactive code can consume additional work.
+  If a listed module lies outside the entry's function dependencies,
+  the message marks it. Moving an unused module to a separate qrate
+  excludes it from this project's checks.
 - A specialization reached only by checked decreasing direct runtime
   self-calls without operation parameters consumes work and storage but
   no ordinary specialization slot. Its first ordinary use consumes one

@@ -1,3 +1,10 @@
+The [register study](register-loans-v033/README.md) compares in-place
+and owned CNOT calls. The [first syndrome helpers](syndrome-draft-v033/README.md)
+and the [revised round](syndrome-round-v033/README.md) exercise six
+separate measurements. The [five-coin round](syndrome-coins-v033/README.md)
+checks two input states. The [limit study](expansion-roots-v033/README.md)
+isolates source work in an unreferenced module (#1290).
+
 The [named predicate replay](named-predicate-v033/README.md) and
 [changed inputs](predicate-controls-v033/README.md) retain the measured
 work and the aggregate limit control for #547.

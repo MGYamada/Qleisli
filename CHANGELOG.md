@@ -6,6 +6,11 @@ development milestones from the scope of their evidence.
 
 ## Unreleased
 
+- Recheck the original Raw body of a nongeneric project dependency when
+  preparing repeated register calls. Report which local bodies consumed
+  the most source work, including modules outside the entry's function
+  dependencies (#1290).
+
 - Check named nominal basis maps when another function in the same module
   uses the implicit prelude. Account for the selected declaration's module
   when checking nominal origins. Explain why a recoding from a two-label

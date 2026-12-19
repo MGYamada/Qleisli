@@ -27,6 +27,7 @@ mod report;
 pub(super) mod selected;
 mod sources;
 mod types;
+mod work;
 
 use types::finite_type;
 
@@ -359,20 +360,28 @@ impl<'a> Compiler<'a> {
                 || module.to_owned(),
                 |(line, column)| format!("{module}:{line}:{column}"),
             );
-            let root = self.concrete_context.expansion_root.or(self.checking);
+            let root = self
+                .concrete_context
+                .body_work
+                .active
+                .map(|(key, _)| key)
+                .or(self.checking);
+            let (primary, details) = self.work_diagnostic(*work, root);
             let nested = self
                 .checking
                 .filter(|key| Some(*key) != root)
                 .map_or_else(String::new, |key| {
                     format!(" expanding {};", self.source.resolution.path(key))
                 });
-            let (owner, location, context) = match &root {
+            let context = root.map_or_else(String::new, |key| {
+                format!(" while checking {}", self.source.resolution.path(key))
+            });
+            let (owner, location) = match &primary {
                 Some(key) => (
                     self.source.resolution.declaration(*key).name.0.as_str(),
                     self.declarations[key].span,
-                    format!(" while checking {}", self.source.resolution.path(*key)),
                 ),
-                None => (module, span, String::new()),
+                None => (module, span),
             };
             return Err(self.error(
                 owner,
@@ -381,7 +390,7 @@ impl<'a> Compiler<'a> {
                 format!(
                     "source expansion exceeds the {scope} work limit of {ceiling}{context};{nested} \
                     {} units used, {amount} requested at {request_site}; \
-                    each declaration is checked and each call is expanded separately",
+                    each declaration and call counts toward the limit{details}",
                     *work
                 ),
             ));
@@ -1398,9 +1407,13 @@ fn check_project_bodies(
                 FnKind::Classical | FnKind::Meaning
             )
         {
-            let prior = compiler.concrete_context.expansion_root.replace(key);
+            compiler.concrete_context.body_work.active = Some((key, compiler.work));
             let result = lower::lower_function(compiler, &key);
-            compiler.concrete_context.expansion_root = prior;
+            compiler.concrete_context.body_work.finish(
+                &compiler.source,
+                compiler.originals,
+                compiler.work,
+            );
             let program = result?;
             if Some(key) == entry {
                 main = Some(program.clone());
@@ -1408,6 +1421,7 @@ fn check_project_bodies(
             compiler.checked.insert(key, program);
         }
     }
+    compiler.checking = None;
     compiler.check_dormant_operations()?;
     compiler.check_dormant_controls()?;
     compiler.check_dormant_function_contracts()?;
