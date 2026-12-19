@@ -1462,7 +1462,7 @@ Rules:
 - A semicolon ends an expression statement. When the block needs a
   non-`Unit` result and the last statement has that type, removing its
   semicolon makes the expression the block result. An expression
-  statement still cannot discard a live quantum owner.
+  statement cannot discard a live quantum owner.
 - Text diagnostics and structured diagnostics carry the same guidance and the
   same original source location.
 - A grammar example supplies a syntactic form. Name resolution, typing,

@@ -36,8 +36,7 @@ and returns their bits in order.
 `join` takes two owners at a time. To group three, write
 `let q = join(join(a, b), c);`. Undo the outer pair first with
 `let (ab, c) = split(q);`, then use `let (a, b) = split(ab);`.
-The nesting tells you which two qubits still share an owner after
-the first split.
+After the first split, `ab` owns the first two qubits together.
 
 ```sh
 qleisli check search-lab
