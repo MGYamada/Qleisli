@@ -66,12 +66,15 @@ fn repeated_register_calls_and_six_syndrome_helpers_fit_the_project_budget() {
     }
     let original = studies.join("syndrome-draft-v033/attempt-01");
     let revised = studies.join("syndrome-round-v033/attempt-01");
+    let coins = studies.join("syndrome-coins-v033/attempt-01");
     let error = compile_project(&original.join("correct")).unwrap_err();
     assert_eq!(error.code, ErrorCode::Ownership, "{error}");
     for project in [
         original.join("six"),
         revised.join("whole"),
         revised.join("bystander"),
+        coins.join("one"),
+        coins.join("plus"),
     ] {
         run(&project, BTreeMap::from([(vec![true], 1.0)]));
     }
