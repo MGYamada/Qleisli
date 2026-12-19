@@ -6,6 +6,10 @@ development milestones from the scope of their evidence.
 
 ## Unreleased
 
+- Identify the active phase specialization and the site of its caller in
+  finite project refusals. Explain which hierarchy entry to run when
+  the project uses `ctrl` (#1284).
+
 - Report unusable hierarchy and coefficient replies as `io` on the
   selected-entry route. Keep the diagnostic from a complete native
   refusal bound to the request (#1273).

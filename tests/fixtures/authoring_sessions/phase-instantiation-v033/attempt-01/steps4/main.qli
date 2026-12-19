@@ -1,0 +1,16 @@
+use fourier::forward4;
+use std::structure::{empty, consume_empty};
+
+pub observe fn main() -> (Bit, Bit, Bit, Bit) {
+    let reg = put_bit[1, 0](x(init0()), empty());
+    let reg = put_bit[2, 1](init0(), reg);
+    let reg = put_bit[3, 2](init0(), reg);
+    let reg = put_bit[4, 3](init0(), reg);
+    let reg = forward4(reg);
+    let (b0, reg) = take_bit[4, 0](reg);
+    let (b1, reg) = take_bit[3, 0](reg);
+    let (b2, reg) = take_bit[2, 0](reg);
+    let (b3, reg) = take_bit[1, 0](reg);
+    consume_empty(reg);
+    (measure_z(b0), measure_z(b1), measure_z(b2), measure_z(b3))
+}

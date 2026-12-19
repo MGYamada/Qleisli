@@ -1,0 +1,17 @@
+{
+  "recorded_utc": "2026-12-19T14:32:57+00:00",
+  "cwd": "attempt-01/steps4",
+  "command": [
+    "qleisli",
+    "run",
+    "--entry=fourier::forward4",
+    "--module=main=main.qli",
+    "--module=fourier=fourier.qli",
+    "--module=turns=turns.qli",
+    "--ir-profile=hierarchy",
+    "--paradigm=R_infty",
+    "--basis=5"
+  ],
+  "exit_code": 0,
+  "transcript": "{\"quantum_bits\":4,\"amplitudes\":[[0.25000000000000006, 0.0], [-0.09567085809127246, 0.23096988312782174], [-0.17677669529663692, -0.17677669529663692], [0.2309698831278217, -0.09567085809127249], [1.530808498934192e-17, 0.25000000000000006], [-0.23096988312782174, -0.09567085809127243], [0.17677669529663692, -0.17677669529663692], [0.09567085809127251, 0.2309698831278217], [-0.25000000000000006, 0.0], [0.09567085809127246, -0.23096988312782174], [0.17677669529663692, 0.17677669529663692], [-0.2309698831278217, 0.09567085809127249], [-1.530808498934192e-17, -0.25000000000000006], [0.23096988312782174, 0.09567085809127243], [-0.17677669529663692, 0.17677669529663692], [-0.09567085809127251, -0.2309698831278217]],\"verification\":{\"scope\":\"producer-consistency\",\"request_origin\":\"producer\",\"source_meaning_verified\":false,\"source_control_checked\":true},\"execution_authority\":\"checked-produced-ir\",\"coefficient_paradigm\":\"R_infty\",\"entry\":\"fourier::forward4\",\"ir_profile\":\"hierarchy\",\"source_check_scope\":\"all-supplied-module-declarations\",\"native_check_scope\":\"selected-specialization\"}\n"
+}
