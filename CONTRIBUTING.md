@@ -114,35 +114,62 @@ published release's assets cannot be modified or deleted, and its tag name can
 never be used again, even after the release is deleted. Releases up to v0.3.2
 are not covered, and their tags stay unsigned annotated tags.
 
-Signing a tag, pushing it and publishing the release are separate steps, each
-with its own authorization. Create every release in this order:
+The signing rule applied to v0.3.3. Its published annotated tag
+`8c83f7121f12e8a7a008fce841c2421e8ccc8d0e` was unsigned
+([#1274](https://github.com/MGYamada/Qleisli/issues/1274)). Preserve the
+published tag and assets. The `protect-release-tags` ruleset rejects updates
+and deletions of `v*` tags. Correct a mistake in a new version.
 
-1. Create a signed tag for the checked release commit and verify it before
-   pushing. The `protect-release-tags` ruleset refuses to update or delete a
-   `v*` tag, so a pushed tag cannot be signed again.
-2. Create the release as a draft for the pushed tag with `--verify-tag`. Do
-   not let GitHub create the tag with `--target`: that tag is lightweight and
-   unsigned.
-3. Attach every approved asset to the draft. Compare each asset's reported
-   SHA-256 `digest` with the local file and with the release's checksums.
-4. Publish the draft. Never publish first and attach afterward; correct a
-   mistake with a new version.
+Signing, pushing and publication each require separate authorization.
+Use a trusted checkout and Git configuration. Confirm that the fetch and
+push URLs of `origin` and the GitHub CLI target the release repository.
+Set `TAG` to the reviewed version tag and `COMMIT` to the full reviewed
+commit ID. Obtain the authorized release signing key independently of
+the candidate and check its validity and revocation status.
+
+### Before pushing
+
+After signing approval, create the signed tag using the maintainer's
+registered GitHub signing key. For SSH, configure `gpg.format ssh`,
+`user.signingkey` and `gpg.ssh.allowedSignersFile`. Set `PUBLIC_KEY` to
+the **one authorized OpenSSH public key** file for this release. For
+OpenPGP, replace the `set --` line below with
+`set -- --openpgp-fingerprint "$FINGERPRINT"`. Supply the full fingerprint
+of the actual signing key or signing subkey in the trusted local keyring.
 
 ```sh
-git tag -s vVERSION -m "Qleisli vVERSION" RELEASE_COMMIT
-git tag -v vVERSION
-git push origin vVERSION
-gh release create vVERSION --draft --verify-tag \
-  --title "Qleisli vVERSION" --notes-file NOTES ASSETS...
-git ls-remote origin 'refs/tags/vVERSION^{}'
-gh release view vVERSION --json tagName,isDraft,assets
-gh release edit vVERSION --draft=false
+set -eu
+git tag -s "$TAG" -m "Qleisli $TAG" "$COMMIT"
+git tag -v "$TAG"
+set -- --ssh-key "$PUBLIC_KEY"
+TAG_OBJECT=$(python3 scripts/check_release_tag.py "$TAG" "$COMMIT" "$@")
+printf '%s\n' "$TAG_OBJECT"
 ```
 
-Signing needs a GPG or SSH key that Git signs with (`user.signingkey`, and
-`gpg.format ssh` for an SSH key), registered on the maintainer's GitHub account
-as a signing key. For an SSH key, `git tag -v` also needs
-`gpg.ssh.allowedSignersFile`.
+Stop on failure. Retain the verified tag object ID with the release review.
+The check binds the authorized signature to the tag name and direct commit.
+After push approval, push only that object with
+`git push origin "$TAG_OBJECT:refs/tags/$TAG"`.
+
+### Before creating the draft and again before publishing
+
+Use the same signer arguments and the recorded pre-push `TAG_OBJECT`.
+Run this check at both steps. It verifies the local signature again and
+compares the exact tag object with the one advertised by `origin`. Two
+different tags can point to the same commit.
+
+```sh
+python3 scripts/check_release_tag.py "$TAG" "$COMMIT" "$@" --remote-object "$TAG_OBJECT"
+```
+
+Stop if the check fails. Create the approved draft for the existing tag
+with `gh release create "$TAG" --draft --verify-tag --notes-file NOTES`.
+Avoid `--target`, which can create an unsigned lightweight tag. Attach all
+approved assets and compare each reported SHA-256 `digest` with the local
+file and the release checksums. Confirm the draft and its assets using
+`gh release view "$TAG" --json tagName,isDraft,assets`. Repeat the remote
+check immediately before a separately approved publication with
+`gh release edit "$TAG" --draft=false`.
 
 ## Version and source-binding maintenance
 

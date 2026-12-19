@@ -83,6 +83,10 @@
         ],
         [
           "python3",
+          "scripts/test_check_release_tag.py"
+        ],
+        [
+          "python3",
           "scripts/test_build_pinned_gmp.py"
         ],
         [
