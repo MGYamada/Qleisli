@@ -1,0 +1,5 @@
+enum Color { Red, Blue }
+
+unitary fn ident(q: Q<Bit>) -> Q<Bit> { q }
+
+pub observe fn main() -> Bit { measure_z(adjoint(ident)(init0())) }

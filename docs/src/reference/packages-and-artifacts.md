@@ -236,6 +236,11 @@ The list gives nonnegative integer numerators in lexicographic order
 The sum must equal the positive denominator. The output contains one
 through eight classical bits. The typed native compiler checks the closed
 function before `sim::run_closed` evaluates that same accepted program.
+The function can use a named `adjoint` or a `with_computed` phase
+operation. When the computed predicate requires the original source-body
+check, the compiler retains the entry's input description even for a
+closed function. A failed cleanup check stops the assertion before
+simulation.
 
 `closed-probabilities-f64-v1` compares every joint probability with absolute
 tolerance `1e-12`. Missing outcomes have weight zero. The analysis retains

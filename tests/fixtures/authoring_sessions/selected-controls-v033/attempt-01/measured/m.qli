@@ -1,0 +1,12 @@
+use std::gate::x;
+
+pub observe fn run() -> Bit {
+    let b = measure_z(x(init0()));
+    let q = init0();
+    let q = if b {
+        x(q)
+    } else {
+        q
+    };
+    measure_z(q)
+}

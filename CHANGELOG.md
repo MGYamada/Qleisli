@@ -6,6 +6,11 @@ development milestones from the scope of their evidence.
 
 ## Unreleased
 
+- Use the original runtime branch for named entries that select a quantum
+  value with `if` (#1281). Check closed `with_computed` phase operations
+  against their source bodies in QLT (#1280). Cover named adjoints with
+  unused enums and imported transforms (#1278, #1282).
+
 - Run a qrate's declared QLT suite with `qleisli test . --qrate` or
   `qlt . --qrate`, including separate source and test roots (#1279).
 

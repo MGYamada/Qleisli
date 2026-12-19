@@ -34,7 +34,8 @@ pub(super) fn roots(
                 continue;
             };
             direct = match &expr.kind {
-                ExprKind::QuantumMatch(_)
+                ExprKind::If { .. }
+                | ExprKind::QuantumMatch(_)
                 | ExprKind::WithComputed { .. }
                 | ExprKind::Workspace(_) => true,
                 ExprKind::QuantumIf { zero, one, .. } => [zero, one]

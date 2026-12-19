@@ -528,6 +528,65 @@ fn selected_qmatch_calls_preserve_interference_and_choose_original_runtime_lower
     scope(&text, "main::unrelated", "raw");
 }
 
+#[test]
+#[cfg_attr(
+    not(qleisli_native_tests),
+    ignore = "native-kernel gate: requires QLEISLI_KERNEL"
+)]
+fn named_runtime_branches_and_computed_scopes_check_the_original_entry() {
+    let cases = Path::new("tests/fixtures/authoring_sessions/selected-controls-v033/attempt-01");
+    for (case, module, entry, scope) in [
+        ("argument", "p", "run", "finite-ordinary-root-v2"),
+        ("measured", "m", "run", "finite-ordinary-root-v2"),
+        (
+            "computed",
+            "main",
+            "deutsch",
+            "finite-source-basis-context-v5",
+        ),
+    ] {
+        for profile in ["auto", "raw"] {
+            let output = Command::new(env!("CARGO_BIN_EXE_qleisli"))
+                .current_dir(cases.join(case))
+                .args(["run", "--format=json"])
+                .arg(format!("--entry={module}::{entry}"))
+                .arg(format!("--module={module}={module}.qli"))
+                .arg(format!("--ir-profile={profile}"))
+                .arg(format!("--lean-kernel={}", kernel().display()))
+                .output()
+                .unwrap();
+            let text = result(output, "run", true);
+            distribution(&text, &[(&[true], 1.0)]);
+            assert!(text.contains(&format!("\"scope\":\"{scope}\"")), "{text}");
+            assert!(text.contains("\"request_checked\":true"), "{text}");
+            assert!(
+                text.contains("\"source_preservation_verified\":false"),
+                "{text}"
+            );
+        }
+    }
+}
+
+#[test]
+#[cfg_attr(
+    not(qleisli_native_tests),
+    ignore = "native-kernel gate: requires QLEISLI_KERNEL"
+)]
+fn named_adjoint_has_the_same_result_with_and_without_an_unused_enum() {
+    let source = include_str!(
+        "fixtures/authoring_sessions/selected-controls-v033/attempt-01/unused-enum/main.qli"
+    );
+    let (_, plain) = source.split_once('\n').unwrap();
+    for code in [source, plain] {
+        let root = SourceRoot::new(code);
+        let output = selected("run", &root.0.join("main.qli"), "main::main")
+            .arg(format!("--lean-kernel={}", kernel().display()))
+            .output()
+            .unwrap();
+        distribution(&result(output, "run", true), &[(&[false], 1.0)]);
+    }
+}
+
 fn distribution(text: &str, expected: &[(&[bool], f64)]) {
     // Parse only the documented compact distribution rows. The numerical oracle
     // below is independent of both lowering paths and of the CLI serializer.

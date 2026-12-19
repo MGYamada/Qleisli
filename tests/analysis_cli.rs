@@ -40,6 +40,57 @@ fn qrate_suite(root: &Path, expected: i32) -> String {
     )
 }
 
+#[test]
+#[cfg_attr(
+    not(qleisli_native_tests),
+    ignore = "native-kernel gate: requires QLEISLI_KERNEL"
+)]
+fn probabilities_uses_the_checked_computed_body_and_keeps_cleanup_refusals() {
+    let original =
+        Path::new("tests/fixtures/authoring_sessions/selected-controls-v033/attempt-01/computed");
+    let passed = suite(original, 0);
+    assert!(passed.contains("\"entry\":\"main::deutsch\""), "{passed}");
+    assert!(passed.contains("\"native_request_sha256\":\""), "{passed}");
+    let source = fs::read_to_string(original.join("main.qli")).unwrap();
+    let root = project(&source.replace("not b", "0"));
+    fs::copy(
+        original.join("tests/deutsch.qlt"),
+        root.0.join("tests/deutsch.qlt"),
+    )
+    .unwrap();
+    assert!(suite(&root.0, 1).contains("\"outcome\":\"mismatch\""));
+    root.write("main.qli", &source.replace("z(ancilla)", "x(ancilla)"));
+    let refused = suite(&root.0, 1);
+    assert!(refused.contains("\"outcome\":\"unsupported\""), "{refused}");
+    assert!(refused.contains("diagonal ancilla action"), "{refused}");
+    assert!(refused.contains("\"subject\":null"), "{refused}");
+    assert!(!refused.contains("\"message\":\"unsupported:"), "{refused}");
+}
+
+#[test]
+#[cfg_attr(
+    not(qleisli_native_tests),
+    ignore = "native-kernel gate: requires QLEISLI_KERNEL"
+)]
+fn probabilities_checks_an_imported_transform_on_a_uniform_pair() {
+    let root = project(
+        "use std::transform::qft2;
+        pub observe fn main() -> (Bit, Bit) {
+            let (a, b) = split(adjoint(qft2)(join(h(init0()), h(init0()))));
+            (measure_z(a), measure_z(b))
+        }",
+    );
+    root.write(
+        "tests/inverse.qlt",
+        "use qli::main::main;
+        use qlt::sim::distribution;
+        #[test] fn inverse_uniform() {
+            assert_close!(probabilities(main), distribution([1, 0, 0, 0], 1));
+        }",
+    );
+    assert!(suite(&root.0, 0).contains("\"outcome\":\"passed\""));
+}
+
 fn qrate_project(tests: &str) -> SourceRoot {
     let root = SourceRoot::new("outside the selected roots");
     fs::create_dir_all(root.0.join("pkg/src")).unwrap();

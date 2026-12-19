@@ -179,6 +179,12 @@ fn completed_projections_keep_effects_and_unsupported_sibling_locations() {
                 BTreeMap::from([("main".into(), source.clone())]),
             )
             .unwrap();
+            assert!(
+                program
+                    .requires_typed_runtime_transport("main::sibling")
+                    .unwrap()
+            );
+            assert!(!program.requires_typed_runtime_transport("main::f").unwrap());
             let graph = program
                 .instantiate("main::f", BTreeMap::new(), BTreeMap::new())
                 .unwrap()

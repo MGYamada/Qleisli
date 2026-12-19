@@ -1,0 +1,5 @@
+unitary fn flip(q: Q<Bit>) -> Q<Bit> { x(q) }
+
+pub observe fn main() -> Bit {
+    measure_z(adjoint(flip)(init0()))
+}

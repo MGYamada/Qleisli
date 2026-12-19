@@ -1,0 +1,40 @@
+{
+  "format": 1,
+  "kind": "curated_repair_replay",
+  "task": "Check named and QLT entries in #1278, #1280, #1281 and #1282.",
+  "author": "Codex (GPT-6)",
+  "project_version": "0.3.3",
+  "baseline_commit": "ec68955e78b55b8aa8d9e56833bbbe3162e09316",
+  "context": "README.md",
+  "attempts": [
+    {
+      "id": "attempt-01",
+      "reason": "Preserve the example sources and independent references before running the original commands.",
+      "sha256": {
+        "adjoint/main.qli": "baf0c35fc95505da4488a20bb267940dec977243b63ee4dc8490618a4a6362d7",
+        "argument/p.qli": "7372b012f48408c644ced1d9466f6d7d54626b4932c7cfe5fd01dc5e4db13120",
+        "computed/main.qli": "10e3b374bb65f0a7affa2ae4a56d462f620b664056e3768208599fe651b39c15",
+        "measured/m.qli": "78650ce227ddc0d502d2eb8e287f02666065636dd9a4920288996f53928f7c6a",
+        "unused-enum/main.qli": "df840eb9e0a6dec1d2ff3c396d658748a96b39f82a691f4769b0b561599e0aa4"
+      },
+      "manifest_sha256": {
+        "attempt-01/adjoint/Qlirgo.toml": "680bb4c9356ba638c4fe2dbeba1bd53c0dff644a3b7a5a985fc4cb89eec63b37",
+        "attempt-01/argument/Qlirgo.toml": "680bb4c9356ba638c4fe2dbeba1bd53c0dff644a3b7a5a985fc4cb89eec63b37",
+        "attempt-01/computed/Qlirgo.toml": "680bb4c9356ba638c4fe2dbeba1bd53c0dff644a3b7a5a985fc4cb89eec63b37",
+        "attempt-01/measured/Qlirgo.toml": "680bb4c9356ba638c4fe2dbeba1bd53c0dff644a3b7a5a985fc4cb89eec63b37",
+        "attempt-01/unused-enum/Qlirgo.toml": "680bb4c9356ba638c4fe2dbeba1bd53c0dff644a3b7a5a985fc4cb89eec63b37"
+      },
+      "observations": [
+        "unused-enum-run-1.json",
+        "adjoint-test-2.json",
+        "computed-test-3.json",
+        "measured-run-4.json",
+        "argument-run-5.json"
+      ]
+    }
+  ],
+  "test_sha256": {
+    "attempt-01/adjoint/tests/flip.qlt": "a878181e40824c449b80480a886e7d5c1ee8dc3c8da4955549802780614f7133",
+    "attempt-01/computed/tests/deutsch.qlt": "e27aaa65a4115b36749bd82f485d0d515613ef7e79469e5e06d672b563dd33d8"
+  }
+}
