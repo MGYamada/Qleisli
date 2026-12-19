@@ -232,7 +232,7 @@ fn even_parity_in_x_basis() {
 ```
 
 The list gives nonnegative integer numerators in
-[basis ordinal order](type-model.md#function-contracts).
+[basis ordinal order](type-model.md#bit-order-and-basis-indices).
 The first returned bit has weight one, just as in `permutation`.
 Flatten a nested result in written order. Bit `i` has weight `2^i`,
 counting from zero. The `probabilities` array in JSON uses the same order.
@@ -251,6 +251,10 @@ as `qleisli run` does.
 | 7 | | `111` |
 
 For example, a certain result `10` uses `distribution([0, 1, 0, 0], 1)`.
+Under the same convention in CUDA-Q, the two-qubit basis state with
+qubit 0 set and qubit 1 clear has its amplitude at index 1. The
+corresponding measurement key is `10`.
+
 For `(phase, parity, receiver)` with two uniform independent message bits
 and a receiver fixed at zero, use `distribution([1, 1, 1, 1, 0, 0, 0, 0], 4)`.
 The simulation settings report `probability_order` as `basis_ordinal`.
