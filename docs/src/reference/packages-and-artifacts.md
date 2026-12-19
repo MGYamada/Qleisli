@@ -399,9 +399,9 @@ logical action on the entire source and its fresh scratch wires. Each
 protected use takes one layer on its controls and target, or its protected
 bit. The model charges no layer for allocation or clean release.
 
-Data wires remain live throughout. Scratch slot i is reused by the ith
-ancilla of each successive scope. Its last layer remains a dependency
-after release. A lifetime records the zero-based operation, fresh wire
+Data wires are live throughout. The ith ancilla of every scope uses
+scratch slot i. The next use depends on the last layer of that slot
+even after release. A lifetime records the zero-based operation, fresh wire
 identity, zero-based slot and inclusive first and last layers starting at
 one. Peak workspace is the maximum simultaneous scratch count. Peak live
 adds data width. The limit is 16 live wires. Each scope additionally

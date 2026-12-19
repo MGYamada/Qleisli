@@ -857,3 +857,27 @@ fn workspace_schedule_matches_hand_traces() {
         profile(root, "serial", &["--lifetimes", "--lifetimes"], 2).contains("\"code\":\"usage\"")
     );
 }
+
+#[test]
+fn workspace_study_preserves_the_original_request_and_refusal_stages() {
+    let note = include_str!("fixtures/authoring_sessions/analysis-v034/README.md");
+    let first = include_str!("fixtures/authoring_sessions/analysis-v034/attempt-01/main.qli");
+    let initial = include_str!("fixtures/authoring_sessions/analysis-v034/attempt-01/initial.json");
+    let projection = include_str!("fixtures/authoring_sessions/analysis-v034/initial-work.json");
+    let native = include_str!("fixtures/authoring_sessions/analysis-v034/native-work.json");
+    assert!(initial.contains("malformed_test") && initial.contains("tests/exact.qlt:4:20"));
+    assert!(projection.contains("unsupported") && projection.contains("sized preparation profile"));
+    assert!(native.contains("invalid_ir: contract") && native.contains("main::work"));
+    assert!(first.contains("pub unitary fn work") && first.contains("work(work(q))"));
+    assert!(SOURCE_034.contains("scoped(scoped(q))"));
+    assert!(note.contains("1–3, 4–6") && note.contains("native-work.json"));
+    // Changing the selected entry must not change the Fourier or arithmetic oracle.
+    assert_eq!(
+        include_str!("fixtures/authoring_sessions/analysis-v034/attempt-01/tests/exact.qlt"),
+        include_str!("fixtures/authoring_sessions/analysis-v034/attempt-02/tests/exact.qlt"),
+    );
+    assert_eq!(
+        include_str!("fixtures/authoring_sessions/analysis-v034/attempt-01/Qlirgo.toml"),
+        include_str!("fixtures/authoring_sessions/analysis-v034/attempt-02/Qlirgo.toml"),
+    );
+}
