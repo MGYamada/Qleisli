@@ -1,0 +1,11 @@
+{
+  "recorded_utc": "2026-12-19T13:28:54+00:00",
+  "cwd": "attempt-01/ordinal",
+  "command": [
+    "qleisli",
+    "test",
+    "."
+  ],
+  "exit_code": 1,
+  "transcript": "tests/order.qlt:9 exact_table_puts_first_axis_at_weight_one#1 [707ba6c18d6e] exact-permutation-r3-v1 passed\ntests/order.qlt:15 distribution_puts_first_bit_at_weight_one#1 [c079d17bbbe5] closed-probabilities-f64-v1 mismatch: outcome 01: actual 0, expected 1 (absolute tolerance 0.000000000001)\n1/2 assertions passed\n"
+}

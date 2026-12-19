@@ -1,0 +1,15 @@
+/// X on the first axis only.
+pub unitary fn flip_first(q: Q<(Bit, Bit)>) -> Q<(Bit, Bit)> {
+    let (a, b) = split(q);
+    join(x(a), b)
+}
+
+/// Prepare |00>, apply flip_first, measure both axes in order.
+pub observe fn flipped() -> (Bit, Bit) {
+    let (a, b) = split(flip_first(join(init0(), init0())));
+    (measure_z(a), measure_z(b))
+}
+
+observe fn main() -> (Bit, Bit) {
+    flipped()
+}

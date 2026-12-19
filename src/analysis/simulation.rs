@@ -11,7 +11,7 @@ use crate::{
     sim::{self, SimulationError, SimulationLimits},
 };
 
-pub(super) const PROFILE: &str = "closed-probabilities-f64-v1";
+pub(super) const PROFILE: &str = "closed-probabilities-f64-v2";
 pub(super) const LIMITS: SimulationLimits = SimulationLimits {
     max_qubits: 8,
     max_components: 256,
@@ -25,6 +25,7 @@ const NORMALIZATION_TOLERANCE: f64 = 1e-10;
 pub(super) fn settings() -> Value {
     Value::object([
         ("evaluator", string("qleisli::sim::run_closed")),
+        ("probability_order", string("basis_ordinal")),
         ("release", string(env!("CARGO_PKG_VERSION"))),
         ("architecture", string(std::env::consts::ARCH)),
         ("os", string(std::env::consts::OS)),
@@ -50,12 +51,18 @@ pub(super) fn settings() -> Value {
 }
 
 pub(super) fn reference(weights: &[u16], denominator: u32) -> String {
-    let mut id = Identity::new("qleisli.qlt.distribution.v1");
+    let mut id = Identity::new("qleisli.qlt.distribution.v2");
     id.add(&denominator.to_be_bytes());
     for n in weights {
         id.add(&n.to_be_bytes());
     }
     id.finish()
+}
+
+// The simulator returns the first bit first. It has weight one in the
+// basis ordinal and is the leftmost bit in a printed measurement key.
+fn outcome_bits(index: usize, width: usize) -> Vec<bool> {
+    (0..width).map(|bit| index & (1 << bit) != 0).collect()
 }
 
 pub(super) fn compare(
@@ -105,21 +112,21 @@ pub(super) fn compare(
     let mut entries = Vec::with_capacity(weights.len());
     let mut first = None;
     for (index, &weight) in weights.iter().enumerate() {
-        // Column zero in the result tuple is the leftmost digit of the output key.
-        let bits = (0..width)
-            .rev()
-            .map(|bit| index & (1 << bit) != 0)
-            .collect::<Vec<_>>();
+        let bits = outcome_bits(index, width);
         let p = actual.get(&bits).copied().unwrap_or_default();
         let expected = f64::from(weight) / f64::from(denominator);
         entries.push(string(p.to_string()));
         if first.is_none() && (expected - p).abs() > TOLERANCE {
-            let key = format!("{index:0width$b}");
+            let key: String = bits
+                .iter()
+                .map(|&bit| if bit { '1' } else { '0' })
+                .collect();
             first = Some((
                 format!(
                     "outcome {key}: actual {p}, expected {expected} (absolute tolerance {TOLERANCE})"
                 ),
                 Value::object([
+                    ("index", Value::Number(index as u64)),
                     ("bits", string(key)),
                     ("actual", string(p.to_string())),
                     ("expected", string(expected.to_string())),
@@ -129,4 +136,23 @@ pub(super) fn compare(
     }
     *probabilities = Value::Array(entries);
     Ok(first)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn every_supported_outcome_has_its_basis_ordinal() {
+        for width in 1..=8 {
+            for index in 0..1 << width {
+                let bits = outcome_bits(index, width);
+                assert_eq!(bits.len(), width);
+                let value = bits
+                    .iter()
+                    .rfold(0usize, |acc, &bit| 2 * acc + usize::from(bit));
+                assert_eq!(value, index, "{bits:?}");
+            }
+        }
+    }
 }

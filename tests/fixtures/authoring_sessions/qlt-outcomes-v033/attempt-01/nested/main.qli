@@ -1,0 +1,4 @@
+pub observe fn pair() -> (Bit, (Bit, Bit)) {
+    (measure_z(x(init0())), (measure_z(h(init0())), measure_z(init0())))
+}
+observe fn main() -> (Bit, (Bit, Bit)) { pair() }

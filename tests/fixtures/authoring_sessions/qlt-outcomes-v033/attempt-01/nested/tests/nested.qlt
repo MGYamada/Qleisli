@@ -1,0 +1,8 @@
+use qli::main::pair;
+use qlt::sim::distribution;
+
+#[test]
+fn first_bit_set_last_bit_clear() {
+    let expected = distribution([0, 1, 0, 1, 0, 0, 0, 0], 2);
+    assert_close!(probabilities(pair), expected);
+}

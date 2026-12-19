@@ -231,8 +231,38 @@ fn even_parity_in_x_basis() {
 }
 ```
 
-The list gives nonnegative integer numerators in lexicographic order
-(`000` through `111` here), with the first returned bit on the left.
+The list gives nonnegative integer numerators in
+[basis ordinal order](type-model.md#function-contracts).
+The first returned bit has weight one, just as in `permutation`.
+Flatten a nested result in written order. Bit `i` has weight `2^i`,
+counting from zero. The `probabilities` array in JSON uses the same order.
+Printed keys and the mismatch field `bits` put the first bit on the left,
+as `qleisli run` does.
+
+| Index | Two output bits | Three output bits |
+| --- | --- | --- |
+| 0 | `00` | `000` |
+| 1 | `10` | `100` |
+| 2 | `01` | `010` |
+| 3 | `11` | `110` |
+| 4 | | `001` |
+| 5 | | `101` |
+| 6 | | `011` |
+| 7 | | `111` |
+
+For example, a certain result `10` uses `distribution([0, 1, 0, 0], 1)`.
+For `(phase, parity, receiver)` with two uniform independent message bits
+and a receiver fixed at zero, use `distribution([1, 1, 1, 1, 0, 0, 0, 0], 4)`.
+The simulation settings report `probability_order` as `basis_ordinal`.
+The first mismatch reports the lowest differing `index` and its written
+key in `bits`.
+
+To migrate a v1 reference, move each numerator from its old index to
+the index obtained by reversing exactly the output width in bits,
+including leading zeros. Keep the denominator and the source return
+order. The profile and reference identifiers change even when the list
+is symmetric. The distribution import is unchanged.
+
 The sum must equal the positive denominator. The output contains one
 through eight classical bits. The typed native compiler checks the closed
 function before `sim::run_closed` evaluates that same accepted program.
@@ -242,7 +272,7 @@ check, the compiler retains the entry's input description even for a
 closed function. A failed cleanup check stops the assertion before
 simulation.
 
-`closed-probabilities-f64-v1` compares every joint probability with absolute
+`closed-probabilities-f64-v2` compares every joint probability with absolute
 tolerance `1e-12`. Missing outcomes have weight zero. The analysis retains
 small residues. Negative or nonfinite weights and totals differing from one
 by more than `1e-10` are inconclusive. JSON carries round-trip decimal

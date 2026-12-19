@@ -1,0 +1,41 @@
+{
+  "format": 1,
+  "kind": "curated_repair_replay",
+  "task": "Compare the reported and correct ordinals using the same QLT import (#1275).",
+  "author": "Codex (GPT-6)",
+  "project_version": "0.3.3",
+  "baseline_commit": "ec68955e78b55b8aa8d9e56833bbbe3162e09316",
+  "context": "README.md",
+  "attempts": [
+    {
+      "id": "attempt-01",
+      "reason": "Check the report, the desired ordinal, the original three-bit example and a mixed nested output before changing the standard import.",
+      "sha256": {
+        "nested/main.qli": "dd5aac88743a52b1f2b61c65f942129bb303181bf0434281d0f027fad32ae641",
+        "ordinal/main.qli": "c49b53b6ae20951a673fab98794c8f83ceaffa7a103d26b1e6554d8f65f9cef9",
+        "protocols/main.qli": "5bffa3b520a30367e3fb1700ccc887b902f874952c1771b0b94904d2c329932a",
+        "reported/main.qli": "c49b53b6ae20951a673fab98794c8f83ceaffa7a103d26b1e6554d8f65f9cef9"
+      },
+      "manifest_sha256": {
+        "attempt-01/nested/Qlirgo.toml": "680bb4c9356ba638c4fe2dbeba1bd53c0dff644a3b7a5a985fc4cb89eec63b37",
+        "attempt-01/ordinal/Qlirgo.toml": "680bb4c9356ba638c4fe2dbeba1bd53c0dff644a3b7a5a985fc4cb89eec63b37",
+        "attempt-01/protocols/Qlirgo.toml": "680bb4c9356ba638c4fe2dbeba1bd53c0dff644a3b7a5a985fc4cb89eec63b37",
+        "attempt-01/reported/Qlirgo.toml": "680bb4c9356ba638c4fe2dbeba1bd53c0dff644a3b7a5a985fc4cb89eec63b37"
+      },
+      "observations": [
+        "reported-run-1.json",
+        "reported-test-2.json",
+        "ordinal-test-3.json",
+        "protocols-test-4.json",
+        "nested-run-5.json",
+        "nested-test-6.json"
+      ]
+    }
+  ],
+  "test_sha256": {
+    "attempt-01/nested/tests/nested.qlt": "360a3ffc3c00fa0b01e0fa32c351ca9ddd0a42209a271d20b7d05c5654bca97d",
+    "attempt-01/ordinal/tests/order.qlt": "155f7163ba54a64396541198e9ed644d005bf898b2b59fa89088cfb1622eace7",
+    "attempt-01/protocols/tests/protocols.qlt": "d17e8259fce4f8a8f06be87abb2e53263e0dc02e6127a9e6c7775b3d1544da3b",
+    "attempt-01/reported/tests/order.qlt": "d3506031a5ec98d4f22bb3cb1466a4fb35bd29d0916c384005b470a1ee4bf521"
+  }
+}
