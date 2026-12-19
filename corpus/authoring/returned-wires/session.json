@@ -1,0 +1,91 @@
+{
+  "format": 1,
+  "kind": "informed_first_attempt",
+  "task": "Nine finite translations with explicit output and phase conventions",
+  "baseline_commit": "c914a71ac8bd3aadc2623e57fb2c427005086f92",
+  "created_utc": "2026-12-19T17:53:52.058435+00:00",
+  "context": "Informed translations after reading the pinned files, library and finite corpus runner. No upstream execution or controlled model benchmark.",
+  "attempts": [
+    {
+      "id": "attempt-01",
+      "reason": "First complete sources saved before checking.",
+      "sha256": {
+        "pennylane_demos/classifier_rot2/kernel.qli": "fb55c3e3f05bc68f1dd44147deaec3c50291328e70f9b3ad5bb1bbd4b20a31fe",
+        "pennylane_demos/classifier_rot2/main.qli": "efc54c1bcfb2dcc47234f2319b6d9ed64e6dd0303aa9a465d188836e7dc97568",
+        "pennylane_demos/lcu_pauli_pair3/kernel.qli": "8773cc585d73da2c1f883e7ddc143684733a29edaa7689be748a0000ba232f8f",
+        "pennylane_demos/lcu_pauli_pair3/main.qli": "db8fa017fbc470094dd58b1e2623c024553e94793ac57a058d2ba915a80fbfb9",
+        "pennylane_demos/maxcut_two_rounds2/kernel.qli": "c8ef6a1455049f40af2dd00a7b9da93db9f55782cdf642942900e1f1e284aab7",
+        "pennylane_demos/maxcut_two_rounds2/main.qli": "64490414de4763804e6b6bab4519a07f680fd683b52d5d91f4b1d963b88c7f6d",
+        "qualtran/controlled_y_reflection2/kernel.qli": "b4c12be4e1a70504d142244dafb323640b060035500a5caf805b57b322d528ed",
+        "qualtran/controlled_y_reflection2/main.qli": "1b4b5fbaf76173ed6225c783d501fc4effdaf7f4e03f524beaba0322c202845e",
+        "qualtran/half_adder4/kernel.qli": "8b82edf047256e6b8941d295e1a428273843e92633614120e108e7c7ad20f578",
+        "qualtran/half_adder4/main.qli": "8dfade15d4127ee074552629c2212956dc37563ed5858f30ccf5e7d6431eb8e8",
+        "qualtran/qrom_word3/kernel.qli": "f400b2a1c683a7a45ebb41e4e5ea9a739ea082a6992723702bf0628a207ad171",
+        "qualtran/qrom_word3/main.qli": "e569e1dfcb23e76a4cf381b0b44609673e753d985aa869b43d7aa69974440d63",
+        "quantum_katas/majority4/kernel.qli": "cc707f2be2370191949ebe342e41ef29413af84b07571467a44df4bcdcb2dbec",
+        "quantum_katas/majority4/main.qli": "af1438605a7bf886bfc3b91a34b458e7d02ddaa3bef3aff4f32d4683697d2f42",
+        "quantum_katas/prefix_parity3/kernel.qli": "aeeff61616a3e192a6bc07fe7a21fd81b94d6066121480a653664b599fc5dd8c",
+        "quantum_katas/prefix_parity3/main.qli": "d01b4d91fd759fc014ed891b318c4ba5b888b64b285734ef19d1a2f660535343",
+        "quantum_katas/signed_decoder2/kernel.qli": "1eaab4c23bcd0c07b5874c0cf7ac35b9c3c9f96c5dba39fc7ea4b679b5e9a3ae",
+        "quantum_katas/signed_decoder2/main.qli": "9e72ce73d38e687a988610020f52d41f45297188a06910d0b2cae11c4e018d37"
+      },
+      "observations": [
+        "check-attempt-01.json"
+      ]
+    },
+    {
+      "id": "attempt-02",
+      "reason": "Keep query, label, result and data registers intact across calls. Return measured registers as Bits and preserve the finite tuple interface for interference probes.",
+      "sha256": {
+        "pennylane_demos/classifier_rot2/kernel.qli": "3a2458519c20492cb0da4053d62913468c3ddc230e66b27f6980961cde3ca13c",
+        "pennylane_demos/classifier_rot2/main.qli": "e3de08aee99aaf9dec8529bec95613da54b8afa4571346dacf45ba154cc76712",
+        "pennylane_demos/lcu_pauli_pair3/kernel.qli": "aeab4554b12c962c955fe3ed0c580066244d8d90c7ed911641f331471a9eb923",
+        "pennylane_demos/lcu_pauli_pair3/main.qli": "ef640a848e25233ad6bff85659456b44b83fc518180fb06828f385191a20f3eb",
+        "pennylane_demos/maxcut_two_rounds2/kernel.qli": "76b5d73bf8b67985eee3b0782a8b59c0ed9cfd7313410f29400761625a690750",
+        "pennylane_demos/maxcut_two_rounds2/main.qli": "fa7999ce5d0799773dbf2e4f8bfd2bb0f582c166c6233d45d71ce2b75843ec03",
+        "qualtran/controlled_y_reflection2/kernel.qli": "b4c12be4e1a70504d142244dafb323640b060035500a5caf805b57b322d528ed",
+        "qualtran/controlled_y_reflection2/main.qli": "1b4b5fbaf76173ed6225c783d501fc4effdaf7f4e03f524beaba0322c202845e",
+        "qualtran/half_adder4/kernel.qli": "a950fa765b24ae95a1e0013b9bce89a29dd69ad6c0cc6c7e713b9614e311b0be",
+        "qualtran/half_adder4/main.qli": "89448a3d9d138268802dc59947343b88a3a0d095aafc7afa4457af0a6ab91b29",
+        "qualtran/qrom_word3/kernel.qli": "e870a52649a8c16a50381711a2459c5769d377ea27c24f855de2567ac20df59b",
+        "qualtran/qrom_word3/main.qli": "1dcd4d1487acac6a47991077f003cfa384200e9a070292b97d2c6043181f79c9",
+        "quantum_katas/majority4/kernel.qli": "3098723cdfe12457914810566f0bc00c0ca0ad7848f57277f0c18006034499b3",
+        "quantum_katas/majority4/main.qli": "fc2e20e63d79750e39b87ee47c6057b64f35609674be486a07cda84144a788d1",
+        "quantum_katas/prefix_parity3/kernel.qli": "7bc397b61036dc826ec0aa0aa5c7921b6311795b34d07241f193ab48a517205a",
+        "quantum_katas/prefix_parity3/main.qli": "2215e0cff78c805e4f191b0dbdd524a3bac1040088d68b8c438875b67c10ba61",
+        "quantum_katas/signed_decoder2/kernel.qli": "ea11039a87a20775bedfaf51d8db449c6ffe8bcff432cc3ef664a8b3c56055cf",
+        "quantum_katas/signed_decoder2/main.qli": "c6c5b5716a3032c76ed42a8cf4089389eea7575c38f23cd9f4216654f7e40bf8"
+      },
+      "observations": [
+        "check-attempt-02.json"
+      ]
+    },
+    {
+      "id": "attempt-03",
+      "reason": "Use a named two-wire specialization as the qif arm. Its parser expects a name and rejected the bracketed flip[2] in attempt two.",
+      "sha256": {
+        "pennylane_demos/classifier_rot2/kernel.qli": "3a2458519c20492cb0da4053d62913468c3ddc230e66b27f6980961cde3ca13c",
+        "pennylane_demos/classifier_rot2/main.qli": "e3de08aee99aaf9dec8529bec95613da54b8afa4571346dacf45ba154cc76712",
+        "pennylane_demos/lcu_pauli_pair3/kernel.qli": "ae6a7701514935c51282aa93c22254a564f4d67ba1352a9f49ad49b77a2dc68f",
+        "pennylane_demos/lcu_pauli_pair3/main.qli": "ef640a848e25233ad6bff85659456b44b83fc518180fb06828f385191a20f3eb",
+        "pennylane_demos/maxcut_two_rounds2/kernel.qli": "76b5d73bf8b67985eee3b0782a8b59c0ed9cfd7313410f29400761625a690750",
+        "pennylane_demos/maxcut_two_rounds2/main.qli": "fa7999ce5d0799773dbf2e4f8bfd2bb0f582c166c6233d45d71ce2b75843ec03",
+        "qualtran/controlled_y_reflection2/kernel.qli": "b4c12be4e1a70504d142244dafb323640b060035500a5caf805b57b322d528ed",
+        "qualtran/controlled_y_reflection2/main.qli": "1b4b5fbaf76173ed6225c783d501fc4effdaf7f4e03f524beaba0322c202845e",
+        "qualtran/half_adder4/kernel.qli": "a950fa765b24ae95a1e0013b9bce89a29dd69ad6c0cc6c7e713b9614e311b0be",
+        "qualtran/half_adder4/main.qli": "89448a3d9d138268802dc59947343b88a3a0d095aafc7afa4457af0a6ab91b29",
+        "qualtran/qrom_word3/kernel.qli": "e870a52649a8c16a50381711a2459c5769d377ea27c24f855de2567ac20df59b",
+        "qualtran/qrom_word3/main.qli": "1dcd4d1487acac6a47991077f003cfa384200e9a070292b97d2c6043181f79c9",
+        "quantum_katas/majority4/kernel.qli": "3098723cdfe12457914810566f0bc00c0ca0ad7848f57277f0c18006034499b3",
+        "quantum_katas/majority4/main.qli": "fc2e20e63d79750e39b87ee47c6057b64f35609674be486a07cda84144a788d1",
+        "quantum_katas/prefix_parity3/kernel.qli": "7bc397b61036dc826ec0aa0aa5c7921b6311795b34d07241f193ab48a517205a",
+        "quantum_katas/prefix_parity3/main.qli": "2215e0cff78c805e4f191b0dbdd524a3bac1040088d68b8c438875b67c10ba61",
+        "quantum_katas/signed_decoder2/kernel.qli": "ea11039a87a20775bedfaf51d8db449c6ffe8bcff432cc3ef664a8b3c56055cf",
+        "quantum_katas/signed_decoder2/main.qli": "c6c5b5716a3032c76ed42a8cf4089389eea7575c38f23cd9f4216654f7e40bf8"
+      },
+      "observations": [
+        "check-attempt-03.json"
+      ]
+    }
+  ]
+}

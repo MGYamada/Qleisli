@@ -1886,6 +1886,157 @@
         0,
         0
       ]
+    },
+    {
+      "id": "quantum_katas/majority4",
+      "source": "quantum_katas",
+      "upstream_path": "DeutschJozsaAlgorithm/ReferenceImplementation.qs",
+      "symbol": "Oracle_MajorityFunction_Reference",
+      "license": "MIT",
+      "qubits": 4,
+      "kind": "unitary",
+      "contract": "Toggle the answer iff at least two of the three query bits are set. Keep the query unchanged.",
+      "limitations": "One coherent query. No promise on the answer, measurement or majority vote across repeated shots.",
+      "project": "quantum_katas/majority4",
+      "default_input": [
+        1,
+        0,
+        1,
+        0
+      ]
+    },
+    {
+      "id": "quantum_katas/prefix_parity3",
+      "source": "quantum_katas",
+      "upstream_path": "DeutschJozsaAlgorithm/ReferenceImplementation.qs",
+      "symbol": "Oracle_HammingWithPrefix_Reference",
+      "license": "MIT",
+      "qubits": 3,
+      "kind": "unitary",
+      "contract": "XOR the parity of two query bits and the indicator for prefix (0, 1) into the answer. Restore the negative control.",
+      "limitations": "The prefix spans the whole query. Only the oracle is translated.",
+      "project": "quantum_katas/prefix_parity3",
+      "default_input": [
+        0,
+        1,
+        1
+      ]
+    },
+    {
+      "id": "quantum_katas/signed_decoder2",
+      "source": "quantum_katas",
+      "upstream_path": "Measurements/ReferenceImplementation.qs",
+      "symbol": "TwoQubitStatePartTwo_Reference",
+      "license": "MIT",
+      "qubits": 2,
+      "kind": "unitary",
+      "contract": "Decode the four states with one positive and three negative amplitudes. Coherently complement both readout bits and put the low label bit first.",
+      "limitations": "The driver measures the two outputs directly. The kernel retains the signs of the reference basis change and omits the classical conversion to an integer.",
+      "project": "quantum_katas/signed_decoder2",
+      "default_input": [
+        1,
+        0
+      ]
+    },
+    {
+      "id": "qualtran/half_adder4",
+      "source": "qualtran",
+      "upstream_path": "qualtran/bloqs/arithmetic/addition.py",
+      "symbol": "OutOfPlaceAdder",
+      "license": "Apache-2.0",
+      "qubits": 4,
+      "kind": "unitary",
+      "contract": "For one-bit addends XOR the ordinary two-bit sum into the low and high result wires. Return both inputs unchanged.",
+      "limitations": "The upstream zero-output contract is extended reversibly to arbitrary targets by XOR. No allocation, measurement-based uncomputation or T-count claim.",
+      "project": "qualtran/half_adder4",
+      "default_input": [
+        1,
+        1,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "qualtran/controlled_y_reflection2",
+      "source": "qualtran",
+      "upstream_path": "qualtran/bloqs/reflections/reflection_using_prepare.py",
+      "symbol": "ReflectionUsingPrepare",
+      "license": "Apache-2.0",
+      "qubits": 2,
+      "kind": "unitary",
+      "contract": "With control one, reflect about (|0⟩ + i|1⟩)/√2 using global factor −1, giving 2P − I for its projector P. Leave control zero unchanged.",
+      "limitations": "One data qubit and a positive control. The scalar on the active branch becomes a relative phase. No generic state-preparation machinery.",
+      "project": "qualtran/controlled_y_reflection2",
+      "default_input": [
+        1,
+        0
+      ]
+    },
+    {
+      "id": "qualtran/qrom_word3",
+      "source": "qualtran",
+      "upstream_path": "qualtran/bloqs/data_loading/qrom.py",
+      "symbol": "QROM",
+      "license": "Apache-2.0",
+      "qubits": 3,
+      "kind": "unitary",
+      "contract": "Load word 1 for address zero and word 2 for address one by XOR into a two-bit target, low bit first.",
+      "limitations": "One binary address, one two-bit dataset and no external controls. No general table compiler or resource estimate.",
+      "project": "qualtran/qrom_word3",
+      "default_input": [
+        1,
+        1,
+        0
+      ]
+    },
+    {
+      "id": "pennylane_demos/classifier_rot2",
+      "source": "pennylane_demos",
+      "upstream_path": "demonstrations_v2/tutorial_variational_classifier/demo.py",
+      "symbol": "layer (two-wire version)",
+      "license": "Apache-2.0",
+      "qubits": 2,
+      "kind": "unitary",
+      "contract": "Apply Rot(0, π/2, 0) and Rot(0, 0, −π/2) on the two wires, then CNOT from the first to the second. Preserve the rotation scalar.",
+      "limitations": "One fixed layer. Data loading, bias, training and readout postprocessing are excluded.",
+      "project": "pennylane_demos/classifier_rot2",
+      "default_input": [
+        1,
+        0
+      ]
+    },
+    {
+      "id": "pennylane_demos/lcu_pauli_pair3",
+      "source": "pennylane_demos",
+      "upstream_path": "demonstrations_v2/tutorial_lcu_blockencoding/demo.py",
+      "symbol": "lcu_circuit (first block encoding)",
+      "license": "Apache-2.0",
+      "qubits": 3,
+      "kind": "unitary",
+      "contract": "Block encode (I⊗Z + X⊗X)/2 with a Hadamard selector. Return both selector outcomes and both system wires.",
+      "limitations": "Set a = b = 1/2 in the example matrix. Use H as the full preparation unitary. No numerical decomposition, postselection or guaranteed selector cleanup.",
+      "project": "pennylane_demos/lcu_pauli_pair3",
+      "default_input": [
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "id": "pennylane_demos/maxcut_two_rounds2",
+      "source": "pennylane_demos",
+      "upstream_path": "demonstrations_v2/tutorial_qaoa_maxcut/demo.py",
+      "symbol": "circuit, U_C, U_B",
+      "license": "Apache-2.0",
+      "qubits": 2,
+      "kind": "unitary",
+      "contract": "Apply Hadamards once, then repeat the one-edge cost and two-wire mixer twice at γ = π/2 and β = π/4. Keep all scalar phases.",
+      "limitations": "Reduce the four-vertex graph to edge (0,1). Fix both layers and measure in Z without sampled training or parameter updates.",
+      "project": "pennylane_demos/maxcut_two_rounds2",
+      "default_input": [
+        0,
+        0
+      ]
     }
   ],
   "authoring_sessions": [
@@ -1901,7 +2052,8 @@
     "authoring/v029-small/session.json",
     "authoring/v031-measurements/session.json",
     "authoring/qmatch-qrom/session.json",
-    "authoring/coherent-kernels/session.json"
+    "authoring/coherent-kernels/session.json",
+    "authoring/returned-wires/session.json"
   ],
   "sized_experiments": [
     {
@@ -2240,6 +2392,60 @@
       "reference": "pennylane_demos/vertex_triangle3",
       "project": "semantic_faults/triangle_wrong_degree",
       "reason": "Count only one incident edge per vertex in the local field."
+    },
+    {
+      "id": "majority_missing_pair",
+      "reference": "quantum_katas/majority4",
+      "project": "semantic_faults/majority_missing_pair",
+      "reason": "Drop the contribution from the first and last query bits."
+    },
+    {
+      "id": "prefix_swapped_controls",
+      "reference": "quantum_katas/prefix_parity3",
+      "project": "semantic_faults/prefix_swapped_controls",
+      "reason": "Place the zero control on the other query bit and restore that bit."
+    },
+    {
+      "id": "decoder_reversed_label",
+      "reference": "quantum_katas/signed_decoder2",
+      "project": "semantic_faults/decoder_reversed_label",
+      "reason": "Exchange the two decoded bits. The Z probabilities on every basis input are unchanged."
+    },
+    {
+      "id": "adder_dirty_carry",
+      "reference": "qualtran/half_adder4",
+      "project": "semantic_faults/adder_dirty_carry",
+      "reason": "Use the updated sum as a carry control instead of the second addend."
+    },
+    {
+      "id": "reflection_relative_sign",
+      "reference": "qualtran/controlled_y_reflection2",
+      "project": "semantic_faults/reflection_relative_sign",
+      "reason": "Negate just the active branch, leaving its output probabilities intact."
+    },
+    {
+      "id": "qrom_word_overwrite",
+      "reference": "qualtran/qrom_word3",
+      "project": "semantic_faults/qrom_word_overwrite",
+      "reason": "Feed the updated low target bit into the high target."
+    },
+    {
+      "id": "classifier_drop_scalar",
+      "reference": "pennylane_demos/classifier_rot2",
+      "project": "semantic_faults/classifier_drop_scalar",
+      "reason": "Keep the relative phase but lose the global phase of RZ."
+    },
+    {
+      "id": "lcu_wrong_z_wire",
+      "reference": "pennylane_demos/lcu_pauli_pair3",
+      "project": "semantic_faults/lcu_wrong_z_wire",
+      "reason": "Put the diagonal sign on the first system wire."
+    },
+    {
+      "id": "maxcut_missing_round",
+      "reference": "pennylane_demos/maxcut_two_rounds2",
+      "project": "semantic_faults/maxcut_missing_round",
+      "reason": "Apply the shared layer only once."
     }
   ]
 }

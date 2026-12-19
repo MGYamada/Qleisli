@@ -1,0 +1,22 @@
+// Upstream authors (repository usernames): alowe, Jay. See upstream metadata.
+// QLI translation/modifications: Copyright 2026 Qleisli Project Contributors
+// SPDX-License-Identifier: Apache-2.0
+// Modified from https://github.com/PennyLaneAI/demos/blob/3a04df83a16af3a2f0fd9398c0b5cc2c060ebedd/demonstrations_v2/tutorial_qaoa_maxcut/demo.py
+// Selected symbol(s): circuit, U_C, U_B
+
+use std::gate::{cnot, s};
+
+unitary fn rz(q: Q<Bit>) -> Q<Bit> { adjoint(global_phase_eighth)(s(q)) }
+unitary fn rx(q: Q<Bit>) -> Q<Bit> { h(rz(h(q))) }
+
+unitary fn layer(q: Q<(Bit, Bit)>) -> Q<(Bit, Bit)> {
+    let (a, b) = split(q);
+    let (a, b) = cnot(a, b);
+    let (a, b) = cnot(a, rz(b));
+    join(rx(a), rx(b))
+}
+
+pub unitary fn kernel(q: Q<(Bit, Bit)>) -> Q<(Bit, Bit)> {
+    let (left, right) = split(q);
+    power(layer, 2)(join(h(left), h(right)))
+}

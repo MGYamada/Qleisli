@@ -1,0 +1,31 @@
+// Copyright (c) Microsoft Corporation. All rights reserved.
+// QLI translation/modifications: Copyright 2026 Qleisli Project Contributors
+// SPDX-License-Identifier: MIT
+// Modified from https://github.com/microsoft/QuantumKatas/blob/1a4740ff70ceffebde73d1434b2dedbe27643300/DeutschJozsaAlgorithm/ReferenceImplementation.qs
+// Selected symbol(s): Oracle_MajorityFunction_Reference
+// Deliberate fault: Drop the contribution from the first and last query bits.
+
+use std::gate::toffoli;
+use std::structure::{consume_empty, empty};
+
+pub unitary fn majority(query: Q<Bits<3>>, answer: Q<Bit>) -> (Q<Bits<3>>, Q<Bit>) {
+    let (a, rest) = take_bit[3, 0](query);
+    let (b, rest) = take_bit[2, 0](rest);
+    let (c, tail) = take_bit[1, 0](rest);
+    let ((a, b), answer) = toffoli(a, b, answer);
+    let ((b, c), answer) = toffoli(b, c, answer);
+    (put_bit[3, 0](a, put_bit[2, 0](b, put_bit[1, 0](c, tail))), answer)
+}
+
+pub unitary fn kernel(q: Q<(((Bit, Bit), Bit), Bit)>) -> Q<(((Bit, Bit), Bit), Bit)> {
+    let (query, answer) = split(q);
+    let (ab, c) = split(query);
+    let (a, b) = split(ab);
+    let query = put_bit[3, 0](a, put_bit[2, 0](b, put_bit[1, 0](c, empty())));
+    let (query, answer) = majority(query, answer);
+    let (a, rest) = take_bit[3, 0](query);
+    let (b, rest) = take_bit[2, 0](rest);
+    let (c, tail) = take_bit[1, 0](rest);
+    consume_empty(tail);
+    join(join(join(a, b), c), answer)
+}

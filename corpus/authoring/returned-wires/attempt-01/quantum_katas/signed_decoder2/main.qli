@@ -1,0 +1,15 @@
+// Copyright (c) Microsoft Corporation. All rights reserved.
+// QLI translation/modifications: Copyright 2026 Qleisli Project Contributors
+// SPDX-License-Identifier: MIT
+// Modified from https://github.com/microsoft/QuantumKatas/blob/1a4740ff70ceffebde73d1434b2dedbe27643300/Measurements/ReferenceImplementation.qs
+// Selected symbol(s): TwoQubitStatePartTwo_Reference
+
+use kernel::kernel;
+use std::gate::x;
+use std::state::init0;
+
+observe fn main() -> (Bit, Bit) {
+    let q = kernel(join(x(init0()), init0()));
+    let (low, high) = split(q);
+    (measure_z(low), measure_z(high))
+}

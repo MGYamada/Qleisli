@@ -1,0 +1,15 @@
+// Copyright 2023 Google LLC
+// QLI translation/modifications: Copyright 2026 Qleisli Project Contributors
+// SPDX-License-Identifier: Apache-2.0
+// Modified from https://github.com/quantumlib/Qualtran/blob/8db02b8b3fb39d69d2900dcc7b52d9d6a36834c3/qualtran/bloqs/data_loading/qrom.py
+// Selected symbol(s): QROM
+
+use std::gate::{cnot, x};
+
+pub unitary fn kernel(q: Q<((Bit, Bit), Bit)>) -> Q<((Bit, Bit), Bit)> {
+    let (pair, high) = split(q);
+    let (address, low) = split(pair);
+    let (address, low) = cnot(x(address), low);
+    let (address, high) = cnot(x(address), high);
+    join(join(address, low), high)
+}

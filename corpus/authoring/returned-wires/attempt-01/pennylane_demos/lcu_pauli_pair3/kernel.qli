@@ -1,0 +1,25 @@
+// Upstream authors (repository usernames): ixfoduap, Diego, Jay. See upstream metadata.
+// QLI translation/modifications: Copyright 2026 Qleisli Project Contributors
+// SPDX-License-Identifier: Apache-2.0
+// Modified from https://github.com/PennyLaneAI/demos/blob/3a04df83a16af3a2f0fd9398c0b5cc2c060ebedd/demonstrations_v2/tutorial_lcu_blockencoding/demo.py
+// Selected symbol(s): lcu_circuit (first block encoding)
+
+use std::gate::{x, z};
+
+unitary fn sign(data: Q<(Bit, Bit)>) -> Q<(Bit, Bit)> {
+    let (a, b) = split(data);
+    join(a, z(b))
+}
+
+unitary fn flip(data: Q<(Bit, Bit)>) -> Q<(Bit, Bit)> {
+    let (a, b) = split(data);
+    join(x(a), x(b))
+}
+
+pub unitary fn kernel(q: Q<((Bit, Bit), Bit)>) -> Q<((Bit, Bit), Bit)> {
+    let (pair, b) = split(q);
+    let (selector, a) = split(pair);
+    let (selector, data) = qif(h(selector), join(a, b)) { 0 => sign, 1 => flip };
+    let (a, b) = split(data);
+    join(join(h(selector), a), b)
+}

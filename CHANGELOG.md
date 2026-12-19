@@ -6,6 +6,11 @@ development milestones from the scope of their evidence.
 
 ## Unreleased
 
+- Add nine finite corpus translations and paired semantic faults from the
+  three pinned sources. Eight return measured bit registers. Check every
+  complex entry, including the phase of a controlled reflection and both
+  selector outcomes of a two-term block encoding (#175).
+
 - Explain which checks the v0.3.3 downloads support and when to stop
   installation. Check the authorized signing key before pushing a release
   tag and its exact object on the remote before publication (#1283, #1274).

@@ -410,6 +410,46 @@ def reference_column(case, column):
     n = case["qubits"]
     dim = 1 << n
     state = [complex(i == column) for i in range(dim)]
+    if name == "majority4":
+        return permute(state, lambda i: i ^ (int((i & 7).bit_count() >= 2) << 3))
+    if name == "prefix_parity3":
+        # Prefix (0, 1) cancels parity at index 2, leaving only index 1.
+        return permute(state, lambda i: i ^ (int((i & 3) == 1) << 2))
+    if name == "signed_decoder2":
+        # The source writes the high bit first. In our column order the
+        # exceptional positive entries of S0..S3 sit at 0, 2, 1, 3.
+        return [sign * (int(column == positive) - 0.5)
+                for positive, sign in ((0, 1), (2, -1), (1, -1), (3, -1))]
+    if name == "half_adder4":
+        return permute(state, lambda i: i ^ (((i & 1) + ((i >> 1) & 1)) << 2))
+    if name == "controlled_y_reflection2":
+        # The active block 2|+i><+i| - I has off-diagonal entries -i, i.
+        if column & 1:
+            state[column] = 0j
+            state[column ^ 2] = -1j if column & 2 else 1j
+        return state
+    if name == "qrom_word3":
+        return permute(state, lambda i: i ^ ((1 + (i & 1)) << 1))
+    if name == "classifier_rot2":
+        a, b = column & 1, column >> 1
+        phase = cmath.exp(1j * math.pi * (1 - 2 * b) / 4)
+        return [phase * RY[u][a] if v == b ^ u else 0j
+                for v in range(2) for u in range(2)]
+    if name == "lcu_pauli_pair3":
+        # Selector blocks (IZ ± XX)/2, with Z on the last logical wire.
+        selector, data = column & 1, column >> 1
+        diagonal = (-1) ** (data >> 1)
+        return [(diagonal * int(row >> 1 == data)
+                 + (-1) ** ((row & 1) ^ selector) * int(row >> 1 == data ^ 3)) / 2
+                for row in range(8)]
+    if name == "maxcut_two_rounds2":
+        # After H tensor H, the XX eigenvalue is the input parity sign.
+        # On the positive sector the mixer is -i X0 and reverses the
+        # cost sign each time. On the negative sector it is the identity.
+        # Thus two rounds act as -I or -i ZZ on the respective sectors.
+        even = column in (0, 3)
+        return [(-1) ** ((row & column).bit_count()) / 2
+                * (-1 if even else -1j * (-1) ** row.bit_count()) for row in range(4)]
     if name == "coherent_teleport3":
         message, alice, bob = column & 1, (column >> 1) & 1, column >> 2
         # For output controls (p, q), the intermediate pair bit was q XOR message.
@@ -824,8 +864,10 @@ def host_observables(case, values):
     results = {"Z0": z0}
     if name in {"kernel_overlap2", "kernel_crossed2"}:
         results["kernel_overlap"] = values.get((False, False), 0)
-    if name == "lcu_projector":
+    if name in {"lcu_projector", "lcu_pauli_pair3"}:
         results["zero_selector_probability"] = sum(p for b, p in values.items() if not b[0])
+    if name == "maxcut_two_rounds2":
+        results["expected_cut_edges"] = sum(p for b, p in values.items() if b[0] != b[1])
     if name == "qaoa_maxcut":
         results["expected_cut_edges"] = sum(sum(b[a] != b[c] for a, c in [(0, 1), (0, 3), (1, 2), (2, 3)]) * p for b, p in values.items())
     if name == "qaoa_vertex_cover":

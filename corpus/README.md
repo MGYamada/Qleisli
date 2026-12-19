@@ -1,5 +1,13 @@
 # Three-source QLI input corpus
 
+The [register output study](authoring/returned-wires/README.md) adds nine
+finite kernels. Eight exercise quantum registers and classical readout.
+Try the [half adder](qualtran/half_adder4/README.md) for low-bit-first sums,
+the [prefix oracle](quantum_katas/prefix_parity3/README.md) for a static fold,
+or the [two-term block encoding](pennylane_demos/lcu_pauli_pair3/README.md)
+for phase-sensitive selection. The [register inventory](authoring/returned-wires/README.md#register-inventory-at-this-checkpoint)
+separates finite examples from shared sized sources.
+
 The [coherent kernel study](authoring/coherent-kernels/README.md) adds ten
 two- and three-wire translations. Try the [measurement-free teleportation
 circuit](quantum_katas/coherent_teleport3/README.md), the [unswapped
@@ -273,8 +281,9 @@ replacing a corpus source requires an explicit user-approved policy amendment.
 | pennylane_demos | [qaoa_path_layer3](pennylane_demos/qaoa_path_layer3/README.md) | RX(pi/2)^tensor3 exp(-i*pi*(Z0 Z1+Z1 Z2)/4), gamma=pi/2, beta=pi/4, cost then mixer. The middle wire belongs to both edges. |
 
 The VQE example is the four-orbital excitation at angle pi, not molecular
-energy minimization. QAOA preserves each original four-node graph but fixes
-one layer and its angles. PennyLane QPE changes the original 1/5 phase to
+energy minimization. The original QAOA examples keep the four-node graphs and
+fix one layer and its angles. The two-round example uses one edge.
+PennyLane QPE changes the original 1/5 phase to
 3/8 explicitly; it does not claim an approximation of the original circuit.
 Qualtran And becomes a compute/phase/uncompute kernel, and the comparator is a
 finite checked basis lift rather than a scalable synthesis. Each case records
@@ -290,10 +299,12 @@ not passed checks or proved theorems.
 
 | Finite examples | Unitary examples | Observing examples | Semantic faults |
 | --- | --- | --- | --- |
-| 100 | 93 | 7 | 75 |
+| 109 | 102 | 7 | 84 |
 
 <!-- corpus-inventory:end -->
 
+The [register output report](authoring/returned-wires/validation.json) covers
+the nine translations and their paired faults.
 The [coherent kernel report](authoring/coherent-kernels/validation.json)
 covers just the ten additions. Historical reports remain reproducibility
 observations for their own snapshots, including [0.2.8](validation-v0.2.8.json),

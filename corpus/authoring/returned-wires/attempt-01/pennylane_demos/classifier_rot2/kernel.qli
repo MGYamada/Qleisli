@@ -1,0 +1,13 @@
+// Upstream authors (repository usernames): mariaschuld. See upstream metadata.
+// QLI translation/modifications: Copyright 2026 Qleisli Project Contributors
+// SPDX-License-Identifier: Apache-2.0
+// Modified from https://github.com/PennyLaneAI/demos/blob/3a04df83a16af3a2f0fd9398c0b5cc2c060ebedd/demonstrations_v2/tutorial_variational_classifier/demo.py
+// Selected symbol(s): layer (two-wire version)
+
+use std::gate::{cnot, sdg, z};
+
+pub unitary fn kernel(q: Q<(Bit, Bit)>) -> Q<(Bit, Bit)> {
+    let (feature, target) = split(q);
+    let (feature, target) = cnot(h(z(feature)), global_phase_eighth(sdg(target)));
+    join(feature, target)
+}
