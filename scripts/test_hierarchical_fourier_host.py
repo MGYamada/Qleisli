@@ -217,7 +217,9 @@ print("qleisli.native-result 4", hashlib.sha256(request).hexdigest(), sep="\\n")
 sys.stdout.write({response!r})
 ''')
         script.chmod(0o755)
-        add(name,outcome='limit' if name=='too-many-h' else 'format',executable=script.name)
+        # These are malformed pending replies, including a count outside
+        # the request's range. None is a bound refusal from the checker.
+        add(name,outcome='io',executable=script.name)
     (directory/'cases.txt').write_text('\n'.join(cases)+'\n')
     return len(cases)
 
