@@ -488,7 +488,7 @@ pub(super) fn run(
     if cases.is_empty() {
         return Err(Failure(
             "no_tests",
-            "no assertions under tests/**/*.qlt".into(),
+            "no assertions in the selected .qlt suite".into(),
         ));
     }
     let kernel = Kernel::new(Kernel::select_executable(checker)?, program.edition())

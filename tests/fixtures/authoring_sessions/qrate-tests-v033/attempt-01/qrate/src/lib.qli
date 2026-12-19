@@ -1,0 +1,7 @@
+pub unitary fn identity(q: Q<Bit>) -> Q<Bit> {
+    q
+}
+
+pub observe fn zero() -> Bit {
+    measure_z(identity(init0()))
+}

@@ -6,6 +6,9 @@ development milestones from the scope of their evidence.
 
 ## Unreleased
 
+- Run a qrate's declared QLT suite with `qleisli test . --qrate` or
+  `qlt . --qrate`, including separate source and test roots (#1279).
+
 - Allow a consumed parameter to be rebound after an `excl` update,
   including conditional updates to a register axis (#1246).
 - Explain nested pairs for `join`, `split` and a second control. Add a
