@@ -1,0 +1,14 @@
+{
+  "recorded_utc": "2026-12-19T14:31:55+00:00",
+  "cwd": "attempt-01/named",
+  "command": [
+    "qleisli",
+    "check",
+    "--entry=main::main",
+    "--module=main=main.qli",
+    "--ir-profile=raw",
+    "--format=json"
+  ],
+  "exit_code": 0,
+  "transcript": "{\"format\":\"qleisli.result\",\"version\":1,\"command\":\"check\",\"outcome\":\"ok\",\"diagnostics\":[],\"result\":{\"status\":\"checked\",\"checker_path\":\"$KERNEL\",\"checker_identity\":\"unpinned\",\"request_checked\":true,\"ordinary_result_checked\":false,\"runtime_result_checked\":true,\"source_preservation_verified\":false,\"source_body_scope\":\"finite-source-basis-context-v5\",\"coefficient_paradigm\":\"R_infty\",\"verification\":{\"scope\":\"finite-source-basis-context-v5\",\"request_origin\":\"producer\",\"source_steps_checked\":true,\"source_meaning_verified\":false},\"execution_authority\":\"checked-produced-ir\",\"entry\":\"main::main\",\"ir_profile\":\"raw\",\"source_check_scope\":\"all-supplied-module-declarations\",\"native_check_scope\":\"selected-specialization\"}}\n"
+}

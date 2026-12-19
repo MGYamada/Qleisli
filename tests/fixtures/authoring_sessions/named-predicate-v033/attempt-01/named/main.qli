@@ -1,0 +1,14 @@
+#![no_implicit_prelude]
+pub enum Mode { A, B, C }
+classical fn is_b((m,b):(Mode,Bit))->Bit{match m{Mode::A=>0,Mode::B=>1,Mode::C=>0}}
+unitary fn logical(q:Q<(Mode,Bit)>)->Q<(Mode,Bit)>{
+    let (m,b)=split(q);
+    join(m,h(b))
+}
+pub unitary fn keep(q:Q<(Mode,Bit)>)->Q<(Mode,Bit)>{
+    with_computed(q,is_b,logical){|data,flag|
+        let (m,b)=split(data);
+        (join(m,h(b)),flag)
+    }
+}
+pub observe fn main()->Unit{discard(keep(basis unit(()) as _{(Mode::B,0)}))}

@@ -1,0 +1,8 @@
+#![no_implicit_prelude]
+        enum Mode{A,B,C}
+        classical fn p((m,b):(Mode,Bit))->Bit{match m{Mode::A=>0,Mode::B=>1,Mode::C=>0}}
+        unitary fn g(q:Q<(Mode,Bit)>)->Q<(Mode,Bit)>{let(m,b)=split(q);join(m,h(b))}
+        observe fn main()->Unit{
+            let q=basis unit(()) as _{(Mode::B,0)};
+            discard(with_computed(q,p,g){|q,f|let(m,b)=split(q);(join(m,h(b)),f)})
+        }

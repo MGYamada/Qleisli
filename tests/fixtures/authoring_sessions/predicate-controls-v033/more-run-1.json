@@ -1,0 +1,11 @@
+{
+  "recorded_utc": "2026-12-19T14:41:02+00:00",
+  "cwd": "attempt-01/more",
+  "command": [
+    "qleisli",
+    "run",
+    "."
+  ],
+  "exit_code": 1,
+  "transcript": "$STUDY/attempt-01/more/main.qli:15:1: limit: exact matrix work budget exhausted while checking main::main\n"
+}
