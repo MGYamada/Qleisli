@@ -27,6 +27,8 @@ scope by v0.3.9, before the v0.4.0 flagship review.
 
 `qlt ROOT` and `qleisli test ROOT` run the same deterministic
 [exact and simulated tests](../docs/src/reference/packages-and-artifacts.md#development-commands).
+The [Fourier and reversible arithmetic cases](../tests/fixtures/authoring_sessions/analysis-v034/README.md)
+compare the accepted bodies with formula and table references.
 The numerical preview uses explicitly authored closed wrappers. The full
 v0.3.5 bridge and QDB handoff retain their separate evidence requirements.
 

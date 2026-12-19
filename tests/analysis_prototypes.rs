@@ -147,6 +147,24 @@ fn same_name_edits_invalidate_analysis_and_the_exact_test_retains_phase() {
         (Exact::integer(-1), Exact::one())
     );
 
+    assert!(matches!(
+        qlt::compare_dft(
+            &edited,
+            original.identity(),
+            &BasisType::Bit,
+            2,
+            qlt::MAX_WORK
+        ),
+        Err(Error::StaleSubject)
+    ));
+    assert!(matches!(
+        qcp::lifetimes(&edited, original.identity(), qcp::MAX_WORK),
+        Err(Error::StaleSubject)
+    ));
+    assert!(matches!(
+        qcp::lifetimes(&original, original.identity(), 1),
+        Err(Error::WorkLimit)
+    ));
     let documentation_change = compile_text(&format!("{FIRST_SOURCE}\n// Retained source note.\n"));
     assert_eq!(
         original.identity().artifact_sha256,

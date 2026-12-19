@@ -124,4 +124,30 @@ macro "unitary_equiv" "(" n:num ")" : tactic => do
 
 macro "unitary_equiv" : tactic => `(tactic| unitary_equiv (4096))
 
+/-- One ordered, fixed identity block per successor. No enumeration of Nat. -/
+theorem repeat_identity {b : Basis} {block : Circuit b}
+    {U : Nat → Matrix b.Label b.Label ℂ}
+    (base : U 0 = 1)
+    (step : ∀ n, U (n + 1) = denote block * U n)
+    (cancel : denote block = denote (.identity b)) :
+    ∀ n, U n = 1 := by
+  intro n
+  induction n with
+  | zero => exact base
+  | succ n ih =>
+    rw [step, ih, Matrix.mul_one]
+    exact cancel
+
+/-- Check the two supplied premises and normalize the fixed block once. -/
+macro "unitary_equiv_family" base:ident step:ident : tactic =>
+  `(tactic| (refine QPTL.OrderedCircuit.repeat_identity $base $step ?_
+             unitary_equiv))
+
+theorem hadamard_family (U : Nat → Matrix Basis.bit.Label Basis.bit.Label ℂ)
+    (base : U 0 = 1)
+    (step : ∀ n, U (n + 1) = (denote .h * denote .h) * U n) :
+    ∀ n, U n = 1 := by
+  have recurrence : ∀ n, U (n + 1) = denote (.seq .h .h) * U n := step
+  unitary_equiv_family base recurrence
+
 end QPTL.OrderedCircuit

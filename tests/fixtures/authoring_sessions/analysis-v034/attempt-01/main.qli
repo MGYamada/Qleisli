@@ -1,0 +1,30 @@
+// Copyright 2026 Qleisli Project Contributors. SPDX-License-Identifier: Apache-2.0
+use std::transform::{qft2, qft3};
+use std::gate::{x, z};
+
+pub unitary fn four(q: Q<(Bit, Bit)>) -> Q<(Bit, Bit)> { qft2(q) }
+pub unitary fn eight(q: Q<((Bit, Bit), Bit)>) -> Q<((Bit, Bit), Bit)> { qft3(q) }
+pub unitary fn inverse(q: Q<(Bit, Bit)>) -> Q<(Bit, Bit)> { adjoint(qft2)(q) }
+pub unitary fn unreversed(q: Q<(Bit, Bit)>) -> Q<(Bit, Bit)> {
+    let (a, b) = split(qft2(q));
+    join(b, a)
+}
+pub unitary fn shifted(q: Q<(Bit, Bit)>) -> Q<(Bit, Bit)> {
+    let (a, b) = split(qft2(q));
+    join(z(x(z(x(a)))), b)
+}
+pub unitary fn increment(q: Q<(Bit, Bit)>) -> Q<(Bit, Bit)> {
+    let (lo, hi) = split(q);
+    let (lo, hi) = cnot(lo, hi);
+    join(x(lo), hi)
+}
+pub unitary fn parallel(q: Q<(Bit, Bit)>) -> Q<(Bit, Bit)> {
+    let (a, b) = split(q);
+    join(h(a), h(b))
+}
+pub unitary fn serial(q: Q<Bit>) -> Q<Bit> { h(h(q)) }
+classical fn predicate(b: Bit) -> Bit { b }
+pub unitary fn work(q: Q<Bit>) -> Q<Bit> {
+    with_computed(q, predicate) { |a| z(a) }
+}
+pub unitary fn reuse(q: Q<Bit>) -> Q<Bit> { work(work(q)) }

@@ -1,0 +1,12 @@
+use qli::main::inverse;
+use qli::main::unreversed;
+use qli::main::shifted;
+use qli::main::four;
+use qlt::math::dft;
+#[test]
+fn controls() {
+    assert_eq!(denote(inverse), dft(4));
+    assert_eq!(denote(unreversed), dft(4));
+    assert_eq!(denote(shifted), dft(4));
+    assert_eq!(denote(four), dft(8));
+}

@@ -1,0 +1,1 @@
+{"draft_version":1,"outcome":"error","result":{"code":"source_error","message":"invalid_ir: contract: Lean native checker rejected the artifact/request; no fallback while checking main::work"},"tool":"qcp"}

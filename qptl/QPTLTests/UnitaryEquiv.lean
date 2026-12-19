@@ -30,4 +30,27 @@ example : True := by
     have : denote (.seq .h .h) = denote (.identity .bit) := by unitary_equiv (4097)
   trivial
 
+section Family
+variable (U : Nat → Matrix Basis.bit.Label Basis.bit.Label ℂ)
+    (base : U 0 = 1)
+    (step : ∀ n, U (n + 1) = denote (.seq .h .h) * U n)
+
+include base step in
+example : ∀ n, U n = 1 := by unitary_equiv_family base step
+
+include base step in
+example : ∀ n, U n = 1 := hadamard_family U base step
+
+include base step in
+example (_bad : ∀ n, U (n + 1) = denote (.seq .h .x) * U n)
+    (_wrong : U 0 = denote .x) : True := by
+  fail_if_success
+    have : ∀ n, U n = 1 := by unitary_equiv_family base _bad
+  fail_if_success
+    have : ∀ n, U n = 1 := by unitary_equiv_family _wrong step
+  fail_if_success
+    have : ∀ n, U n = denote .z := by unitary_equiv_family base step
+  trivial
+
+end Family
 end QPTLTests

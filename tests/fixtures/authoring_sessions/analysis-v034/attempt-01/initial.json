@@ -1,0 +1,1 @@
+{"draft_version":1,"outcome":"error","result":{"code":"malformed_test","message":"tests/exact.qlt:4:20: unknown or duplicate import"},"tool":"qlt"}

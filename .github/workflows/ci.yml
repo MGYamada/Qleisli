@@ -222,6 +222,8 @@ jobs:
           lake build
           lake test
           lake env python3 test_audit.py
+          python3 replay.py --commit "$GITHUB_SHA" --record "$RUNNER_TEMP/qptl-record.json"
+          python3 replay.py --commit "$GITHUB_SHA" --replay "$RUNNER_TEMP/qptl-record.json"
 
   check-lean-kernel:
     name: lean-kernel

@@ -1,0 +1,12 @@
+use qli::main::four;
+use qli::main::eight;
+use qli::main::increment;
+use qlt::math::dft;
+use qlt::math::permutation;
+#[test]
+fn independent() {
+    let f = dft(4);
+    assert_eq!(denote(four), f);
+    assert_eq!(denote(eight), dft(8));
+    assert_eq!(denote(increment), permutation([1,2,3,0]));
+}
