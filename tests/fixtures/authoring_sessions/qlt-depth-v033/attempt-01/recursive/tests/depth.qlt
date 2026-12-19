@@ -1,0 +1,19 @@
+use qli::main::flips;
+use qli::main::three;
+use qlt::math::permutation;
+use qlt::sim::distribution;
+
+#[test]
+fn exact_nine() {
+    assert_eq!(denote(flips[9]), permutation([1, 0]));
+}
+
+#[test]
+fn exact_ten() {
+    assert_eq!(denote(flips[10]), permutation([0, 1]));
+}
+
+#[test]
+fn simulated_three() {
+    assert_close!(probabilities(three), distribution([0, 1], 1));
+}

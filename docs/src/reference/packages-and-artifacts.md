@@ -286,6 +286,30 @@ a 10,000,000-step suite budget because the evaluator returns no measured
 work total. The [protocol tests](https://github.com/MGYamada/Qleisli/blob/main/tests/fixtures/authoring_sessions/analysis-v033/simulation/tests/protocols.qlt)
 also check teleportation with classical feedback.
 
+##### Recursive calls in QLT
+
+A decreasing `Nat` argument proves termination for a checked self-call.
+Each QLT profile also limits the expansion of the selected program before
+any assertion work or simulation begins.
+
+- `denote` allows call depth 16 and up to 64 combined traversal frames.
+  Function bodies, blocks, expressions and static arguments can occupy
+  several frames per call.
+- `probabilities` checks a depth limit of 16 on function entry. Its counter
+  includes enclosing expressions and calls made by library functions.
+  For example, expanding `x` also requires calls to `h` and `z`.
+
+Consider a function `flips` that returns its qubit at zero and otherwise
+applies `x` to the recursive result at `n - 1`. For the
+[depth example](https://github.com/MGYamada/Qleisli/blob/main/tests/fixtures/authoring_sessions/qlt-depth-v033/attempt-01/recursive/main.qli),
+`denote` accepts nine steps and reaches the traversal limit at ten.
+With a closed wrapper that prepares zero and measures the result,
+`probabilities` accepts two steps and reaches the entry limit at three.
+These counts depend on the body and wrapper. A `work_limit` report
+identifies the source call by file, line and column when available.
+Ordinary project execution can [suspend a decreasing self-call](functional-boundary.md#recursion-and-finite-elaboration)
+and uses separate expansion limits.
+
 ##### QCP metrics and QDB handoff
 
 The CLI uses `hierarchy-logical-v1` on the checked pure implementation.

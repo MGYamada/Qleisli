@@ -1,3 +1,10 @@
+The [QLT depth replay](qlt-depth-v033/README.md) preserves both selected
+producer failures and the passing nine-step call for #1276.
+
+The [operation recursion study](forwarded-recursion-v033/README.md)
+and its [compatibility controls](forwarded-controls-v033/README.md)
+cover the depth and work refusals and a selection regression for #1270.
+
 The [QLT ordinal replay](qlt-outcomes-v033/README.md) records #1275,
 the original simulation test, a corrected first-axis reference and a
 nested three-bit example.

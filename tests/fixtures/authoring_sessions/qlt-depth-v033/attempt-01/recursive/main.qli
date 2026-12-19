@@ -1,0 +1,8 @@
+/// X applied n times by checked decreasing recursion.
+pub unitary fn flips[const n: Nat](q: Q<Bit>) -> Q<Bit> {
+    if static n == 0 { q } else { x(flips[n - 1](q)) }
+}
+
+pub observe fn three() -> Bit { measure_z(flips[3](init0())) }
+
+observe fn main() -> Bit { measure_z(flips[100](init0())) }

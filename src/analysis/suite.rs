@@ -8,7 +8,7 @@ use super::{
 };
 use crate::{
     digest::sha256,
-    frontend::{ast::StaticParamKind, compile::ParsedProgram},
+    frontend::{ast::StaticParamKind, compile::ParsedProgram, diagnostic::SourceLocation},
     interchange::{
         json::Value,
         native::{CoefficientParadigm, Kernel},
@@ -17,6 +17,7 @@ use crate::{
 use std::{
     collections::{BTreeMap, BTreeSet},
     fmt::Write,
+    path::Path,
     rc::Rc,
 };
 
@@ -279,8 +280,31 @@ impl<'a> Parser<'a> {
     }
 }
 
+// Report coordinates from the retained source, without reopening files or
+// writing machine-specific checkout paths into a QLT assertion report.
+fn located(mut failure: Failure, root: &Path, source: Option<&SourceLocation>) -> Failure {
+    if let Some(location) = source.filter(|loc| loc.line != 0 && loc.column != 0) {
+        let path = location.path.strip_prefix(root).unwrap_or(&location.path);
+        if path.is_relative() {
+            failure.1 = format!(
+                "{}:{}:{}: {}",
+                path.display(),
+                location.line,
+                location.column,
+                failure.1
+            );
+        }
+    }
+    failure
+}
+
 impl Case<'_> {
-    fn compile(&self, program: &ParsedProgram, kernel: &Kernel) -> Result<CheckedSubject, Failure> {
+    fn compile(
+        &self,
+        program: &ParsedProgram,
+        kernel: &Kernel,
+        root: &Path,
+    ) -> Result<CheckedSubject, Failure> {
         let decl = program
             .public_declaration(&self.entry)
             .expect("resolved test import");
@@ -317,7 +341,13 @@ impl Case<'_> {
                 naturals,
                 BTreeMap::new(),
             )?;
-            let compiled = selection.compile_ordinary_with_kernel(kernel)?;
+            let compiled =
+                selection
+                    .compile_ordinary_with_kernel(kernel)
+                    .map_err(|mut error| {
+                        let primary = error.primary.take();
+                        located(error.into(), root, primary.as_ref())
+                    })?;
             let checked = compiled.program();
             let identity = super::identify(
                 &selection,
@@ -332,13 +362,21 @@ impl Case<'_> {
             });
         }
         let selection = program.instantiate(&self.entry, naturals, BTreeMap::new())?;
-        Ok(CheckedSubject::compile(&selection, kernel)?)
+        CheckedSubject::compile(&selection, kernel).map_err(|error| match error {
+            Error::Source(e) if e.code() == "limit" && e.location().is_some() => located(
+                Failure("work_limit", format!("limit: {}", e.message())),
+                root,
+                e.location(),
+            ),
+            other => other.into(),
+        })
     }
 
     fn evaluate(
         &self,
         program: &ParsedProgram,
         kernel: &Kernel,
+        root: &Path,
         summary: &mut String,
         remaining: &mut usize,
     ) -> (bool, Value) {
@@ -361,7 +399,7 @@ impl Case<'_> {
         let mut reference = Value::Null;
         let mut used = Value::Null;
         let mut difference = Value::Null;
-        let result = self.compile(program, kernel).and_then(|checked| {
+        let result = self.compile(program, kernel, root).and_then(|checked| {
             let id = checked.identity();
             subject = identity(id);
             for field in [&id.instance_sha256, &id.artifact_sha256] {
@@ -474,7 +512,8 @@ impl Case<'_> {
 pub(super) fn run(
     files: &BTreeMap<String, String>,
     program: &ParsedProgram,
-    checker: Option<&std::path::Path>,
+    root: &Path,
+    checker: Option<&Path>,
 ) -> Result<Report, Failure> {
     let mut cases = Vec::new();
     for (file, source) in files {
@@ -498,7 +537,7 @@ pub(super) fn run(
     let mut results = Vec::new();
     let mut remaining = simulation::SUITE_STEPS;
     for case in &cases {
-        let (ok, result) = case.evaluate(program, &kernel, &mut summary, &mut remaining);
+        let (ok, result) = case.evaluate(program, &kernel, root, &mut summary, &mut remaining);
         passed += usize::from(ok);
         results.push(result);
     }

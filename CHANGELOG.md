@@ -6,6 +6,14 @@ development milestones from the scope of their evidence.
 
 ## Unreleased
 
+- Report the recursive call and its file, line and column when the
+  selected QLT producers reach their expansion limits. Document how the
+  two profiles count depth (#1276).
+
+- Expand plain decreasing project calls that forward a checked single-bit
+  operation iteratively. Preserve a native check for each closed body and
+  document the limits on other operation arguments (#1270).
+
 - **Breaking change for QLT (#1275).** `qlt::sim::distribution` and the
   JSON `probabilities` array use the basis ordinal. The first returned
   bit has weight one. Update multi-bit lists by reversing the bits of

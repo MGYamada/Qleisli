@@ -1,0 +1,33 @@
+{
+  "format": 1,
+  "kind": "curated_repair_replay",
+  "task": "Keep the operation recursion controls in their original contexts (#1270).",
+  "author": "Codex (GPT-6)",
+  "project_version": "0.3.3",
+  "baseline_commit": "ec68955e78b55b8aa8d9e56833bbbe3162e09316",
+  "context": "README.md",
+  "attempts": [
+    {
+      "id": "attempt-01",
+      "reason": "Observe original execution before writing permanent compatibility assertions.",
+      "sha256": {
+        "constructed/main.qli": "cbec4c36f40e750cf42828ab8926761cce54754bed95ab54343b8b66e1e2a0f7",
+        "dependent/main.qli": "2c6586e6fcac2baff364489ef39678f1e0218411a4b93ecdd679489a7ff99472",
+        "op-after/main.qli": "18679fe1abdf1cfe211a2253b18896fbe195d458cfbffa0decea652c661ee760",
+        "qmatch/main.qli": "09049a6a9ab0f24b0e4dbbf2174b58c0282491d8e63f5ce5b52a44e9c7b75d86"
+      },
+      "manifest_sha256": {
+        "attempt-01/constructed/Qlirgo.toml": "680bb4c9356ba638c4fe2dbeba1bd53c0dff644a3b7a5a985fc4cb89eec63b37",
+        "attempt-01/dependent/Qlirgo.toml": "680bb4c9356ba638c4fe2dbeba1bd53c0dff644a3b7a5a985fc4cb89eec63b37",
+        "attempt-01/op-after/Qlirgo.toml": "680bb4c9356ba638c4fe2dbeba1bd53c0dff644a3b7a5a985fc4cb89eec63b37",
+        "attempt-01/qmatch/Qlirgo.toml": "680bb4c9356ba638c4fe2dbeba1bd53c0dff644a3b7a5a985fc4cb89eec63b37"
+      },
+      "observations": [
+        "qmatch-run-1.json",
+        "constructed-run-6.json",
+        "op-after-run-7.json",
+        "dependent-run-8.json"
+      ]
+    }
+  ]
+}

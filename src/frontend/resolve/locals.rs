@@ -740,6 +740,15 @@ impl<'view, 'ast> Lookup<'view, 'ast> {
         self.associated_table(definition)
             .is_some_and(|original| std::ptr::eq(original, table))
     }
+    /// Borrow one associated declaration for a bounded syntax survey.
+    /// Callers charge traversal. Per-site checks use original_node_budgeted.
+    pub(in crate::frontend) fn original_nodes(
+        &self,
+        definition: DefId,
+    ) -> Option<&'view [OriginalNode<'ast>]> {
+        self.associated_table(definition)?;
+        Some(&self.occurrences.originals.get(&definition)?.originals)
+    }
     #[cfg_attr(
         not(test),
         expect(

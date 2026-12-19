@@ -1,0 +1,11 @@
+{
+  "recorded_utc": "2026-12-19T11:44:00+00:00",
+  "cwd": "attempt-01/recursive",
+  "command": [
+    "qleisli",
+    "test",
+    "."
+  ],
+  "exit_code": 1,
+  "transcript": "tests/depth.qlt:8 exact_nine#1 [7fb5742ce730] exact-permutation-r3-v1 passed\ntests/depth.qlt:13 exact_ten#1 [58a2fcaf44d3] exact-permutation-r3-v1 work_limit: main:136..137: limit: combined concrete traversal depth exceeds 64\ntests/depth.qlt:18 simulated_three#1 [fb0f11ef962b] closed-probabilities-f64-v1 work_limit: limit: function expansion exceeds the initial depth limit\n1/3 assertions passed\n"
+}

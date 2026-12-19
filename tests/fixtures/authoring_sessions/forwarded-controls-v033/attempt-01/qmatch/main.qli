@@ -1,0 +1,9 @@
+unitary fn idle(q:Q<Bit>)->Q<Bit>{q}
+unitary fn flip(q:Q<Bit>)->Q<Bit>{x(q)}
+unitary fn rep[const n:Nat,const U:Op<Bit>](a:Q<Bit>,b:Q<Bit>)->(Q<Bit>,Q<Bit>) requires Applicable(U) {
+    if static n == 0 { (a,b) } else {
+        let (a,b)=qmatch(a,b){0=>idle,1=>flip};
+        rep[n-1,U](a,U(b))
+    }
+}
+observe fn main()->(Bit,Bit){ let(a,b)=rep[2,flip](init0(),init0());(measure_z(a),measure_z(b)) }

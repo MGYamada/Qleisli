@@ -1,0 +1,36 @@
+{
+  "format": 1,
+  "kind": "curated_repair_replay",
+  "task": "Exercise a decreasing Nat self-call forwarding a single operation (#1270).",
+  "author": "Codex (GPT-6)",
+  "project_version": "0.3.3",
+  "baseline_commit": "ec68955e78b55b8aa8d9e56833bbbe3162e09316",
+  "context": "README.md",
+  "attempts": [
+    {
+      "id": "attempt-01",
+      "reason": "Check both sides of the reported work limit, and depths over 64.",
+      "sha256": {
+        "op100/main.qli": "696b48c06eed84a84494cd16e2ee2c83347527610d8bf1bd8f6f3a7726a92459",
+        "op6/main.qli": "b0c63eb417dd1e94672141c8a7c979605bcce411cd7ef0901d8d2580321c3bbc",
+        "op65/main.qli": "29eb787ec8f461c5d2676e6f418b7a77b806d9dee9315897cc2c96ad825e61e9",
+        "op7/main.qli": "82f3d13631985d0832063a84e4f7f9dd9eb1be9da4e68028e2d98e6a86778316",
+        "plain65/main.qli": "1b870e1dcd097da5e31bbcb92b4cb345a8606b38a169fbe825547a40c46bdba7"
+      },
+      "manifest_sha256": {
+        "attempt-01/op100/Qlirgo.toml": "680bb4c9356ba638c4fe2dbeba1bd53c0dff644a3b7a5a985fc4cb89eec63b37",
+        "attempt-01/op6/Qlirgo.toml": "680bb4c9356ba638c4fe2dbeba1bd53c0dff644a3b7a5a985fc4cb89eec63b37",
+        "attempt-01/op65/Qlirgo.toml": "680bb4c9356ba638c4fe2dbeba1bd53c0dff644a3b7a5a985fc4cb89eec63b37",
+        "attempt-01/op7/Qlirgo.toml": "680bb4c9356ba638c4fe2dbeba1bd53c0dff644a3b7a5a985fc4cb89eec63b37",
+        "attempt-01/plain65/Qlirgo.toml": "680bb4c9356ba638c4fe2dbeba1bd53c0dff644a3b7a5a985fc4cb89eec63b37"
+      },
+      "observations": [
+        "op6-check-1.json",
+        "op7-check-2.json",
+        "op65-check-3.json",
+        "op100-check-4.json",
+        "plain65-check-5.json"
+      ]
+    }
+  ]
+}

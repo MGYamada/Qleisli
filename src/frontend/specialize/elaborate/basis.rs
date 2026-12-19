@@ -524,6 +524,7 @@ mod tests {
                 steps: 0,
                 cells,
                 active_frames: frames,
+                active_call: None,
                 basis_work: work,
             };
             let error = builder

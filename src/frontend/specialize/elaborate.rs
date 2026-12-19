@@ -1028,6 +1028,9 @@ struct Builder<'a> {
     steps: usize,
     cells: usize,
     active_frames: usize,
+    // Innermost runtime call, for depth diagnostics only. The owner of
+    // the original call span can be in a different module than its callee.
+    active_call: Option<(DefId, DefId, Span)>,
     basis_work: usize,
 }
 #[derive(Clone)]
@@ -1171,6 +1174,7 @@ fn build_profile(
         steps: 0,
         cells,
         active_frames: 0,
+        active_call: None,
         basis_work: 0,
     };
     let mut operations = BTreeMap::new();
@@ -1573,13 +1577,24 @@ fn charge_retained_cells(cells: &mut usize, n: usize, span: Span) -> Result<()> 
 }
 
 impl Builder<'_> {
+    fn expansion_limit(&self, fallback: Span, message: &str) -> Error {
+        let Some((caller, callee, span)) = self.active_call else {
+            return error("limit", fallback, message);
+        };
+        let resolution = &self.program.checked.resolution;
+        let module = &resolution.declaration(caller).name.0;
+        error(
+            "limit",
+            span,
+            format!("{message} while expanding {}", resolution.path(callee)),
+        )
+        .in_module(module)
+        .with_location(self.program.source_location(module, span))
+    }
+
     fn enter(&mut self, span: Span) -> Result<()> {
         if self.active_frames >= 64 {
-            return Err(error(
-                "limit",
-                span,
-                "combined concrete traversal depth exceeds 64",
-            ));
+            return Err(self.expansion_limit(span, "combined concrete traversal depth exceeds 64"));
         }
         self.active_frames += 1;
         Ok(())
@@ -1646,8 +1661,7 @@ impl Builder<'_> {
             .checked_add(1)
             .ok_or_else(|| error("limit", Span::default(), "call accounting overflow"))?;
         if self.calls > MAX_CALLS || depth > MAX_DEPTH {
-            return Err(error(
-                "limit",
+            return Err(self.expansion_limit(
                 Span::default(),
                 "concrete source exceeds 1024 calls or depth 16",
             ));
@@ -2683,7 +2697,12 @@ impl Builder<'_> {
             self.require_effect(source_effect, frame, span)?;
             let (types, naturals, operations) =
                 self.arguments(definition, arguments, scope, frame, depth, span)?;
-            let id = self.function(definition, types, naturals, operations.clone(), depth + 1)?;
+            let outer = self
+                .active_call
+                .replace((name.site.definition(), definition, span));
+            let result = self.function(definition, types, naturals, operations.clone(), depth + 1);
+            self.active_call = outer;
+            let id = result?;
             let definition = &self.definitions[id];
             let types = definition.inputs.iter().map(|v| v.ty.clone()).collect();
             let output = definition.output.ty.clone();

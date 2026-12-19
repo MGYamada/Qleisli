@@ -1,0 +1,7 @@
+unitary fn flip(q: Q<Bit>) -> Q<Bit> { x(q) }
+unitary fn rep[const n: Nat, const U: Op<Bit>](q: Q<Bit>) -> Q<Bit> requires Applicable(U) {
+    if static n == 0 { q } else { U(rep[n - 1, U](q)) }
+}
+observe fn main() -> Bit {
+    measure_z(rep[6, flip](init0()))
+}

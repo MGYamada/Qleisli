@@ -1,0 +1,12 @@
+{
+  "recorded_utc": "2026-12-19T12:54:17+00:00",
+  "cwd": "attempt-01/op7",
+  "command": [
+    "qleisli",
+    "check",
+    ".",
+    "--format=json"
+  ],
+  "exit_code": 1,
+  "transcript": "{\"format\":\"qleisli.result\",\"version\":1,\"command\":\"check\",\"outcome\":\"error\",\"diagnostics\":[{\"code\":\"limit\",\"severity\":\"error\",\"message\":\"source expansion exceeds the project-wide work limit of 1000000 while checking main::rep; 1000000 units used, 1 requested at main:2:1; each declaration is checked and each call is expanded separately\",\"primary\":{\"path\":\"main.qli\",\"start\":46,\"end\":196,\"line\":2,\"column\":1},\"related\":[{\"message\":\"recursive expansion started at this call\",\"location\":{\"path\":\"main.qli\",\"start\":238,\"end\":241,\"line\":6,\"column\":15}}]}],\"result\":null}\n"
+}

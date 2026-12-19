@@ -5,7 +5,7 @@ use super::{Error, SubjectIdentity, hierarchy, suite};
 use crate::frontend::{
     compile,
     diagnostic::Diagnostic,
-    project::{Project, QrateSource, SourcePolicy},
+    project::{Project, ProjectEdition, QrateSource, SourcePolicy},
 };
 use crate::interchange::{
     self,
@@ -206,7 +206,15 @@ fn execute(args: &[OsString], tool: Tool) -> Result<Report, Failure> {
     }?;
     let program = compile::ParsedProgram::from_project(&project)?;
     match tool {
-        Tool::Test => suite::run(&tests, &program, checker.as_deref()),
+        Tool::Test => {
+            let base = match &project.edition_context {
+                ProjectEdition::Files { selected, .. } if qrate => {
+                    selected.path().parent().unwrap_or(&project.root)
+                }
+                _ => &project.root,
+            };
+            suite::run(&tests, &program, base, checker.as_deref())
+        }
         Tool::Profile => {
             let selection =
                 program.instantiate(entry.ok_or_else(usage)?, naturals, BTreeMap::new())?;
