@@ -1,0 +1,210 @@
+{
+  "format": 1,
+  "status": "passed",
+  "cases": [
+    {
+      "id": "pennylane_demos/classifier_rot2",
+      "semantic_probes": 36,
+      "shipped_main": "passed",
+      "host_observables": {
+        "Z0": 0.0
+      }
+    },
+    {
+      "id": "pennylane_demos/lcu_pauli_pair3",
+      "semantic_probes": 136,
+      "shipped_main": "passed",
+      "host_observables": {
+        "Z0": 0.0,
+        "zero_selector_probability": 0.5000000000000002
+      }
+    },
+    {
+      "id": "pennylane_demos/maxcut_two_rounds2",
+      "semantic_probes": 36,
+      "shipped_main": "passed",
+      "host_observables": {
+        "Z0": 0.0,
+        "expected_cut_edges": 0.5000000000000002
+      }
+    },
+    {
+      "id": "qualtran/controlled_y_reflection2",
+      "semantic_probes": 36,
+      "shipped_main": "passed",
+      "host_observables": {}
+    },
+    {
+      "id": "qualtran/half_adder4",
+      "semantic_probes": 528,
+      "shipped_main": "passed",
+      "host_observables": {}
+    },
+    {
+      "id": "qualtran/qrom_word3",
+      "semantic_probes": 136,
+      "shipped_main": "passed",
+      "host_observables": {}
+    },
+    {
+      "id": "quantum_katas/majority4",
+      "semantic_probes": 528,
+      "shipped_main": "passed",
+      "host_observables": {}
+    },
+    {
+      "id": "quantum_katas/prefix_parity3",
+      "semantic_probes": 136,
+      "shipped_main": "passed",
+      "host_observables": {}
+    },
+    {
+      "id": "quantum_katas/signed_decoder2",
+      "semantic_probes": 36,
+      "shipped_main": "passed",
+      "host_observables": {}
+    }
+  ],
+  "failures": [],
+  "semantic_faults": [
+    {
+      "id": "adder_dirty_carry",
+      "reference": "qualtran/half_adder4",
+      "typecheck": "passed",
+      "semantic_mismatch": "qualtran/half_adder4 column 1: (True, False, True, True): 1 != 0.0"
+    },
+    {
+      "id": "classifier_drop_scalar",
+      "reference": "pennylane_demos/classifier_rot2",
+      "typecheck": "passed",
+      "semantic_mismatch": "pennylane_demos/classifier_rot2 entry 0,0 x: (False, False, False): 0.7285533905932741 != 0.6249999999999998"
+    },
+    {
+      "id": "decoder_reversed_label",
+      "reference": "quantum_katas/signed_decoder2",
+      "typecheck": "passed",
+      "semantic_mismatch": "quantum_katas/signed_decoder2 entry 1,1 x: (True, True, False): 0.5625000000000002 != 0.06249999999999997"
+    },
+    {
+      "id": "lcu_wrong_z_wire",
+      "reference": "pennylane_demos/lcu_pauli_pair3",
+      "typecheck": "passed",
+      "semantic_mismatch": "pennylane_demos/lcu_pauli_pair3 entry 2,2 x: (False, False, True, False): 0.06250000000000003 != 0.5624999999999997"
+    },
+    {
+      "id": "majority_missing_pair",
+      "reference": "quantum_katas/majority4",
+      "typecheck": "passed",
+      "semantic_mismatch": "quantum_katas/majority4 column 5: (True, False, True, True): 0 != 1.0"
+    },
+    {
+      "id": "maxcut_missing_round",
+      "reference": "pennylane_demos/maxcut_two_rounds2",
+      "typecheck": "passed",
+      "semantic_mismatch": "pennylane_demos/maxcut_two_rounds2 entry 0,0 x: (False, False, False): 0.48927669529663714 != 0.06249999999999997"
+    },
+    {
+      "id": "prefix_swapped_controls",
+      "reference": "quantum_katas/prefix_parity3",
+      "typecheck": "passed",
+      "semantic_mismatch": "quantum_katas/prefix_parity3 column 1: (True, False, True): 0 != 1.0"
+    },
+    {
+      "id": "qrom_word_overwrite",
+      "reference": "qualtran/qrom_word3",
+      "typecheck": "passed",
+      "semantic_mismatch": "qualtran/qrom_word3 column 0: (False, True, False): 0 != 1.0"
+    },
+    {
+      "id": "reflection_relative_sign",
+      "reference": "qualtran/controlled_y_reflection2",
+      "typecheck": "passed",
+      "semantic_mismatch": "qualtran/controlled_y_reflection2 entry 3,1 y: (True, True, True): 1 != 0.0"
+    }
+  ],
+  "negative_cases": [],
+  "exhaustive_unitary_entries": true,
+  "tolerance": 1e-11,
+  "upstream_frameworks_executed": false,
+  "checker_sha256": "eb9a0f9828fb8d72fb37d83d98bb37dc5b9be2fab772a75d7858c2baec00bb71",
+  "compiler_sha256": "99ade34f32e9c6d8cd909c24fc62c97fbe49ab94d62ee10a2b3d064e5aa306f1",
+  "oracle_script_sha256": "0fb7e04912a2e26e2f325c6d4f31b28feece2237798ddb7f5e4c542cc57d0e29",
+  "manifest_sha256": "340a49d533bab5242420e90740a289175e12c95502d15d95340ef867f96faebe",
+  "source_sha256": {
+    "quantum_katas/majority4/kernel.qli": "3098723cdfe12457914810566f0bc00c0ca0ad7848f57277f0c18006034499b3",
+    "quantum_katas/majority4/main.qli": "fc2e20e63d79750e39b87ee47c6057b64f35609674be486a07cda84144a788d1",
+    "quantum_katas/prefix_parity3/kernel.qli": "7bc397b61036dc826ec0aa0aa5c7921b6311795b34d07241f193ab48a517205a",
+    "quantum_katas/prefix_parity3/main.qli": "2215e0cff78c805e4f191b0dbdd524a3bac1040088d68b8c438875b67c10ba61",
+    "quantum_katas/signed_decoder2/kernel.qli": "ea11039a87a20775bedfaf51d8db449c6ffe8bcff432cc3ef664a8b3c56055cf",
+    "quantum_katas/signed_decoder2/main.qli": "c6c5b5716a3032c76ed42a8cf4089389eea7575c38f23cd9f4216654f7e40bf8",
+    "qualtran/half_adder4/kernel.qli": "a950fa765b24ae95a1e0013b9bce89a29dd69ad6c0cc6c7e713b9614e311b0be",
+    "qualtran/half_adder4/main.qli": "89448a3d9d138268802dc59947343b88a3a0d095aafc7afa4457af0a6ab91b29",
+    "qualtran/controlled_y_reflection2/kernel.qli": "0052706b192db5b809a29bf750729c3eea0603eb08160c8d2a1cda05d7d5acb4",
+    "qualtran/controlled_y_reflection2/main.qli": "1b4b5fbaf76173ed6225c783d501fc4effdaf7f4e03f524beaba0322c202845e",
+    "qualtran/qrom_word3/kernel.qli": "e870a52649a8c16a50381711a2459c5769d377ea27c24f855de2567ac20df59b",
+    "qualtran/qrom_word3/main.qli": "1dcd4d1487acac6a47991077f003cfa384200e9a070292b97d2c6043181f79c9",
+    "pennylane_demos/classifier_rot2/kernel.qli": "3a2458519c20492cb0da4053d62913468c3ddc230e66b27f6980961cde3ca13c",
+    "pennylane_demos/classifier_rot2/main.qli": "e3de08aee99aaf9dec8529bec95613da54b8afa4571346dacf45ba154cc76712",
+    "pennylane_demos/lcu_pauli_pair3/kernel.qli": "ae6a7701514935c51282aa93c22254a564f4d67ba1352a9f49ad49b77a2dc68f",
+    "pennylane_demos/lcu_pauli_pair3/main.qli": "ef640a848e25233ad6bff85659456b44b83fc518180fb06828f385191a20f3eb",
+    "pennylane_demos/maxcut_two_rounds2/kernel.qli": "76b5d73bf8b67985eee3b0782a8b59c0ed9cfd7313410f29400761625a690750",
+    "pennylane_demos/maxcut_two_rounds2/main.qli": "fa7999ce5d0799773dbf2e4f8bfd2bb0f582c166c6233d45d71ce2b75843ec03",
+    "semantic_faults/majority_missing_pair/kernel.qli": "f3e732ae9f2e84e5187ea9ae78dd5c117d4be8f273a801a6226bd65871b5ed63",
+    "semantic_faults/majority_missing_pair/main.qli": "42739abf3e4e80689335f9ea7763e6cc45d34a5236d0e3888d81a8c0f8f17c12",
+    "semantic_faults/prefix_swapped_controls/kernel.qli": "3c9f07c061063e621679c3694ba038ccf8aa3ed90821e0daa4d66ecc33245a63",
+    "semantic_faults/prefix_swapped_controls/main.qli": "40afac16d231ff5015a132eef0361907b1df87aaedfacd7b9b9a56895021a128",
+    "semantic_faults/decoder_reversed_label/kernel.qli": "b4478fee50a04b07bee1d33b228f3ff7b843690899a43324d19d572a6a568eaf",
+    "semantic_faults/decoder_reversed_label/main.qli": "2dba8603886b7db8394c50db8a70759eaf0b02d1849f1afdc26559cc258a756c",
+    "semantic_faults/adder_dirty_carry/kernel.qli": "92e472bd2cfd4ec836bb9e53f2eeee63259a578bc4abcce0c6d1d54cb0f89668",
+    "semantic_faults/adder_dirty_carry/main.qli": "98e0186315eaaf2556c5ec425f09013f27c444af937964f35940389563862eb7",
+    "semantic_faults/reflection_relative_sign/kernel.qli": "4244b0ac0cedace21ebfbc77bda3c8b64e66d9c72a484490fbd410c5e1038a9a",
+    "semantic_faults/reflection_relative_sign/main.qli": "2759c3ef0c79a593c61aa4e46873f5f6a4b7e29abb91843d24b8fedf4b46276e",
+    "semantic_faults/qrom_word_overwrite/kernel.qli": "2ba790ea50bc335d09f08021bf48d5ffb7ca352b907bcfa43dd6d67da31ceffe",
+    "semantic_faults/qrom_word_overwrite/main.qli": "198c7a5a72d5377544734b7e69ffac6e8bfd5ebf40099c2ac1e00b339a7ceae5",
+    "semantic_faults/classifier_drop_scalar/kernel.qli": "390659d7107915d73b0d8e05b80a51269540c842735c4870c2e34ca157266b7f",
+    "semantic_faults/classifier_drop_scalar/main.qli": "d06b587f95e6b67c7d597e0e7280fc4f50c7dad0f6d0e248efd2945dd275c9e1",
+    "semantic_faults/lcu_wrong_z_wire/kernel.qli": "014178a5665fefa3211aa231af034b3c91bc917e394457923e1ffc2c1bb3b0a0",
+    "semantic_faults/lcu_wrong_z_wire/main.qli": "5e14d332fc06af7db34cc8825bca8db2f864ec0d5a0805ebe10e25b07880af04",
+    "semantic_faults/maxcut_missing_round/kernel.qli": "06162a8091401c326d40c09c909ebc8ddbe5287c28f35024db4e58ba9009baac",
+    "semantic_faults/maxcut_missing_round/main.qli": "b3a303511110b2b3df1ac9aa343df62b9ea34fb91ee59726748b337e82e8f4d2"
+  },
+  "source_migration_sha256": {
+    "migrations/predicate-domain-v030/migration.json": "184cacf740cff5d348d5e82930d4606b28b53d08adbe44528f5dd33b53f11099",
+    "migrations/ordinary-type-v030/migration.json": "265e9ae62be9ff93847c6e9cf55300b3cf6e1f55f10aedd011e7897c2629c538",
+    "migrations/semantic-namespace-v030/migration.json": "c54ea7bab2666d92a79ffcae59231757d4229ae2e3e467973f3305fc01dfea9b",
+    "migrations/coherent-basis-v030/migration.json": "e361f862196c8f05e82ae877aa70e112c9bd163844dd7e5de57f97ec0694c0bb",
+    "migrations/classical-functions-v030/migration.json": "b7715a54a7d6c19183b0a05cc5e440d30811701b03e30f0f8e940779a301a0a2",
+    "migrations/operation-application-v030/migration.json": "4de13d10337afcc219c2faab7a2de12bbcc906c70190962a47ac120e8cb8b520",
+    "migrations/capability-naming-v030/migration.json": "097338fc7ac5ec604412175033e2d96a5854402e2ee055f91e9acab213e83de7",
+    "migrations/language-primitives-v030/migration.json": "9db4f3aa9c6999b84e4470bdeba0cc480ad877eebeb343ec735c17a6bffe7711"
+  },
+  "counterexample_source_migration_sha256": {
+    "migrations/classical-functions-v030/counterexamples.json": "594dd565b7dff61d6a874e886e58a4765d0d340ecb3d2b055bf83057c90babac",
+    "migrations/operation-counterexamples-v030/counterexamples.json": "3c87964b123da954eb8ed13d56498acd29a9a2927bc1f0bfa327bdb92841c1c2",
+    "migrations/capability-naming-v030/counterexamples.json": "13ddc9867aee8631f4634f469b0882ce77c109f2042fafefec115a168308f8ac",
+    "migrations/language-primitives-v030/counterexamples.json": "27b79738018a90083935816d0dde030a302672ae984d55c7a7fa99b139ebe3bf"
+  },
+  "semantic_fault_manifest_sha256": "ae1ec1f10ceb3457a82a1e99f11d62608f7cc466e1270e9ec6b4a7d861567c3e",
+  "negative_manifest_sha256": "43869bbf8656055d4e7dd500a8fed9edc5eb49c6d94542d4f4ccea1712426f29",
+  "current_negative_manifest_sha256": "5bc85b9c8a230fc08e1fcc5ee9bb16f2cadf959653c0bc2da532ee4ae21810d4",
+  "semantic_fault_source_sha256": {
+    "semantic_faults/majority_missing_pair/kernel.qli": "f3e732ae9f2e84e5187ea9ae78dd5c117d4be8f273a801a6226bd65871b5ed63",
+    "semantic_faults/majority_missing_pair/main.qli": "42739abf3e4e80689335f9ea7763e6cc45d34a5236d0e3888d81a8c0f8f17c12",
+    "semantic_faults/prefix_swapped_controls/kernel.qli": "3c9f07c061063e621679c3694ba038ccf8aa3ed90821e0daa4d66ecc33245a63",
+    "semantic_faults/prefix_swapped_controls/main.qli": "40afac16d231ff5015a132eef0361907b1df87aaedfacd7b9b9a56895021a128",
+    "semantic_faults/decoder_reversed_label/kernel.qli": "b4478fee50a04b07bee1d33b228f3ff7b843690899a43324d19d572a6a568eaf",
+    "semantic_faults/decoder_reversed_label/main.qli": "2dba8603886b7db8394c50db8a70759eaf0b02d1849f1afdc26559cc258a756c",
+    "semantic_faults/adder_dirty_carry/kernel.qli": "92e472bd2cfd4ec836bb9e53f2eeee63259a578bc4abcce0c6d1d54cb0f89668",
+    "semantic_faults/adder_dirty_carry/main.qli": "98e0186315eaaf2556c5ec425f09013f27c444af937964f35940389563862eb7",
+    "semantic_faults/reflection_relative_sign/kernel.qli": "4244b0ac0cedace21ebfbc77bda3c8b64e66d9c72a484490fbd410c5e1038a9a",
+    "semantic_faults/reflection_relative_sign/main.qli": "2759c3ef0c79a593c61aa4e46873f5f6a4b7e29abb91843d24b8fedf4b46276e",
+    "semantic_faults/qrom_word_overwrite/kernel.qli": "2ba790ea50bc335d09f08021bf48d5ffb7ca352b907bcfa43dd6d67da31ceffe",
+    "semantic_faults/qrom_word_overwrite/main.qli": "198c7a5a72d5377544734b7e69ffac6e8bfd5ebf40099c2ac1e00b339a7ceae5",
+    "semantic_faults/classifier_drop_scalar/kernel.qli": "390659d7107915d73b0d8e05b80a51269540c842735c4870c2e34ca157266b7f",
+    "semantic_faults/classifier_drop_scalar/main.qli": "d06b587f95e6b67c7d597e0e7280fc4f50c7dad0f6d0e248efd2945dd275c9e1",
+    "semantic_faults/lcu_wrong_z_wire/kernel.qli": "014178a5665fefa3211aa231af034b3c91bc917e394457923e1ffc2c1bb3b0a0",
+    "semantic_faults/lcu_wrong_z_wire/main.qli": "5e14d332fc06af7db34cc8825bca8db2f864ec0d5a0805ebe10e25b07880af04",
+    "semantic_faults/maxcut_missing_round/kernel.qli": "06162a8091401c326d40c09c909ebc8ddbe5287c28f35024db4e58ba9009baac",
+    "semantic_faults/maxcut_missing_round/main.qli": "b3a303511110b2b3df1ac9aa343df62b9ea34fb91ee59726748b337e82e8f4d2"
+  }
+}

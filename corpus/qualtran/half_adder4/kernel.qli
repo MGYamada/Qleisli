@@ -1,0 +1,30 @@
+// Copyright 2023 Google LLC
+// QLI translation/modifications: Copyright 2026 Qleisli Project Contributors
+// SPDX-License-Identifier: Apache-2.0
+// Modified from https://github.com/quantumlib/Qualtran/blob/8db02b8b3fb39d69d2900dcc7b52d9d6a36834c3/qualtran/bloqs/arithmetic/addition.py
+// Selected symbol(s): OutOfPlaceAdder
+
+use std::gate::{cnot, toffoli};
+use std::structure::{consume_empty, empty};
+
+pub unitary fn add(a: Q<Bit>, b: Q<Bit>, result: Q<Bits<2>>)
+        -> ((Q<Bit>, Q<Bit>), Q<Bits<2>>) {
+    let (sum, rest) = take_bit[2, 0](result);
+    let (carry, tail) = take_bit[1, 0](rest);
+    let (a, sum) = cnot(a, sum);
+    let (b, sum) = cnot(b, sum);
+    let ((a, b), carry) = toffoli(a, b, carry);
+    ((a, b), put_bit[2, 0](sum, put_bit[1, 0](carry, tail)))
+}
+
+pub unitary fn kernel(q: Q<(((Bit, Bit), Bit), Bit)>) -> Q<(((Bit, Bit), Bit), Bit)> {
+    let (part, carry) = split(q);
+    let (inputs, sum) = split(part);
+    let (a, b) = split(inputs);
+    let result = put_bit[2, 0](sum, put_bit[1, 0](carry, empty()));
+    let ((a, b), result) = add(a, b, result);
+    let (sum, rest) = take_bit[2, 0](result);
+    let (carry, tail) = take_bit[1, 0](rest);
+    consume_empty(tail);
+    join(join(join(a, b), sum), carry)
+}

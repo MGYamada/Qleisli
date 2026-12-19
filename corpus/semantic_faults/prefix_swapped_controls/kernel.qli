@@ -1,0 +1,35 @@
+// Copyright (c) Microsoft Corporation. All rights reserved.
+// QLI translation/modifications: Copyright 2026 Qleisli Project Contributors
+// SPDX-License-Identifier: MIT
+// Modified from https://github.com/microsoft/QuantumKatas/blob/1a4740ff70ceffebde73d1434b2dedbe27643300/DeutschJozsaAlgorithm/ReferenceImplementation.qs
+// Selected symbol(s): Oracle_HammingWithPrefix_Reference
+// Deliberate fault: Place the zero control on the other query bit and restore that bit.
+
+use std::gate::{cnot, toffoli, x};
+use std::structure::{consume_empty, empty};
+
+/// XOR the full parity and a match on coordinates (0, 1) against the pattern (0, 1).
+pub unitary fn oracle[const n: Nat](query: Q<Bits<n>>, answer: Q<Bit>)
+        -> (Q<Bits<n>>, Q<Bit>) requires n >= 2 {
+    let (query, answer) = qfor static i in 0..n carry pair = (query, answer) {
+        let (query, answer) = pair;
+        let (bit, rest) = take_bit[n, i](query);
+        let (bit, answer) = cnot(bit, answer);
+        yield (put_bit[n, i](bit, rest), answer);
+    };
+    let (first, rest) = take_bit[n, 0](query);
+    let (second, tail) = take_bit[n - 1, 0](rest);
+    let ((first, second), answer) = toffoli(first, x(second), answer);
+    (put_bit[n, 0](first, put_bit[n - 1, 0](x(second), tail)), answer)
+}
+
+pub unitary fn kernel(q: Q<((Bit, Bit), Bit)>) -> Q<((Bit, Bit), Bit)> {
+    let (query, answer) = split(q);
+    let (a, b) = split(query);
+    let query = put_bit[2, 0](a, put_bit[1, 0](b, empty()));
+    let (query, answer) = oracle[2](query, answer);
+    let (a, rest) = take_bit[2, 0](query);
+    let (b, tail) = take_bit[1, 0](rest);
+    consume_empty(tail);
+    join(join(a, b), answer)
+}

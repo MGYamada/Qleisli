@@ -1,0 +1,19 @@
+// Copyright 2023 Google LLC
+// QLI translation/modifications: Copyright 2026 Qleisli Project Contributors
+// SPDX-License-Identifier: Apache-2.0
+// Modified from https://github.com/quantumlib/Qualtran/blob/8db02b8b3fb39d69d2900dcc7b52d9d6a36834c3/qualtran/bloqs/data_loading/qrom.py
+// Selected symbol(s): QROM
+// Deliberate fault: Feed the updated low target bit into the high target.
+
+use kernel::kernel;
+use std::gate::x;
+use std::state::init0;
+
+observe fn main() -> (Bit, Bits<2>) {
+    let q = kernel(join(join(x(init0()), x(init0())), init0()));
+    let (pair, high) = split(q);
+    let (address, low) = split(pair);
+    let bits = prepend_bit[0](measure_z(high), empty_bits());
+    let bits = prepend_bit[1](measure_z(low), bits);
+    (measure_z(address), bits)
+}

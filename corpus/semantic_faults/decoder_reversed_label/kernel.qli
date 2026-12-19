@@ -1,0 +1,25 @@
+// Copyright (c) Microsoft Corporation. All rights reserved.
+// QLI translation/modifications: Copyright 2026 Qleisli Project Contributors
+// SPDX-License-Identifier: MIT
+// Modified from https://github.com/microsoft/QuantumKatas/blob/1a4740ff70ceffebde73d1434b2dedbe27643300/Measurements/ReferenceImplementation.qs
+// Selected symbol(s): TwoQubitStatePartTwo_Reference
+// Deliberate fault: Exchange the two decoded bits. The Z probabilities on every basis input are unchanged.
+
+use std::gate::{cnot, x};
+use std::structure::{consume_empty, empty};
+
+pub unitary fn decode(q: Q<Bits<2>>) -> Q<Bits<2>> {
+    let (a, rest) = take_bit[2, 0](q);
+    let (b, tail) = take_bit[1, 0](rest);
+    let (a, b) = cnot(a, h(b));
+    put_bit[2, 0](x(h(a)), put_bit[1, 0](x(b), tail))
+}
+
+pub unitary fn kernel(q: Q<(Bit, Bit)>) -> Q<(Bit, Bit)> {
+    let (a, b) = split(q);
+    let label = decode(put_bit[2, 0](a, put_bit[1, 0](b, empty())));
+    let (low, rest) = take_bit[2, 0](label);
+    let (high, tail) = take_bit[1, 0](rest);
+    consume_empty(tail);
+    join(high, low)
+}

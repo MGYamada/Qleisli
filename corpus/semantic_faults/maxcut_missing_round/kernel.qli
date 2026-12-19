@@ -1,0 +1,35 @@
+// Upstream authors (repository usernames): alowe, Jay. See upstream metadata.
+// QLI translation/modifications: Copyright 2026 Qleisli Project Contributors
+// SPDX-License-Identifier: Apache-2.0
+// Modified from https://github.com/PennyLaneAI/demos/blob/3a04df83a16af3a2f0fd9398c0b5cc2c060ebedd/demonstrations_v2/tutorial_qaoa_maxcut/demo.py
+// Selected symbol(s): circuit, U_C, U_B
+// Deliberate fault: Apply the shared layer only once.
+
+use std::gate::{cnot, s};
+use std::structure::{consume_empty, empty};
+
+unitary fn rz(q: Q<Bit>) -> Q<Bit> { adjoint(global_phase_eighth)(s(q)) }
+unitary fn rx(q: Q<Bit>) -> Q<Bit> { h(rz(h(q))) }
+
+/// One edge on vertices 0 and 1. All vertices participate in the mixer.
+pub unitary fn layer[const n: Nat](q: Q<Bits<n>>) -> Q<Bits<n>> requires n >= 2 {
+    let (a, rest) = take_bit[n, 0](q);
+    let (b, tail) = take_bit[n - 1, 0](rest);
+    let (a, b) = cnot(a, b);
+    let (a, b) = cnot(a, rz(b));
+    let q = put_bit[n, 0](a, put_bit[n - 1, 0](b, tail));
+    qfor static i in 0..n carry register = q {
+        let (bit, rest) = take_bit[n, i](register);
+        yield put_bit[n, i](rx(bit), rest);
+    }
+}
+
+pub unitary fn kernel(q: Q<(Bit, Bit)>) -> Q<(Bit, Bit)> {
+    let (left, right) = split(q);
+    let q = put_bit[2, 0](h(left), put_bit[1, 0](h(right), empty()));
+    let q = layer[2](q);
+    let (left, rest) = take_bit[2, 0](q);
+    let (right, tail) = take_bit[1, 0](rest);
+    consume_empty(tail);
+    join(left, right)
+}

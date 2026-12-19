@@ -1,0 +1,18 @@
+// Copyright (c) Microsoft Corporation. All rights reserved.
+// QLI translation/modifications: Copyright 2026 Qleisli Project Contributors
+// SPDX-License-Identifier: MIT
+// Modified from https://github.com/microsoft/QuantumKatas/blob/1a4740ff70ceffebde73d1434b2dedbe27643300/Measurements/ReferenceImplementation.qs
+// Selected symbol(s): TwoQubitStatePartTwo_Reference
+// Deliberate fault: Exchange the two decoded bits. The Z probabilities on every basis input are unchanged.
+
+use kernel::kernel;
+use std::gate::x;
+use std::state::init0;
+
+observe fn main() -> Bits<2> {
+    let q = kernel(join(x(init0()), init0()));
+    let (low, high) = split(q);
+    let bits = prepend_bit[0](measure_z(high), empty_bits());
+    let bits = prepend_bit[1](measure_z(low), bits);
+    bits
+}

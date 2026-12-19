@@ -1,0 +1,36 @@
+// Upstream authors (repository usernames): ixfoduap, Diego, Jay. See upstream metadata.
+// QLI translation/modifications: Copyright 2026 Qleisli Project Contributors
+// SPDX-License-Identifier: Apache-2.0
+// Modified from https://github.com/PennyLaneAI/demos/blob/3a04df83a16af3a2f0fd9398c0b5cc2c060ebedd/demonstrations_v2/tutorial_lcu_blockencoding/demo.py
+// Selected symbol(s): lcu_circuit (first block encoding)
+
+use std::gate::{x, z};
+use std::structure::{consume_empty, empty};
+
+unitary fn sign(data: Q<Bits<2>>) -> Q<Bits<2>> {
+    let (b, rest) = take_bit[2, 1](data);
+    put_bit[2, 1](z(b), rest)
+}
+
+unitary fn flip[const n: Nat](data: Q<Bits<n>>) -> Q<Bits<n>> {
+    qfor static i in 0..n carry register = data {
+        let (bit, rest) = take_bit[n, i](register);
+        yield put_bit[n, i](x(bit), rest);
+    }
+}
+
+pub unitary fn encode(selector: Q<Bit>, data: Q<Bits<2>>) -> (Q<Bit>, Q<Bits<2>>) {
+    let (selector, data) = qif(h(selector), data) { 0 => sign, 1 => flip[2] };
+    (h(selector), data)
+}
+
+pub unitary fn kernel(q: Q<((Bit, Bit), Bit)>) -> Q<((Bit, Bit), Bit)> {
+    let (pair, b) = split(q);
+    let (selector, a) = split(pair);
+    let data = put_bit[2, 0](a, put_bit[1, 0](b, empty()));
+    let (selector, data) = encode(selector, data);
+    let (a, rest) = take_bit[2, 0](data);
+    let (b, tail) = take_bit[1, 0](rest);
+    consume_empty(tail);
+    join(join(selector, a), b)
+}

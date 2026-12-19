@@ -1,0 +1,25 @@
+// Upstream authors (repository usernames): mariaschuld. See upstream metadata.
+// QLI translation/modifications: Copyright 2026 Qleisli Project Contributors
+// SPDX-License-Identifier: Apache-2.0
+// Modified from https://github.com/PennyLaneAI/demos/blob/3a04df83a16af3a2f0fd9398c0b5cc2c060ebedd/demonstrations_v2/tutorial_variational_classifier/demo.py
+// Selected symbol(s): layer (two-wire version)
+// Deliberate fault: Keep the relative phase but lose the global phase of RZ.
+
+use std::gate::{cnot, sdg, z};
+use std::structure::{consume_empty, empty};
+
+pub unitary fn layer(q: Q<Bits<2>>) -> Q<Bits<2>> {
+    let (feature, rest) = take_bit[2, 0](q);
+    let (target, tail) = take_bit[1, 0](rest);
+    let (feature, target) = cnot(h(z(feature)), sdg(target));
+    put_bit[2, 0](feature, put_bit[1, 0](target, tail))
+}
+
+pub unitary fn kernel(q: Q<(Bit, Bit)>) -> Q<(Bit, Bit)> {
+    let (a, b) = split(q);
+    let q = layer(put_bit[2, 0](a, put_bit[1, 0](b, empty())));
+    let (a, rest) = take_bit[2, 0](q);
+    let (b, tail) = take_bit[1, 0](rest);
+    consume_empty(tail);
+    join(a, b)
+}

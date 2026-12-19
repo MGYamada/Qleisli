@@ -1,0 +1,18 @@
+// Upstream authors (repository usernames): ixfoduap, Diego, Jay. See upstream metadata.
+// QLI translation/modifications: Copyright 2026 Qleisli Project Contributors
+// SPDX-License-Identifier: Apache-2.0
+// Modified from https://github.com/PennyLaneAI/demos/blob/3a04df83a16af3a2f0fd9398c0b5cc2c060ebedd/demonstrations_v2/tutorial_lcu_blockencoding/demo.py
+// Selected symbol(s): lcu_circuit (first block encoding)
+
+use kernel::kernel;
+use std::gate::x;
+use std::state::init0;
+
+observe fn main() -> (Bit, Bits<2>) {
+    let q = kernel(join(join(init0(), init0()), x(init0())));
+    let (pair, second) = split(q);
+    let (selector, first) = split(pair);
+    let bits = prepend_bit[0](measure_z(second), empty_bits());
+    let bits = prepend_bit[1](measure_z(first), bits);
+    (measure_z(selector), bits)
+}

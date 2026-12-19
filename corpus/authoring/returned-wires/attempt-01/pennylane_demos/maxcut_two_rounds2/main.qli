@@ -1,0 +1,14 @@
+// Upstream authors (repository usernames): alowe, Jay. See upstream metadata.
+// QLI translation/modifications: Copyright 2026 Qleisli Project Contributors
+// SPDX-License-Identifier: Apache-2.0
+// Modified from https://github.com/PennyLaneAI/demos/blob/3a04df83a16af3a2f0fd9398c0b5cc2c060ebedd/demonstrations_v2/tutorial_qaoa_maxcut/demo.py
+// Selected symbol(s): circuit, U_C, U_B
+
+use kernel::kernel;
+use std::state::init0;
+
+observe fn main() -> (Bit, Bit) {
+    let q = kernel(join(init0(), init0()));
+    let (left, right) = split(q);
+    (measure_z(left), measure_z(right))
+}

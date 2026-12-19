@@ -1,0 +1,27 @@
+// Copyright 2023 Google LLC
+// QLI translation/modifications: Copyright 2026 Qleisli Project Contributors
+// SPDX-License-Identifier: Apache-2.0
+// Modified from https://github.com/quantumlib/Qualtran/blob/8db02b8b3fb39d69d2900dcc7b52d9d6a36834c3/qualtran/bloqs/data_loading/qrom.py
+// Selected symbol(s): QROM
+
+use std::gate::{cnot, x};
+use std::structure::{consume_empty, empty};
+
+pub unitary fn lookup(address: Q<Bit>, word: Q<Bits<2>>) -> (Q<Bit>, Q<Bits<2>>) {
+    let (low, rest) = take_bit[2, 0](word);
+    let (high, tail) = take_bit[1, 0](rest);
+    let (address, low) = cnot(x(address), low);
+    let (address, high) = cnot(x(address), high);
+    (address, put_bit[2, 0](low, put_bit[1, 0](high, tail)))
+}
+
+pub unitary fn kernel(q: Q<((Bit, Bit), Bit)>) -> Q<((Bit, Bit), Bit)> {
+    let (pair, high) = split(q);
+    let (address, low) = split(pair);
+    let word = put_bit[2, 0](low, put_bit[1, 0](high, empty()));
+    let (address, word) = lookup(address, word);
+    let (low, rest) = take_bit[2, 0](word);
+    let (high, tail) = take_bit[1, 0](rest);
+    consume_empty(tail);
+    join(join(address, low), high)
+}
