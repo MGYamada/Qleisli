@@ -132,13 +132,20 @@ Rules:
 ## Effects
 
 This section gives the effect that the checker assigns to a coherent basis
-map. Injectivity makes the map an isometry. A bijection between equal finite
-domains is unitary. A map into a larger basis space has the Isometry effect.
+map. Injectivity makes the map an isometry. The checker assigns the map
+the Unitary effect when the input and output basis types are equivalent
+or when it can prove their structural bit widths equal. In other cases it
+assigns the Isometry effect. The input expression contributes its own effect.
+
+For example, a permutation of `Coin` with variants `Heads` and `Tails`
+can have the Unitary effect in a named function or inline. A recoding
+from `Coin` to `Bit` has the Isometry effect even when it sends the two
+variants to distinct bits. Equal numbers of labels do not establish type
+equivalence. The width check covers `Unit`, `Bit`, `Bits<N>` and products
+of these types. It assigns no structural width to a nominal type.
 
 Rules:
 
-- The effect of the expression includes every operation that the input
-  expression performs.
 - The checker records an injectivity obligation. It determines the effect
   conservatively from the basis premises and the width premises that are
   available.

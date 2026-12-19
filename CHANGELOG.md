@@ -6,6 +6,11 @@ development milestones from the scope of their evidence.
 
 ## Unreleased
 
+- Check named nominal basis maps when another function in the same module
+  uses the implicit prelude. Account for the selected declaration's module
+  when checking nominal origins. Explain why a recoding from a two-label
+  enum into `Bit` has the Isometry effect (#1296).
+
 - Report unusable hierarchy and coefficient replies as `io` on the
   selected-entry route. Keep the diagnostic from a complete native
   refusal bound to the request (#1273).

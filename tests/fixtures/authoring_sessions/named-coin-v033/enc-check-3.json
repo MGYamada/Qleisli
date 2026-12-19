@@ -1,0 +1,11 @@
+{
+  "recorded_utc": "2026-12-19T13:41:09+00:00",
+  "cwd": "attempt-01/enc",
+  "command": [
+    "qleisli",
+    "check",
+    "."
+  ],
+  "exit_code": 1,
+  "transcript": "$STUDY/attempt-01/enc/main.qli:3:40: effect: body effect `Isometry` exceeds asserted `Unitary` effect of `enc`. Semantic error: \"externally unitary\" is not supported; an external unitarity claim cannot override the effect inferred from the body\n"
+}

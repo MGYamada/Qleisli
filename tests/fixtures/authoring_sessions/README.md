@@ -1,3 +1,7 @@
+The [named Coin study](named-coin-v033/README.md) compares a named
+permutation with the inline form and records the effect of a recoding
+from a nominal basis to Bit (#1296).
+
 The [selected reply study](selected-frames-v033/README.md) records the
 diagnostic codes from Raw and hierarchy when a reply ends immediately
 after its matching request digest (#1273).

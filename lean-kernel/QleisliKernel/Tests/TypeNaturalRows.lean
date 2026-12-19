@@ -29,6 +29,21 @@ private def rows (scope : List String) : Option (List String) :=
 #guard rows [] = some ["carrier","helper_alias","main","sizes"]
 #guard rows ["one"] = some ["carrier","helper_alias","main","sizes"]
 
+private def coin := ("coin","pub enum Coin { Heads, Tails }")
+private def coinRows (table : Sources) (budget : Nat := 100000) :=
+  (NaturalRows.nominalOrigins table []
+    [.enumeration ⟨coin.1,"Coin",coin.2⟩ ["Heads","Tails"]]).run budget
+
+-- Inspect every module name and just the named body. A distinct sibling's
+-- length does not affect the work charged to parse the selected origin.
+#guard (coinRows #[coin]).1.toOption = some [coin]
+#guard (coinRows #[coin,("other","")]).2 =
+  (coinRows #[coin,("other",String.ofList (List.replicate 2048 ' '))]).2
+#guard (coinRows #[coin,coin]).1 matches .error .request
+#guard (coinRows #[]).1 matches .error .request
+#guard (coinRows #[(coin.1,coin.2 ++ " ")]).1 matches .error .request
+#guard (coinRows #[coin] 10).1 matches .error (.arithmetic .workLimit)
+
 private def retainedRowsAgree (sources : Sources) (owner name : String) : Option Bool :=
   let budget := 10000000
   let action : WorkM Bool := do

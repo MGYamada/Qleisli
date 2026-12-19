@@ -1,3 +1,4 @@
+import QleisliKernel.Qirf.RuntimeCatalogueImports
 import QleisliKernel.Qirf.RuntimePreparedOperation
 
 /-! Additional shared-source and explicit reference-context controls.
@@ -13,6 +14,28 @@ open QleisliKernel Finite SourceTypes Qirf
 #guard ((SourceRows.retain [("m","aa"),("m","ab"),("m","aa"),("n","aa")]).run 1000).1.toOption ==
   some [("m","aa"),("m","ab"),("n","aa")]
 #guard ((SourceRows.retain [("m","aa"),("m","ab")]).run 65).1 matches .error (.arithmetic .workLimit)
+
+-- A checked sibling can depend on the prelude before primitive resolution.
+-- Neither an unrelated module nor a different seed can authorize that edge.
+private def reached (header body : String) (seed : String := "main")
+    (same : Bool := true) : Option (List String) :=
+  let keep := "pub unitary fn keep(q:Q<Bit>)->Q<Bit>{q}"
+  let original := header ++ keep ++ body
+  let sources : Sources := #[("main",original),("std::prelude","#![no_implicit_prelude] "),
+    ("other","#![no_implicit_prelude] " ++ keep)]
+  let action : WorkM (List String) := do
+    let catalogue ← GenericCatalogue.read sources
+    let row := if seed == "main" then original else "#![no_implicit_prelude] " ++ keep
+    let covered ← RuntimeCatalogueImports.read catalogue [(seed,if same then row else row ++ " ")]
+    return covered.rows.map Prod.fst
+  (action.run 20000000).1.toOption
+
+private def sibling := " observe fn read(q:Q<Bit>)->Bit{measure_z(q)}"
+#guard reached "" sibling = some ["main","std::prelude"]
+#guard reached "" "" = some ["main"]
+#guard reached "#![no_implicit_prelude] " sibling = some ["main"]
+#guard reached "" sibling "other" = some ["other"]
+#guard reached "" sibling "main" false = some []
 
 def source : String := "#![no_implicit_prelude]\nunitary fn sign(q: Q<Bit>) -> Q<Bit> { phase[1,1](q) }\nunitary fn keep(q: Q<Bit>) -> Q<Bit> { q }\nmeaning Sign: Bit = reference(sign);\npub unitary fn route(q: Q<Bit>) -> Q<Bit> { checked_op(sign, Sign)(q) }\nfn main() -> Unit { () }\n"
 

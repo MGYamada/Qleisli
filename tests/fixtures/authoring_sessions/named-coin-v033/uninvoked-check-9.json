@@ -1,0 +1,11 @@
+{
+  "recorded_utc": "2026-12-19T13:41:11+00:00",
+  "cwd": "attempt-01/uninvoked",
+  "command": [
+    "qleisli",
+    "check",
+    "."
+  ],
+  "exit_code": 1,
+  "transcript": "$STUDY/attempt-01/uninvoked/main.qli:4:1: invalid_ir: contract: Lean native checker rejected the artifact/request; no fallback while checking main::flip\n"
+}
