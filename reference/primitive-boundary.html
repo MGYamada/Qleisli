@@ -38,7 +38,7 @@
             const path_to_root = "../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../searchindex-35026e93.js";
+            window.path_to_searchindex_js = "../searchindex-3d5357be.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../toc-9a09d6fc.js"></script>
@@ -417,6 +417,16 @@ phases, select the entry and its modules with <code>--entry=MODULE::FUNCTION</co
 <code>--module=NAME=PATH</code>, then pass <code>--ir-profile=hierarchy --paradigm=R_infty</code>.
 For example, this route supports <code>std::transform::qft[4]</code>, whose phases include
 sixteenths.</p>
+<p>For a project refusal inside a generic function, the primary location
+identifies the phase expression. The message can also name the active
+specialization and its caller. For example, <code>rk[4]</code> identifies the
+sixteenth-turn instance of <code>phase[1, k]</code>. A location beside <code>cphase[4]</code>
+identifies the call in the outer function.</p>
+<p>For a <code>ctrl</code> call on the hierarchy route, select a public unitary entry.
+Pass <code>--basis=N</code> to <code>run</code> to supply its input basis index. For example,
+<code>--entry=fourier::forward4 --basis=5</code> selects the four-bit transform on
+input index 5 when the module exports that function. A measured entry
+cannot lower this access on the hierarchy route.</p>
 <h3 id="global_phase_eighth"><a class="header" href="#global_phase_eighth"><code>global_phase_eighth</code></a></h3>
 <p>Let <code>ζ = exp(i*pi/4)</code>. <code>global_phase_eighth</code> multiplies the state of one owner
 by the scalar ζ. Its action is <code>ζ I_A</code>.</p>
