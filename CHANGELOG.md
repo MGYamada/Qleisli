@@ -6,6 +6,11 @@ development milestones from the scope of their evidence.
 
 ## Unreleased
 
+- Check Lean string boundaries in source review and reject ambiguous
+  interpolation. Reject simplification procedure declarations and
+  delaborator attributes in the kernel and its transport modules
+  (#1269, #1271).
+
 - Check named nominal basis maps when another function in the same module
   uses the implicit prelude. Account for the selected declaration's module
   when checking nominal origins. Explain why a recoding from a two-label
