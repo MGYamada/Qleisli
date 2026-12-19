@@ -1,0 +1,164 @@
+use std::gate::{cnot, x, z};
+use std::structure::{empty, consume_empty};
+
+observe fn z_check0(data: Q<Bits<7>>) -> (Q<Bits<7>>, Bit) {
+    let reg = put_bit[8, 7](init0(), data);
+    cnot(ctrl reg[0], excl reg[7]);
+    cnot(ctrl reg[2], excl reg[7]);
+    cnot(ctrl reg[4], excl reg[7]);
+    cnot(ctrl reg[6], excl reg[7]);
+    let (meter, data) = take_bit[8, 7](reg);
+    (data, measure_z(meter))
+}
+
+observe fn z_check1(data: Q<Bits<7>>) -> (Q<Bits<7>>, Bit) {
+    let reg = put_bit[8, 7](init0(), data);
+    cnot(ctrl reg[1], excl reg[7]);
+    cnot(ctrl reg[2], excl reg[7]);
+    cnot(ctrl reg[5], excl reg[7]);
+    cnot(ctrl reg[6], excl reg[7]);
+    let (meter, data) = take_bit[8, 7](reg);
+    (data, measure_z(meter))
+}
+
+observe fn z_check2(data: Q<Bits<7>>) -> (Q<Bits<7>>, Bit) {
+    let reg = put_bit[8, 7](init0(), data);
+    cnot(ctrl reg[3], excl reg[7]);
+    cnot(ctrl reg[4], excl reg[7]);
+    cnot(ctrl reg[5], excl reg[7]);
+    cnot(ctrl reg[6], excl reg[7]);
+    let (meter, data) = take_bit[8, 7](reg);
+    (data, measure_z(meter))
+}
+
+observe fn x_check0(data: Q<Bits<7>>) -> (Q<Bits<7>>, Bit) {
+    let reg = put_bit[8, 7](init0(), data);
+    h(excl reg[7]);
+    cnot(ctrl reg[7], excl reg[0]);
+    cnot(ctrl reg[7], excl reg[2]);
+    cnot(ctrl reg[7], excl reg[4]);
+    cnot(ctrl reg[7], excl reg[6]);
+    h(excl reg[7]);
+    let (meter, data) = take_bit[8, 7](reg);
+    (data, measure_z(meter))
+}
+
+observe fn x_check1(data: Q<Bits<7>>) -> (Q<Bits<7>>, Bit) {
+    let reg = put_bit[8, 7](init0(), data);
+    h(excl reg[7]);
+    cnot(ctrl reg[7], excl reg[1]);
+    cnot(ctrl reg[7], excl reg[2]);
+    cnot(ctrl reg[7], excl reg[5]);
+    cnot(ctrl reg[7], excl reg[6]);
+    h(excl reg[7]);
+    let (meter, data) = take_bit[8, 7](reg);
+    (data, measure_z(meter))
+}
+
+observe fn x_check2(data: Q<Bits<7>>) -> (Q<Bits<7>>, Bit) {
+    let reg = put_bit[8, 7](init0(), data);
+    h(excl reg[7]);
+    cnot(ctrl reg[7], excl reg[3]);
+    cnot(ctrl reg[7], excl reg[4]);
+    cnot(ctrl reg[7], excl reg[5]);
+    cnot(ctrl reg[7], excl reg[6]);
+    h(excl reg[7]);
+    let (meter, data) = take_bit[8, 7](reg);
+    (data, measure_z(meter))
+}
+
+pub observe fn round() -> Bit {
+    let reg = empty();
+    let reg = put_bit[1, 0](init0(), reg);
+    let reg = put_bit[2, 1](init0(), reg);
+    let reg = put_bit[3, 2](init0(), reg);
+    let reg = put_bit[4, 3](init0(), reg);
+    let reg = put_bit[5, 4](init0(), reg);
+    let reg = put_bit[6, 5](init0(), reg);
+    let reg = put_bit[7, 6](init0(), reg);
+    h(excl reg[2]);
+    cnot(ctrl reg[2], excl reg[4]);
+    cnot(ctrl reg[2], excl reg[5]);
+    h(excl reg[0]);
+    h(excl reg[1]);
+    h(excl reg[3]);
+    cnot(ctrl reg[0], excl reg[2]);
+    cnot(ctrl reg[0], excl reg[4]);
+    cnot(ctrl reg[0], excl reg[6]);
+    cnot(ctrl reg[1], excl reg[2]);
+    cnot(ctrl reg[1], excl reg[5]);
+    cnot(ctrl reg[1], excl reg[6]);
+    cnot(ctrl reg[3], excl reg[4]);
+    cnot(ctrl reg[3], excl reg[5]);
+    cnot(ctrl reg[3], excl reg[6]);
+    let where0 = measure_z(h(init0()));
+    let where1 = measure_z(h(init0()));
+    let where2 = measure_z(h(init0()));
+    let apply_x = measure_z(h(init0()));
+    let apply_z = measure_z(h(init0()));
+    let reg = if apply_x and where0 and not where1 and not where2 { x(excl reg[0]); reg } else { reg };
+    let reg = if apply_x and not where0 and where1 and not where2 { x(excl reg[1]); reg } else { reg };
+    let reg = if apply_x and where0 and where1 and not where2 { x(excl reg[2]); reg } else { reg };
+    let reg = if apply_x and not where0 and not where1 and where2 { x(excl reg[3]); reg } else { reg };
+    let reg = if apply_x and where0 and not where1 and where2 { x(excl reg[4]); reg } else { reg };
+    let reg = if apply_x and not where0 and where1 and where2 { x(excl reg[5]); reg } else { reg };
+    let reg = if apply_x and where0 and where1 and where2 { x(excl reg[6]); reg } else { reg };
+    let reg = if apply_z and where0 and not where1 and not where2 { z(excl reg[0]); reg } else { reg };
+    let reg = if apply_z and not where0 and where1 and not where2 { z(excl reg[1]); reg } else { reg };
+    let reg = if apply_z and where0 and where1 and not where2 { z(excl reg[2]); reg } else { reg };
+    let reg = if apply_z and not where0 and not where1 and where2 { z(excl reg[3]); reg } else { reg };
+    let reg = if apply_z and where0 and not where1 and where2 { z(excl reg[4]); reg } else { reg };
+    let reg = if apply_z and not where0 and where1 and where2 { z(excl reg[5]); reg } else { reg };
+    let reg = if apply_z and where0 and where1 and where2 { z(excl reg[6]); reg } else { reg };
+    let (reg, z0) = z_check0(reg);
+    let (reg, z1) = z_check1(reg);
+    let (reg, z2) = z_check2(reg);
+    let (reg, x0) = x_check0(reg);
+    let (reg, x1) = x_check1(reg);
+    let (reg, x2) = x_check2(reg);
+    let reg = if z0 and not z1 and not z2 { x(excl reg[0]); reg } else { reg };
+    let reg = if not z0 and z1 and not z2 { x(excl reg[1]); reg } else { reg };
+    let reg = if z0 and z1 and not z2 { x(excl reg[2]); reg } else { reg };
+    let reg = if not z0 and not z1 and z2 { x(excl reg[3]); reg } else { reg };
+    let reg = if z0 and not z1 and z2 { x(excl reg[4]); reg } else { reg };
+    let reg = if not z0 and z1 and z2 { x(excl reg[5]); reg } else { reg };
+    let reg = if z0 and z1 and z2 { x(excl reg[6]); reg } else { reg };
+    let reg = if x0 and not x1 and not x2 { z(excl reg[0]); reg } else { reg };
+    let reg = if not x0 and x1 and not x2 { z(excl reg[1]); reg } else { reg };
+    let reg = if x0 and x1 and not x2 { z(excl reg[2]); reg } else { reg };
+    let reg = if not x0 and not x1 and x2 { z(excl reg[3]); reg } else { reg };
+    let reg = if x0 and not x1 and x2 { z(excl reg[4]); reg } else { reg };
+    let reg = if not x0 and x1 and x2 { z(excl reg[5]); reg } else { reg };
+    let reg = if x0 and x1 and x2 { z(excl reg[6]); reg } else { reg };
+    cnot(ctrl reg[3], excl reg[6]);
+    cnot(ctrl reg[3], excl reg[5]);
+    cnot(ctrl reg[3], excl reg[4]);
+    cnot(ctrl reg[1], excl reg[6]);
+    cnot(ctrl reg[1], excl reg[5]);
+    cnot(ctrl reg[1], excl reg[2]);
+    cnot(ctrl reg[0], excl reg[6]);
+    cnot(ctrl reg[0], excl reg[4]);
+    cnot(ctrl reg[0], excl reg[2]);
+    h(excl reg[0]);
+    h(excl reg[1]);
+    h(excl reg[3]);
+    cnot(ctrl reg[2], excl reg[5]);
+    cnot(ctrl reg[2], excl reg[4]);
+    h(excl reg[2]);
+    let (q, reg) = take_bit[7, 0](reg);
+    let d0 = measure_z(q);
+    let (q, reg) = take_bit[6, 0](reg);
+    let d1 = measure_z(q);
+    let (q, reg) = take_bit[5, 0](reg);
+    let d2 = measure_z(q);
+    let (q, reg) = take_bit[4, 0](reg);
+    let d3 = measure_z(q);
+    let (q, reg) = take_bit[3, 0](reg);
+    let d4 = measure_z(q);
+    let (q, reg) = take_bit[2, 0](reg);
+    let d5 = measure_z(q);
+    let (q, reg) = take_bit[1, 0](reg);
+    let d6 = measure_z(q);
+    consume_empty(reg);
+    not d0 and not d1 and not d2 and not d3 and not d4 and not d5 and not d6
+}

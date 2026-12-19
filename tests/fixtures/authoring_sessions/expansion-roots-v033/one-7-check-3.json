@@ -1,0 +1,11 @@
+{
+  "recorded_utc": "2026-12-19T15:13:34+00:00",
+  "cwd": "attempt-01/one-7",
+  "command": [
+    "qleisli",
+    "check",
+    "."
+  ],
+  "exit_code": 0,
+  "transcript": "checked source: .\nnative checks: IR structure, ownership, interface, classical scope and decoded execution view; 10 concrete local roots, 32 bundled roots\nchecker: $KERNEL\nchecker identity: unpinned\nnative decisions: 79; native requests checked: 2\ncoefficient paradigm: R_infty\nentry request checked: false\nsource preservation: not proved\n"
+}

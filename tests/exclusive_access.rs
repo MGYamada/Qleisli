@@ -49,6 +49,77 @@ fn assert_runtime_distribution(
     ignore = "native-kernel gate: requires QLEISLI_KERNEL"
 )]
 #[test]
+fn repeated_register_calls_and_six_syndrome_helpers_fit_the_project_budget() {
+    let studies =
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/authoring_sessions");
+    let run = |project: &std::path::Path, expected| {
+        let program = compile_project(project).unwrap_or_else(|error| panic!("{error}"));
+        let actual = run_closed(&program, SimulationLimits::default()).unwrap();
+        assert_runtime_distribution(&actual, &expected);
+    };
+    let registers = studies.join("register-loans-v033/attempt-01");
+    for case in ["owned-75", "one-75", "two-60-0", "two-60-60"] {
+        run(
+            &registers.join(case),
+            BTreeMap::from([(vec![false], 0.5), (vec![true], 0.5)]),
+        );
+    }
+    let original = studies.join("syndrome-draft-v033/attempt-01");
+    let revised = studies.join("syndrome-round-v033/attempt-01");
+    let coins = studies.join("syndrome-coins-v033/attempt-01");
+    let error = compile_project(&original.join("correct")).unwrap_err();
+    assert_eq!(error.code, ErrorCode::Ownership, "{error}");
+    for project in [
+        original.join("six"),
+        revised.join("whole"),
+        revised.join("bystander"),
+        coins.join("one"),
+        coins.join("plus"),
+    ] {
+        run(&project, BTreeMap::from([(vec![true], 1.0)]));
+    }
+}
+
+#[cfg_attr(
+    not(qleisli_native_tests),
+    ignore = "native-kernel gate: requires QLEISLI_KERNEL"
+)]
+#[test]
+fn source_limit_distinguishes_entry_work_from_an_unreferenced_module() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("tests/fixtures/authoring_sessions/expansion-roots-v033/attempt-01");
+    check_project(&root.join("one-7")).unwrap();
+    let unused = check_project(&root.join("two-7")).unwrap_err();
+    assert_eq!(unused.code, ErrorCode::Limit, "{unused}");
+    assert!(unused.path.ends_with("spare.qli"), "{unused}");
+    for detail in [
+        "project-wide work limit of 1000000",
+        "requested at std::",
+        "while checking main::main",
+        "while checking live::run",
+        "while checking spare::run (module outside main::main's function dependencies)",
+        "bundled declaration bodies used",
+        "separate qrate",
+    ] {
+        assert!(unused.message.contains(detail), "{unused}");
+    }
+    let entry = check_project(&root.join("one-8")).unwrap_err();
+    assert_eq!(entry.code, ErrorCode::Limit, "{entry}");
+    assert!(entry.path.ends_with("main.qli"), "{entry}");
+    assert!(
+        entry
+            .message
+            .contains("while checking main::main; expanding live::"),
+        "{entry}"
+    );
+    assert!(!entry.message.contains("module outside"), "{entry}");
+}
+
+#[cfg_attr(
+    not(qleisli_native_tests),
+    ignore = "native-kernel gate: requires QLEISLI_KERNEL"
+)]
+#[test]
 fn shadow_after_consuming_an_updated_parameter_preserves_the_returned_owner() {
     let run = |source: &str| {
         let root = SourceRoot::new(source);

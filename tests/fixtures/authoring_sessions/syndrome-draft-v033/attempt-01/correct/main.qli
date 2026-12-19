@@ -1,0 +1,5 @@
+use checks::round;
+
+fn main() -> Bit {
+    round()
+}

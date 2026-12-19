@@ -1,0 +1,12 @@
+use std::gate::t;
+
+unitary fn layer0(q: Q<Bit>) -> Q<Bit> { t(h(q)) }
+unitary fn layer1(q: Q<Bit>) -> Q<Bit> { layer0(layer0(q)) }
+unitary fn layer2(q: Q<Bit>) -> Q<Bit> { layer1(layer1(q)) }
+unitary fn layer3(q: Q<Bit>) -> Q<Bit> { layer2(layer2(q)) }
+unitary fn layer4(q: Q<Bit>) -> Q<Bit> { layer3(layer3(q)) }
+unitary fn layer5(q: Q<Bit>) -> Q<Bit> { layer4(layer4(q)) }
+unitary fn layer6(q: Q<Bit>) -> Q<Bit> { layer5(layer5(q)) }
+unitary fn layer7(q: Q<Bit>) -> Q<Bit> { layer6(layer6(q)) }
+
+pub observe fn run() -> Bit { measure_z(layer7(init0())) }

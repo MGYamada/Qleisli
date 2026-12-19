@@ -103,6 +103,60 @@ impl Compiler<'_> {
         Ok(())
     }
 
+    fn retained_instance_body(&self, instance: &ClosedInstance) -> &AcceptedProgram {
+        match instance.record {
+            None => &self.checked[&instance.definition],
+            Some(record) => {
+                let BodyState::Ready(body) =
+                    &self.instances[record].bodies[self.instance_body_profile()]
+                else {
+                    unreachable!()
+                };
+                body
+            }
+        }
+    }
+
+    fn recheck_instance_body(
+        &mut self,
+        instance: &ClosedInstance,
+        module: &str,
+        span: Span,
+    ) -> Result<AcceptedProgram, CompileError> {
+        let body = self.retained_instance_body(instance);
+        let raw = body.raw();
+        let transport = crate::frontend::raw_state::operations_size(&raw.operations)
+            .saturating_add(raw.classical_inputs.len())
+            .saturating_add(raw.classical_outputs.len())
+            .saturating_add(raw.quantum_outputs.len())
+            .saturating_add(total_size(
+                raw.quantum_inputs.iter().map(|port| port.wires.len() + 3),
+            ));
+        let work = Self::accepted_copy_work(instance, body).saturating_add(transport);
+        self.charge(module, span, work)?;
+        // A caller decision cannot authorize execution. Compare the immutable
+        // graph and its nested evidence with the retained native subject.
+        let checked = self
+            .kernel
+            .check_program_execution(self.retained_instance_body(instance))
+            .map_err(|error| {
+                self.error(
+                    module,
+                    span,
+                    match error.code {
+                        "limit" => ErrorCode::Limit,
+                        "contract" => ErrorCode::Contract,
+                        _ => ErrorCode::InvalidIr,
+                    },
+                    error.to_string(),
+                )
+            })?;
+        self.exact_work
+            .charge(checked.native_exact_work())
+            .map_err(|error| self.op_error(module, span, error.into()))?;
+        Ok(checked.into_program())
+    }
+
     fn materialize_instance_with_basis_body(
         &mut self,
         instance: Arc<ClosedInstance>,
@@ -113,6 +167,29 @@ impl Compiler<'_> {
         let profile = self.instance_body_profile();
         self.validate_body_instance(&instance, module, span)?;
         self.check_dormant_instance(Arc::clone(&instance), module, span)?;
+        // Dependency order can supply a nongeneric project body. Only the
+        // empty substitution in its original effect and Raw profile can use
+        // that graph. Every access site keeps its own control check.
+        if instance.record.is_none()
+            && !self.force_typed_root
+            && !self.concrete_context.finite_transform
+            && matches!(self.originals, Originals::Project(_))
+        {
+            self.charge(module, span, 6 + self.checked.len().max(1).ilog2() as usize)?;
+            let key = instance.definition;
+            if self.source.interfaces[&key].statics.is_empty()
+                && instance.interface.bases.is_empty()
+                && instance.interface.naturals.is_empty()
+                && instance.operations.is_empty()
+                && self.effect_in_module(&self.source.resolution.declaration(key).name.0, key)
+                    == Some(instance.source_effect)
+                && self.checked.get(&key).is_some_and(|body| {
+                    operations::ProviderRoot::of(body) == operations::ProviderRoot::Raw
+                })
+            {
+                return self.recheck_instance_body(&instance, module, span);
+            }
+        }
         if reuse_basis_body && instance.record.is_none() && !self.concrete_context.finite_transform
         {
             if let Some(body) = self.checked.get(&instance.definition).filter(|body| {
@@ -136,53 +213,22 @@ impl Compiler<'_> {
                     ));
                 }
                 BodyState::Ready(body) => {
-                    let copy = Self::accepted_copy_work(&instance, body);
                     if body.has_raw_execution_check() {
                         // A previous use checked this exact immutable Raw
                         // body in execution scope within this compilation.
-                        self.charge(module, span, copy)?;
+                        self.charge(module, span, Self::accepted_copy_work(&instance, body))?;
                         let BodyState::Ready(body) = &self.instances[record].bodies[profile] else {
                             unreachable!()
                         };
                         return Ok(body.clone());
                     }
-                    let raw = body.raw();
-                    let transport = crate::frontend::raw_state::operations_size(&raw.operations)
-                        .saturating_add(raw.classical_inputs.len())
-                        .saturating_add(raw.classical_outputs.len())
-                        .saturating_add(raw.quantum_outputs.len())
-                        .saturating_add(total_size(
-                            raw.quantum_inputs.iter().map(|port| port.wires.len() + 3),
-                        ));
-                    let work = copy.saturating_add(transport);
-                    self.charge(module, span, work)?;
-                    let BodyState::Ready(body) = &self.instances[record].bodies[profile] else {
-                        unreachable!()
-                    };
-                    // A caller-scope decision does not supply the execution
-                    // check of the same original graph and nested evidence.
-                    let checked = self.kernel.check_program_execution(body).map_err(|error| {
-                        self.error(
-                            module,
-                            span,
-                            match error.code {
-                                "limit" => ErrorCode::Limit,
-                                "contract" => ErrorCode::Contract,
-                                _ => ErrorCode::InvalidIr,
-                            },
-                            error.to_string(),
-                        )
-                    })?;
-                    self.exact_work
-                        .charge(checked.native_exact_work())
-                        .map_err(|error| self.op_error(module, span, error.into()))?;
-                    if checked.program().has_raw_execution_check() {
-                        let execution = checked.into_program();
+                    let execution = self.recheck_instance_body(&instance, module, span)?;
+                    if execution.has_raw_execution_check() {
                         self.instances[record].bodies[profile] =
                             BodyState::Ready(execution.clone());
                         return Ok(execution);
                     }
-                    return Ok(body.clone());
+                    return Ok(self.retained_instance_body(&instance).clone());
                 }
                 BodyState::Unprepared => {}
             }

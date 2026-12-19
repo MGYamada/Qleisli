@@ -1,0 +1,34 @@
+{
+  "format": 1,
+  "kind": "curated_repair_replay",
+  "task": "Identify library requests, user roots and an unreferenced module at the shared finite limit.",
+  "author": "Codex (GPT-6)",
+  "project_version": "0.3.3",
+  "baseline_commit": "ec68955e78b55b8aa8d9e56833bbbe3162e09316",
+  "context": "README.md",
+  "attempts": [
+    {
+      "id": "attempt-01",
+      "reason": "Compare projects with the same entry and different checks in unused modules, using the same depth in both modules.",
+      "sha256": {
+        "one-7/live.qli": "aeddc4411c1986276c263f9f2d2f79c3c7f8f35718eef25d2e732b26d21784d8",
+        "one-7/main.qli": "3c64aaffb17c5407613ea007a66828703fc5968aa310f0609c4e20bd7671b93d",
+        "one-8/live.qli": "962aeeb9dba0a0681f7d6923acaff46941a334ebcc5f368e7dbda8afa2ebdb83",
+        "one-8/main.qli": "3c64aaffb17c5407613ea007a66828703fc5968aa310f0609c4e20bd7671b93d",
+        "two-7/live.qli": "aeddc4411c1986276c263f9f2d2f79c3c7f8f35718eef25d2e732b26d21784d8",
+        "two-7/main.qli": "3c64aaffb17c5407613ea007a66828703fc5968aa310f0609c4e20bd7671b93d",
+        "two-7/spare.qli": "aeddc4411c1986276c263f9f2d2f79c3c7f8f35718eef25d2e732b26d21784d8"
+      },
+      "manifest_sha256": {
+        "attempt-01/one-7/Qlirgo.toml": "680bb4c9356ba638c4fe2dbeba1bd53c0dff644a3b7a5a985fc4cb89eec63b37",
+        "attempt-01/one-8/Qlirgo.toml": "680bb4c9356ba638c4fe2dbeba1bd53c0dff644a3b7a5a985fc4cb89eec63b37",
+        "attempt-01/two-7/Qlirgo.toml": "680bb4c9356ba638c4fe2dbeba1bd53c0dff644a3b7a5a985fc4cb89eec63b37"
+      },
+      "observations": [
+        "one-7-check-3.json",
+        "two-7-check-4.json",
+        "one-8-check-5.json"
+      ]
+    }
+  ]
+}

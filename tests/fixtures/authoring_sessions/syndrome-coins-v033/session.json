@@ -1,0 +1,29 @@
+{
+  "format": 1,
+  "kind": "curated_repair_replay",
+  "task": "Run a distance-three round with six helpers, 46 CNOT calls, 42 single-qubit register gates and five measured coins.",
+  "author": "Codex (GPT-6)",
+  "project_version": "0.3.3",
+  "baseline_commit": "ec68955e78b55b8aa8d9e56833bbbe3162e09316",
+  "context": "README.md",
+  "attempts": [
+    {
+      "id": "attempt-01",
+      "reason": "Use the helper layout from the fixed-error experiment and test two input states with a variable single-qubit Pauli error.",
+      "sha256": {
+        "one/checks.qli": "11ae27a7c4ea59bed8876bc2b01ec9ac2ac7e3c6c37016d67ed3e7e3a18a431e",
+        "one/main.qli": "e4cf2835af1ef5efa1c14f4c192e0807f33fd3b12b14613ca78b04614eec0fbc",
+        "plus/checks.qli": "63a5f67807592805029f4b37d72e2579b8d8b4bef5e0708a98afb5d0f86e6245",
+        "plus/main.qli": "e4cf2835af1ef5efa1c14f4c192e0807f33fd3b12b14613ca78b04614eec0fbc"
+      },
+      "manifest_sha256": {
+        "attempt-01/one/Qlirgo.toml": "680bb4c9356ba638c4fe2dbeba1bd53c0dff644a3b7a5a985fc4cb89eec63b37",
+        "attempt-01/plus/Qlirgo.toml": "680bb4c9356ba638c4fe2dbeba1bd53c0dff644a3b7a5a985fc4cb89eec63b37"
+      },
+      "observations": [
+        "one-run-1.json",
+        "plus-run-2.json"
+      ]
+    }
+  ]
+}

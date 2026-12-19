@@ -155,6 +155,61 @@ fn unused_basis_actuals_are_bounded_and_full_instances_remain_distinct() {
     ignore = "native-kernel gate: requires QLEISLI_KERNEL"
 )]
 #[test]
+fn plain_dependency_rechecks_the_original_graph_with_each_request() {
+    let project = project("unitary fn turn(q:Q<Bit>)->Q<Bit>{h(q)}");
+    let mut compiler = super::super::snapshot_tests::compiler(&project);
+    let (kernel, decisions) = compiler.kernel.recording();
+    compiler.kernel = kernel;
+    let key = compiler.source.resolution.qualified("main::turn").unwrap();
+    let span = compiler.declarations[&key].span;
+    let original = lower::lower_function(&mut compiler, &key).unwrap();
+    assert!(!original.has_raw_execution_check());
+    compiler.checked.insert(key, original.clone());
+    let instance = compiler
+        .prepare_instance(
+            key,
+            BTreeMap::new(),
+            BTreeMap::new(),
+            BTreeMap::new(),
+            "main",
+            span,
+        )
+        .unwrap();
+    assert!(instance.record.is_none());
+    for _ in 0..2 {
+        let before = decisions.summary().decisions();
+        let remaining = compiler.exact_work.remaining();
+        let source = compiler.work;
+        let checked = compiler
+            .materialize_instance(Arc::clone(&instance), "main", span)
+            .unwrap();
+        assert!(checked.has_raw_execution_check());
+        assert!(std::ptr::eq(checked.raw(), original.raw()));
+        assert_eq!(checked.artifact(), original.artifact());
+        assert_eq!(decisions.summary().decisions(), before + 1);
+        assert_eq!(
+            remaining - compiler.exact_work.remaining(),
+            checked.native_exact_work()
+        );
+        assert!(compiler.work > source);
+    }
+    // A transform prepares its own representation.
+    let transformed = compiler
+        .materialize_finite_transform(Arc::clone(&instance), "main", span)
+        .unwrap();
+    assert!(!std::ptr::eq(transformed.raw(), original.raw()));
+    compiler.exact_work = crate::contract::exact::Budget::new(0);
+    let error = compiler
+        .materialize_instance(instance, "main", span)
+        .unwrap_err();
+    assert_eq!(error.code, ErrorCode::Limit);
+}
+
+#[cfg_attr(
+    not(qleisli_native_tests),
+    ignore = "native-kernel gate: requires QLEISLI_KERNEL"
+)]
+#[test]
 fn a_closed_raw_body_reuses_only_its_execution_checked_view() {
     let project = project("unitary fn hold[const n:Nat](q:Q<Unit>)->Q<Unit>{q}");
     let mut compiler = super::super::snapshot_tests::compiler(&project);
