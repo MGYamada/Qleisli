@@ -792,13 +792,54 @@ impl Checker<'_, '_> {
         });
         Ok(())
     }
+    fn statement_result(
+        &self,
+        ty: &Ty,
+        expr: Span,
+        statement: Span,
+        scope: &Scope,
+        tail: Option<&Ty>,
+    ) -> Result<()> {
+        let discarded = |span| {
+            disposal_error(
+                span,
+                "expression statement would discard quantum ownership",
+                QuantumOwnershipBoundary::ImplicitDisposal,
+            )
+        };
+        // An omitted result is Unit. Compare the already checked statement
+        // only where that Unit would fail, without evaluating the RHS twice.
+        if let Some(expected) = tail.filter(|t| !matches!(t.kind, Kind::Unit)) {
+            if normalize::equivalent(ty, expected, &scope.context, expr, &self.program.budget)? {
+                let end = statement.end;
+                let semi = Span::new(end.saturating_sub(1), end);
+                let mut error = if ty.linear() {
+                    discarded(semi)
+                } else {
+                    normalize::type_shape_mismatch(&Ty::unit(), expected, semi)
+                };
+                if !error.message.ends_with('.') {
+                    error.message.push('.');
+                }
+                error
+                    .message
+                    .push_str(" Remove this semicolon to return the value.");
+                return Err(error);
+            }
+        }
+        if ty.linear() {
+            return Err(discarded(expr));
+        }
+        Ok(())
+    }
+
     fn block(&mut self, block: &Block, scope: &mut Scope, expected: Option<&Ty>) -> Result<Ty> {
         self.tick(block.span)?;
         self.program.budget.charge(block.span, scope.values.len())?;
         let initial = self.program.budget.values(block.span, &scope.values)?;
         let outer: BTreeSet<_> = initial.values().map(|b| b.identity).collect();
         let mut local_naturals = Vec::new();
-        for statement in &block.statements {
+        for (ordinal, statement) in block.statements.iter().enumerate() {
             self.tick(statement.span)?;
             match &statement.kind {
                 StmtKind::StaticLet { name, value } => {
@@ -837,8 +878,17 @@ impl Checker<'_, '_> {
                     local_naturals.push(key);
                 }
                 StmtKind::Let { pattern, value } => {
-                    let value = self.expr(value, scope, None)?;
-                    bind(pattern, value, self.index(), scope, &self.program.budget)?;
+                    let ty = self.expr(value, scope, None)?;
+                    bind(pattern, ty, self.index(), scope, &self.program.budget).map_err(|mut error| {
+                        if error.code == "type" && error.span == pattern.span
+                            && matches!(&pattern.kind, PatternKind::Tuple(fields) if fields.len() > 2)
+                            && matches!(&value.kind, ExprKind::Call { callee, .. }
+                                if matches!(self.resolve(callee), Ok(Target::Primitive(primitive::Primitive::Split))))
+                        {
+                            error.message.push_str(". `split` returns a pair. For `join(join(a, b), c)`, write `let (ab, c) = split(q); let (a, b) = split(ab);`");
+                        }
+                        error
+                    })?;
                 }
                 StmtKind::MutableLet { marker, value, .. } => {
                     let ty = self.expr(value, scope, None)?;
@@ -895,13 +945,10 @@ impl Checker<'_, '_> {
                     });
                 }
                 StmtKind::Expr(expr) => {
-                    if self.expr(expr, scope, None)?.linear() {
-                        return Err(disposal_error(
-                            expr.span,
-                            "expression statement would discard quantum ownership",
-                            QuantumOwnershipBoundary::ImplicitDisposal,
-                        ));
-                    }
+                    let ty = self.expr(expr, scope, None)?;
+                    let tail = expected
+                        .filter(|_| block.implicit_result && ordinal + 1 == block.statements.len());
+                    self.statement_result(&ty, expr.span, statement.span, scope, tail)?;
                 }
             }
         }
@@ -1143,7 +1190,11 @@ impl Checker<'_, '_> {
                     return Err(SourceError::new(
                         "arity",
                         span,
-                        "controlled application takes control and target",
+                        if args.len() > 2 && matches!(operation.kind, StaticOpKind::Controlled(_)) {
+                            "controlled application takes control and target. Group the second control with the target, as in `controlled(controlled(z))(a, join(b, c))`."
+                        } else {
+                            "controlled application takes control and target"
+                        },
                     ));
                 }
                 let control = Ty::quantum(Ty::bit());

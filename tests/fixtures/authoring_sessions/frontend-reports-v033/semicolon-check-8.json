@@ -1,0 +1,11 @@
+{
+  "recorded_utc": "2026-12-19T11:24:51+00:00",
+  "cwd": "attempt-01/semicolon",
+  "command": [
+    "qleisli",
+    "check",
+    "."
+  ],
+  "exit_code": 1,
+  "transcript": "$REPO/tests/fixtures/authoring_sessions/frontend-reports-v033/attempt-01/semicolon/main.qli:4:1: type_mismatch: type or tuple/size shape mismatch: expected `Bit`, found `Unit`\n"
+}

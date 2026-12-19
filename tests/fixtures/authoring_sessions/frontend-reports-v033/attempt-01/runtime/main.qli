@@ -1,0 +1,8 @@
+use std::gate::{x, z};
+observe fn main() -> Bit {
+    let a = measure_z(h(init0()));
+    let b = measure_z(h(init0()));
+    let q = init0();
+    let q = if a and b { x(q) } else if a { z(q) } else { q };
+    measure_z(q)
+}

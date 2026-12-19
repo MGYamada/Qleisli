@@ -44,6 +44,78 @@ fn assert_runtime_distribution(
     );
 }
 
+#[cfg_attr(
+    not(qleisli_native_tests),
+    ignore = "native-kernel gate: requires QLEISLI_KERNEL"
+)]
+#[test]
+fn shadow_after_consuming_an_updated_parameter_preserves_the_returned_owner() {
+    let run = |source: &str| {
+        let root = SourceRoot::new(source);
+        let program = compile_project(&root.0).unwrap_or_else(|e| panic!("{source}: {e}"));
+        run_closed(&program, SimulationLimits::default()).unwrap()
+    };
+    let simple = include_str!(
+        "fixtures/authoring_sessions/frontend-reports-v033/attempt-01/shadow/main.qli"
+    );
+    let register = include_str!(
+        "fixtures/authoring_sessions/frontend-reports-v033/attempt-01/register/main.qli"
+    );
+    assert_runtime_distribution(&run(simple), &BTreeMap::from([(vec![false], 1.0)]));
+    let fold = simple.replace(
+        "let a = x(a);",
+        "let a = qfor static i in 0..2 carry r = a { x(excl r); yield r; };",
+    );
+    assert_runtime_distribution(&run(&fold), &BTreeMap::from([(vec![true], 1.0)]));
+    let generic = simple
+        .replace("fn g(", "fn g[const n: Nat](")
+        .replace("g(init0())", "g[1](init0())");
+    assert_runtime_distribution(&run(&generic), &BTreeMap::from([(vec![false], 1.0)]));
+    assert_runtime_distribution(
+        &run(register),
+        &BTreeMap::from([
+            (vec![false, false], 0.25),
+            (vec![false, true], 0.25),
+            (vec![true, false], 0.25),
+            (vec![true, true], 0.25),
+        ]),
+    );
+    // Check correlation as well as the uniform marginal.
+    let correlated = register
+        .replace("main() -> (Bit, Bit)", "main() -> (Bit, Bit, Bit, Bit)")
+        .replace(
+            "(measure_z(a), measure_z(b))",
+            "let (s0, s1) = s; (s0, s1, measure_z(a), measure_z(b))",
+        );
+    assert_runtime_distribution(
+        &run(&correlated),
+        &BTreeMap::from([
+            (vec![false, false, false, false], 0.25),
+            (vec![false, true, false, true], 0.25),
+            (vec![true, false, true, false], 0.25),
+            (vec![true, true, true, true], 0.25),
+        ]),
+    );
+}
+
+#[test]
+fn access_updates_do_not_authorize_shadowing_live_owners_or_reusing_moved_ones() {
+    for body in [
+        "x(excl a); let a = init0(); a",
+        "x(excl a); let b = x(a); x(excl a); b",
+        "x(excl a); let a = x(a); let a = init0(); a",
+        "x(excl a); let a = x(a); init0()",
+    ] {
+        let source = format!("fn bad(a: Q<Bit>) -> Q<Bit> {{ {body} }}");
+        let result = ParsedProgram::parse(
+            qleisli::edition::Edition::E2026,
+            BTreeMap::from([("main".into(), source)]),
+        );
+        let error = result.unwrap_err();
+        assert_eq!(error.code(), "ownership", "{body}: {error}");
+    }
+}
+
 fn assert_runtime_amplitudes(actual: &[[f64; 2]], expected: &[[f64; 2]]) {
     assert_eq!(actual.len(), expected.len());
     for (observed, required) in actual.iter().zip(expected) {

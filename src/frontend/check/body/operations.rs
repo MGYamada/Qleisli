@@ -262,6 +262,8 @@ impl Checker<'_, '_> {
                 target_span,
                 if requested == Access::Adjoint {
                     "adjoint requires one Q<A> owner"
+                } else if matches!(target.tuple_fields(), Some([a, b]) if a.is_quantum_owner() && b.is_quantum_owner()) {
+                    "controlled target requires one Q<A> owner. Use `join(b, c)` to group two owners and `split` to recover them afterwards."
                 } else {
                     "controlled target requires one Q<A> owner"
                 },
@@ -720,7 +722,11 @@ impl Checker<'_, '_> {
                     return Err(SourceError::new(
                         "arity",
                         span,
-                        "runtime argument arity mismatch",
+                        if primitive == primitive::Primitive::Join && runtime.len() > 2 {
+                            "`join` takes two owners. Nest pairs, for example `join(join(a, b), c)`."
+                        } else {
+                            "runtime argument arity mismatch"
+                        },
                     ));
                 }
                 self.effects.add(primitive.effect(), span);

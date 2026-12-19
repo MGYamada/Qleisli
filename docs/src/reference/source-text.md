@@ -1456,6 +1456,13 @@ Rules:
 - When a `qif` or `qmatch` header lacks its opening parenthesis, or a `qfor`
   header lacks `static`, the diagnostic can show the corresponding construct
   as the grammar writes it.
+- An `else` arm requires a block. Nest another conditional inside that
+  block, including for `if static`. A `classical fn` instead has a
+  [single expression](#the-body-of-a-classical-function) as its body.
+- A semicolon ends an expression statement. When the block needs a
+  non-`Unit` result and the last statement has that type, removing its
+  semicolon makes the expression the block result. An expression
+  statement still cannot discard a live quantum owner.
 - Text diagnostics and structured diagnostics carry the same guidance and the
   same original source location.
 - A grammar example supplies a syntactic form. Name resolution, typing,

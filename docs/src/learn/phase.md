@@ -121,5 +121,30 @@ you get `00`. Change the first line inside `main` to
 You get `11`. Leave the control at 1 and try `cphase[2]`. This time
 `10` and `11` are equally likely.
 
+## Add a second control
+
+Replace `phase-lab/main.qli` with this experiment. Start both controls
+at 1 and put the third qubit between two Hadamards again.
+
+```qli
+use std::gate::z;
+
+observe fn main() -> (Bit, Bit, Bit) {
+    let a = x(init0());
+    let b = x(init0());
+    let c = h(init0());
+    let (a, bc) = controlled(controlled(z))(a, join(b, c));
+    let (b, c) = split(bc);
+    (measure_z(a), measure_z(b), measure_z(h(c)))
+}
+```
+
+The outer control is `a`. Its target is the entire inner operation's
+input, so `join(b, c)` groups the inner control and its target into one
+owner. Split that owner again before measuring. Only the `111` component
+changes sign. Run the program and you should see `111`. Replace either
+`x(init0())` with `init0()` and the last bit becomes 0. For a doubly
+controlled X, the library provides `std::gate::toffoli`.
+
 Keep `turns.qli`. In [the quantum Fourier transform](qft.md) you will
 choose a different `k` for each distance between two axes.

@@ -6,6 +6,15 @@ development milestones from the scope of their evidence.
 
 ## Unreleased
 
+- Allow a consumed parameter to be rebound after an `excl` update,
+  including conditional updates to a register axis (#1246).
+- Explain nested pairs for `join`, `split` and a second control. Add a
+  [two-control phase experiment](docs/src/learn/phase.md#add-a-second-control)
+  (#1285, #1299).
+- Point to the extra semicolon on a matching block result and give
+  examples for nested conditionals, output without macros, finite data
+  types and single-expression classical functions (#1298, #1300, #1301).
+
 - Clarify which calls change inside `reflect_uniform2`, which runtime loop
   rules are open and which trait-style `impl` designs were withdrawn in
   the [v0.4 specification](docs/src/design/qleisli-v0.4.md).

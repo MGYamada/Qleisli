@@ -1,0 +1,11 @@
+{
+  "recorded_utc": "2026-12-19T11:24:50+00:00",
+  "cwd": "attempt-01/integer",
+  "command": [
+    "qleisli",
+    "check",
+    "."
+  ],
+  "exit_code": 1,
+  "transcript": "$REPO/tests/fixtures/authoring_sessions/frontend-reports-v033/attempt-01/integer/main.qli:1:10: type_mismatch: Basis parameter u8 is unavailable in this ordered kind\n"
+}

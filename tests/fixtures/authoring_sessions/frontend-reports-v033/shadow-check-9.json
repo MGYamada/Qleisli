@@ -1,0 +1,11 @@
+{
+  "recorded_utc": "2026-12-19T11:24:51+00:00",
+  "cwd": "attempt-01/shadow",
+  "command": [
+    "qleisli",
+    "check",
+    "."
+  ],
+  "exit_code": 1,
+  "transcript": "$REPO/tests/fixtures/authoring_sessions/frontend-reports-v033/attempt-01/shadow/main.qli:2:14: ownership: local quantum ownership `a` escapes neither through the result nor an explicit discard\n"
+}

@@ -873,6 +873,9 @@ let reg = if s { x(excl reg[1]); reg } else { reg };
 
 The first branch returns the updated register. The second returns it
 unchanged. The following statement can use `reg` in either case.
+This works for a parameter as well as a local binding. An earlier
+`excl` use updates the same owner. The right-hand side must consume it
+before `let` can reuse the name.
 
 ### Whole-owner coherent control
 

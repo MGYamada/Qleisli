@@ -315,6 +315,21 @@ pub(super) fn ty(
                     match index.table.usage(index.usage(name)).target {
                         ResolvedUse::Global(super::super::resolve::Target::Type(id))
                             if scope.nominals.contains_key(&id) => {}
+                        ResolvedUse::Unresolved
+                            if matches!(
+                                name.text.strip_prefix(['u', 'i']),
+                                Some("8" | "16" | "32" | "64" | "128")
+                            ) =>
+                        {
+                            return Err(SourceError::new(
+                                "type",
+                                name.span,
+                                format!(
+                                    "Qleisli has no built-in fixed-width integer `{}`. Use `Bit`, a tuple, or `Bits<N>` for data and `Nat` for static constants. `U<N>` and `I<N>` are planned for v0.4.",
+                                    name.text
+                                ),
+                            ));
+                        }
                         _ => return Err(unavailable()),
                     }
                 }

@@ -366,10 +366,17 @@ impl Lowerer<'_, '_> {
         Ok(())
     }
 
-    fn bind_env(&self, name: &Ident, value: Binding, env: &mut Env) {
+    fn bind_env(&mut self, name: &Ident, value: Binding, env: &mut Env) {
         let id = self.compiler.locals().binder(name);
         if let Some(old) = self.compiler.locals().info(id).shadowed {
-            env.remove(self.compiler.locals().key(old));
+            let key = self.compiler.locals().key(old);
+            // Once the RHS consumes an updated owner, its old binder has
+            // nothing to restore. Keep the fresh binding out of that update.
+            if matches!(env.remove(key), Some(Binding::Consumed)) {
+                if let Some(updates) = self.access_updates.last_mut() {
+                    updates.remove(key);
+                }
+            }
         }
         env.insert(self.compiler.locals().key(id).clone(), value);
     }

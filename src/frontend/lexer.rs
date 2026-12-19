@@ -367,6 +367,11 @@ fn scan(
                                     "`{name}!` runtime exits are unsupported in the verified quantum core; use a final expression and explicit branches that preserve every quantum owner"
                                 )
                             }
+                            Some(TokenKind::Ident(_))
+                                if source[token.span.end..].trim_start().starts_with('(') =>
+                            {
+                                "Qleisli has no macros. Return the result from `main` to see it with `qleisli run` or `qleisli sample`, or check it in a QLT test.".into()
+                            }
                             _ => format!("unexpected character `{ch}`"),
                         }
                     } else {

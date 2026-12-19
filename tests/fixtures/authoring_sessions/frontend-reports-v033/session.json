@@ -1,0 +1,57 @@
+{
+  "format": 1,
+  "kind": "curated_repair_replay",
+  "task": "Reproduce #1246, #1285 and #1298–#1301 with the same checker and project route.",
+  "author": "Codex (GPT-6)",
+  "project_version": "0.3.3",
+  "baseline_commit": "ec68955e78b55b8aa8d9e56833bbbe3162e09316",
+  "context": "README.md",
+  "attempts": [
+    {
+      "id": "attempt-01",
+      "reason": "Keep independent failing examples before changing the frontend.",
+      "sha256": {
+        "classical/main.qli": "10ceb2bf288f52836fb26c21ef36ed9a68e756e665322331226ca699f63ac474",
+        "controls/main.qli": "0872bc2f46c15699df9e3f1a9f65012810113324b2aa6b3089ef60b3578f8727",
+        "integer/main.qli": "bd58949275b01219cea3d7eb58ee909443bef1e5101de767815269df3b4448a7",
+        "join/main.qli": "f7c007e34c3f1d60101d608e757e70590b767b4387cf87dcacd9d42ef583f1de",
+        "macro/main.qli": "63dee65bdcef36b11e4609f89048c88de9f5a12157b429b5bfe591d432f737a1",
+        "register/main.qli": "d767157bff2153e71960f32aaf8e2151b08b635bffa5c0cdb20f27ce79a9cf44",
+        "runtime/main.qli": "28d8f670583d7b9798633a396f9fd07e14157ba860dbf4cd46c87fdb7317009e",
+        "semicolon/main.qli": "2b11600dbca17491366cadc407784101dae8e37613110e8983bab6351c3c68a6",
+        "shadow/main.qli": "75194f81b1a875537a54f3763b1df86d5a769b2cb4ba0d674f15b3ec8f5689a6",
+        "split/main.qli": "641c759e766bc22686a4d25d45463238f746c66b8474bbe6d99f928d0b6fefce",
+        "static/main.qli": "638aa0a4e6184c9ea8f3227c38f2e355de9f1e5f0c72e1de7794d4717a7d37ac",
+        "tuple/main.qli": "bfab34269ab87ee197cc1cf1970887e9235ba966ff0351077f9bfd75864252dc"
+      },
+      "manifest_sha256": {
+        "attempt-01/classical/Qlirgo.toml": "680bb4c9356ba638c4fe2dbeba1bd53c0dff644a3b7a5a985fc4cb89eec63b37",
+        "attempt-01/controls/Qlirgo.toml": "680bb4c9356ba638c4fe2dbeba1bd53c0dff644a3b7a5a985fc4cb89eec63b37",
+        "attempt-01/integer/Qlirgo.toml": "680bb4c9356ba638c4fe2dbeba1bd53c0dff644a3b7a5a985fc4cb89eec63b37",
+        "attempt-01/join/Qlirgo.toml": "680bb4c9356ba638c4fe2dbeba1bd53c0dff644a3b7a5a985fc4cb89eec63b37",
+        "attempt-01/macro/Qlirgo.toml": "680bb4c9356ba638c4fe2dbeba1bd53c0dff644a3b7a5a985fc4cb89eec63b37",
+        "attempt-01/register/Qlirgo.toml": "680bb4c9356ba638c4fe2dbeba1bd53c0dff644a3b7a5a985fc4cb89eec63b37",
+        "attempt-01/runtime/Qlirgo.toml": "680bb4c9356ba638c4fe2dbeba1bd53c0dff644a3b7a5a985fc4cb89eec63b37",
+        "attempt-01/semicolon/Qlirgo.toml": "680bb4c9356ba638c4fe2dbeba1bd53c0dff644a3b7a5a985fc4cb89eec63b37",
+        "attempt-01/shadow/Qlirgo.toml": "680bb4c9356ba638c4fe2dbeba1bd53c0dff644a3b7a5a985fc4cb89eec63b37",
+        "attempt-01/split/Qlirgo.toml": "680bb4c9356ba638c4fe2dbeba1bd53c0dff644a3b7a5a985fc4cb89eec63b37",
+        "attempt-01/static/Qlirgo.toml": "680bb4c9356ba638c4fe2dbeba1bd53c0dff644a3b7a5a985fc4cb89eec63b37",
+        "attempt-01/tuple/Qlirgo.toml": "680bb4c9356ba638c4fe2dbeba1bd53c0dff644a3b7a5a985fc4cb89eec63b37"
+      },
+      "observations": [
+        "classical-check-1.json",
+        "controls-check-2.json",
+        "integer-check-3.json",
+        "join-check-4.json",
+        "macro-check-5.json",
+        "register-check-6.json",
+        "runtime-check-7.json",
+        "semicolon-check-8.json",
+        "shadow-check-9.json",
+        "split-check-10.json",
+        "static-check-11.json",
+        "tuple-check-12.json"
+      ]
+    }
+  ]
+}
