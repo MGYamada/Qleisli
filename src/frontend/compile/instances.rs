@@ -41,6 +41,9 @@ pub(super) enum BodyState {
 pub(super) struct Record {
     ordinary: bool,
     identity: Identity,
+    // A forwarded Op names its supplying instance by Arc identity.
+    // Share that instance only after comparing every closed argument.
+    bound_instance: Option<Arc<ClosedInstance>>,
     // Body and provider caches distinguish the typed root and the required
     // finite representation. Source/substitution identity is shared.
     pub bodies: [BodyState; 4],
@@ -53,6 +56,39 @@ pub(super) struct ClosedInstance {
     pub source_effect: Effect,
     pub record: Option<usize>,
 }
+
+impl ClosedInstance {
+    /// One original Op formal forwarded directly to the same declaration.
+    /// A simple provider has its own checked body and no original-source
+    /// supplies or Meaning context that a Raw segment would have to encode.
+    pub(super) fn forwarded_provider(&self) -> Option<&Arc<operations::Node>> {
+        let [input] = self.interface.parameters.as_slice() else {
+            return None;
+        };
+        if self.operations.len() != 1
+            || !self.interface.bases.is_empty()
+            || self.source_effect != Effect::Unitary
+            || !matches!(input.quantum_basis()?.kind, Kind::Bit)
+            || !matches!(self.interface.result.quantum_basis()?.kind, Kind::Bit)
+        {
+            return None;
+        }
+        let (key, op) = self.operations.first_key_value()?;
+        let formal = op.source_formal.as_ref()?;
+        let origin = op.source_origin.as_ref()?;
+        let supplied = formal.instance.as_ref()?;
+        let original = supplied.operations.get(key)?;
+        (formal.definition == self.definition
+            && supplied.definition == self.definition
+            && Arc::ptr_eq(&original.node, &op.node)
+            && self.interface.operations.get(key)?.meaning.is_none()
+            && matches!(op.node.as_ref(), operations::Node::Provider(_))
+            && origin.meaning.is_none()
+            && origin.instance.as_ref().is_none_or(|i| i.record.is_none())
+            && origin.body.source_body_scope().is_none())
+        .then_some(&op.node)
+    }
+}
 #[derive(Default)]
 pub(super) struct Context {
     natural_records: BTreeMap<(Key, Effect, u32), usize>,
@@ -64,6 +100,9 @@ pub(super) struct Context {
     // neither an accepted program nor authority for a provider or typed root.
     pub checked_decreasing: BTreeSet<usize>,
     pub expansion_site: Option<Box<SourceLocation>>,
+    // Diagnostic context only. Preserve the selected self-call even when
+    // the last expansion frame belongs to a library helper.
+    pub selected_self_call: Option<(Key, Span)>,
     // Top-level declaration whose body is being expanded. Nested instances
     // update the active owner without replacing this diagnostic context.
     pub expansion_root: Option<Key>,
@@ -201,7 +240,7 @@ impl Compiler<'_> {
             self.charge(module, span, self.instances.len().saturating_add(1))?;
             self.instances.reserve_exact(1);
         }
-        self.charge(module, span, 3)?;
+        self.charge(module, span, 4)?;
         let ordinal = self.instances.len();
         if let Some(key) = natural_key {
             self.charge(module, span, 4)?;
@@ -210,6 +249,7 @@ impl Compiler<'_> {
         self.instances.push(Record {
             ordinary: !decreasing,
             identity,
+            bound_instance: None,
             bodies: std::array::from_fn(|_| BodyState::Unprepared),
             providers: std::array::from_fn(|_| Vec::new()),
         });
@@ -382,13 +422,27 @@ impl Compiler<'_> {
             Some(self.record_instance_identity(identity, module, span, decreasing)?)
         };
         self.charge(module, span, 1)?;
-        Ok(Arc::new(ClosedInstance {
+        let bound_record = record.filter(|_| {
+            operations.len() == 1
+                && !closed.naturals.is_empty()
+                && self.plain_forwarding(definition)
+        });
+        if let Some(record) = bound_record {
+            if let Some(existing) = &self.instances[record].bound_instance {
+                return Ok(Arc::clone(existing));
+            }
+        }
+        let instance = Arc::new(ClosedInstance {
             definition,
             interface: closed,
             operations,
             source_effect,
             record,
-        }))
+        });
+        if let Some(record) = bound_record {
+            self.instances[record].bound_instance = Some(Arc::clone(&instance));
+        }
+        Ok(instance)
     }
 
     pub(super) fn current_instance_owner(&self) -> Option<Key> {

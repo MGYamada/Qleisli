@@ -553,10 +553,10 @@ impl Lowerer<'_, '_> {
             .declaration(*key)
             .name
             .clone();
+        let (module, span) = site.map_or((key_name.0.as_str(), decl.span), |site| {
+            (site.module, site.span)
+        });
         if self.compiler.current_instance_owner() != Some(*key) {
-            let (module, span) = site.map_or((key_name.0.as_str(), decl.span), |site| {
-                (site.module, site.span)
-            });
             let instance = self.compiler.prepare_instance(
                 *key,
                 BTreeMap::new(),
@@ -572,20 +572,34 @@ impl Lowerer<'_, '_> {
         } else {
             MAX_DEPTH
         };
+        let expansion_limit = |reason: &str| {
+            let resolution = &self.compiler.source.resolution;
+            let mut message = format!("{reason} while expanding {}::{}", key_name.0, key_name.1);
+            if let Some((owner, call)) = self.compiler.concrete_context.selected_self_call {
+                if owner != *key {
+                    message.push_str(&format!(
+                        " in the recursive call to {}",
+                        resolution.path(owner)
+                    ));
+                }
+                self.error(
+                    &resolution.declaration(owner).name.0,
+                    call,
+                    ErrorCode::Limit,
+                    message,
+                )
+            } else {
+                self.error(module, span, ErrorCode::Limit, message)
+            }
+        };
         if self.depth >= depth_limit {
-            return Err(self.error(
-                &key_name.0,
-                decl.span,
-                ErrorCode::Limit,
-                "function expansion exceeds the initial depth limit",
-            ));
+            return Err(expansion_limit(&format!(
+                "function expansion exceeds the initial depth limit of {depth_limit}"
+            )));
         }
         if self.compiler.force_typed_root {
             if self.compiler.selected_calls >= 1024 {
-                return Err(self.error(
-                    &key_name.0,
-                    decl.span,
-                    ErrorCode::Limit,
+                return Err(expansion_limit(
                     "selected ordinary expansion exceeds 1024 calls",
                 ));
             }

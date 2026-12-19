@@ -1,0 +1,27 @@
+{
+  "format": 1,
+  "kind": "curated_repair_replay",
+  "task": "Check call locations at both selected recursion limits (#1276).",
+  "author": "Codex (GPT-6)",
+  "project_version": "0.3.3",
+  "baseline_commit": "ec68955e78b55b8aa8d9e56833bbbe3162e09316",
+  "context": "README.md",
+  "attempts": [
+    {
+      "id": "attempt-01",
+      "reason": "Preserve the example sources and independent references before running the original commands.",
+      "sha256": {
+        "recursive/main.qli": "7f3dd05de331e6bac0479ec7916ef105cdfa69fdb3ba47dd62a2b980e62a2147"
+      },
+      "manifest_sha256": {
+        "attempt-01/recursive/Qlirgo.toml": "680bb4c9356ba638c4fe2dbeba1bd53c0dff644a3b7a5a985fc4cb89eec63b37"
+      },
+      "observations": [
+        "recursive-test-6.json"
+      ]
+    }
+  ],
+  "test_sha256": {
+    "attempt-01/recursive/tests/depth.qlt": "31be54e340907a2d90e8039d34729605677291c19162d2ace9669ccbb5fb1688"
+  }
+}

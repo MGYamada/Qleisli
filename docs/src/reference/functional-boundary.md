@@ -695,6 +695,19 @@ Rules:
   block results, selected `if static` arms, static fold initializers and
   iteration bodies, call arguments, Boolean operands, runtime conditions,
   tuple and record fields, and field receivers.
+- Operation parameters can require separate materialization before that
+  suspension. One supported project case is a unitary `Q<Bit> -> Q<Bit>`
+  function with a decreasing `Nat` and one `Op<Bit>`. For example, it can
+  return `q` at zero and otherwise call itself on `U(q)` with `n - 1`
+  and the same plain, independently checked provider `U`.
+  This case uses names, ordinary calls and static branches, with no other
+  declaration dependencies in the recursive body. Each distinct closed
+  suffix requires its own native body check and an operation specialization
+  slot. The total size of the submitted circuits can grow quadratically.
+- Constructed operations, specialized providers, additional parameters,
+  Meaning requirements and bodies requiring original selection or access
+  evidence are outside that case. Separate materialization can reach the
+  concrete depth limit of 64 or exhaust the work budget earlier.
 - Calls inside runtime branch bodies, marked access, transforms and other
   specialized forms retain their existing nesting checks. The depth-64
   expression counter can reject these forms. The independent depth

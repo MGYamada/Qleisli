@@ -428,6 +428,102 @@ fn decreasing_calls_do_not_accumulate_expression_depth() {
     not(qleisli_native_tests),
     ignore = "native-kernel gate: requires QLEISLI_KERNEL"
 )]
+fn direct_self_calls_forward_a_checked_operation_with_independent_body_decisions() {
+    let first = include_str!(
+        "fixtures/authoring_sessions/forwarded-recursion-v033/attempt-01/op65/main.qli"
+    );
+    let mut counts = Vec::new();
+    for n in [0, 7, 65, 100] {
+        let source = first.replace("65, flip", &format!("{n}, flip"));
+        let checked = report(&source);
+        assert!(checked.native_decisions().complete());
+        counts.push((n, checked.native_decisions().decisions()));
+        let program = compile_project(&SourceRoot::new(&source).0).unwrap();
+        let actual = run_closed(&program, SimulationLimits::default()).unwrap();
+        assert!(
+            (actual[&vec![n % 2 == 1]] - 1.0).abs() < 1e-12,
+            "{n}: {actual:?}"
+        );
+    }
+    // The same provider is retained. Each further closed suffix gets
+    // one additional native body check, including above depth 64.
+    for pair in counts.windows(2) {
+        let [(n, before), (m, after)] = pair else {
+            unreachable!()
+        };
+        assert_eq!(after - before, m - n, "{counts:?}");
+    }
+    let failure =
+        check_project(&SourceRoot::new(&first.replace("65, flip", "300, flip")).0).unwrap_err();
+    assert_eq!(failure.code, ErrorCode::Limit, "{failure}");
+    assert!(
+        failure
+            .message
+            .contains("256 distinct operation specializations"),
+        "{failure}"
+    );
+}
+
+#[test]
+#[cfg_attr(
+    not(qleisli_native_tests),
+    ignore = "native-kernel gate: requires QLEISLI_KERNEL"
+)]
+fn suspended_operations_preserve_the_original_selection_context() {
+    let source = include_str!(
+        "fixtures/authoring_sessions/forwarded-controls-v033/attempt-01/qmatch/main.qli"
+    );
+    let program = compile_project(&SourceRoot::new(source).0).unwrap();
+    let actual = run_closed(&program, SimulationLimits::default()).unwrap();
+    assert!(
+        (actual[&vec![false, false]] - 1.0).abs() < 1e-12,
+        "{actual:?}"
+    );
+}
+
+#[test]
+#[cfg_attr(
+    not(qleisli_native_tests),
+    ignore = "native-kernel gate: requires QLEISLI_KERNEL"
+)]
+fn forwarded_calls_keep_providers_distinct_and_check_all_supplies() {
+    let source = "unitary fn flip(q:Q<Bit>)->Q<Bit>{x(q)}
+        unitary fn idle(q:Q<Bit>)->Q<Bit>{q}
+        unitary fn rep[const n: Nat, const U: Op<Bit>](q: Q<Bit>) -> Q<Bit> requires Applicable(U) {
+            if static n == 0 { q } else { rep[n - 1, U](U(q)) }
+        }
+        observe fn main()->(Bit,Bit){
+            (measure_z(rep[17, flip](init0())), measure_z(rep[17, idle](init0())))
+        }";
+    let program = compile_project(&SourceRoot::new(source).0).unwrap();
+    let actual = run_closed(&program, SimulationLimits::default()).unwrap();
+    assert!(
+        (actual[&vec![true, false]] - 1.0).abs() < 1e-12,
+        "{actual:?}"
+    );
+    for (mutant, code) in [
+        (source.replace("n - 1", "n"), ErrorCode::RecursiveCall),
+        (source.replace("U(q)", "U(init0())"), ErrorCode::Ownership),
+        (
+            source
+                .replace(
+                    "idle(q:Q<Bit>)->Q<Bit>",
+                    "idle(q:Q<(Bit,Bit)>)->Q<(Bit,Bit)>",
+                )
+                .replace("17, idle", "0, idle"),
+            ErrorCode::TypeMismatch,
+        ),
+    ] {
+        let failure = check_project(&SourceRoot::new(&mutant).0).unwrap_err();
+        assert_eq!(failure.code, code, "{failure}");
+    }
+}
+
+#[test]
+#[cfg_attr(
+    not(qleisli_native_tests),
+    ignore = "native-kernel gate: requires QLEISLI_KERNEL"
+)]
 fn decreasing_calls_keep_sibling_scopes_order_and_return_checks() {
     let source = r#"
 unitary fn restore(q:Q<Bit>) -> Q<Bit> { h(h(q)) }

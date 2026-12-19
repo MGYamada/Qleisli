@@ -2,6 +2,7 @@
 //! The source reader checks all supported original events and their literal IR.
 // Copyright 2026 Qleisli Project Contributors. SPDX-License-Identifier: Apache-2.0.
 use super::*;
+use crate::frontend::compile::operations::Node as OperationBody;
 use crate::frontend::types::nominal::Body;
 use crate::interchange::carrier::{Interface, Owner};
 use crate::interchange::qmatch::{
@@ -16,6 +17,7 @@ mod tests;
 
 pub(in crate::frontend::compile::lower) struct Frame {
     key: Key,
+    raw_forwarding: Option<Arc<OperationBody>>,
     supplies: Vec<(String, crate::interchange::qmatch::OperationSubject)>,
     inputs: Vec<Owner>,
     classical_inputs: Vec<ClassicalId>,
@@ -184,7 +186,7 @@ impl Frame {
     /// A pending plain Raw specialization is also lowered in the caller.
     /// Submit that exact complete segment as its own fresh native root, before
     /// it can count as checked. Typed roots, aliased classical inputs and
-    /// operation supplies still use independent standalone materialization.
+    /// general operation supplies use independent standalone materialization.
     pub(in crate::frontend::compile::lower) fn check_recursive_body(
         &self,
         lower: &mut Lowerer<'_, '_>,
@@ -220,7 +222,7 @@ impl Frame {
         };
         let instance = Arc::clone(instance);
         if !instance.interface.bases.is_empty()
-            || !instance.operations.is_empty()
+            || !instance.operations.is_empty() && self.raw_forwarding.is_none()
             || instance.definition != self.key
             || lower.compiler.source.interfaces[&self.key].declares_access
             || instance.interface.parameters.len() != self.inputs.len()
@@ -345,12 +347,37 @@ impl Frame {
                 )
             })
         });
-        let supplies = lower.compiler.qmatch_supplies(key, &name.0, span)?;
+        // A plain Raw self-call needs the checked provider and its actual
+        // instructions. Do not repeatedly serialize the full chain of Op
+        // references for a v5 request that this root cannot issue.
+        let raw_forwarding = if !lower.uses_qmatch_v5()
+            && !source_gate
+            && !lower.compiler.concrete_context.finite_transform
+            && lower.compiler.concrete_context.iterating == Some(key)
+            && lower.compiler.plain_forwarding(key)
+        {
+            lower
+                .compiler
+                .concrete_context
+                .current
+                .as_ref()
+                .filter(|i| i.definition == key)
+                .and_then(|i| i.forwarded_provider())
+                .cloned()
+        } else {
+            None
+        };
+        let supplies = if raw_forwarding.is_some() {
+            Vec::new()
+        } else {
+            lower.compiler.qmatch_supplies(key, &name.0, span)?
+        };
         let contains_meaning_applications = supplies
             .iter()
             .any(|(_, operation)| !operation.meaning_references.is_empty());
         Ok(Some(Self {
             key,
+            raw_forwarding,
             supplies,
             inputs,
             classical_inputs,
@@ -425,6 +452,7 @@ impl Frame {
     pub(in crate::frontend::compile::lower) fn branch_frame(&self) -> Self {
         Self {
             key: self.key,
+            raw_forwarding: self.raw_forwarding.clone(),
             supplies: Vec::new(),
             inputs: Vec::new(),
             // A branch inherits bindings and is not a standalone call scope.
@@ -508,6 +536,22 @@ impl Frame {
         lower: &mut Lowerer<'_, '_>,
         value: &Value,
     ) -> Result<Option<Arc<ContextSubject>>, CompileError> {
+        if self.raw_forwarding.is_some()
+            && (lower.uses_qmatch_v5()
+                || self.source_gate
+                || self.contains_selections
+                || self.contains_meaning_applications
+                || self.requires_mixed_access_replay
+                || self.needs_qmatch_v5)
+        {
+            let name = &lower.compiler.source.resolution.declaration(self.key).name;
+            return Err(lower.error(
+                &name.0,
+                lower.compiler.declarations[&self.key].span,
+                ErrorCode::Unsupported,
+                "recursive operation requires its original source context",
+            ));
+        }
         if lower.uses_qmatch_v5() || !self.source_gate && !self.selections.is_empty() {
             let module = lower
                 .compiler
@@ -948,6 +992,19 @@ pub(in crate::frontend::compile::lower) fn record_operation(
     operation: &crate::frontend::compile::operations::Operation,
     access: Access,
 ) -> Result<(), CompileError> {
+    if lower.nominal_qmatch.as_ref().is_some_and(|frame| {
+        frame
+            .raw_forwarding
+            .as_ref()
+            .is_some_and(|node| Arc::ptr_eq(node, &operation.node))
+            && operation
+                .source_formal
+                .as_ref()
+                .is_some_and(|formal| formal.definition == frame.key)
+    }) {
+        // apply_operation already checked the actual requested access.
+        return Ok(());
+    }
     if lower.nominal_qmatch.is_none() {
         if operation.uses_carrier() {
             return Err(lower.error(

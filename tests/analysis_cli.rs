@@ -45,6 +45,52 @@ fn qrate_suite(root: &Path, expected: i32) -> String {
     not(qleisli_native_tests),
     ignore = "native-kernel gate: requires QLEISLI_KERNEL"
 )]
+fn selected_recursion_limits_point_to_the_original_call_in_both_profiles() {
+    let demo = Path::new("tests/fixtures/authoring_sessions/qlt-depth-v033/attempt-01/recursive");
+    let report = run_cli_report(
+        Command::new(env!("CARGO_BIN_EXE_qleisli"))
+            .current_dir(demo)
+            .args(["test", "."]),
+        1,
+    );
+    assert!(report.contains("1/3 assertions passed"), "{report}");
+    assert!(report.contains("exact_nine#1") && report.contains("exact-permutation-r3-v1 passed"));
+    assert_eq!(
+        report.matches("work_limit: main.qli:3:37:").count(),
+        2,
+        "{report}"
+    );
+    assert_eq!(report.matches("main::flips").count(), 2, "{report}");
+    assert!(report.contains("combined concrete traversal depth exceeds 64"));
+    assert!(report.contains("depth limit of 16"));
+    assert!(!report.contains("136..137"));
+
+    let source = fs::read_to_string(demo.join("main.qli")).unwrap();
+    let tests = fs::read_to_string(demo.join("tests/depth.qlt")).unwrap();
+    let root = qrate_project("[tests]\nroot='pkg/qa'");
+    fs::create_dir_all(root.0.join("pkg/qa")).unwrap();
+    root.write("pkg/src/main.qli", &source.replace('\n', "\r\n"));
+    root.write("pkg/qa/depth.qlt", &tests);
+    let json = qrate_suite(&root.0, 1);
+    assert_eq!(json.matches("pkg/src/main.qli:3:37:").count(), 2, "{json}");
+    assert_eq!(json.matches("\"outcome\":\"work_limit\"").count(), 2);
+    assert!(json.contains("pkg/qa/depth.qlt"));
+    assert!(!json.contains(root.0.to_str().unwrap()));
+
+    // Both examples one step below the observed refusals must still work.
+    root.write("pkg/src/main.qli", &source.replace("flips[3]", "flips[2]"));
+    let tests = tests
+        .replace("flips[10]", "flips[8]")
+        .replace("distribution([0, 1]", "distribution([1, 0]");
+    root.write("pkg/qa/depth.qlt", &tests);
+    assert!(qrate_suite(&root.0, 0).contains("\"passed\":3"));
+}
+
+#[test]
+#[cfg_attr(
+    not(qleisli_native_tests),
+    ignore = "native-kernel gate: requires QLEISLI_KERNEL"
+)]
 fn probabilities_uses_the_checked_computed_body_and_keeps_cleanup_refusals() {
     let original =
         Path::new("tests/fixtures/authoring_sessions/selected-controls-v033/attempt-01/computed");

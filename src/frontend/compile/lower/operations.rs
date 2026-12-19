@@ -372,6 +372,12 @@ impl Lowerer<'_, '_> {
         instance: Arc<super::super::instances::ClosedInstance>,
         replay_mixed_control: bool,
     ) -> Result<Value, CompileError> {
+        let outer = self.compiler.concrete_context.selected_self_call;
+        if self.compiler.force_typed_root && self.compiler.current_instance_owner() == Some(*key) {
+            if let Some(site) = site {
+                self.compiler.concrete_context.selected_self_call = Some((*key, site.span));
+            }
+        }
         let result = (|| {
             let (frame, previous) = self.enter_call_instance(
                 key,
@@ -387,6 +393,7 @@ impl Lowerer<'_, '_> {
             self.compiler.drain_decreasing_calls()?;
             Ok::<_, CompileError>(value)
         })();
+        self.compiler.concrete_context.selected_self_call = outer;
         if matches!(&result, Err(error) if error.code == ErrorCode::Limit)
             && self.compiler.has_direct_recursion(*key)
         {

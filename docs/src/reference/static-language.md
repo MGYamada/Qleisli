@@ -1361,7 +1361,9 @@ not quantum resource bounds.
 | Elimination pairs of the constraint procedure | 50,000 | Common judgment |
 | Retained constraints of the constraint procedure | 4,096 | Common judgment |
 | Aggregate function calls, with Nat helper calls | 1,024 | Selected-entry route |
-| Call depth | 16 | Selected-entry route |
+| Call depth | 16 | Selected source elaboration |
+| Combined concrete traversal frames | 64 | Selected source elaboration, including QLT `denote` |
+| Depth on function entry, including expressions | 16 | Selected typed runtime, including QLT `probabilities` |
 | Aggregate fold iterations | 1,024 | Selected-entry route |
 | Emitted source-order steps | 10,000 | Selected-entry route |
 | Charged storage | 100,000 cells | Selected-entry route |
@@ -1390,6 +1392,10 @@ Limits that apply to these capacities:
   self-calls without operation parameters consumes work and storage but
   no ordinary specialization slot. Its first ordinary use consumes one
   slot, even when a recursive call already used the same complete identity.
+- A direct self-call that forwards an operation consumes one of the
+  256 ordinary slots for each distinct closed identity. The
+  [recursion rules](functional-boundary.md#recursion-and-finite-elaboration)
+  describe when its body can use iterative expansion.
 - Cache reuse does not remove call accounting.
 - A capacity failure introduces no modular arithmetic.
 - The parser, the constraint procedure, lowering, native checking and

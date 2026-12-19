@@ -18,6 +18,7 @@ mod tests;
 #[derive(Default)]
 pub(super) struct DormantSites {
     direct_recursion: bool,
+    plain_forwarding: bool,
     obligations: Vec<usize>,
     body_statics: Vec<NodeId>,
     static_calls: Vec<UseSiteId>,
@@ -605,6 +606,59 @@ impl<'a> Compiler<'a> {
                 .is_some_and(|sites| sites.direct_recursion)
     }
 
+    pub(super) fn plain_forwarding(&self, owner: Key) -> bool {
+        self.dormant_sites_by_owner
+            .as_ref()
+            .and_then(|index| index.get(&owner))
+            .is_some_and(|sites| sites.plain_forwarding)
+    }
+
+    // Choose the plain Raw producer before visiting a concrete body. A call
+    // to a helper or any richer expression can require the full v5 supplies,
+    // even inside a suspended self-call. Keep those on the general path.
+    fn plain_recursive_body(
+        &mut self,
+        owner: Key,
+        module: &str,
+        span: Span,
+    ) -> Result<bool, CompileError> {
+        let interface = &self.source.interfaces[&owner];
+        if !matches!(self.originals, Originals::Project(_))
+            || interface.declares_access
+            || interface.statics.len() != 2
+            || !interface
+                .statics
+                .iter()
+                .any(|formal| matches!(formal.kind, StaticKind::Operation { .. }))
+        {
+            return Ok(false);
+        }
+        self.charge(module, span, 3)?;
+        let Some(nodes) = self.locals().original_nodes(owner) else {
+            return Ok(false);
+        };
+        let uses = self.source.lexical[&owner].resolved_uses();
+        let mut work = self.work;
+        self.charge_at(
+            &mut work,
+            module,
+            span,
+            nodes.len().saturating_add(uses.len()),
+        )?;
+        let plain = nodes.iter().all(|node| match node {
+            OriginalNode::Expression(expr) => matches!(
+                expr.kind,
+                ExprKind::StaticIf { .. } | ExprKind::Call { .. } | ExprKind::Name(_)
+            ),
+            _ => true,
+        }) && uses.iter().all(|usage| {
+            matches!(usage.target, ResolvedUse::Local(_))
+                || usage.target == ResolvedUse::Global(Target::Declaration(owner))
+        });
+        self.work = work;
+        Ok(plain)
+    }
+
     fn dormant_sites(
         &mut self,
         owner: Key,
@@ -634,6 +688,11 @@ impl<'a> Compiler<'a> {
                 let sites = index.entry(plan.owner).or_default();
                 sites.static_calls.push(site);
                 sites.direct_recursion |= plan.owner == plan.target;
+            }
+            for (&key, sites) in &mut index {
+                if sites.direct_recursion {
+                    sites.plain_forwarding = self.plain_recursive_body(key, module, span)?;
+                }
             }
             self.dormant_sites_by_owner = Some(
                 index
@@ -832,7 +891,9 @@ impl<'a> Compiler<'a> {
                         && !compiler.force_typed_root
                         && !compiler.concrete_context.finite_transform
                         && instance.definition == owner
-                        && instance.operations.is_empty()
+                        && (instance.operations.is_empty()
+                            || compiler.plain_forwarding(owner)
+                                && instance.forwarded_provider().is_some())
                         && compiler.decreases(owner, &instance.interface.naturals)
                     {
                         if let Some(record) = instance.record {
