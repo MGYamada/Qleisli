@@ -6,6 +6,9 @@ development milestones from the scope of their evidence.
 
 ## Unreleased
 
+- Verify the pinned `cargo-deny` release archive before extracting
+  the dependency audit tool (#1272).
+
 - Check Lean string boundaries in source review and reject ambiguous
   interpolation. Reject simplification procedure declarations and
   delaborator attributes in the kernel and its transport modules
