@@ -86,6 +86,33 @@
       "observations": [
         "check-attempt-03.json"
       ]
+    },
+    {
+      "id": "attempt-04",
+      "reason": "Remove the unused Sdg import identified by qlilint on the controlled reflection.",
+      "sha256": {
+        "pennylane_demos/classifier_rot2/kernel.qli": "3a2458519c20492cb0da4053d62913468c3ddc230e66b27f6980961cde3ca13c",
+        "pennylane_demos/classifier_rot2/main.qli": "e3de08aee99aaf9dec8529bec95613da54b8afa4571346dacf45ba154cc76712",
+        "pennylane_demos/lcu_pauli_pair3/kernel.qli": "ae6a7701514935c51282aa93c22254a564f4d67ba1352a9f49ad49b77a2dc68f",
+        "pennylane_demos/lcu_pauli_pair3/main.qli": "ef640a848e25233ad6bff85659456b44b83fc518180fb06828f385191a20f3eb",
+        "pennylane_demos/maxcut_two_rounds2/kernel.qli": "76b5d73bf8b67985eee3b0782a8b59c0ed9cfd7313410f29400761625a690750",
+        "pennylane_demos/maxcut_two_rounds2/main.qli": "fa7999ce5d0799773dbf2e4f8bfd2bb0f582c166c6233d45d71ce2b75843ec03",
+        "qualtran/controlled_y_reflection2/kernel.qli": "0052706b192db5b809a29bf750729c3eea0603eb08160c8d2a1cda05d7d5acb4",
+        "qualtran/controlled_y_reflection2/main.qli": "1b4b5fbaf76173ed6225c783d501fc4effdaf7f4e03f524beaba0322c202845e",
+        "qualtran/half_adder4/kernel.qli": "a950fa765b24ae95a1e0013b9bce89a29dd69ad6c0cc6c7e713b9614e311b0be",
+        "qualtran/half_adder4/main.qli": "89448a3d9d138268802dc59947343b88a3a0d095aafc7afa4457af0a6ab91b29",
+        "qualtran/qrom_word3/kernel.qli": "e870a52649a8c16a50381711a2459c5769d377ea27c24f855de2567ac20df59b",
+        "qualtran/qrom_word3/main.qli": "1dcd4d1487acac6a47991077f003cfa384200e9a070292b97d2c6043181f79c9",
+        "quantum_katas/majority4/kernel.qli": "3098723cdfe12457914810566f0bc00c0ca0ad7848f57277f0c18006034499b3",
+        "quantum_katas/majority4/main.qli": "fc2e20e63d79750e39b87ee47c6057b64f35609674be486a07cda84144a788d1",
+        "quantum_katas/prefix_parity3/kernel.qli": "7bc397b61036dc826ec0aa0aa5c7921b6311795b34d07241f193ab48a517205a",
+        "quantum_katas/prefix_parity3/main.qli": "2215e0cff78c805e4f191b0dbdd524a3bac1040088d68b8c438875b67c10ba61",
+        "quantum_katas/signed_decoder2/kernel.qli": "ea11039a87a20775bedfaf51d8db449c6ffe8bcff432cc3ef664a8b3c56055cf",
+        "quantum_katas/signed_decoder2/main.qli": "c6c5b5716a3032c76ed42a8cf4089389eea7575c38f23cd9f4216654f7e40bf8"
+      },
+      "observations": [
+        "check-attempt-04.json"
+      ]
     }
   ]
 }

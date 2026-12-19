@@ -58,13 +58,15 @@ execution path and do not increase the finite inventory.
 
 ## Authoring and execution
 
-The [session record](session.json) preserves all three complete attempts.
+The [session record](session.json) preserves four complete attempts.
 [First](check-attempt-01.json), the tuple interfaces passed. The
 [register conversion](check-attempt-02.json) exposed one parse error.
 A `qif` arm expects a name, so `flip[2]` in the arm was rejected.
-The [final check](check-attempt-03.json) uses the named specialization
+The [third check](check-attempt-03.json) uses the named specialization
 `flip_pair` to call the same generic function on two wires. Local checkout
 prefixes in the transcripts are represented by `<checkout>`.
+The [final check](check-attempt-04.json) removes an unused Sdg import
+from the controlled reflection after a separate qlilint pass.
 
 The [focused report](validation.json) covers all nine shipped drivers,
 every basis column and both real and imaginary parts of every matrix entry.

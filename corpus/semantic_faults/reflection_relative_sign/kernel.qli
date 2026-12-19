@@ -5,7 +5,7 @@
 // Selected symbol(s): ReflectionUsingPrepare
 // Deliberate fault: Negate just the active branch, leaving its output probabilities intact.
 
-use std::gate::{s, sdg, z};
+use std::gate::{s, z};
 
 unitary fn prepare(q: Q<Bit>) -> Q<Bit> { s(h(q)) }
 
