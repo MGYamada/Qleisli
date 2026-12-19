@@ -263,8 +263,10 @@ including leading zeros. Keep the denominator and the source return
 order. The profile and reference identifiers change even when the list
 is symmetric. The distribution import is unchanged.
 
-The sum must equal the positive denominator. The output contains one
-through eight classical bits. The typed native compiler checks the closed
+The sum must equal the positive denominator. The comparison accepts one
+through eight classical bits. The selected compiler also enforces its
+[carrier capacity](type-model.md#capacities) of six physical bits for a
+single ordinary result type. The typed native compiler checks the closed
 function before `sim::run_closed` evaluates that same accepted program.
 The function can use a named `adjoint` or a `with_computed` phase
 operation. When the computed predicate requires the original source-body

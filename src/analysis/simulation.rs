@@ -10,6 +10,7 @@ use crate::{
     interchange::json::Value,
     sim::{self, SimulationError, SimulationLimits},
 };
+use std::collections::BTreeMap;
 
 pub(super) const PROFILE: &str = "closed-probabilities-f64-v2";
 pub(super) const LIMITS: SimulationLimits = SimulationLimits {
@@ -109,6 +110,22 @@ pub(super) fn compare(
             "invalid numerical distribution".into(),
         ));
     }
+    Ok(compare_outcomes(
+        &actual,
+        width,
+        weights,
+        denominator,
+        probabilities,
+    ))
+}
+
+fn compare_outcomes(
+    actual: &BTreeMap<Vec<bool>, f64>,
+    width: usize,
+    weights: &[u16],
+    denominator: u32,
+    probabilities: &mut Value,
+) -> Option<(String, Value)> {
     let mut entries = Vec::with_capacity(weights.len());
     let mut first = None;
     for (index, &weight) in weights.iter().enumerate() {
@@ -135,7 +152,7 @@ pub(super) fn compare(
         }
     }
     *probabilities = Value::Array(entries);
-    Ok(first)
+    first
 }
 
 #[cfg(test)]
@@ -143,15 +160,32 @@ mod tests {
     use super::*;
 
     #[test]
-    fn every_supported_outcome_has_its_basis_ordinal() {
+    fn every_supported_outcome_has_its_basis_ordinal_in_comparison_and_json() {
         for width in 1..=8 {
-            for index in 0..1 << width {
-                let bits = outcome_bits(index, width);
-                assert_eq!(bits.len(), width);
-                let value = bits
+            // Enumerate written keys independently of outcome_bits. Give each
+            // key a different weight so no axis permutation is invisible.
+            let count = 1usize << width;
+            let weights: Vec<u16> = (1..=count as u16).collect();
+            let total = weights.iter().copied().map(u32::from).sum::<u32>();
+            let mut actual = BTreeMap::new();
+            for key in 0..count {
+                let bits: Vec<_> = format!("{key:0width$b}")
+                    .bytes()
+                    .map(|b| b == b'1')
+                    .collect();
+                let ordinal = bits
                     .iter()
                     .rfold(0usize, |acc, &bit| 2 * acc + usize::from(bit));
-                assert_eq!(value, index, "{bits:?}");
+                actual.insert(bits, (ordinal + 1) as f64 / f64::from(total));
+            }
+            let mut probabilities = Value::Null;
+            let mismatch = compare_outcomes(&actual, width, &weights, total, &mut probabilities);
+            assert_eq!(mismatch, None, "width {width}");
+            let entries = probabilities.array().unwrap();
+            assert_eq!(entries.len(), count);
+            for (value, weight) in entries.iter().zip(weights) {
+                let expected = f64::from(weight) / f64::from(total);
+                assert_eq!(value.text().unwrap().parse::<f64>().unwrap(), expected);
             }
         }
     }
