@@ -39,7 +39,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-33c27d4c.js";
+            window.path_to_searchindex_js = "searchindex-6a64684a.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-9a09d6fc.js"></script>
@@ -5876,7 +5876,7 @@ immutable local reference bindings and at least one assertion. References
 can be inline or bound earlier in the same test. Line comments start with
 <code>//</code>. Source resolution, argument checking and native verification use the
 retained project. The test language cannot run arbitrary host expressions.</p>
-<p>Discovery collects regular files in <code>tests/**/*.qlt</code> in ascending UTF-8
+<p>By default, QLT collects regular files in <code>tests/**/*.qlt</code> in ascending UTF-8
 relative-path order. It skips symlinks and <code>target</code> directories in the suite.
 Tests and assertions run in declaration order. The limits are 256 files,
 64 KiB per file, 1 MiB total test bytes and 256 assertions. A malformed or
@@ -5885,6 +5885,14 @@ limits apply separately. The case digest binds the relative path, test-file
 digest, test name, profile and assertion ordinal. On successful compilation
 it also includes the instance, artifact and optional native request digest.
 Moving an unchanged project retains the case identities.</p>
+<p>For a qrate created with <code>qlirgo new</code>, run <code>qleisli test . --qrate</code>
+or <code>qlt . --qrate</code> from the directory containing <code>Qlirgo.toml</code>. If
+<code>[source].root</code> is <code>src</code> and <code>[tests].root</code> is <code>tests</code>, a test in
+<code>tests/zero.qlt</code> imports <code>pub observe fn zero</code> from <code>src/lib.qli</code> with
+<code>use qli::lib::zero;</code>. Only files below the declared test root supply
+assertions, and only the source root supplies local modules. Paths in
+reports and case identities are relative to the qrate directory, including
+the declared test root. The same discovery order and suite limits apply.</p>
 <p>The profile <code>exact-permutation-r3-v1</code> checks a unary unitary with one matching
 ordered input/output basis of at most six bits. It evaluates the actual
 accepted Raw body using exact R₃ arithmetic. The independent reference maps
@@ -6115,7 +6123,8 @@ knows these keys:</p>
 <tr><td><code>[qrate].edition</code></td><td>The string <code>"2026"</code></td><td>Required. It selects the constitutional edition.</td></tr>
 <tr><td><code>[qrate].name</code>, <code>[qrate].version</code></td><td>The name and the version of the qrate</td><td>Not validated in a user manifest</td></tr>
 <tr><td><code>[source].root</code></td><td>A relative directory path</td><td>Read only with <code>--qrate</code></td></tr>
-<tr><td><code>[tests].root</code>, <code>[docs].root</code></td><td>Directory paths</td><td>Not read</td></tr>
+<tr><td><code>[tests].root</code></td><td>A relative directory path</td><td>Read only by <code>test</code> with <code>--qrate</code></td></tr>
+<tr><td><code>[docs].root</code></td><td>A directory path</td><td>Not read</td></tr>
 <tr><td>Any other key</td><td>Any value</td><td>Ignored, with a warning</td></tr>
 </tbody>
 </table>
@@ -6187,10 +6196,9 @@ source root. The CLI prints the warnings to standard error. With
 <p>Pass <code>--qrate</code> when the directory that you name is a qrate and its manifest
 says where the sources are. <code>--qrate</code> opts into the explicit source root
 beneath the selected qrate directory. The manifest of that directory names
-the root in <code>[source].root</code>. <code>check</code>, <code>run</code>, <code>sample</code> and <code>emit-ir</code> accept
-the option. <code>verify-ir</code> and <code>doc</code> do not. Root selection checks ordinary
-sources. It does not orchestrate packages, dependencies, tests or
-documentation.</p>
+the root in <code>[source].root</code>. <code>check</code>, <code>run</code>, <code>sample</code>, <code>emit-ir</code> and <code>test</code>
+accept the option. <code>verify-ir</code>, <code>profile</code> and <code>doc</code> do not. Root selection
+does not resolve dependencies or build packages.</p>
 <p>Rules:</p>
 <ul>
 <li>The selected directory must itself contain <code>Qlirgo.toml</code> or <code>Qargo.toml</code>.</li>
@@ -6200,6 +6208,10 @@ parent traversal, and no component may be named <code>target</code>, in any ASCI
 case.</li>
 <li>Every component of the path must be a directory that is not a symbolic
 link.</li>
+<li>For <code>test --qrate</code>, the same manifest must give <code>[tests].root</code> under the
+same path rules. Neither selected directory may contain the other or
+name the same directory. Both inherit the captured edition. Nested
+manifests must pass the ordinary edition checks.</li>
 <li>The loader rejects a selection that breaks one of these rules with the code
 <code>project</code>.</li>
 </ul>
@@ -6681,6 +6693,8 @@ manifest limit, the aggregate budget and the bundled std descriptor.</li>
 <code>[source].root</code>.</li>
 <li>The unit tests of <code>src/frontend/project/edition.rs</code> check the embedded std
 manifest.</li>
+<li><code>tests/analysis_cli.rs</code> checks the qrate layout, names, limits and
+independent source and test discovery.</li>
 </ul>
 <p>Proof status:</p>
 <ul>
