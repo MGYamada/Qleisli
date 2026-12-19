@@ -38,7 +38,7 @@
             const path_to_root = "../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../searchindex-c45248d0.js";
+            window.path_to_searchindex_js = "../searchindex-ebdf6cc5.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../toc-9a09d6fc.js"></script>
@@ -338,12 +338,34 @@ the checker.</p>
 on GitHub Releases. Each package holds the CLI together with its matching
 checker. Cargo does not install these packages, and <code>cargo install qleisli</code>
 cannot select a release after v0.3.1.</p>
-<p>For <a href="https://github.com/MGYamada/Qleisli/releases/tag/v0.3.3">v0.3.3</a>,
-follow the <a href="https://github.com/MGYamada/Qleisli/releases/download/v0.3.3/INSTALL.md">v0.3.3 installation and verification guide</a>.
-Choose the signed installer for Apple Silicon or Intel on macOS 15,
-or the GNU archive for Ubuntu 24.04 on x86-64. Obtain the trusted
-selection and verification key independently. Keep the CLI, checker and
-notices together. Run the Bell example in the guide to check the installation.</p>
+<h3 id="verifying-the-v033-packages"><a class="header" href="#verifying-the-v033-packages">Verifying the v0.3.3 packages</a></h3>
+<p><a href="https://github.com/MGYamada/Qleisli/releases/tag/v0.3.3">Qleisli v0.3.3</a>
+was published on December 16, 2026. The draft notice in the attached
+<a href="https://github.com/MGYamada/Qleisli/releases/download/v0.3.3/INSTALL.md"><code>INSTALL.md</code></a>
+refers to the review stage. The verification requirements apply to the
+published packages.</p>
+<ul>
+<li>The attached <a href="https://github.com/MGYamada/Qleisli/releases/download/v0.3.3/SHA256SUMS"><code>SHA256SUMS</code></a>
+lets you check that a download matches the listed bytes. A checksum from
+the same release cannot by itself authenticate the publisher or tell you
+which installed files to trust.</li>
+<li>On macOS 15, the Apple Silicon and Intel installers also carry a package
+signature. Follow the checks in <code>INSTALL.md</code> for the expected Developer ID
+Installer identity, team and notarization. This signature covers the
+installer. It provides no verification of the Ubuntu 24.04 x86-64 GNU
+archive or a separate inventory of installed files.</li>
+<li>The v0.3.3 attachments omit <code>AUTHENTICATION.json</code> and <code>verify-qleisli.py</code>.
+The v0.3.2 files apply only to that release.</li>
+</ul>
+<p><strong>Before extracting or installing</strong>, obtain the authenticated selection
+for your host, verification key and expected file inventory through an
+independently trusted channel. Check the package size and digest against
+that record and the digest against <code>SHA256SUMS</code>. <strong>Stop if the required
+trust material is missing or any check fails.</strong></p>
+<p>After verification, follow the host instructions in <code>INSTALL.md</code>. Check
+the installed files against the authenticated inventory. Keep the CLI,
+checker and notices together. Use the Bell example to test the installation.</p>
+<h3 id="other-versions-and-tools"><a class="header" href="#other-versions-and-tools">Other versions and tools</a></h3>
 <p>To reproduce v0.3.2, follow the
 <a href="https://github.com/MGYamada/Qleisli/releases/download/v0.3.2/INSTALL.md">v0.3.2 installation guide</a>.</p>
 <p>The <a href="https://crates.io/crates/qleisli-tooling"><code>qleisli-tooling</code> Rust library</a>
