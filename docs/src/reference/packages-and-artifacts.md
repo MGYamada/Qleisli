@@ -152,7 +152,7 @@ executable images.
 #### Development commands
 
 The development build accepts `qleisli test ROOT` and
-`qleisli profile ROOT --entry=MODULE::FUNCTION [--nat=NAME=N]...`.
+`qleisli profile ROOT --entry=MODULE::FUNCTION [--nat=NAME=N]... [--paradigm=R_3|R_infty]`.
 [Standalone builds](https://github.com/MGYamada/Qleisli/blob/main/qdb/PLAN.md#development-cargo-environments)
 provide `qlt ROOT` and `qcp ROOT --entry=MODULE::FUNCTION` with the same
 options. Choose a source directory with the ordinary edition manifest.
@@ -312,6 +312,22 @@ and uses separate expansion limits.
 
 ##### QCP metrics and QDB handoff
 
+The logical profiler requests exact native checking in `R_3` by default.
+Pass `--paradigm=R_infty` to select the wider coefficient domain for this
+invocation. The alias `R_infinity` selects the same domain. A refused
+coefficient produces `unsupported` with `coefficient_domain`. For a native
+hierarchy refusal the location identifies the selected declaration. The
+profiler does not retry the request. For example, the
+[four-wire Fourier transform](https://github.com/MGYamada/Qleisli/blob/main/tests/fixtures/authoring_sessions/qcp-profiles-v033/attempt-01/fourier/main.qli)
+requires the wider domain. Its logical width is four. The profile supplies
+no exact target decomposition or target T count.
+
+Counts refer to the selected implementation. Source checking includes
+the whole loaded project. In particular, every original `ctrl` access
+requires its own checked interval. A declaration outside the selected
+calls can lack a retained instance. In that case the profile stops and
+names the declaration, the selected entry and the source location.
+
 The CLI uses `hierarchy-logical-v1` on the checked pure implementation.
 It summarizes each stored definition once in dependency order. Every child
 reference contributes one definition call per invocation. A repeat scales
@@ -321,6 +337,21 @@ cost zero primitive gates. Gate leaves and dyadic phases each count as one.
 A control wrapper adds one control. Direct CNOT and Toffoli leaves carry one
 and two controls respectively. An operation lowered into multiple primitives
 is counted in its emitted form. The logical width is the input axis count.
+
+JSON lists `stored_primitives` in definition order, with zero-based
+definition and Raw operation indices. A dyadic phase carries `j` and `k`
+directly on its definition. `stored_definition_counts` groups the compact
+definitions by their implementation kind. Child calls and repetitions
+increase expanded counts without duplicating the stored list.
+
+For example, [one standard CNOT](https://github.com/MGYamada/Qleisli/blob/main/tests/fixtures/authoring_sessions/qcp-profiles-v033/attempt-01/cnot/main.qli)
+calls `std::gate::cnot`. The library controls `x`, which applies H, Z and H.
+The library represents Z by a dyadic phase with `j = k = 1`. This gives
+three stored primitives and one control. The two gate leaves, one phase,
+one control, ten rewires and ten sequences form 24 definitions. In this
+example each definition below the root is invoked once, for 23 definition
+calls and one direct source call. QASM export can emit a single `cx`
+for the same operation because it counts a different representation.
 
 The report separates stored primitives, expanded counts and direct source
 call sites in the selected entry. Without a target decomposition the target

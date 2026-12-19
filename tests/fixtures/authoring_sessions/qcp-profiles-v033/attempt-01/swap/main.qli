@@ -1,0 +1,13 @@
+pub unitary fn swap3(q: Q<(Bit, Bit)>) -> Q<(Bit, Bit)> {
+    let (a, b) = split(q);
+    let (a, b) = cnot(a, b);
+    let (b, a) = cnot(b, a);
+    let (a, b) = cnot(a, b);
+    join(a, b)
+}
+
+/// Never called by swap3; deleting this function makes the profile succeed.
+pub unitary fn cx_reg(q: Q<Bits<2>>) -> Q<Bits<2>> {
+    cnot(ctrl q[0], excl q[1]);
+    q
+}

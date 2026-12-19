@@ -1,3 +1,7 @@
+The [QCP profile observations](qcp-profiles-v033/README.md) cover
+coefficient domains, control access in an uncalled declaration and
+the standard CNOT hierarchy (#1265, #1277, #1297).
+
 The [QLT depth replay](qlt-depth-v033/README.md) preserves both selected
 producer failures and the passing nine-step call for #1276.
 

@@ -1,0 +1,12 @@
+{
+  "recorded_utc": "2026-12-19T13:22:48+00:00",
+  "cwd": "attempt-01/fourier",
+  "command": [
+    "qleisli",
+    "profile",
+    ".",
+    "--entry=main::f4"
+  ],
+  "exit_code": 1,
+  "transcript": "source_error: main:86..146: coefficient_domain: coefficient_domain: Lean composition-request checking: a coefficient lies outside the selected domain R_3\n"
+}

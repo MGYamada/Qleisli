@@ -4,7 +4,7 @@
 use super::{Error, SubjectIdentity, hierarchy, suite};
 use crate::frontend::{
     compile,
-    diagnostic::Diagnostic,
+    diagnostic::{Diagnostic, SourceLocation},
     project::{Project, ProjectEdition, QrateSource, SourcePolicy},
 };
 use crate::interchange::{
@@ -16,7 +16,7 @@ use std::{
     collections::BTreeMap,
     ffi::OsString,
     io::{self, Write},
-    path::PathBuf,
+    path::{Path, PathBuf},
     process::ExitCode,
 };
 
@@ -57,9 +57,9 @@ impl Tool {
                 "\n       qleisli test <source-root> [options]\nRun exact permutation and numerical probability assertions under tests/**/*.qlt.\nWith --qrate, pass the directory declaring [source].root and [tests].root.",
             ].concat(),
             Tool::Profile => [
-                "Usage: qcp <source-root> --entry=MODULE::FUNCTION [--nat=NAME=N]... [--format=json]",
+                "Usage: qcp <source-root> --entry=MODULE::FUNCTION [--nat=NAME=N]... [--paradigm=R_3|R_infty] [--format=json]",
                 checker,
-                "\n       qleisli profile <source-root> --entry=MODULE::FUNCTION [options]\nCount operations in the checked logical hierarchy.",
+                "\n       qleisli profile <source-root> --entry=MODULE::FUNCTION [options]\nCount operations in the checked logical hierarchy. The default coefficient domain is R_3.",
             ].concat(),
         }
     }
@@ -68,12 +68,45 @@ impl Tool {
 pub(super) struct Failure(pub &'static str, pub String);
 
 impl Failure {
+    // Use validated source coordinates and keep checkout paths out of reports.
+    pub(super) fn located(mut self, root: &Path, source: Option<&SourceLocation>) -> Self {
+        if let Some(location) = source.filter(|loc| loc.line != 0 && loc.column != 0) {
+            let path = location.path.strip_prefix(root).unwrap_or(&location.path);
+            if path.is_relative() {
+                self.1 = format!(
+                    "{}:{}:{}: {}",
+                    path.display(),
+                    location.line,
+                    location.column,
+                    self.1
+                );
+            }
+        }
+        self
+    }
+
+    pub(super) fn source(
+        error: compile::Error,
+        program: &compile::ParsedProgram,
+        root: &Path,
+    ) -> Self {
+        let location = error
+            .location()
+            .cloned()
+            .or_else(|| program.source_location(error.module()?, error.span()));
+        let mut failure = Self::diagnostic(error.code(), error.message().to_owned());
+        if failure.0 != error.code() && !failure.1.starts_with(&format!("{}: ", error.code())) {
+            failure.1 = format!("{}: {}", error.code(), failure.1);
+        }
+        failure.located(root, location.as_ref())
+    }
+
     fn diagnostic(code: &str, message: String) -> Self {
         Self(
             match code {
                 "limit" => "work_limit",
-                "unsupported" => "unsupported",
-                "kernel" | "native" => "checker_error",
+                "unsupported" | "coefficient_domain" => "unsupported",
+                "kernel" | "native" | "io" => "checker_error",
                 _ => "source_error",
             },
             message,
@@ -155,6 +188,7 @@ fn execute(args: &[OsString], tool: Tool) -> Result<Report, Failure> {
     let mut root = None;
     let mut checker = None;
     let mut entry = None;
+    let mut paradigm = None;
     let mut naturals = BTreeMap::new();
     let mut qrate = false;
     let mut json = false;
@@ -174,6 +208,15 @@ fn execute(args: &[OsString], tool: Tool) -> Result<Report, Failure> {
             .filter(|v| matches!(tool, Tool::Profile) && entry.is_none() && !v.is_empty())
         {
             entry = Some(path);
+        } else if let Some(domain) = arg
+            .strip_prefix("--paradigm=")
+            .filter(|_| matches!(tool, Tool::Profile) && paradigm.is_none())
+        {
+            paradigm = Some(match domain {
+                "R_3" => CoefficientParadigm::R3,
+                "R_infty" | "R_infinity" => CoefficientParadigm::RInfinity,
+                _ => return Err(usage()),
+            });
         } else if let Some(pair) = arg
             .strip_prefix("--nat=")
             .filter(|_| matches!(tool, Tool::Profile))
@@ -219,9 +262,12 @@ fn execute(args: &[OsString], tool: Tool) -> Result<Report, Failure> {
             let selection =
                 program.instantiate(entry.ok_or_else(usage)?, naturals, BTreeMap::new())?;
             let path = Kernel::select_executable(checker.as_deref())?;
-            let kernel = Kernel::new(&path, program.edition())
-                .with_coefficient_paradigm(CoefficientParadigm::R3);
-            hierarchy::profile(&selection, &kernel, &path)
+            hierarchy::profile(
+                &selection,
+                &path,
+                &project.root,
+                paradigm.unwrap_or(CoefficientParadigm::R3),
+            )
         }
     }
 }
