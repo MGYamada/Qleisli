@@ -1,0 +1,19 @@
+use turns::cphase;
+use std::structure::transpose_axes;
+
+pub unitary fn qft_stages[const n: Nat](q: Q<Bits<n>>) -> Q<Bits<n>>
+        requires n >= 1 {
+    qfor static stage in 0..n carry reg = q {
+        static let hi = n - 1 - stage;
+        h(excl reg[hi]);
+        yield qfor static step in 0..hi carry reg = reg {
+            static let lo = hi - 1 - step;
+            cphase[hi - lo + 1](ctrl reg[lo], excl reg[hi]);
+            yield reg;
+        };
+    }
+}
+
+pub unitary fn forward4(q: Q<Bits<4>>) -> Q<Bits<4>> {
+    transpose_axes[4, 1, 2](transpose_axes[4, 0, 3](qft_stages[4](q)))
+}

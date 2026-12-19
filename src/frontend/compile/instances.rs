@@ -91,6 +91,9 @@ impl ClosedInstance {
 }
 #[derive(Default)]
 pub(super) struct Context {
+    // The same specialization can be entered at distinct source sites.
+    // Retain the active occurrences only, separately from cached identities.
+    project_calls: Vec<(usize, crate::frontend::resolve::ModuleId, Span)>,
     natural_records: BTreeMap<(Key, Effect, u32), usize>,
     ordinary_count: usize,
     pub iterating: Option<Key>,
@@ -170,6 +173,15 @@ impl Identity {
 
 impl Compiler<'_> {
     pub(super) fn specialization_label(&self, record: usize) -> Arc<str> {
+        format!(
+            "{} (specialization {})",
+            self.specialization_name(record),
+            record + 1
+        )
+        .into()
+    }
+
+    fn specialization_name(&self, record: usize) -> String {
         let identity = &self.instances[record].identity;
         let arguments = identity
             .arguments
@@ -184,12 +196,44 @@ impl Compiler<'_> {
             })
             .collect::<Vec<_>>();
         let path = self.source.resolution.path(identity.definition);
-        format!(
-            "{path}[{}] (specialization {})",
-            arguments.join(", "),
-            record + 1
-        )
-        .into()
+        format!("{path}[{}]", arguments.join(", "))
+    }
+
+    pub(super) fn phase_call_sites(&self) -> String {
+        let Originals::Project(project) = self.originals else {
+            return String::new();
+        };
+        let calls = &self.concrete_context.project_calls;
+        let active = self
+            .concrete_context
+            .current
+            .as_ref()
+            .and_then(|c| c.record);
+        if active.is_none() || active != calls.last().map(|site| site.0) {
+            return String::new();
+        }
+        let mut detail = String::new();
+        for &(record, caller, span) in calls.iter().rev().take(2) {
+            let source = &project.modules[self.source.resolution.module_name(caller)];
+            let Some((line, column)) = coordinates(&source.source, span) else {
+                break;
+            };
+            let path = source
+                .path
+                .strip_prefix(&project.root)
+                .unwrap_or(&source.path);
+            detail.push_str(if detail.is_empty() {
+                " in "
+            } else {
+                ", instantiated from "
+            });
+            detail.push_str(&format!(
+                "{} at {}:{line}:{column}",
+                self.specialization_name(record),
+                path.display()
+            ));
+        }
+        detail
     }
 
     pub(super) fn record_instance_identity(
@@ -539,6 +583,17 @@ impl Compiler<'_> {
         };
         let naturals = instance.interface.naturals.clone();
         if let Some(record) = instance.record {
+            if matches!(self.originals, Originals::Project(_)) {
+                self.charge(module, span, 2)?;
+                let caller = self
+                    .source
+                    .resolution
+                    .module(module)
+                    .expect("original project module");
+                self.concrete_context
+                    .project_calls
+                    .push((record, caller, span));
+            }
             assert!(self.concrete_context.active.insert(record));
         }
         let depth = self.concrete_context.depth;
@@ -574,6 +629,12 @@ impl Compiler<'_> {
                 Some(record)
             );
             assert!(self.concrete_context.active.remove(&record));
+            if matches!(self.originals, Originals::Project(_)) {
+                assert_eq!(
+                    self.concrete_context.project_calls.pop().map(|call| call.0),
+                    Some(record)
+                );
+            }
         }
         self.concrete_context.current = frame.current;
         self.checking = frame.checking;

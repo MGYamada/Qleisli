@@ -398,6 +398,76 @@ fn selected_workspace_checks_the_original_restoration_contract() {
     }
 }
 
+#[test]
+#[cfg_attr(
+    not(qleisli_native_tests),
+    ignore = "native-kernel gate: requires QLEISLI_KERNEL"
+)]
+fn project_phase_reports_the_concrete_exponent_and_live_caller() {
+    let study = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("tests/fixtures/authoring_sessions/phase-instantiation-v033/attempt-01");
+    let command = |case: &str, action: &str| {
+        let mut cmd = Command::new(env!("CARGO_BIN_EXE_qleisli"));
+        cmd.current_dir(study.join(case))
+            .env("QLEISLI_KERNEL", kernel())
+            .args([action, "--format=json"]);
+        cmd
+    };
+    for action in ["check", "run"] {
+        let output = command("steps4", action).arg(".").output().unwrap();
+        let text = result(output, action, false);
+        for expected in [
+            r#""code":"unsupported""#,
+            r#""primary":{"path":"turns.qli""#,
+            r#""line":2,"column":5"#,
+            "turns::rk[4] at turns.qli:7:16",
+            "turns::cphase[4] at fourier.qli:11:13",
+            "--ir-profile=hierarchy --paradigm=R_infty",
+            "public unitary entry",
+            "--basis=N",
+            "#727",
+        ] {
+            assert!(text.contains(expected), "missing {expected} in {text}");
+        }
+        assert!(!text.contains("rk[3]"), "{text}");
+    }
+    let direct = result(
+        command("direct", "run").arg(".").output().unwrap(),
+        "run",
+        false,
+    );
+    assert!(
+        direct.contains("main::twist[4] at main.qli:4:42"),
+        "{direct}"
+    );
+    assert!(!direct.contains("#727"), "{direct}");
+    result(
+        command("steps3", "run").arg(".").output().unwrap(),
+        "run",
+        true,
+    );
+
+    // Check the entry change recommended by the message on the same sources.
+    let hierarchy = |args: &[&str], ok| {
+        let output = command("steps4", "run")
+            .args([
+                "--module=main=main.qli",
+                "--module=fourier=fourier.qli",
+                "--module=turns=turns.qli",
+                "--ir-profile=hierarchy",
+                "--paradigm=R_infty",
+            ])
+            .args(args)
+            .output()
+            .unwrap();
+        result(output, "run", ok)
+    };
+    let measured = hierarchy(&["--entry=main::main"], false);
+    assert!(measured.contains("ctrl source access"), "{measured}");
+    let pure = hierarchy(&["--entry=fourier::forward4", "--basis=5"], true);
+    assert!(pure.contains(r#""quantum_bits":4"#), "{pure}");
+}
+
 fn result(output: Output, action: &str, success: bool) -> String {
     assert_eq!(output.status.success(), success, "{output:?}");
     assert!(output.stderr.is_empty(), "{output:?}");

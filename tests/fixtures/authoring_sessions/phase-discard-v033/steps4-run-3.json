@@ -1,0 +1,11 @@
+{
+  "recorded_utc": "2026-12-19T14:31:55+00:00",
+  "cwd": "attempt-01/steps4",
+  "command": [
+    "qleisli",
+    "run",
+    "."
+  ],
+  "exit_code": 1,
+  "transcript": "$STUDY/attempt-01/steps4/turns.qli:2:5: unsupported: finite Raw phase is not an exact multiple of one eighth. For finer dyadic phases, use --entry=MODULE::FUNCTION --module=NAME=PATH --ir-profile=hierarchy --paradigm=R_infty.\n"
+}

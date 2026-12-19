@@ -1,0 +1,10 @@
+use fourier::forward4;
+use std::structure::empty;
+
+pub observe fn main() -> Unit {
+    let reg = put_bit[1, 0](x(init0()), empty());
+    let reg = put_bit[2, 1](init0(), reg);
+    let reg = put_bit[3, 2](init0(), reg);
+    let reg = put_bit[4, 3](init0(), reg);
+    discard(forward4(reg))
+}

@@ -256,6 +256,18 @@ phases, select the entry and its modules with `--entry=MODULE::FUNCTION` and
 For example, this route supports `std::transform::qft[4]`, whose phases include
 sixteenths.
 
+For a project refusal inside a generic function, the primary location
+identifies the phase expression. The message can also name the active
+specialization and its caller. For example, `rk[4]` identifies the
+sixteenth-turn instance of `phase[1, k]`. A location beside `cphase[4]`
+identifies the call in the outer function.
+
+For a `ctrl` call on the hierarchy route, select a public unitary entry.
+Pass `--basis=N` to `run` to supply its input basis index. For example,
+`--entry=fourier::forward4 --basis=5` selects the four-bit transform on
+input index 5 when the module exports that function. A measured entry
+cannot lower this access on the hierarchy route.
+
 ### `global_phase_eighth`
 
 Let `ζ = exp(i*pi/4)`. `global_phase_eighth` multiplies the state of one owner

@@ -178,19 +178,38 @@ impl Lowerer<'_, '_> {
         span: Span,
         message: &'static str,
     ) -> Result<CompileError, CompileError> {
-        if matches!(self.compiler.originals, Originals::Project(_)) {
+        if let Originals::Project(project) = self.compiler.originals {
             let caller = self.compiler.concrete_context.project_library_call.clone();
             let (module, span) = caller
                 .as_ref()
                 .map_or((module, span), |(caller, span)| (caller.as_ref(), *span));
+            let sites = self.compiler.phase_call_sites();
             let guidance = "For finer dyadic phases, use --entry=MODULE::FUNCTION --module=NAME=PATH --ir-profile=hierarchy --paradigm=R_infty.";
             self.compiler
-                .charge(module, span, message.len() + guidance.len() + 2)?;
+                .charge(module, span, self.compiler.source.obligations.len() + 1)?;
+            let checked = &self.compiler.source;
+            let uses_ctrl = checked.obligations.iter().any(|obligation| {
+                matches!(obligation.kind, check::ObligationKind::ControlSectors)
+                    && project.modules
+                        [&checked.resolution.declaration(obligation.definition).name.0]
+                        .origin
+                        == crate::frontend::project::ModuleOrigin::Local
+            });
+            let control = if uses_ctrl {
+                " For ctrl access, select a public unitary entry and run with --basis=N. The measured hierarchy route cannot lower ctrl access (#727)."
+            } else {
+                ""
+            };
+            self.compiler.charge(
+                module,
+                span,
+                message.len() + sites.len() + guidance.len() + control.len() + 2,
+            )?;
             return Ok(self.error(
                 module,
                 span,
                 ErrorCode::Unsupported,
-                format!("{message}. {guidance}"),
+                format!("{message}{sites}. {guidance}{control}"),
             ));
         }
         self.primitive_refusal(module, span, ErrorCode::Unsupported, message)
