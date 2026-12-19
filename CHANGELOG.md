@@ -7,8 +7,8 @@ development milestones from the scope of their evidence.
 ## Unreleased
 
 - Compare QFT2 and QFT3 with a positive exact Fourier reference in QLT.
-  Add a bounded Raw lifetime schedule to QCP with explicit scratch reuse
-  and dependencies (#50, #103).
+  Add a bounded Raw lifetime schedule to QCP with explicit scratch reuse,
+  dependencies and per-step counts for structural XOR scopes (#50, #103).
 
 - Prove fixed identity-block families by natural induction in QPTL. Replay
   two exact ordered propositions against a pinned Lean environment (#51).

@@ -6,7 +6,8 @@ use std::collections::BTreeMap;
 use super::{Assurance, CheckedSubject, DRAFT_REPORT_VERSION, Error, Observation, SubjectIdentity};
 use crate::contract::exact::Budget;
 use crate::ir::{
-    Effect, ProtectedBit, ProtectedRegion, ProtectedUse, RawOp, TargetTransition, TokenId, WireId,
+    CircuitAction, CircuitStep, Effect, ProtectedBit, ProtectedRegion, ProtectedUse, RawOp,
+    TargetTransition, TokenId, WireId,
 };
 
 pub const LIFETIME_PROFILE: &str = "raw-workspace-v1";
@@ -75,8 +76,8 @@ pub fn profile(
     })
 }
 
-/// Track one reusable bank of workspace slots. A compute and its inverse
-/// each count as one logical table action, independent of synthesis cost.
+/// Track one reusable bank of workspace slots. Count one action per table
+/// or literal structural XOR step, independent of synthesis cost.
 pub fn lifetimes(
     subject: &CheckedSubject,
     expected: &SubjectIdentity,
@@ -164,12 +165,29 @@ fn measure(
                 use_ops,
                 ..
             } if workspace => {
-                budget
-                    .charge(ancilla_wires.len() + targets.len() + use_ops.len())
-                    .map_err(|_| Error::WorkLimit)?;
-                let data = state.take(*source);
-                state.compute(index, &data, ancilla_wires, targets, use_ops, &mut budget)?;
-                state.registers.insert(*source_out, data);
+                let scope = Scope {
+                    ancillas: ancilla_wires,
+                    targets,
+                    uses: use_ops,
+                    circuits: None,
+                };
+                state.compute(index, *source, *source_out, scope, &mut budget)?;
+            }
+            RawOp::StructuralCompute {
+                source,
+                source_out,
+                scratch,
+                forward,
+                inverse,
+                uses,
+            } if workspace => {
+                let scope = Scope {
+                    ancillas: std::slice::from_ref(scratch),
+                    targets: &[],
+                    uses,
+                    circuits: Some((forward, inverse)),
+                };
+                state.compute(index, *source, *source_out, scope, &mut budget)?;
             }
             RawOp::ClassicalBranch { .. } | RawOp::QuantumIf { .. } => {
                 return Err(Error::Unsupported(
@@ -180,6 +198,13 @@ fn measure(
         }
     }
     Ok((state, work_limit - budget.remaining()))
+}
+
+struct Scope<'a> {
+    ancillas: &'a [WireId],
+    targets: &'a [TargetTransition],
+    uses: &'a [ProtectedUse],
+    circuits: Option<(&'a [CircuitStep], &'a [CircuitStep])>,
 }
 
 struct LogicalLayers {
@@ -221,15 +246,56 @@ impl LogicalLayers {
         Ok(())
     }
 
+    // StructuralXor uses source-local control indices and toggles the last
+    // axis (scratch). Every step therefore shares a dependency on slot zero.
+    fn xor_layers(
+        &mut self,
+        data: &[usize],
+        steps: &[CircuitStep],
+        budget: &mut Budget,
+    ) -> Result<(u64, u64), Error> {
+        budget.charge(steps.len()).map_err(|_| Error::WorkLimit)?;
+        let mut first = None;
+        for step in steps {
+            if !matches!(&step.action, CircuitAction::Monomial { indices, .. }
+                if indices.as_slice() == [data.len()])
+            {
+                return Err(Error::Unsupported("expected a structural scratch toggle"));
+            }
+            budget
+                .charge(step.controls.len() + 1)
+                .map_err(|_| Error::WorkLimit)?;
+            let mut touched = vec![self.width];
+            for control in &step.controls {
+                touched.push(*data.get(control.index).ok_or(Error::Unsupported(
+                    "expected a source control in a structural compute",
+                ))?);
+            }
+            let layer = self.schedule(&touched)?;
+            first.get_or_insert(layer);
+        }
+        let first = first.ok_or(Error::Unsupported("empty structural XOR circuit"))?;
+        Ok((first, self.last_layer[self.width]))
+    }
+
     fn compute(
         &mut self,
         operation: usize,
-        data: &[usize],
-        ancillas: &[WireId],
-        targets: &[TargetTransition],
-        uses: &[ProtectedUse],
+        source: TokenId,
+        source_out: TokenId,
+        scope: Scope<'_>,
         budget: &mut Budget,
     ) -> Result<(), Error> {
+        let Scope {
+            ancillas,
+            targets,
+            uses,
+            circuits,
+        } = scope;
+        budget
+            .charge(ancillas.len() + targets.len() + uses.len())
+            .map_err(|_| Error::WorkLimit)?;
+        let data = self.take(source);
         let peak = self
             .width
             .checked_add(ancillas.len())
@@ -250,7 +316,10 @@ impl LogicalLayers {
             .iter()
             .map(|t| self.take(t.input))
             .collect::<Vec<_>>();
-        let first_layer = self.schedule(&axes)?;
+        let first_layer = match circuits {
+            Some((forward, _)) => self.xor_layers(&data, forward, budget)?.0,
+            None => self.schedule(&axes)?,
+        };
         for usage in uses {
             let mut touched = Vec::new();
             match usage {
@@ -268,7 +337,11 @@ impl LogicalLayers {
             }
             self.schedule(&touched)?;
         }
-        let last_layer = self.schedule(&axes)?;
+        let last_layer = match circuits {
+            Some((_, inverse)) => self.xor_layers(&data, inverse, budget)?.1,
+            None => self.schedule(&axes)?,
+        };
+        self.registers.insert(source_out, data);
         for (target, register) in targets.iter().zip(target_registers) {
             self.registers.insert(target.output, register);
         }
@@ -341,6 +414,45 @@ impl LogicalLayers {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn structural_depth_tracks_remapped_controls_and_prior_scratch_use() {
+        let mut state = LogicalLayers {
+            width: 3,
+            registers: BTreeMap::new(),
+            gates: 0,
+            last_layer: vec![4, 1, 9, 2],
+            lifetimes: vec![],
+        };
+        let toggle = |index| CircuitStep {
+            controls: vec![crate::ir::BitControl {
+                index,
+                when_one: true,
+            }],
+            action: CircuitAction::Monomial {
+                indices: vec![3],
+                permutation: vec![1, 0],
+                phases: vec![0, 0],
+            },
+        };
+        let mut budget = Budget::new(6);
+        let data = [1, 0, 2];
+        assert!(matches!(
+            state.xor_layers(&data, &[], &mut budget),
+            Err(Error::Unsupported(_))
+        ));
+        let layers = state
+            .xor_layers(&data, &[toggle(0), toggle(1)], &mut budget)
+            .unwrap();
+        assert_eq!(layers, (3, 5));
+        assert_eq!(state.last_layer, [5, 3, 9, 5]);
+        assert_eq!(budget.remaining(), 0);
+        assert!(matches!(
+            state.xor_layers(&data, &[toggle(0), toggle(1)], &mut Budget::new(5)),
+            Err(Error::WorkLimit)
+        ));
+    }
+
     #[test]
     fn refuse_depth_and_action_overflow() {
         let mut state = LogicalLayers {

@@ -1,0 +1,2 @@
+classical fn predicate(b: Bit) -> Bit { b }
+pub unitary fn work(q: Q<Bit>) -> Q<Bit> { with_computed(q, predicate) { |a| phase[1,1](a) } }

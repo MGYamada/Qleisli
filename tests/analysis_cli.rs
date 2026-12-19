@@ -859,6 +859,67 @@ fn workspace_schedule_matches_hand_traces() {
 }
 
 #[test]
+#[cfg_attr(
+    not(qleisli_native_tests),
+    ignore = "native-kernel gate: requires QLEISLI_KERNEL"
+)]
+fn structural_compute_profiles_the_literal_words_and_keeps_source_errors() {
+    let study = Path::new("tests/fixtures/authoring_sessions/analysis-v034");
+    for (case, entry, depth, live, work) in [
+        ("direct-single", "work", 3, 2, 11),
+        ("direct-standalone", "work", 3, 2, 11),
+        ("direct-pair", "keep", 5, 5, 20),
+    ] {
+        let output = profile(&study.join(case), entry, &["--lifetimes"], 0);
+        for field in [
+            format!("\"first_layer\":1,\"last_layer\":{depth},\"operation\":0,\"slot\":0"),
+            format!("\"dependency_depth\":{depth},"),
+            format!("\"logical_actions\":{depth},"),
+            format!("\"peak_live\":{live},\"peak_workspace\":1,"),
+            format!("\"work_used\":{work}}}"),
+        ] {
+            assert!(output.contains(&field), "{case}, {field}: {output}");
+        }
+    }
+    let refused = profile(&study.join("direct-phase"), "work", &["--lifetimes"], 1);
+    assert!(refused.contains("\"code\":\"source_error\""), "{refused}");
+    assert!(refused.contains("no fallback") && !refused.contains("dependency_depth"));
+}
+
+#[test]
+fn direct_scope_study_preserves_sources_and_prior_results() {
+    let first = include_str!("fixtures/authoring_sessions/analysis-v034/attempt-01/main.qli");
+    let phase = include_str!("fixtures/authoring_sessions/analysis-v034/direct-phase/main.qli");
+    let single = include_str!("fixtures/authoring_sessions/analysis-v034/direct-single/main.qli");
+    let standalone =
+        include_str!("fixtures/authoring_sessions/analysis-v034/direct-standalone/main.qli");
+    assert_eq!(first.replace("|a| z(a)", "|a| phase[1,1](a)"), phase);
+    assert!(single.contains("|a| z(a)") && standalone.contains("|a| phase[1,1](a)"));
+    assert!(
+        include_str!("fixtures/authoring_sessions/analysis-v034/direct-phase/result.json")
+            .contains("invalid_ir: contract")
+    );
+    for result in [
+        include_str!("fixtures/authoring_sessions/analysis-v034/direct-single/result.json"),
+        include_str!("fixtures/authoring_sessions/analysis-v034/direct-standalone/result.json"),
+        include_str!("fixtures/authoring_sessions/analysis-v034/direct-pair/result.json"),
+    ] {
+        assert!(result.contains("operation has no prototype depth rule"));
+    }
+    for manifest in [
+        include_str!("fixtures/authoring_sessions/analysis-v034/direct-phase/Qlirgo.toml"),
+        include_str!("fixtures/authoring_sessions/analysis-v034/direct-single/Qlirgo.toml"),
+        include_str!("fixtures/authoring_sessions/analysis-v034/direct-standalone/Qlirgo.toml"),
+        include_str!("fixtures/authoring_sessions/analysis-v034/direct-pair/Qlirgo.toml"),
+    ] {
+        assert_eq!(
+            manifest,
+            include_str!("fixtures/authoring_sessions/analysis-v034/attempt-01/Qlirgo.toml")
+        );
+    }
+}
+
+#[test]
 fn workspace_study_preserves_the_original_request_and_refusal_stages() {
     let note = include_str!("fixtures/authoring_sessions/analysis-v034/README.md");
     let first = include_str!("fixtures/authoring_sessions/analysis-v034/attempt-01/main.qli");

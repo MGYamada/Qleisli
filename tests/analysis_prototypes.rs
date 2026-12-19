@@ -209,6 +209,53 @@ fn profiling_uses_wire_dependencies_through_ownership_changes() {
     not(qleisli_native_tests),
     ignore = "native-kernel gate: requires QLEISLI_KERNEL"
 )]
+fn structural_workspace_trace_uses_two_literal_words() {
+    let source = include_str!("fixtures/authoring_sessions/analysis-v034/direct-pair/main.qli");
+    let parsed = ParsedProgram::parse(
+        Edition::E2026,
+        BTreeMap::from([("main".into(), source.into())]),
+    )
+    .unwrap();
+    let selection = parsed
+        .instantiate_runtime_with_types(
+            "main::keep",
+            BTreeMap::new(),
+            BTreeMap::new(),
+            BTreeMap::new(),
+        )
+        .unwrap();
+    let compiled = selection.compile_runtime_with_kernel(&kernel()).unwrap();
+    let [
+        qleisli::ir::RawOp::StructuralCompute {
+            forward,
+            inverse,
+            uses,
+            ..
+        },
+    ] = compiled.program().raw().operations.as_slice()
+    else {
+        panic!("expected one structural scope for main::keep");
+    };
+    assert_eq!(uses.len(), 1);
+    for word in [forward, inverse] {
+        assert_eq!(word.len(), 2);
+        assert!(word[0].controls.is_empty());
+        assert_eq!(
+            word[1]
+                .controls
+                .iter()
+                .map(|control| control.index)
+                .collect::<Vec<_>>(),
+            [3, 0]
+        );
+    }
+}
+
+#[test]
+#[cfg_attr(
+    not(qleisli_native_tests),
+    ignore = "native-kernel gate: requires QLEISLI_KERNEL"
+)]
 fn closed_nat_argument_changes_the_instance_even_with_identical_raw() {
     let parsed = ParsedProgram::parse(
         Edition::E2026,
