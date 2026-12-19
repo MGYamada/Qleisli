@@ -33,6 +33,11 @@ JSON on the same source and native checker.
 
 ## Closed probabilities
 
+The active distribution assertions use the basis ordinal for #1275.
+The [original v1 file](../qlt-outcomes-v033/attempt-01/protocols/tests/protocols.qlt)
+is preserved with the historical observations. With the receiver in the
+third position, the four corrected outcomes occupy indices 0 through 3.
+
 The [first closed programs](simulation/main.qli) and
 [distribution assertions](simulation/tests/protocols.qlt) adapt the GHZ
 preparation and Bell protocol described in the [plan](../../../../qlt/PLAN.md#closed-program-distribution-fixtures).

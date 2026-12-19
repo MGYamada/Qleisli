@@ -433,6 +433,50 @@ fn compact_counts_match_shared_controlled_and_repeated_entries() {
     }
 }
 
+fn assert_probability_list(report: &str, expected: &[f64]) {
+    let (_, tail) = report.split_once("\"probabilities\":[").unwrap();
+    let (list, _) = tail.split_once(']').unwrap();
+    let values: Vec<f64> = list
+        .split(',')
+        .map(|value| value.trim_matches('"').parse().unwrap())
+        .collect();
+    assert_eq!(values.len(), expected.len());
+    for (value, expected) in values.iter().zip(expected) {
+        assert!((value - expected).abs() < 1e-12, "{report}");
+    }
+}
+
+#[test]
+#[cfg_attr(
+    not(qleisli_native_tests),
+    ignore = "native-kernel gate: requires QLEISLI_KERNEL"
+)]
+fn distribution_and_permutation_give_the_first_axis_weight_one() {
+    let fixtures = Path::new("tests/fixtures/authoring_sessions/qlt-outcomes-v033/attempt-01");
+    let ordinal = suite(&fixtures.join("ordinal"), 0);
+    assert!(ordinal.contains("\"passed\":2"), "{ordinal}");
+    assert!(ordinal.contains("\"profile\":\"exact-permutation-r3-v1\""));
+    assert!(ordinal.contains("\"profile\":\"closed-probabilities-f64-v2\""));
+    assert!(ordinal.contains("\"probability_order\":\"basis_ordinal\""));
+    assert_probability_list(&ordinal, &[0., 1., 0., 0.]);
+
+    // The reported reversed list must fail. Both the numeric witness and
+    // the written key describe the same first differing measurement.
+    let wrong = suite(&fixtures.join("reported"), 1);
+    assert!(wrong.contains("\"passed\":1"));
+    assert!(wrong.contains("\"outcome\":\"mismatch\""));
+    assert!(wrong.contains("\"index\":1"), "{wrong}");
+    assert!(wrong.contains("\"bits\":\"10\""));
+    assert!(wrong.contains("outcome 10:"));
+    assert_probability_list(&wrong, &[0., 1., 0., 0.]);
+
+    let nested = suite(&fixtures.join("nested"), 0);
+    assert_probability_list(&nested, &[0., 0.5, 0., 0.5, 0., 0., 0., 0.]);
+    let old_protocol = suite(&fixtures.join("protocols"), 1);
+    assert!(old_protocol.contains("\"passed\":1"), "{old_protocol}");
+    assert!(old_protocol.contains("\"bits\":\"100\""));
+}
+
 #[test]
 #[cfg_attr(
     not(qleisli_native_tests),

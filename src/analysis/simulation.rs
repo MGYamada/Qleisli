@@ -10,8 +10,9 @@ use crate::{
     interchange::json::Value,
     sim::{self, SimulationError, SimulationLimits},
 };
+use std::collections::BTreeMap;
 
-pub(super) const PROFILE: &str = "closed-probabilities-f64-v1";
+pub(super) const PROFILE: &str = "closed-probabilities-f64-v2";
 pub(super) const LIMITS: SimulationLimits = SimulationLimits {
     max_qubits: 8,
     max_components: 256,
@@ -25,6 +26,7 @@ const NORMALIZATION_TOLERANCE: f64 = 1e-10;
 pub(super) fn settings() -> Value {
     Value::object([
         ("evaluator", string("qleisli::sim::run_closed")),
+        ("probability_order", string("basis_ordinal")),
         ("release", string(env!("CARGO_PKG_VERSION"))),
         ("architecture", string(std::env::consts::ARCH)),
         ("os", string(std::env::consts::OS)),
@@ -50,12 +52,18 @@ pub(super) fn settings() -> Value {
 }
 
 pub(super) fn reference(weights: &[u16], denominator: u32) -> String {
-    let mut id = Identity::new("qleisli.qlt.distribution.v1");
+    let mut id = Identity::new("qleisli.qlt.distribution.v2");
     id.add(&denominator.to_be_bytes());
     for n in weights {
         id.add(&n.to_be_bytes());
     }
     id.finish()
+}
+
+// The simulator returns the first bit first. It has weight one in the
+// basis ordinal and is the leftmost bit in a printed measurement key.
+fn outcome_bits(index: usize, width: usize) -> Vec<bool> {
+    (0..width).map(|bit| index & (1 << bit) != 0).collect()
 }
 
 pub(super) fn compare(
@@ -102,24 +110,40 @@ pub(super) fn compare(
             "invalid numerical distribution".into(),
         ));
     }
+    Ok(compare_outcomes(
+        &actual,
+        width,
+        weights,
+        denominator,
+        probabilities,
+    ))
+}
+
+fn compare_outcomes(
+    actual: &BTreeMap<Vec<bool>, f64>,
+    width: usize,
+    weights: &[u16],
+    denominator: u32,
+    probabilities: &mut Value,
+) -> Option<(String, Value)> {
     let mut entries = Vec::with_capacity(weights.len());
     let mut first = None;
     for (index, &weight) in weights.iter().enumerate() {
-        // Column zero in the result tuple is the leftmost digit of the output key.
-        let bits = (0..width)
-            .rev()
-            .map(|bit| index & (1 << bit) != 0)
-            .collect::<Vec<_>>();
+        let bits = outcome_bits(index, width);
         let p = actual.get(&bits).copied().unwrap_or_default();
         let expected = f64::from(weight) / f64::from(denominator);
         entries.push(string(p.to_string()));
         if first.is_none() && (expected - p).abs() > TOLERANCE {
-            let key = format!("{index:0width$b}");
+            let key: String = bits
+                .iter()
+                .map(|&bit| if bit { '1' } else { '0' })
+                .collect();
             first = Some((
                 format!(
                     "outcome {key}: actual {p}, expected {expected} (absolute tolerance {TOLERANCE})"
                 ),
                 Value::object([
+                    ("index", Value::Number(index as u64)),
                     ("bits", string(key)),
                     ("actual", string(p.to_string())),
                     ("expected", string(expected.to_string())),
@@ -128,5 +152,41 @@ pub(super) fn compare(
         }
     }
     *probabilities = Value::Array(entries);
-    Ok(first)
+    first
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn every_supported_outcome_has_its_basis_ordinal_in_comparison_and_json() {
+        for width in 1..=8 {
+            // Enumerate written keys independently of outcome_bits. Give each
+            // key a different weight so no axis permutation is invisible.
+            let count = 1usize << width;
+            let weights: Vec<u16> = (1..=count as u16).collect();
+            let total = weights.iter().copied().map(u32::from).sum::<u32>();
+            let mut actual = BTreeMap::new();
+            for key in 0..count {
+                let bits: Vec<_> = format!("{key:0width$b}")
+                    .bytes()
+                    .map(|b| b == b'1')
+                    .collect();
+                let ordinal = bits
+                    .iter()
+                    .rfold(0usize, |acc, &bit| 2 * acc + usize::from(bit));
+                actual.insert(bits, (ordinal + 1) as f64 / f64::from(total));
+            }
+            let mut probabilities = Value::Null;
+            let mismatch = compare_outcomes(&actual, width, &weights, total, &mut probabilities);
+            assert_eq!(mismatch, None, "width {width}");
+            let entries = probabilities.array().unwrap();
+            assert_eq!(entries.len(), count);
+            for (value, weight) in entries.iter().zip(weights) {
+                let expected = f64::from(weight) / f64::from(total);
+                assert_eq!(value.text().unwrap().parse::<f64>().unwrap(), expected);
+            }
+        }
+    }
 }

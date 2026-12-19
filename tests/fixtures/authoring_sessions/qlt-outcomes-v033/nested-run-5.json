@@ -1,0 +1,11 @@
+{
+  "recorded_utc": "2026-12-19T13:28:56+00:00",
+  "cwd": "attempt-01/nested",
+  "command": [
+    "qleisli",
+    "run",
+    "."
+  ],
+  "exit_code": 0,
+  "transcript": "100: 5.000000000000e-1\n110: 5.000000000000e-1\n"
+}

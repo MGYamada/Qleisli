@@ -1,0 +1,16 @@
+use qli::main::flip_first;
+use qli::main::flipped;
+use qlt::math::permutation;
+use qlt::sim::distribution;
+
+#[test]
+fn exact_table_puts_first_axis_at_weight_one() {
+    // column 0 = |(0, 0)> maps to row 1 = |(1, 0)>
+    assert_eq!(denote(flip_first), permutation([1, 0, 3, 2]));
+}
+
+#[test]
+fn distribution_puts_first_bit_at_weight_one() {
+    // outcome (1, 0) is entry 1 of [00, 10, 01, 11]
+    assert_close!(probabilities(flipped), distribution([0, 1, 0, 0], 1));
+}

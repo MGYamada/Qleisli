@@ -6,6 +6,12 @@ development milestones from the scope of their evidence.
 
 ## Unreleased
 
+- **Breaking change for QLT (#1275).** `qlt::sim::distribution` and the
+  JSON `probabilities` array use the basis ordinal. The first returned
+  bit has weight one. Update multi-bit lists by reversing the bits of
+  each old index at the full output width. Printed keys keep their
+  written order. `closed-probabilities-f64-v2` replaces v1.
+
 - Use the original runtime branch for named entries that select a quantum
   value with `if` (#1281). Check closed `with_computed` phase operations
   against their source bodies in QLT (#1280). Cover named adjoints with
