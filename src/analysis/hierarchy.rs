@@ -15,7 +15,7 @@ use crate::{
         native::{CoefficientParadigm, Kernel},
     },
 };
-use std::path::Path;
+use std::{collections::BTreeMap, path::Path};
 
 const PROFILE: &str = "hierarchy-logical-v1";
 
@@ -70,7 +70,12 @@ fn index(v: &Value) -> Result<usize, Failure> {
     usize::try_from(v.number()?).map_err(|_| overflow())
 }
 
-fn leaf(body: &Value, budget: &mut Budget) -> Result<Counts, Failure> {
+fn leaf(
+    body: &Value,
+    definition: usize,
+    stored: &mut Vec<Value>,
+    budget: &mut Budget,
+) -> Result<Counts, Failure> {
     let raw = json::parse(body.field("program")?.text()?.as_bytes())?;
     let programs = raw.field("programs")?.array()?;
     let root = programs
@@ -79,20 +84,26 @@ fn leaf(body: &Value, budget: &mut Budget) -> Result<Counts, Failure> {
     let operations = root.field("operations")?.array()?;
     charge(budget, operations.len())?;
     let mut counts = Counts::default();
-    for op in operations {
-        match op.field("tag")?.text()? {
-            "gate" => counts.primitives += 1,
+    for (position, op) in operations.iter().enumerate() {
+        let gate = match op.field("tag")?.text()? {
+            "gate" => op.field("gate")?.text()?,
             "cnot" => {
-                counts.primitives += 1;
                 counts.controls += 1;
+                "cnot"
             }
             "toffoli" => {
-                counts.primitives += 1;
                 counts.controls += 2;
+                "toffoli"
             }
-            "split" | "join" | "pack_unit" | "unpack_unit" => {}
+            "split" | "join" | "pack_unit" | "unpack_unit" => continue,
             _ => return Err(Error::Unsupported("unsupported logical leaf operation").into()),
-        }
+        };
+        counts.primitives += 1;
+        stored.push(Value::object([
+            ("definition", Value::Number(definition as u64)),
+            ("operation", Value::Number(position as u64)),
+            ("gate", string(gate)),
+        ]));
     }
     Ok(counts)
 }
@@ -100,7 +111,8 @@ fn leaf(body: &Value, budget: &mut Budget) -> Result<Counts, Failure> {
 struct Metrics {
     total: Counts,
     definitions: usize,
-    stored_primitives: u64,
+    stored_primitives: Vec<Value>,
+    definition_counts: BTreeMap<String, u64>,
     width: usize,
 }
 
@@ -109,20 +121,27 @@ fn measure(checked: &hierarchical::NativeChecked, budget: &mut Budget) -> Result
     let definitions = graph.field("definitions")?.array()?;
     charge(budget, definitions.len())?;
     let mut table = Vec::with_capacity(definitions.len());
-    let mut stored_primitives = 0;
-    for node in definitions {
+    // Record one row per stored primitive during the budgeted walk. A
+    // reference or a repeat never copies the rows for its children.
+    let mut stored_primitives = Vec::new();
+    let mut definition_counts = BTreeMap::new();
+    for (definition, node) in definitions.iter().enumerate() {
         let body = node.field("body")?;
         let tag = body.field("tag")?.text()?;
         let mut counts = Counts::default();
         match tag {
             "structural" | "rewire" => {}
             "leaf" => {
-                counts = leaf(body, budget)?;
-                stored_primitives += counts.primitives;
+                counts = leaf(body, definition, &mut stored_primitives, budget)?;
             }
             "dyadic_phase" => {
                 counts.primitives = 1;
-                stored_primitives += 1;
+                stored_primitives.push(Value::object([
+                    ("definition", Value::Number(definition as u64)),
+                    ("gate", string(tag)),
+                    ("j", Value::Number(body.field("j")?.number()?)),
+                    ("k", Value::Number(body.field("k")?.number()?)),
+                ]));
             }
             "sequence" => {
                 for child in body.field("children")?.array()? {
@@ -147,6 +166,7 @@ fn measure(checked: &hierarchical::NativeChecked, budget: &mut Budget) -> Result
             }
             _ => return Err(Error::Unsupported("unsupported hierarchy node").into()),
         }
+        *definition_counts.entry(tag.to_owned()).or_default() += 1;
         table.push(counts);
     }
     let root = index(graph.field("entry")?.field("implementation")?)?;
@@ -169,19 +189,28 @@ fn measure(checked: &hierarchical::NativeChecked, budget: &mut Budget) -> Result
         total,
         definitions: definitions.len(),
         stored_primitives,
+        definition_counts,
         width,
     })
 }
 
 pub(super) fn profile(
     selection: &Instantiation,
-    kernel: &Kernel,
     path: &Path,
+    root_dir: &Path,
+    paradigm: CoefficientParadigm,
 ) -> Result<Report, Failure> {
-    let source = selection.elaborate_with_sparse_phases()?;
+    let kernel =
+        Kernel::new(path, selection.program().edition()).with_coefficient_paradigm(paradigm);
+    let diagnostic = |e| Failure::source(e, selection.program(), root_dir);
+    let source = selection
+        .elaborate_with_sparse_phases()
+        .map_err(diagnostic)?;
     let mut source_budget = Budget::new(DEFAULT_EXACT_WORK);
     let source = if source.has_function_contracts() {
-        source.check_function_contracts(kernel, &mut source_budget)?
+        source
+            .check_function_contracts(&kernel, &mut source_budget)
+            .map_err(diagnostic)?
     } else {
         source
     };
@@ -191,19 +220,23 @@ pub(super) fn profile(
     }
     let proposal = if source.has_operation_meanings() {
         source
-            .check_operation_meanings(kernel, &mut source_budget)?
-            .lower_composition_hierarchy()?
+            .check_operation_meanings(&kernel, &mut source_budget)
+            .map_err(diagnostic)?
+            .lower_composition_hierarchy()
     } else {
-        source.lower_composition_hierarchy(source.has_control_obligations())?
-    };
+        source.lower_composition_hierarchy(source.has_control_obligations())
+    }
+    .map_err(diagnostic)?;
     if proposal.is_instrument() {
         return Err(Error::Unsupported("instrument profiling is unavailable").into());
     }
-    let checked = proposal.check_pure_in_paradigm_with_native(
-        &hierarchical::Kernel::new(path, source.edition()),
-        proposal.comparison_request(),
-        CoefficientParadigm::R3,
-    )?;
+    let checked = proposal
+        .check_pure_in_paradigm_with_native(
+            &hierarchical::Kernel::new(path, source.edition()),
+            proposal.comparison_request(),
+            paradigm,
+        )
+        .map_err(diagnostic)?;
     let id = identify(
         selection,
         root.path(),
@@ -222,11 +255,12 @@ pub(super) fn profile(
     let used = qcp::MAX_WORK - budget.remaining();
     let c = m.total;
     let summary = format!(
-        "{} ({PROFILE})\nlogical width: {}\nprimitive operations: {} ({} stored)\ncontrols: {}\ndefinition calls: {} ({} direct source calls in entry)\nrepetitions: {} ({} iterations)\ncompact definitions: {}\nanalysis work: {used}/{}\ntarget T count: unavailable without decomposition\n",
+        "{} ({PROFILE})\ncoefficient paradigm: {}\nlogical width: {}\nprimitive operations: {} ({} stored)\ncontrols: {}\ndefinition calls: {} ({} direct source calls in entry)\nrepetitions: {} ({} iterations)\ncompact definitions: {}\nanalysis work: {used}/{}\ntarget T count: unavailable without decomposition\n",
         id.entry,
+        paradigm.as_str(),
         m.width,
         c.primitives,
-        m.stored_primitives,
+        m.stored_primitives.len(),
         c.controls,
         c.calls,
         call_sites,
@@ -243,7 +277,16 @@ pub(super) fn profile(
         ("primitive_operations", Value::Number(c.primitives)),
         (
             "stored_primitive_operations",
-            Value::Number(m.stored_primitives),
+            Value::Number(m.stored_primitives.len() as u64),
+        ),
+        ("stored_primitives", Value::Array(m.stored_primitives)),
+        (
+            "stored_definition_counts",
+            Value::object(
+                m.definition_counts
+                    .into_iter()
+                    .map(|(tag, count)| (tag, Value::Number(count))),
+            ),
         ),
         ("controls", Value::Number(c.controls)),
         ("definition_calls", Value::Number(c.calls)),

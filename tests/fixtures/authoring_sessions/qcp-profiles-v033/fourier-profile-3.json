@@ -1,0 +1,13 @@
+{
+  "recorded_utc": "2026-12-19T13:22:48+00:00",
+  "cwd": "attempt-01/fourier",
+  "command": [
+    "qleisli",
+    "profile",
+    ".",
+    "--entry=main::f4",
+    "--paradigm=R_infty"
+  ],
+  "exit_code": 2,
+  "transcript": "usage: Usage: qcp <source-root> --entry=MODULE::FUNCTION [--nat=NAME=N]... [--format=json] [--lean-kernel=PATH]\n       qleisli profile <source-root> --entry=MODULE::FUNCTION [options]\nCount operations in the checked logical hierarchy.\n"
+}

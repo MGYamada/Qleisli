@@ -8,7 +8,7 @@ use super::{
 };
 use crate::{
     digest::sha256,
-    frontend::{ast::StaticParamKind, compile::ParsedProgram, diagnostic::SourceLocation},
+    frontend::{ast::StaticParamKind, compile::ParsedProgram},
     interchange::{
         json::Value,
         native::{CoefficientParadigm, Kernel},
@@ -280,24 +280,6 @@ impl<'a> Parser<'a> {
     }
 }
 
-// Report coordinates from the retained source, without reopening files or
-// writing machine-specific checkout paths into a QLT assertion report.
-fn located(mut failure: Failure, root: &Path, source: Option<&SourceLocation>) -> Failure {
-    if let Some(location) = source.filter(|loc| loc.line != 0 && loc.column != 0) {
-        let path = location.path.strip_prefix(root).unwrap_or(&location.path);
-        if path.is_relative() {
-            failure.1 = format!(
-                "{}:{}:{}: {}",
-                path.display(),
-                location.line,
-                location.column,
-                failure.1
-            );
-        }
-    }
-    failure
-}
-
 impl Case<'_> {
     fn compile(
         &self,
@@ -346,7 +328,7 @@ impl Case<'_> {
                     .compile_ordinary_with_kernel(kernel)
                     .map_err(|mut error| {
                         let primary = error.primary.take();
-                        located(error.into(), root, primary.as_ref())
+                        Failure::from(error).located(root, primary.as_ref())
                     })?;
             let checked = compiled.program();
             let identity = super::identify(
@@ -363,11 +345,7 @@ impl Case<'_> {
         }
         let selection = program.instantiate(&self.entry, naturals, BTreeMap::new())?;
         CheckedSubject::compile(&selection, kernel).map_err(|error| match error {
-            Error::Source(e) if e.code() == "limit" && e.location().is_some() => located(
-                Failure("work_limit", format!("limit: {}", e.message())),
-                root,
-                e.location(),
-            ),
+            Error::Source(e) => Failure::source(*e, program, root),
             other => other.into(),
         })
     }

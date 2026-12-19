@@ -1,0 +1,7 @@
+pub unitary fn swap3(q: Q<(Bit, Bit)>) -> Q<(Bit, Bit)> {
+    let (a, b) = split(q);
+    let (a, b) = cnot(a, b);
+    let (b, a) = cnot(b, a);
+    let (a, b) = cnot(a, b);
+    join(a, b)
+}

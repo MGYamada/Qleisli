@@ -1,0 +1,12 @@
+{
+  "recorded_utc": "2026-12-19T13:22:48+00:00",
+  "cwd": "attempt-01/swap",
+  "command": [
+    "qleisli",
+    "profile",
+    ".",
+    "--entry=main::cx_reg"
+  ],
+  "exit_code": 0,
+  "transcript": "main::cx_reg (hierarchy-logical-v1)\nlogical width: 2\nprimitive operations: 3 (3 stored)\ncontrols: 1\ndefinition calls: 41 (1 direct source calls in entry)\nrepetitions: 0 (0 iterations)\ncompact definitions: 42\nanalysis work: 93/8192\ntarget T count: unavailable without decomposition\n"
+}

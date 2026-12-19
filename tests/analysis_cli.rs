@@ -438,6 +438,121 @@ fn exact_mismatch_invalid_reference_and_unsupported_are_distinct() {
     not(qleisli_native_tests),
     ignore = "native-kernel gate: requires QLEISLI_KERNEL"
 )]
+fn logical_profiles_bind_the_selected_domain_without_claiming_a_target() {
+    let root = Path::new("tests/fixtures/authoring_sessions/qcp-profiles-v033/attempt-01/fourier");
+    let three = profile(root, "f3", &[], 0);
+    assert_eq!(profile(root, "f3", &["--paradigm=R_3"], 0), three);
+    assert!(three.contains("\"coefficient_paradigm\":\"R_3\""));
+    assert!(three.contains("\"logical_width\":3,"));
+    assert!(three.contains("\"primitive_operations\":6,"));
+
+    let refusal = profile(root, "f4", &["--paradigm=R_3"], 1);
+    assert_eq!(profile(root, "f4", &[], 1), refusal);
+    assert!(refusal.contains("\"code\":\"unsupported\""), "{refusal}");
+    assert!(refusal.contains("main.qli:3:1: coefficient_domain:"));
+    assert_eq!(refusal.matches("coefficient_domain").count(), 1);
+    assert!(!refusal.contains("target_t_count"));
+
+    let wide = profile(root, "f4", &["--paradigm=R_infty"], 0);
+    assert_eq!(profile(root, "f4", &["--paradigm=R_infinity"], 0), wide);
+    for field in [
+        "\"coefficient_paradigm\":\"R_infty\"",
+        "\"logical_width\":4,",
+        "\"primitive_operations\":10,",
+        "\"target_t_count\":null",
+        "\"target_t_count_reason\":\"no target decomposition\"",
+    ] {
+        assert!(wide.contains(field), "{field}: {wide}");
+    }
+    let malformed = SourceRoot::new("pub unitary fn f4(");
+    let invalid = profile(&malformed.0, "f4", &["--paradigm=R_infty"], 1);
+    assert!(invalid.contains("\"code\":\"source_error\""));
+}
+
+#[test]
+fn profile_domain_is_explicit_and_unique() {
+    for args in [
+        vec!["--paradigm="],
+        vec!["--paradigm=R_4"],
+        vec!["--paradigm=R_3", "--paradigm=R_infty"],
+    ] {
+        let result = profile(Path::new(FIRST), "shared", &args, 2);
+        assert!(result.contains("\"code\":\"usage\""));
+        assert!(result.contains("--paradigm=R_3|R_infty"));
+    }
+    let other = run_cli_report(
+        Command::new(env!("CARGO_BIN_EXE_qleisli")).args([
+            "test",
+            FIRST,
+            "--paradigm=R_infty",
+            "--format=json",
+        ]),
+        2,
+    );
+    assert!(other.contains("\"code\":\"usage\""));
+}
+
+#[test]
+#[cfg_attr(
+    not(qleisli_native_tests),
+    ignore = "native-kernel gate: requires QLEISLI_KERNEL"
+)]
+fn profiling_explains_original_control_obligations_in_other_declarations() {
+    let roots = Path::new("tests/fixtures/authoring_sessions/qcp-profiles-v033/attempt-01");
+    let swap = roots.join("swap");
+    let refusal = profile(&swap, "swap3", &[], 1);
+    for detail in [
+        "\"code\":\"unsupported\"",
+        "main.qli:11:5:",
+        "whole-project ctrl checking",
+        "main::cx_reg",
+        "no retained instance",
+        "selected entry main::swap3",
+    ] {
+        assert!(refusal.contains(detail), "{detail}: {refusal}");
+    }
+    assert!(!refusal.contains("unsupported: unsupported"));
+    assert!(!refusal.contains("324..350"));
+    assert!(profile(&swap, "cx_reg", &[], 0).contains("\"controls\":1,"));
+    let other = profile(&roots.join("without"), "swap3", &[], 0);
+    assert!(other.contains("\"controls\":3,"));
+    assert!(other.contains("\"stored_primitive_operations\":3,"));
+    assert!(other.contains("\"primitive_operations\":9,"));
+    assert_eq!(other.matches("\"gate\":").count(), 3);
+}
+
+#[test]
+#[cfg_attr(
+    not(qleisli_native_tests),
+    ignore = "native-kernel gate: requires QLEISLI_KERNEL"
+)]
+fn standard_cnot_reports_the_checked_h_phase_h_storage() {
+    let root = Path::new("tests/fixtures/authoring_sessions/qcp-profiles-v033/attempt-01/cnot");
+    let report = profile(root, "one_cnot", &[], 0);
+    for field in [
+        "\"primitive_operations\":3,",
+        "\"controls\":1,",
+        "\"definition_calls\":23,",
+        "\"entry_source_call_sites\":1,",
+        "\"compact_definitions\":24,",
+        "\"stored_definition_counts\":{\"control\":1,\"dyadic_phase\":1,\"leaf\":2,\"rewire\":10,\"sequence\":10}",
+        "\"gate\":\"dyadic_phase\",\"j\":1,\"k\":1",
+    ] {
+        assert!(report.contains(field), "{field}: {report}");
+    }
+    let gates: Vec<_> = report
+        .split("\"gate\":\"")
+        .skip(1)
+        .map(|rest| rest.split_once('"').unwrap().0)
+        .collect();
+    assert_eq!(gates, ["h", "dyadic_phase", "h"]);
+}
+
+#[test]
+#[cfg_attr(
+    not(qleisli_native_tests),
+    ignore = "native-kernel gate: requires QLEISLI_KERNEL"
+)]
 fn compact_counts_match_shared_controlled_and_repeated_entries() {
     let root = Path::new(FIRST);
     for (entry, args, count, controls, repeats, iterations) in [
@@ -468,6 +583,7 @@ fn compact_counts_match_shared_controlled_and_repeated_entries() {
         pub unitary fn huge(q: Q<Bit>) -> Q<Bit> {{ power(medium, 256)(q) }}"
     ));
     let report = profile(&scaled.0, "huge", &[], 0);
+    assert_eq!(report.matches("\"gate\":").count(), 2, "{report}");
     for metric in [
         "\"primitive_operations\":131072,",
         "\"repetitions\":257,",

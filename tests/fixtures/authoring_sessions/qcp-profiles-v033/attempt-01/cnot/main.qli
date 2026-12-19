@@ -1,0 +1,2 @@
+use std::gate::cnot;
+pub unitary fn one_cnot(a: Q<Bit>, b: Q<Bit>) -> (Q<Bit>, Q<Bit>) { cnot(a, b) }

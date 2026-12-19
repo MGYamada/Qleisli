@@ -2007,10 +2007,23 @@ pub(super) fn control_subjects(
         }
         if !covered {
             let original = checked.resolution.declaration(obligation.definition);
+            let entry = source.definitions()[source.root()].path();
+            let owner = checked.resolution.path(obligation.definition);
+            let context = if instances.is_none() {
+                format!(
+                    "whole-project ctrl checking includes {owner}, which has no retained instance for the selected entry {entry}"
+                )
+            } else {
+                format!(
+                    "whole-project ctrl checking requires every instance of {owner} for the selected entry {entry}"
+                )
+            };
             return Err(Error::new(
-                "unsupported", obligation.span,
-                "ctrl source access has no retained concrete call interval; independent sector checking is not yet supported for this original obligation",
-            ).in_module(&original.name.0));
+                "unsupported",
+                obligation.span,
+                format!("{context}. This ctrl source access has no retained concrete call interval for independent sector checking"),
+            )
+            .in_module(&original.name.0));
         }
     }
     Ok(subjects)

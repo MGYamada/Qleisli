@@ -6,6 +6,11 @@ development milestones from the scope of their evidence.
 
 ## Unreleased
 
+- Let QCP check logical profiles under an explicit coefficient domain,
+  distinguish an unsupported coefficient from malformed source and locate
+  whole-project control obligations. Show the stored gates and definition
+  kinds behind the totals in JSON (#1265, #1277, #1297).
+
 - Report the recursive call and its file, line and column when the
   selected QLT producers reach their expansion limits. Document how the
   two profiles count depth (#1276).

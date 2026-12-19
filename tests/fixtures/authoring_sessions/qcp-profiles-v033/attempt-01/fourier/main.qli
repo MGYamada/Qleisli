@@ -1,0 +1,3 @@
+use std::transform::qft;
+pub unitary fn f3(q: Q<Bits<3>>) -> Q<Bits<3>> { qft[3](q) }
+pub unitary fn f4(q: Q<Bits<4>>) -> Q<Bits<4>> { qft[4](q) }

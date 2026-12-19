@@ -1,0 +1,12 @@
+{
+  "recorded_utc": "2026-12-19T13:22:48+00:00",
+  "cwd": "attempt-01/without",
+  "command": [
+    "qleisli",
+    "profile",
+    ".",
+    "--entry=main::swap3"
+  ],
+  "exit_code": 0,
+  "transcript": "main::swap3 (hierarchy-logical-v1)\nlogical width: 2\nprimitive operations: 9 (3 stored)\ncontrols: 3\ndefinition calls: 73 (3 direct source calls in entry)\nrepetitions: 0 (0 iterations)\ncompact definitions: 34\nanalysis work: 79/8192\ntarget T count: unavailable without decomposition\n"
+}

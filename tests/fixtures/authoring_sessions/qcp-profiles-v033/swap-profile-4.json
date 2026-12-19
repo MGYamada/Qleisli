@@ -1,0 +1,12 @@
+{
+  "recorded_utc": "2026-12-19T13:22:48+00:00",
+  "cwd": "attempt-01/swap",
+  "command": [
+    "qleisli",
+    "profile",
+    ".",
+    "--entry=main::swap3"
+  ],
+  "exit_code": 1,
+  "transcript": "unsupported: main:324..350: unsupported: ctrl source access has no retained concrete call interval; independent sector checking is not yet supported for this original obligation\n"
+}
