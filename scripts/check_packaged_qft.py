@@ -28,7 +28,8 @@ def listings(chapter, lang="qli"):
 
 def lesson(reversal):
     [manifest] = listings("first-qubit", "toml")
-    _, turns, _ = listings("phase")
+    _, turns, _, _ = listings("phase")
+    require("pub unitary fn cphase[" in turns, "expected the phase lesson's turns.qli module")
     _, _, fourier, main = listings("qft")
     require(fourier.count(SWAP) == 1, "expected the lesson's final axis reversal")
     if not reversal:
