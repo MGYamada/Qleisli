@@ -5,7 +5,7 @@ use super::{Error, SubjectIdentity, hierarchy, suite};
 use crate::frontend::{
     compile,
     diagnostic::Diagnostic,
-    project::{Project, SourcePolicy},
+    project::{Project, QrateSource, SourcePolicy},
 };
 use crate::interchange::{
     self,
@@ -52,9 +52,9 @@ impl Tool {
         };
         match self {
             Tool::Test => [
-                "Usage: qlt <source-root> [--format=json]",
+                "Usage: qlt <source-root> [--qrate] [--format=json]",
                 checker,
-                "\n       qleisli test <source-root> [options]\nRun exact permutation and numerical probability assertions under tests/**/*.qlt.",
+                "\n       qleisli test <source-root> [options]\nRun exact permutation and numerical probability assertions under tests/**/*.qlt.\nWith --qrate, pass the directory declaring [source].root and [tests].root.",
             ].concat(),
             Tool::Profile => [
                 "Usage: qcp <source-root> --entry=MODULE::FUNCTION [--nat=NAME=N]... [--format=json]",
@@ -152,11 +152,14 @@ fn execute(args: &[OsString], tool: Tool) -> Result<Report, Failure> {
     let mut checker = None;
     let mut entry = None;
     let mut naturals = BTreeMap::new();
+    let mut qrate = false;
     let mut json = false;
     for arg in args {
         let arg = arg.to_str().ok_or_else(usage)?;
         if arg == "--format=json" && !json {
             json = true;
+        } else if arg == "--qrate" && matches!(tool, Tool::Test) && !qrate {
+            qrate = true;
         } else if let Some(path) = arg
             .strip_prefix("--lean-kernel=")
             .filter(|p| !p.is_empty() && checker.is_none())
@@ -191,6 +194,7 @@ fn execute(args: &[OsString], tool: Tool) -> Result<Report, Failure> {
     }
     let root = root.ok_or_else(usage)?;
     let (project, tests) = match tool {
+        Tool::Test if qrate => QrateSource::load_with_tests(&root),
         Tool::Test => Project::load_with_tests(&root),
         Tool::Profile => {
             Project::load_with_policy(&root, SourcePolicy::default()).map(|p| (p, BTreeMap::new()))

@@ -2,6 +2,7 @@
 //! caller root; qrate root selection is opt-in and grants no acceptance evidence.
 
 use super::{Diagnostic, Project, SourcePolicy, Span, edition, error, io_error, located_error};
+use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Component, Path, PathBuf};
 use std::sync::Arc;
@@ -22,14 +23,119 @@ impl QrateSource {
     /// Select a qrate root and acquire it without following replacement links.
     pub fn select(directory: &Path) -> Result<Self, Diagnostic> {
         let (root, manifest) = qrate_source_selection(directory)?;
+        let warnings = warnings_for(&manifest);
+        Self::open(root, Arc::new(manifest.manifest), warnings)
+    }
+
+    fn open(
+        root: PathBuf,
+        manifest: Arc<super::EditionManifest>,
+        warnings: Vec<Diagnostic>,
+    ) -> Result<Self, Diagnostic> {
         let directory = super::source_file::open_directory(&root)
             .map_err(|e| io_error(&root, e).into_diagnostic())?;
         Ok(Self {
             root,
             directory,
-            warnings: warnings_for(&manifest),
-            manifest: Arc::new(manifest.manifest),
+            warnings,
+            manifest,
         })
+    }
+
+    /// Both roots come from the same captured manifest. Keep both handles
+    /// until all source and suite reads have finished.
+    pub(crate) fn load_with_tests(
+        directory: &Path,
+    ) -> Result<(Project, BTreeMap<String, String>), Diagnostic> {
+        let (source, suite) = Self::select_with_tests(directory)?;
+        source
+            .read_suite(&suite)
+            .map_err(super::LoadFailure::into_diagnostic)
+    }
+
+    fn select_with_tests(directory: &Path) -> Result<(Self, Self), Diagnostic> {
+        let (root, captured) = qrate_source_selection(directory)?;
+        let base = captured
+            .manifest
+            .path()
+            .parent()
+            .expect("validated qrate directory");
+        let suite = selected_root(base, &captured, "tests")?;
+        let manifest = Arc::new(captured.manifest);
+        let source = Self::open(root, Arc::clone(&manifest), Vec::new())?;
+        let suite = Self::open(suite, manifest, Vec::new())?;
+        Ok((source, suite))
+    }
+
+    fn read_suite(
+        &self,
+        suite: &Self,
+    ) -> Result<(Project, BTreeMap<String, String>), super::LoadFailure> {
+        let base = self
+            .manifest
+            .path()
+            .parent()
+            .expect("validated qrate directory");
+        self.unchanged()?;
+        suite.unchanged()?;
+        if self.contains(suite, base)? || suite.contains(self, base)? {
+            return Err(error(
+                self.manifest.path(),
+                Span::default(),
+                "[source].root and [tests].root must not overlap",
+            ));
+        }
+        let project = Project::load_anchored_with_manifest(
+            &self.root,
+            &self.directory,
+            SourcePolicy::default(),
+            Some(Arc::clone(&self.manifest)),
+            None,
+            None,
+        )?;
+        let mut tests = BTreeMap::new();
+        let mut budget = super::SourceBudget {
+            policy: SourcePolicy::default(),
+            used: 0,
+        };
+        super::collect_qli_files(
+            &suite.root,
+            &suite.directory,
+            &mut budget,
+            super::Discovery::DeclaredTests {
+                qrate: base,
+                tests: &mut tests,
+            },
+            Some(Arc::clone(&self.manifest)),
+            None,
+        )?;
+        self.unchanged()?;
+        suite.unchanged()?;
+        Ok((project, tests))
+    }
+
+    fn contains(&self, other: &Self, base: &Path) -> Result<bool, super::LoadFailure> {
+        if other.root.starts_with(&self.root) {
+            return Ok(true);
+        }
+        // Also reject a differently spelled alias on case-insensitive volumes.
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::MetadataExt;
+            let held = self
+                .directory
+                .metadata()
+                .map_err(|e| io_error(&self.root, e))?;
+            for path in other.root.ancestors().take_while(|p| *p != base) {
+                let child = fs::symlink_metadata(path).map_err(|e| io_error(path, e))?;
+                if (held.dev(), held.ino()) == (child.dev(), child.ino()) {
+                    return Ok(true);
+                }
+            }
+        }
+        #[cfg(not(unix))]
+        let _ = base;
+        Ok(false)
     }
 
     /// Selected source identity for diagnostics; do not canonicalize it again.
@@ -118,8 +224,17 @@ fn qrate_source_selection(
 ) -> Result<(PathBuf, edition::CapturedManifest), Diagnostic> {
     let root = fs::canonicalize(directory).map_err(|e| io_error(directory, e).into_diagnostic())?;
     let captured = edition::read_directory(&root).map_err(super::LoadFailure::into_diagnostic)?;
+    let selected = selected_root(&root, &captured, "source")?;
+    Ok((selected, captured))
+}
+
+fn selected_root(
+    root: &Path,
+    captured: &edition::CapturedManifest,
+    section: &str,
+) -> Result<PathBuf, Diagnostic> {
     let (path, source) = (captured.manifest.path(), captured.manifest.source());
-    let fail = |message| {
+    let fail = |message: String| {
         located_error(
             path,
             source,
@@ -132,31 +247,43 @@ fn qrate_source_selection(
         )
         .into_diagnostic()
     };
-    if path.parent() != Some(root.as_path()) {
+    if path.parent() != Some(root) {
         return Err(fail(
-            "--qrate requires a Qlirgo.toml or Qargo.toml in the selected qrate directory",
+            "--qrate requires a Qlirgo.toml or Qargo.toml in the selected qrate directory".into(),
         ));
     }
     let relative = captured
         .table
-        .get("source")
+        .get(section)
         .and_then(toml::Value::as_table)
         .and_then(|source| source.get("root"))
         .and_then(toml::Value::as_str)
-        .ok_or_else(|| fail("--qrate requires an explicit string [source].root"))?;
-    let mut selected = root;
+        .ok_or_else(|| {
+            fail(format!(
+                "--qrate requires an explicit string [{section}].root"
+            ))
+        })?;
+    let mut selected = root.to_path_buf();
     let mut count = 0;
     for component in Path::new(relative).components() {
         let name = match component {
             Component::CurDir => continue,
             Component::Normal(name) => name,
             Component::ParentDir => {
-                return Err(fail("[source].root cannot contain parent traversal"));
+                return Err(fail(format!(
+                    "[{section}].root cannot contain parent traversal"
+                )));
             }
-            _ => return Err(fail("[source].root must be a relative directory path")),
+            _ => {
+                return Err(fail(format!(
+                    "[{section}].root must be a relative directory path"
+                )));
+            }
         };
         if name.as_encoded_bytes().eq_ignore_ascii_case(b"target") {
-            return Err(fail("[source].root cannot select a target build directory"));
+            return Err(fail(format!(
+                "[{section}].root cannot select a target build directory"
+            )));
         }
         selected.push(name);
         count += 1;
@@ -166,17 +293,17 @@ fn qrate_source_selection(
             return Err(error(
                 &selected,
                 Span::default(),
-                "[source].root must traverse only non-symlink directories",
+                format!("[{section}].root must traverse only non-symlink directories"),
             )
             .into_diagnostic());
         }
     }
     if count == 0 {
-        return Err(fail(
-            "[source].root must select a nonempty relative directory path",
-        ));
+        return Err(fail(format!(
+            "[{section}].root must select a nonempty relative directory path",
+        )));
     }
-    Ok((selected, captured))
+    Ok(selected)
 }
 
 /// Report unused manifest keys without rejecting previously accepted metadata.
@@ -258,8 +385,15 @@ pub(super) fn warnings_for(captured: &edition::CapturedManifest) -> Vec<Diagnost
 #[cfg(all(test, unix))]
 mod tests {
     use super::*;
-    #[test]
-    fn a_transient_root_replacement_between_identity_checks_is_rejected() {
+
+    struct Cleanup(PathBuf);
+    impl Drop for Cleanup {
+        fn drop(&mut self) {
+            let _ = fs::remove_dir_all(&self.0);
+        }
+    }
+
+    fn temporary_qrate() -> Cleanup {
         let path = std::env::temp_dir().join(format!(
             "qleisli-root-aba-{}-{}",
             std::process::id(),
@@ -269,21 +403,42 @@ mod tests {
                 .as_nanos()
         ));
         fs::create_dir(&path).unwrap();
-        struct Cleanup(PathBuf);
-        impl Drop for Cleanup {
-            fn drop(&mut self) {
-                let _ = fs::remove_dir_all(&self.0);
-            }
-        }
-        let _cleanup = Cleanup(path.clone());
+        let cleanup = Cleanup(path.clone());
         fs::write(
             path.join("Qargo.toml"),
-            "schema-version=2\n[qrate]\nedition='2026'\n[source]\nroot='src'\n",
+            "schema-version=2\n[qrate]\nedition='2026'\n[source]\nroot='src'\n[tests]\nroot='qa'\n",
         )
         .unwrap();
         fs::create_dir(path.join("src")).unwrap();
         fs::write(path.join("src/main.qli"), "observe fn main()->Bit{1}").unwrap();
-        let selected = QrateSource::select(&path).unwrap();
+        cleanup
+    }
+
+    #[test]
+    fn qrate_suite_retains_one_manifest_and_rejects_a_replaced_test_directory() {
+        let root = temporary_qrate();
+        let path = &root.0;
+        fs::create_dir(path.join("qa")).unwrap();
+        fs::write(path.join("qa/original.qlt"), "original").unwrap();
+        let (source, suite) = QrateSource::select_with_tests(path).unwrap();
+        assert!(Arc::ptr_eq(&source.manifest, &suite.manifest));
+        fs::write(path.join("Qargo.toml"), "later edit").unwrap();
+        let (_, tests) = source
+            .read_suite(&suite)
+            .map_err(super::super::LoadFailure::into_diagnostic)
+            .unwrap();
+        assert_eq!(tests["qa/original.qlt"], "original");
+        fs::rename(path.join("qa"), path.join("saved")).unwrap();
+        fs::create_dir(path.join("qa")).unwrap();
+        let failure = source.read_suite(&suite).err().unwrap();
+        assert!(failure.error.message.contains("replaced"));
+    }
+
+    #[test]
+    fn a_transient_root_replacement_between_identity_checks_is_rejected() {
+        let root = temporary_qrate();
+        let path = &root.0;
+        let selected = QrateSource::select(path).unwrap();
         // Schedule exactly the previously vulnerable interval. The two public
         // pre/post pathname checks both succeed; loading must still reject B.
         assert!(selected.unchanged().is_ok());

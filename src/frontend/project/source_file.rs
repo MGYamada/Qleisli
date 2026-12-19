@@ -549,8 +549,10 @@ mod tests {
                     policy: super::super::SourcePolicy::Legacy,
                     used: 0
                 },
-                &mut discovered,
-                None,
+                super::super::Discovery::Sources {
+                    files: &mut discovered,
+                    tests: None,
+                },
                 None,
                 None,
             )
@@ -647,8 +649,10 @@ mod tests {
                     policy: super::super::SourcePolicy::Legacy,
                     used: 0
                 },
-                &mut discovered,
-                None,
+                super::super::Discovery::Sources {
+                    files: &mut discovered,
+                    tests: None,
+                },
                 None,
                 None,
             )

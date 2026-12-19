@@ -1,3 +1,6 @@
+The [qrate test replay](qrate-tests-v033/README.md) preserves the reported
+source and test roots and both failed QLT invocations for #1279.
+
 The [finite source judgment study](source-judgments-v033/README.md) records
 five attempts to retain both original source rows, the open-entry diagnostic,
 the caller packet and an independently listed derivation for #630.

@@ -186,7 +186,7 @@ can be inline or bound earlier in the same test. Line comments start with
 `//`. Source resolution, argument checking and native verification use the
 retained project. The test language cannot run arbitrary host expressions.
 
-Discovery collects regular files in `tests/**/*.qlt` in ascending UTF-8
+By default, QLT collects regular files in `tests/**/*.qlt` in ascending UTF-8
 relative-path order. It skips symlinks and `target` directories in the suite.
 Tests and assertions run in declaration order. The limits are 256 files,
 64 KiB per file, 1 MiB total test bytes and 256 assertions. A malformed or
@@ -195,6 +195,15 @@ limits apply separately. The case digest binds the relative path, test-file
 digest, test name, profile and assertion ordinal. On successful compilation
 it also includes the instance, artifact and optional native request digest.
 Moving an unchanged project retains the case identities.
+
+For a qrate created with `qlirgo new`, run `qleisli test . --qrate`
+or `qlt . --qrate` from the directory containing `Qlirgo.toml`. If
+`[source].root` is `src` and `[tests].root` is `tests`, a test in
+`tests/zero.qlt` imports `pub observe fn zero` from `src/lib.qli` with
+`use qli::lib::zero;`. Only files below the declared test root supply
+assertions, and only the source root supplies local modules. Paths in
+reports and case identities are relative to the qrate directory, including
+the declared test root. The same discovery order and suite limits apply.
 
 The profile `exact-permutation-r3-v1` checks a unary unitary with one matching
 ordered input/output basis of at most six bits. It evaluates the actual
@@ -452,7 +461,8 @@ knows these keys:
 | `[qrate].edition` | The string `"2026"` | Required. It selects the constitutional edition. |
 | `[qrate].name`, `[qrate].version` | The name and the version of the qrate | Not validated in a user manifest |
 | `[source].root` | A relative directory path | Read only with `--qrate` |
-| `[tests].root`, `[docs].root` | Directory paths | Not read |
+| `[tests].root` | A relative directory path | Read only by `test` with `--qrate` |
+| `[docs].root` | A directory path | Not read |
 | Any other key | Any value | Ignored, with a warning |
 
 Rules:
@@ -526,10 +536,9 @@ qleisli check <qrate-directory> --qrate
 Pass `--qrate` when the directory that you name is a qrate and its manifest
 says where the sources are. `--qrate` opts into the explicit source root
 beneath the selected qrate directory. The manifest of that directory names
-the root in `[source].root`. `check`, `run`, `sample` and `emit-ir` accept
-the option. `verify-ir` and `doc` do not. Root selection checks ordinary
-sources. It does not orchestrate packages, dependencies, tests or
-documentation.
+the root in `[source].root`. `check`, `run`, `sample`, `emit-ir` and `test`
+accept the option. `verify-ir`, `profile` and `doc` do not. Root selection
+does not resolve dependencies or build packages.
 
 Rules:
 
@@ -540,6 +549,10 @@ Rules:
   case.
 - Every component of the path must be a directory that is not a symbolic
   link.
+- For `test --qrate`, the same manifest must give `[tests].root` under the
+  same path rules. Neither selected directory may contain the other or
+  name the same directory. Both inherit the captured edition. Nested
+  manifests must pass the ordinary edition checks.
 - The loader rejects a selection that breaks one of these rules with the code
   `project`.
 
@@ -1019,6 +1032,8 @@ Tests:
   `[source].root`.
 - The unit tests of `src/frontend/project/edition.rs` check the embedded std
   manifest.
+- `tests/analysis_cli.rs` checks the qrate layout, names, limits and
+  independent source and test discovery.
 
 Proof status:
 

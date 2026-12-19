@@ -663,10 +663,12 @@ impl Project {
             &root,
             directory,
             &mut budget,
-            &mut files,
+            Discovery::Sources {
+                files: &mut files,
+                tests,
+            },
             selected,
             warnings,
-            tests,
         )?;
         files.sort_by(|a, b| a.0.cmp(&b.0));
 
@@ -864,14 +866,24 @@ impl Project {
     }
 }
 
+enum Discovery<'a> {
+    Sources {
+        files: &'a mut Vec<(PathBuf, String)>,
+        tests: Option<&'a mut BTreeMap<String, String>>,
+    },
+    DeclaredTests {
+        qrate: &'a Path,
+        tests: &'a mut BTreeMap<String, String>,
+    },
+}
+
 fn collect_qli_files(
     root: &Path,
     anchor: &fs::File,
     budget: &mut SourceBudget,
-    files: &mut Vec<(PathBuf, String)>,
+    mut discovery: Discovery<'_>,
     selected: Option<Arc<EditionManifest>>,
     mut warnings: Option<&mut Vec<Diagnostic>>,
-    mut tests: Option<&mut BTreeMap<String, String>>,
 ) -> Result<ProjectEdition, LoadFailure> {
     struct Directory {
         path: PathBuf,
@@ -969,15 +981,26 @@ fn collect_qli_files(
             continue;
         };
         let path = directory.path.join(&name);
-        let relative = path.strip_prefix(root).expect("anchored child");
-        let in_suite = tests.is_some() && relative.starts_with("tests");
-        if in_suite && name == "target" {
+        let suite = match &mut discovery {
+            Discovery::DeclaredTests { qrate, tests } => Some((*qrate, &mut **tests)),
+            Discovery::Sources {
+                tests: Some(tests), ..
+            } if path
+                .strip_prefix(root)
+                .expect("anchored child")
+                .starts_with("tests") =>
+            {
+                Some((root, &mut **tests))
+            }
+            _ => None,
+        };
+        if suite.is_some() && name == "target" {
             continue;
         }
         match source_file::kind(&directory.anchor, &directory.path, &name)
             .map_err(|e| io_error(&path, e))?
         {
-            source_file::Kind::Link if in_suite => continue,
+            source_file::Kind::Link if suite.is_some() => continue,
             source_file::Kind::Link => {
                 return Err(error(
                     &path,
@@ -1000,6 +1023,9 @@ fn collect_qli_files(
                 )?);
             }
             source_file::Kind::File if path.extension().is_some_and(|ext| ext == "qli") => {
+                let Discovery::Sources { files, .. } = &mut discovery else {
+                    continue;
+                };
                 let file = source_file::child(&directory.anchor, &directory.path, &name, false)
                     .map_err(|e| io_error(&path, e))?;
                 let source = budget.read_open(&path, file)?;
@@ -1007,11 +1033,13 @@ fn collect_qli_files(
                 files.push((path, source));
             }
             source_file::Kind::File if path.extension().is_some_and(|ext| ext == "qlt") => {
-                if let Some(tests) = tests.as_deref_mut().filter(|_| in_suite) {
+                if let Some((base, tests)) = suite {
                     if tests.len() >= 256 {
                         return Err(SourceBudget::limit(&path, "suite exceeds 256 files"));
                     }
-                    let name_utf8 = relative
+                    let name_utf8 = path
+                        .strip_prefix(base)
+                        .expect("anchored child")
                         .to_str()
                         .ok_or_else(|| error(&path, Span::default(), "test path must be UTF-8"))?;
                     let file = source_file::child(&directory.anchor, &directory.path, &name, false)
@@ -1022,9 +1050,9 @@ fn collect_qli_files(
                 sources.insert(path, Arc::clone(&directory.manifest));
             }
             source_file::Kind::Other
-                if path
-                    .extension()
-                    .is_some_and(|ext| ext == "qli" || ext == "qlt") =>
+                if path.extension().is_some_and(|ext| {
+                    ext == "qlt" || (ext == "qli" && matches!(discovery, Discovery::Sources { .. }))
+                }) =>
             {
                 return Err(error(
                     &path,

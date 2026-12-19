@@ -30,6 +30,126 @@ fn suite(root: &Path, expected: i32) -> String {
     )
 }
 
+fn qrate_suite(root: &Path, expected: i32) -> String {
+    run_cli_report(
+        Command::new(env!("CARGO_BIN_EXE_qleisli"))
+            .args(["test", "--qrate"])
+            .arg(root)
+            .arg("--format=json"),
+        expected,
+    )
+}
+
+fn qrate_project(tests: &str) -> SourceRoot {
+    let root = SourceRoot::new("outside the selected roots");
+    fs::create_dir_all(root.0.join("pkg/src")).unwrap();
+    root.write("pkg/src/main.qli", SOURCE);
+    root.write(
+        "Qargo.toml",
+        &format!("schema-version=2\n[qrate]\nedition='2026'\n[source]\nroot='pkg/src'\n{tests}"),
+    );
+    root
+}
+
+#[test]
+#[cfg_attr(
+    not(qleisli_native_tests),
+    ignore = "native-kernel gate: requires QLEISLI_KERNEL"
+)]
+fn qrate_discovers_only_the_declared_roots_and_keeps_relative_identities() {
+    let demo = Path::new("tests/fixtures/authoring_sessions/qrate-tests-v033/attempt-01/qrate");
+    let report = run_cli_report(
+        Command::new(env!("CARGO_BIN_EXE_qleisli"))
+            .current_dir(demo)
+            .args(["test", ".", "--qrate"]),
+        0,
+    );
+    assert!(
+        report.contains("tests/zero.qlt:6 zero_reads_zero"),
+        "{report}"
+    );
+    assert!(report.contains("1/1 assertions passed"));
+    assert!(suite(demo, 1).contains("unknown or private function lib::zero"));
+    assert!(suite(&demo.join("src"), 1).contains("no_tests"));
+
+    let run = || {
+        let root = qrate_project("[tests]\nroot='./pkg/qa/./'");
+        for name in ["tests", "pkg/src/tests", "pkg/qa/z", "pkg/qa/target"] {
+            fs::create_dir_all(root.0.join(name)).unwrap();
+        }
+        for name in [
+            "tests/bad.qlt",
+            "pkg/src/tests/bad.qlt",
+            "pkg/qa/target/bad.qlt",
+            "pkg/qa/ignored.qli",
+        ] {
+            root.write(name, "bad");
+        }
+        #[cfg(unix)]
+        std::os::unix::fs::symlink(root.0.join("tests"), root.0.join("pkg/qa/link")).unwrap();
+        for name in ["pkg/qa/z/b.qlt", "pkg/qa/a.qlt"] {
+            root.write(
+                name,
+                &format!("{IMPORTS} #[test] fn echo_test(){{{ASSERT}}}"),
+            );
+        }
+        let report = qrate_suite(&root.0, 0);
+        assert!(report.find("pkg/qa/a.qlt").unwrap() < report.find("pkg/qa/z/b.qlt").unwrap());
+        assert!(report.contains("\"passed\":2"));
+        assert!(!report.contains(root.0.to_str().unwrap()));
+        report
+    };
+    assert_eq!(run(), run());
+}
+
+#[test]
+fn qrate_suite_requires_disjoint_bounded_edition_checked_directories() {
+    for setting in ["", "[tests]\nroot=42"] {
+        assert!(qrate_suite(&qrate_project(setting).0, 1).contains("[tests].root"));
+    }
+    for path in [
+        "",
+        ".",
+        "..",
+        "/absolute",
+        "TaRgEt",
+        "pkg/../qa",
+        "pkg",
+        "pkg/src",
+        "pkg/src/sub",
+    ] {
+        let root = qrate_project(&format!("[tests]\nroot='{path}'"));
+        fs::create_dir(root.0.join("pkg/src/sub")).unwrap();
+        let report = qrate_suite(&root.0, 1);
+        assert!(report.contains("[tests].root"), "{path}: {report}");
+    }
+    let root = qrate_project("[tests]\nroot='qa'");
+    assert!(qrate_suite(&root.0, 1).contains("source_error"));
+    #[cfg(unix)]
+    {
+        let link = root.0.join("qa");
+        std::os::unix::fs::symlink(root.0.join("pkg"), &link).unwrap();
+        assert!(qrate_suite(&root.0, 1).contains("non-symlink"));
+        fs::remove_file(link).unwrap();
+    }
+    fs::create_dir(root.0.join("qa")).unwrap();
+    assert!(qrate_suite(&root.0, 1).contains("no_tests"));
+    root.write("qa/bad.qlt", &" ".repeat(65537));
+    assert!(qrate_suite(&root.0, 1).contains("work_limit"));
+    root.write(
+        "qa/Qlirgo.toml",
+        "schema-version=2\n[qrate]\nedition='1999'",
+    );
+    assert!(qrate_suite(&root.0, 1).contains("edition"));
+    let duplicate = run_cli_report(
+        Command::new(env!("CARGO_BIN_EXE_qleisli"))
+            .args(["test", "--qrate", "--qrate", "--format=json"])
+            .arg(&root.0),
+        2,
+    );
+    assert!(duplicate.contains("\"code\":\"usage\""));
+}
+
 fn profile(root: &Path, entry: &str, extra: &[&str], expected: i32) -> String {
     run_cli_report(
         Command::new(env!("CARGO_BIN_EXE_qleisli"))

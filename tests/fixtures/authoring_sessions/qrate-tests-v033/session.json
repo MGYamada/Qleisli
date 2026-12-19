@@ -1,0 +1,29 @@
+{
+  "format": 1,
+  "kind": "curated_repair_replay",
+  "task": "Run a qrate's declared QLT suite against the declared source root (#1279).",
+  "author": "Codex (GPT-6)",
+  "project_version": "0.3.3",
+  "baseline_commit": "ec68955e78b55b8aa8d9e56833bbbe3162e09316",
+  "context": "README.md",
+  "attempts": [
+    {
+      "id": "attempt-01",
+      "reason": "Preserve the example sources and independent references before running the original commands.",
+      "sha256": {
+        "qrate/src/lib.qli": "3c960eeb7b2c2cf7efd8b4b697840278b1162e464268da1fdb9e55a7ff4007db"
+      },
+      "manifest_sha256": {
+        "attempt-01/qrate/Qlirgo.toml": "225948be3407286a7ce2f2227b092d972427b8d79c248775d1e3cd1acec7435d"
+      },
+      "observations": [
+        "qrate-test-8.json",
+        "qrate-test-9.json",
+        "qrate-check-10.json"
+      ]
+    }
+  ],
+  "test_sha256": {
+    "attempt-01/qrate/tests/zero.qlt": "f653dd90547306602d457ba548d2ada5869501cc195e05e0215f822ac74f28e6"
+  }
+}

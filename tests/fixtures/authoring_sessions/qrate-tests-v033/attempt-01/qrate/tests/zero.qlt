@@ -1,0 +1,7 @@
+use qli::lib::zero;
+use qlt::sim::distribution;
+
+#[test]
+fn zero_reads_zero() {
+    assert_close!(probabilities(zero), distribution([1, 0], 1));
+}
