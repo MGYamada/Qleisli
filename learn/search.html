@@ -38,7 +38,7 @@
             const path_to_root = "../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../searchindex-39e99feb.js";
+            window.path_to_searchindex_js = "../searchindex-33c27d4c.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../toc-9a09d6fc.js"></script>
@@ -205,6 +205,10 @@ groups their owners into a single owner of type <code>Q&lt;(Bit, Bit)&gt;</code>
 <code>hadamard2</code> applies a Hadamard to each qubit. With these two zero inputs,
 that gives each candidate an equal chance. <code>measure_z2</code> measures both
 and returns their bits in order.</p>
+<p><code>join</code> takes two owners at a time. To group three, write
+<code>let q = join(join(a, b), c);</code>. Undo the outer pair first with
+<code>let (ab, c) = split(q);</code>, then use <code>let (a, b) = split(ab);</code>.
+After the first split, <code>ab</code> owns the first two qubits together.</p>
 <pre><code class="language-sh">qleisli check search-lab
 qleisli run search-lab
 </code></pre>

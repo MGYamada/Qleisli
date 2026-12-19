@@ -39,7 +39,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-39e99feb.js";
+            window.path_to_searchindex_js = "searchindex-33c27d4c.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-9a09d6fc.js"></script>
@@ -1003,6 +1003,10 @@ groups their owners into a single owner of type <code>Q&lt;(Bit, Bit)&gt;</code>
 <code>hadamard2</code> applies a Hadamard to each qubit. With these two zero inputs,
 that gives each candidate an equal chance. <code>measure_z2</code> measures both
 and returns their bits in order.</p>
+<p><code>join</code> takes two owners at a time. To group three, write
+<code>let q = join(join(a, b), c);</code>. Undo the outer pair first with
+<code>let (ab, c) = split(q);</code>, then use <code>let (a, b) = split(ab);</code>.
+After the first split, <code>ab</code> owns the first two qubits together.</p>
 <pre><code class="language-sh">qleisli check search-lab
 qleisli run search-lab
 </code></pre>
@@ -1623,6 +1627,26 @@ you get <code>00</code>. Change the first line inside <code>main</code> to
 <code>let control = x(init0());</code>. Predict the second bit, then check and run.
 You get <code>11</code>. Leave the control at 1 and try <code>cphase[2]</code>. This time
 <code>10</code> and <code>11</code> are equally likely.</p>
+<h2 id="add-a-second-control"><a class="header" href="#add-a-second-control">Add a second control</a></h2>
+<p>Replace <code>phase-lab/main.qli</code> with this experiment. Start both controls
+at 1 and put the third qubit between two Hadamards again.</p>
+<pre><code class="language-qli">use std::gate::z;
+
+observe fn main() -&gt; (Bit, Bit, Bit) {
+    let a = x(init0());
+    let b = x(init0());
+    let c = h(init0());
+    let (a, bc) = controlled(controlled(z))(a, join(b, c));
+    let (b, c) = split(bc);
+    (measure_z(a), measure_z(b), measure_z(h(c)))
+}
+</code></pre>
+<p>The outer control is <code>a</code>. Its target is the entire inner operation’s
+input, so <code>join(b, c)</code> groups the inner control and its target into one
+owner. Split that owner again before measuring. Only the <code>111</code> component
+changes sign. Run the program and you should see <code>111</code>. Replace either
+<code>x(init0())</code> with <code>init0()</code> and the last bit becomes 0. For a doubly
+controlled X, the library provides <code>std::gate::toffoli</code>.</p>
 <p>Keep <code>turns.qli</code>. In <a href="#building-the-quantum-fourier-transform">the quantum Fourier transform</a> you will
 choose a different <code>k</code> for each distance between two axes.</p>
 <div style="break-before: page; page-break-before: always;"></div>
@@ -4634,6 +4658,13 @@ surface rule. There the parser may explain the canonical local form.</p>
 <li>When a <code>qif</code> or <code>qmatch</code> header lacks its opening parenthesis, or a <code>qfor</code>
 header lacks <code>static</code>, the diagnostic can show the corresponding construct
 as the grammar writes it.</li>
+<li>An <code>else</code> arm requires a block. Nest another conditional inside that
+block, including for <code>if static</code>. A <code>classical fn</code> instead has a
+<a href="#the-body-of-a-classical-function">single expression</a> as its body.</li>
+<li>A semicolon ends an expression statement. When the block needs a
+non-<code>Unit</code> result and the last statement has that type, removing its
+semicolon makes the expression the block result. An expression
+statement cannot discard a live quantum owner.</li>
 <li>Text diagnostics and structured diagnostics carry the same guidance and the
 same original source location.</li>
 <li>A grammar example supplies a syntactic form. Name resolution, typing,
@@ -13222,7 +13253,10 @@ whole register from both branches of the runtime <code>if</code>.</p>
 <pre><code class="language-qli">let reg = if s { x(excl reg[1]); reg } else { reg };
 </code></pre>
 <p>The first branch returns the updated register. The second returns it
-unchanged. The following statement can use <code>reg</code> in either case.</p>
+unchanged. The following statement can use <code>reg</code> in either case.
+This works for a parameter as well as a local binding. An earlier
+<code>excl</code> use updates the same owner. The right-hand side must consume it
+before <code>let</code> can reuse the name.</p>
 <h3 id="whole-owner-coherent-control"><a class="header" href="#whole-owner-coherent-control">Whole-owner coherent control</a></h3>
 <p>A program marks a place with <code>ctrl</code> when the call uses that owner as a
 coherent control. <code>cnot(ctrl c, excl t)</code> marks <code>c</code> as a control place. A

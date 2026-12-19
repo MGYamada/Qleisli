@@ -38,7 +38,7 @@
             const path_to_root = "../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../searchindex-39e99feb.js";
+            window.path_to_searchindex_js = "../searchindex-33c27d4c.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../toc-9a09d6fc.js"></script>
@@ -1539,6 +1539,13 @@ surface rule. There the parser may explain the canonical local form.</p>
 <li>When a <code>qif</code> or <code>qmatch</code> header lacks its opening parenthesis, or a <code>qfor</code>
 header lacks <code>static</code>, the diagnostic can show the corresponding construct
 as the grammar writes it.</li>
+<li>An <code>else</code> arm requires a block. Nest another conditional inside that
+block, including for <code>if static</code>. A <code>classical fn</code> instead has a
+<a href="#the-body-of-a-classical-function">single expression</a> as its body.</li>
+<li>A semicolon ends an expression statement. When the block needs a
+non-<code>Unit</code> result and the last statement has that type, removing its
+semicolon makes the expression the block result. An expression
+statement cannot discard a live quantum owner.</li>
 <li>Text diagnostics and structured diagnostics carry the same guidance and the
 same original source location.</li>
 <li>A grammar example supplies a syntactic form. Name resolution, typing,

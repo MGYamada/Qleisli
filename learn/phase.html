@@ -38,7 +38,7 @@
             const path_to_root = "../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../searchindex-39e99feb.js";
+            window.path_to_searchindex_js = "../searchindex-33c27d4c.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../toc-9a09d6fc.js"></script>
@@ -277,6 +277,26 @@ you get <code>00</code>. Change the first line inside <code>main</code> to
 <code>let control = x(init0());</code>. Predict the second bit, then check and run.
 You get <code>11</code>. Leave the control at 1 and try <code>cphase[2]</code>. This time
 <code>10</code> and <code>11</code> are equally likely.</p>
+<h2 id="add-a-second-control"><a class="header" href="#add-a-second-control">Add a second control</a></h2>
+<p>Replace <code>phase-lab/main.qli</code> with this experiment. Start both controls
+at 1 and put the third qubit between two Hadamards again.</p>
+<pre><code class="language-qli">use std::gate::z;
+
+observe fn main() -&gt; (Bit, Bit, Bit) {
+    let a = x(init0());
+    let b = x(init0());
+    let c = h(init0());
+    let (a, bc) = controlled(controlled(z))(a, join(b, c));
+    let (b, c) = split(bc);
+    (measure_z(a), measure_z(b), measure_z(h(c)))
+}
+</code></pre>
+<p>The outer control is <code>a</code>. Its target is the entire inner operation’s
+input, so <code>join(b, c)</code> groups the inner control and its target into one
+owner. Split that owner again before measuring. Only the <code>111</code> component
+changes sign. Run the program and you should see <code>111</code>. Replace either
+<code>x(init0())</code> with <code>init0()</code> and the last bit becomes 0. For a doubly
+controlled X, the library provides <code>std::gate::toffoli</code>.</p>
 <p>Keep <code>turns.qli</code>. In <a href="qft.html">the quantum Fourier transform</a> you will
 choose a different <code>k</code> for each distance between two axes.</p>
 

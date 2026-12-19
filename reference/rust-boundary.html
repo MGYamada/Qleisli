@@ -38,7 +38,7 @@
             const path_to_root = "../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../searchindex-39e99feb.js";
+            window.path_to_searchindex_js = "../searchindex-33c27d4c.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../toc-9a09d6fc.js"></script>
@@ -993,7 +993,10 @@ whole register from both branches of the runtime <code>if</code>.</p>
 <pre><code class="language-qli">let reg = if s { x(excl reg[1]); reg } else { reg };
 </code></pre>
 <p>The first branch returns the updated register. The second returns it
-unchanged. The following statement can use <code>reg</code> in either case.</p>
+unchanged. The following statement can use <code>reg</code> in either case.
+This works for a parameter as well as a local binding. An earlier
+<code>excl</code> use updates the same owner. The right-hand side must consume it
+before <code>let</code> can reuse the name.</p>
 <h3 id="whole-owner-coherent-control"><a class="header" href="#whole-owner-coherent-control">Whole-owner coherent control</a></h3>
 <p>A program marks a place with <code>ctrl</code> when the call uses that owner as a
 coherent control. <code>cnot(ctrl c, excl t)</code> marks <code>c</code> as a control place. A
