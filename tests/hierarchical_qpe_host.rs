@@ -120,7 +120,7 @@ sys.stdout.write({response:?})
         let error = Kernel::new(&runtime, qleisli::edition::Edition::E2026)
             .check_qpe_instrument(&payload, &request, &candidate)
             .unwrap_err();
-        assert_eq!(error.code, "format", "{}: {error}", entry.path().display());
+        assert_eq!(error.code, "io", "{}: {error}", entry.path().display());
         assert!(
             !error.message.contains("native response protocol"),
             "{error}"

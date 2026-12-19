@@ -246,7 +246,8 @@ impl NativeChecked {
         }
         let checked_controls = response.mode == Mode::ControlRequest;
         if checked_controls == controls.is_empty() {
-            return Err(Error::format(
+            return Err(Error::new(
+                "io",
                 "native hierarchy decision has different control obligations",
             ));
         }
@@ -525,7 +526,8 @@ impl Kernel {
         )?;
         let returned: std::collections::BTreeSet<_> = response.hadamards.iter().copied().collect();
         if returned.len() != response.hadamards.len() || returned != decoded.hadamards {
-            return Err(Error::format(
+            return Err(Error::new(
+                "io",
                 "runtime omitted, duplicated or substituted QPE Hadamard obligations",
             ));
         }
@@ -549,9 +551,10 @@ fn validate_leaves<'a>(value: &'a Value, indices: &'a [usize]) -> Result<LeafObl
     for &index in indices {
         let proof = proofs
             .get(index)
-            .ok_or_else(|| Error::format("runtime returned an invalid proof index"))?;
+            .ok_or_else(|| Error::new("io", "runtime returned an invalid proof index"))?;
         if seen[index] || proof.field("rule")?.field("tag")?.text()? != "finite" {
-            return Err(Error::format(
+            return Err(Error::new(
+                "io",
                 "runtime returned duplicate or non-finite proof index",
             ));
         }
@@ -559,7 +562,8 @@ fn validate_leaves<'a>(value: &'a Value, indices: &'a [usize]) -> Result<LeafObl
     }
     for (index, proof) in proofs.iter().enumerate() {
         if proof.field("rule")?.field("tag")?.text()? == "finite" && !seen[index] {
-            return Err(Error::format(
+            return Err(Error::new(
+                "io",
                 "runtime omitted a finite reconstruction obligation",
             ));
         }
@@ -682,9 +686,10 @@ fn validate_pairs(
     for index in indices {
         let &(a, r) = pairs
             .get(index)
-            .ok_or_else(|| Error::format("runtime returned invalid meaning pair index"))?;
+            .ok_or_else(|| Error::new("io", "runtime returned invalid meaning pair index"))?;
         if seen[index] {
-            return Err(Error::format(
+            return Err(Error::new(
+                "io",
                 "runtime returned duplicate meaning pair index",
             ));
         }
@@ -692,7 +697,7 @@ fn validate_pairs(
         let a = actual[a].field("body")?;
         let r = required[r].field("body")?;
         if a.field("tag")?.text()? != "finite" || r.field("tag")?.text()? != "finite" {
-            return Err(Error::format("runtime returned non-finite meaning pair"));
+            return Err(Error::new("io", "runtime returned non-finite meaning pair"));
         }
     }
     for (i, &(a, r)) in pairs.iter().enumerate() {
@@ -700,7 +705,8 @@ fn validate_pairs(
             && required[r].field("body")?.field("tag")?.text()? == "finite"
             && !seen[i]
         {
-            return Err(Error::format(
+            return Err(Error::new(
+                "io",
                 "runtime omitted finite meaning equality obligation",
             ));
         }
@@ -801,7 +807,8 @@ impl Kernel {
         )?;
         let returned: std::collections::BTreeSet<_> = response.hadamards.iter().copied().collect();
         if returned.len() != response.hadamards.len() || returned != decoded.hadamards {
-            return Err(Error::format(
+            return Err(Error::new(
+                "io",
                 "runtime omitted, duplicated or substituted QPE Hadamard obligations",
             ));
         }
@@ -855,7 +862,8 @@ impl CheckedQpeInstrument {
 /// against mathematical H, never a producer-supplied replacement target.
 fn validate_hadamards(value: &Value, width: usize, indices: Vec<usize>) -> Result<()> {
     if !(1..=8).contains(&width) || indices.len() != width {
-        return Err(Error::format(
+        return Err(Error::new(
+            "io",
             "runtime omitted Fourier Hadamard obligations",
         ));
     }
@@ -864,9 +872,10 @@ fn validate_hadamards(value: &Value, width: usize, indices: Vec<usize>) -> Resul
     for index in indices {
         let d = definitions
             .get(index)
-            .ok_or_else(|| Error::format("runtime returned invalid H definition index"))?;
+            .ok_or_else(|| Error::new("io", "runtime returned invalid H definition index"))?;
         if seen[index] || d.field("body")?.field("tag")?.text()? != "leaf" {
-            return Err(Error::format(
+            return Err(Error::new(
+                "io",
                 "runtime returned duplicate or non-leaf H index",
             ));
         }

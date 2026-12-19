@@ -1,3 +1,7 @@
+The [selected reply study](selected-frames-v033/README.md) records the
+diagnostic codes from Raw and hierarchy when a reply ends immediately
+after its matching request digest (#1273).
+
 The [QCP profile observations](qcp-profiles-v033/README.md) cover
 coefficient domains, control access in an uncalled declaration and
 the standard CNOT hierarchy (#1265, #1277, #1297).

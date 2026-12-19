@@ -52,6 +52,25 @@ impl TransportLimits {
         )
     }
 
+    /// Keep the decision separate until framing, identity and status agree.
+    pub(in crate::interchange) fn invoke_decision<T>(
+        self,
+        executable: &std::path::Path,
+        packet: Vec<u8>,
+        mode: &str,
+        decode: impl FnOnce(&[u8]) -> super::Result<super::Reply<T>>,
+    ) -> super::Result<T> {
+        let reply = super::invoke_reply(
+            executable,
+            packet,
+            mode,
+            self.timeout,
+            self.response_bytes,
+            decode,
+        );
+        super::classify_reply(executable, reply)?.map_err(|rejection| rejection.diagnostic)
+    }
+
     pub(in crate::interchange) fn invoke_reply_with_work<T>(
         self,
         executable: &std::path::Path,

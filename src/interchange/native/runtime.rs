@@ -228,23 +228,8 @@ fn invoke_mode(
     invocation: Invocation<'_>,
     limits: TransportLimits,
 ) -> AdmissionResult<Decision> {
-    // Only the outer error describes a failed exchange. A bound rejection
-    // carrying the same "format" code still describes the caller's input.
-    let reply =
-        invoke_mode_reply(executable, packet, mode, invocation, limits).map_err(|mut error| {
-            if error.code == "format" {
-                error.code = "io";
-            }
-            error
-        });
-    match &reply {
-        Err(error) => crate::interchange::process::record_failure(executable, error),
-        Ok(Err(rejection)) => {
-            crate::interchange::process::record_failure(executable, &rejection.diagnostic)
-        }
-        Ok(Ok(_)) => {}
-    }
-    reply?.map_err(
+    let reply = invoke_mode_reply(executable, packet, mode, invocation, limits);
+    crate::interchange::process::classify_reply(executable, reply)?.map_err(
         |Rejection {
              code, diagnostic, ..
          }| match code {

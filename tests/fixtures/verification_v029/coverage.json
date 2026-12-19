@@ -48,7 +48,7 @@
       "evidence": ["tests/interchange.rs","src/interchange/native/recheck_tests.rs"],
       "proof_gates": ["S05-C1","S05-C2","S05-C3","S05-C4","S05-C5"],
       "cutover_gates": ["MIG-1","MIG-2","MIG-3","MIG-4","MIG-5"],
-      "surface_sha256": "58b9614af4ee4a87bfa8d0890bcc0ab9371ae8aac95def064db20cb8dc3310c8"
+      "surface_sha256": "9506d44d7fa82b373c8c8f82d86c8f3fd578965a4c1d422fe5121ddf22fba2d2"
     },
     {
       "id": "finite-leaf",

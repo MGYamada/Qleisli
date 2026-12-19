@@ -6,6 +6,10 @@ development milestones from the scope of their evidence.
 
 ## Unreleased
 
+- Report unusable hierarchy and coefficient replies as `io` on the
+  selected-entry route. Keep the diagnostic from a complete native
+  refusal bound to the request (#1273).
+
 - Let QCP check logical profiles under an explicit coefficient domain,
   distinguish an unsupported coefficient from malformed source and locate
   whole-project control obligations. Show the stored gates and definition
