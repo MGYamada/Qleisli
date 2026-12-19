@@ -17,8 +17,8 @@
         "plus/main.qli": "e4cf2835af1ef5efa1c14f4c192e0807f33fd3b12b14613ca78b04614eec0fbc"
       },
       "manifest_sha256": {
-        "one/Qlirgo.toml": "680bb4c9356ba638c4fe2dbeba1bd53c0dff644a3b7a5a985fc4cb89eec63b37",
-        "plus/Qlirgo.toml": "680bb4c9356ba638c4fe2dbeba1bd53c0dff644a3b7a5a985fc4cb89eec63b37"
+        "attempt-01/one/Qlirgo.toml": "680bb4c9356ba638c4fe2dbeba1bd53c0dff644a3b7a5a985fc4cb89eec63b37",
+        "attempt-01/plus/Qlirgo.toml": "680bb4c9356ba638c4fe2dbeba1bd53c0dff644a3b7a5a985fc4cb89eec63b37"
       },
       "observations": [
         "one-run-1.json",
