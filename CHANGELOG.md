@@ -103,6 +103,8 @@ development milestones from the scope of their evidence.
 - Point to the extra semicolon on a matching block result and give
   examples for nested conditionals, output without macros, finite data
   types and single-expression classical functions (#1298, #1300, #1301).
+  Test that unsupported macro calls keep their own diagnostic and `!`
+  span without masking runtime exits or unrelated punctuation.
 
 - Clarify which calls change inside `reflect_uniform2`, which runtime loop
   rules are open and which trait-style `impl` designs were withdrawn in

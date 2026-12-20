@@ -336,10 +336,11 @@ an empty test run. Dedicated generated-fixture/Python-oracle tests and deferred
 stress tests retain their separate schedules and explicit ignore reasons.
 
 Every name-filtered Rust invocation must also report a positive libtest pass
-count. The macOS source filter and Rust corpus discovery check use
-`scripts/run_selected_tests.py`. When the finite corpus changes, review the
-provider counts in `tests/common/roundtrip.rs` against the added or removed
-projects. The smoke check verifies those counts and the selected migration
+count. The macOS source filter and the Rust smoke checks use
+`scripts/run_selected_tests.py`. The parser check distinguishes runtime exits,
+unsupported macro calls and unrelated punctuation. When the finite corpus
+changes, review the provider counts in `tests/common/roundtrip.rs` against
+the added or removed projects. The smoke check verifies those counts and the selected migration
 snapshots. The full profile also verifies and executes each current project.
 Dedicated Fourier, instrument, sized and decoder schedules check their own captured
 output. Native comparisons check each direct Cargo test separately and

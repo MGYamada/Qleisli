@@ -129,6 +129,8 @@ jobs:
       - run: cargo +1.99.1 test --locked --lib --test parser
       - name: Check reviewed corpus counts and current source selection
         run: python3 scripts/run_selected_tests.py cargo +1.99.1 test --locked --test native_roundtrip compiled_project_discovery_selects_current_sources -- --exact
+      - name: Distinguish aborts, custom macro calls and punctuation
+        run: python3 scripts/run_selected_tests.py cargo +1.99.1 test --locked --test structured_exit other_abort_macros_refuse_but_unrelated_punctuation_stays_distinct -- --exact
       - name: Lint and test the GMP crates
         shell: bash
         run: |

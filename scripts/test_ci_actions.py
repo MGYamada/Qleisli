@@ -387,7 +387,10 @@ printf 'unreviewed archive' > "$2"
         self.assertIn('"$toolchain/bin/lake" env "$toolchain/bin/leanc" -O2 -v', ac5)
         self.assertIn('tee "$work/evidence/ac5-reference-link.log"', ac5)
 
-    def test_rust_smoke_requires_reviewed_corpus_discovery(self):
+    def test_rust_smoke_requires_diagnostic_and_corpus_checks(self):
+        self.assertIn('run: python3 scripts/run_selected_tests.py cargo +1.99.1 test --locked '
+                      '--test structured_exit other_abort_macros_refuse_but_unrelated_punctuation_stays_distinct -- --exact',
+                      job('check-rust'))
         self.assertIn('run: python3 scripts/run_selected_tests.py cargo +1.99.1 test --locked '
                       '--test native_roundtrip compiled_project_discovery_selects_current_sources -- --exact',
                       job('check-rust'))
