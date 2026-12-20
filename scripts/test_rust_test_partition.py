@@ -56,6 +56,14 @@ def metadata(root=ROOT, tests=('alpha', 'frontend_ownership_differential', 'inpu
 
 
 class PartitionTests(unittest.TestCase):
+    def test_both_plans_cover_the_checkout_integration_sources(self):
+        sources = {path.stem for path in (guard.ROOT / 'tests').glob('*.rs')}
+        for group in ('rust-latest', 'rust-msrv'):
+            with self.subTest(group=group):
+                plan = guard.ci_source_checks.definition(group)['commands']
+                heavy, rest = guard.selection(group, plan)
+                self.assertEqual(set(heavy + rest), sources)
+
     def test_producer_partitions_cover_every_original_command_once(self):
         for group, first in [('rust-latest', [1, 2]), ('rust-msrv', [0, 1])]:
             original = commands(group)
