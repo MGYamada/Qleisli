@@ -39,7 +39,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-6b11c944.js";
+            window.path_to_searchindex_js = "searchindex-3216841f.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-9a09d6fc.js"></script>
@@ -6495,6 +6495,72 @@ semantics, no proof and no acceptance authority.</li>
 operation providers or with two different static sizes. The two selections
 are not interchangeable evidence for one resolved program. <code>foo@1.2.0</code> is
 conceptual package notation here. It is not a dependency syntax.</p>
+<h2 id="captured-local-graphs"><a class="header" href="#captured-local-graphs">Captured local graphs</a></h2>
+<p>The Rust entry point <code>qrate_graph::check_graph</code> checks a closed collection
+of local qrates. The caller selects the directories. It supplies a
+<code>FrozenGraph</code> with a root, a run identifier, the host image digest, the
+acquisition route, the linked product version, the bundled std content
+identifier and the selected native image digest. Only the checker path
+can refer to a live executable. The caller verifies the host and route.
+Qleisli resolves the checker to a canonical path and verifies its target
+and digest before and after the native calls. It reads every source
+from the supplied bytes.</p>
+<p>Each logical name selects one version and one instance. The instance
+contains its selected manifest label, original schema-2 manifest labels
+and bytes, relative file inventory, source root and resolved direct edges.
+The root may select a custom manifest filename. A dependency directory
+uses its conventional manifest. The request records the selection even
+when two files have identical contents. The following table
+illustrates a declaration in the referring manifest.</p>
+<pre><code class="language-toml">[dependencies]
+gates = { path = "../gates", version = "1.0.0" }
+</code></pre>
+<p>The alias is an identifier. An optional <code>package</code> field selects the logical
+name when it differs from the alias. A version constraint is exact.
+<code>FrozenGraph::bind</code> reads those declarations again, compares the selected
+edges and checks reachability, acyclicity, explicit edition 2026 and the
+paired std. It rejects a local replacement for std. A binding records
+selection metadata and can exist for an ill-typed program.</p>
+<p>The graph grammar uses <code>@alias::module::item</code> for external names in
+imports, public re-exports, type paths and calls. For example, a library
+can expose a type from its own direct dependency.</p>
+<pre><code class="language-text">pub use @algebra::api::State;
+pub unitary fn run(q: Q&lt;State&gt;) -&gt; Q&lt;State&gt; { @algebra::api::keep(q) }
+</code></pre>
+<p>An application with only the <code>gates</code> edge can use
+<code>@gates::api::State</code> and <code>@gates::api::run</code>. It must declare its own
+edge to use <code>@algebra::api::keep</code>. A bare <code>gates::local</code> names an item
+in the application’s local <code>gates</code> module. The ordinary single-project
+parser has no external aliases. An external path cannot fall back to
+a local module or the dependencies of a sibling.</p>
+<p>Grouped imports resolve each expanded path separately. For example,
+<code>use @gates::{api::run, api::State};</code> selects two items in the direct
+dependency. In a constructor or match label the final two segments
+denote a type and its variant. A module with the same name as the type
+does not change that interpretation.</p>
+<p>The graph adapter assigns a distinct internal key to each pair of
+instance and module. The root’s <code>main</code> module retains the ordinary entry
+role. The lexer locates each qualified path in its own original source.
+The adapter resolves its module key in the referring instance and keeps
+a map of replaced intervals to half-open UTF-8 byte ranges. The ordinary
+project checker then resolves declarations and re-exports and checks
+visibility, nominal types, ownership, contracts and all bodies, including
+unused dependencies. It issues the usual native requests for concrete
+obligations. A graph with no source modules omits native selection.
+A graph failure rejects the entire request.</p>
+<p>The profile accepts up to 128 instances and 1024 source modules, at most
+1 MiB per source and 16 MiB of source text in total. The ordinary checker
+limits also apply. Each instance identity binds the name, version,
+edition, profile, linked frontend and std, named module bodies and
+the instance identities of its direct targets in alias order. The
+request also binds the run, host, route, protocol, selected checker,
+raw manifests and all captured files. Relocating a directory preserves
+identity for identical relative paths and bytes.</p>
+<p>A successful <code>GraphReport</code> exposes the binding, declaration origins and
+the ordinary decision report. The host compares them with the actual
+capture. The module map and reports supply diagnostic provenance.
+They confer no execution authority or proof that the original external
+spelling and the checked program have the same meaning.</p>
 <h2 id="there-is-no-trusted-build-script"><a class="header" href="#there-is-no-trusted-build-script">There is no trusted build script</a></h2>
 <p>A build can run code of its own, such as a generator or a script. This
 section says what such code can produce and what it cannot. Build-time
@@ -6809,9 +6875,8 @@ executable does not yet connect these observations to Lean obligations.</li>
 <li>The preferred in-language generator is a typed static and meta layer. The
 <a href="#static-values-constraints-and-bounded-specialization">bounded static fragment</a> does not implement that
 general system.</li>
-<li>The module-import rules are not a completed qrate dependency model.
-Frontend work on module and import ergonomics does not implement qrate
-dependency resolution.</li>
+<li>The <a href="#captured-local-graphs">captured graph API</a> checks a given local
+selection. The host owns directory selection and lockfile policy.</li>
 <li>Two tasks are separate work: general resolution across qrates, and reuse
 of evidence that does not depend on storage.</li>
 <li>This chapter implements no external build action.</li>
