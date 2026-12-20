@@ -939,16 +939,17 @@ version and exit behavior.
 ### REPL startup
 
 Every time `qleisli` starts an interactive session with no arguments,
-the REPL **must display the [Qleisli Unicode banner](qleisli-mark-v0.4.txt)
+the REPL **must display the [Qleisli ASCII banner](qleisli-mark-v0.4.txt)
 as its first output**, before the first `qleisli>` prompt. Display it
 exactly once per session. Draw the Q mark on the left and the lowercase
 `qleisli` wordmark above the session information on the right.
 Use the running version and edition.
 
 The v0.4.0 banner uses 16 lines and at most 78 terminal columns.
-The two diagonal cuts in the Q and the chevron use fullwidth `＼`
-(U+FF3C) and `／` (U+FF0F). Each occupies two cells. All other characters
-occupy one cell. Keep the divider in column 38 and leave one blank
+It holds only printable ASCII characters, U+0020 to U+007E, so each
+character occupies one cell in every terminal and font. The diagonal
+edges of the Q and the chevron advance two columns per line as `\_`
+and `_/` steps. Keep the divider in column 38 and leave one blank
 line before the first prompt.
 
 ```text
@@ -1129,7 +1130,7 @@ ancillas and any restored catalyst. No such general bound is assumed.
 | Families | Replay the base, step and fold rules. Compare small exact instances and record large structural costs. Mutate a child, substitution, phase and ordered port separately. |
 | Cross-qrate | Check imported static use, synthesis, hidden private effects and derived reference origins. Repeat a locked workflow twice offline with unchanged lock bytes. Refuse altered captured inputs, incompatible tools and forged replies. |
 | Pipeline | Compare independent exact semantics across stages, including unnormalized outcome maps and joint reference states. Report the first divergent stage and retain both artifacts. |
-| REPL startup | Capture two independent launches of bare `qleisli`. Check the Unicode banner, column alignment and blank line before the first prompt. Check that subsequent prompts, subcommands and JSON output omit the banner. |
+| REPL startup | Capture two independent launches of bare `qleisli`. Check the ASCII banner, column alignment and blank line before the first prompt. Check that subsequent prompts, subcommands and JSON output omit the banner. |
 | Analysis | Run the QLT protocol fixtures, QDB-5 offline qualification, QCP target and capacity checks, and interactive versus batch replay on the selected toolchain. |
 
 Two cross-qrate regressions isolate different failures. Replace an
@@ -1244,7 +1245,7 @@ callable combinators during this review. Both classical loops return
 `Unit`. Division and remainder take only a static positive divisor and
 round Euclidean, and runtime divisors move to v0.5.0
 ([#1303](https://github.com/MGYamada/Qleisli/issues/1303)). The selected CLI starts the REPL with bare `qleisli`
-and displays the Unicode banner before the first prompt. It keeps counts text-only and uses
+and displays the ASCII banner before the first prompt. It keeps counts text-only and uses
 `qlirgo check-interface` for the online check. These decisions take
 precedence over conflicting examples in the linked discussions.
 
