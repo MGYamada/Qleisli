@@ -1,0 +1,420 @@
+#!/usr/bin/env python3
+"""Check protected dispatch, immutable build inputs and signed trial boundaries.
+
+Copyright 2026 Qleisli Project Contributors. SPDX-License-Identifier: Apache-2.0
+"""
+import base64
+from copy import deepcopy
+import io
+import json
+import os
+from pathlib import Path
+import tempfile
+import unittest
+from unittest.mock import patch
+import zipfile
+
+import test_v033_acquisition as fixtures
+import v034_companion as build
+import v034_inputs as inputs
+import v034_install as install
+import v034_native as native
+import v034_macos as mac
+import v034_trial as trial
+import v034_tool_images as images
+from v034_transfer import SECRET, digest, put
+
+
+def plan():
+    return dict(format="qleisli.v034-native-plan", version=1, controller="a" * 40, source="b" * 40,
+                tree="c" * 40, base="d" * 40, approval="e" * 40, challenge="f" * 32, phase="measure",
+                companion=build.COMPANION, support_sha256=build.pin(b"archive"), requirements_sha256=digest(b"scope"),
+                support=dict(run_id=11, attempt=1, artifact_id=12, zip_sha256="a" * 64),
+                hosts={target: {"modes": ["build-a", "build-b"]} for target in build.TARGETS})
+
+
+def dispatch(data):
+    raw = build.encode(data)
+    return inputs.dispatch(raw, digest(raw), "a" * 40)
+
+
+class Controller(unittest.TestCase):
+    def test_public_job_has_one_secret_step_and_one_success_only_record(self):
+        workflow = (inputs.CONTROLLER / ".github/workflows/v034-native-qualification.yml").read_text()
+        self.assertNotIn("pull_request", workflow)
+        self.assertNotIn("write", workflow)
+        self.assertIn("github.ref_protected", workflow)
+        self.assertIn("github.actor_id == '26708589'", workflow)
+        self.assertIn("github.run_attempt == '1'", workflow)
+        self.assertEqual(workflow.count("environment: qleisli-v034-qualification"), 1)
+        self.assertEqual(workflow.count("bash scripts/check_v034_environment.sh"), 2)
+        self.assertEqual(workflow.count("secrets."), 1)
+        self.assertIn("secrets." + SECRET, workflow)
+        self.assertIn("matrix.target != 'x86_64-unknown-linux-gnu'", workflow)
+        self.assertEqual(workflow.count("persist-credentials: false"), workflow.count("uses: actions/checkout@"))
+        self.assertEqual(workflow.count("actions/upload-artifact@"), 1)
+        self.assertIn("if: success()\n        uses: actions/upload-artifact@", workflow)
+        paths = [s.strip() for s in workflow.splitlines() if s.strip().startswith("path:")]
+        self.assertEqual(paths, ["path: companion", "path: ${{ env.MEASURE }}/observation.json"])
+        order = ["v034_inputs.py fetch", "secrets." + SECRET, "v034_transfer.py open", "worktree add",
+                 "repository: MGYamada/qlirgo", "v034_native.py", "actions/upload-artifact@"]
+        indices = [workflow.index(s) for s in order]
+        self.assertEqual(indices, sorted(indices))
+        self.assertIn("ref: " + build.COMPANION, workflow)
+        self.assertNotIn("include-hidden-files: true", workflow)
+
+    def test_native_matrix_and_scope_cannot_select_other_runners(self):
+        data = plan()
+        _, rows = dispatch(data)
+        self.assertEqual(len(rows), 6)
+        self.assertEqual({(row["target"], row["runner"]) for row in rows},
+                         set(zip(build.TARGETS, ("macos-15", "macos-15-intel", "ubuntu-24.04"))))
+        for field, value in (("version", True), ("challenge", "1"), ("phase", "publish"),
+                             ("controller", "b" * 40), ("source", "main"), ("companion", "0" * 40),
+                             ("hosts", {}), ("hosts", {"self-hosted": {"modes": ["build-a"]}})):
+            with self.subTest(field=field), self.assertRaises(ValueError):
+                dispatch(dict(data, **{field: value}))
+        for modes in ([], ["build-a"] * 2, ["online"], ["replay"]):
+            with self.subTest(modes=modes), self.assertRaises(ValueError):
+                dispatch(dict(data, hosts={build.GNU: {"modes": modes}}))
+        with self.assertRaises(ValueError):
+            inputs.dispatch(build.encode(data), "f" * 64, data["controller"])
+        duplicate = b'{"version":1,' + build.encode(data)[1:]
+        with self.assertRaises(ValueError):
+            inputs.dispatch(duplicate, digest(duplicate), data["controller"])
+
+    def test_plan_is_bounded_and_rejects_undeclared_inputs(self):
+        data = plan()
+        dispatch(data)
+        for changed in (dict(data, extra=0), dict(data, support=dict(data["support"], attempt=False)),
+                        dict(data, support=dict(data["support"], path="other")),
+                        dict(data, hosts={build.GNU: dict(modes=["build-b"], documents={})})):
+            with self.assertRaises(ValueError):
+                dispatch(changed)
+        too_large = build.encode(data) + b" " * 48001
+        with self.assertRaises(ValueError):
+            inputs.dispatch(too_large, digest(too_large), data["controller"])
+
+    def test_recheck_owner_ref_and_attempt_on_runner(self):
+        raw = build.encode(plan())
+        env = dict(GITHUB_REPOSITORY=inputs.REPO, GITHUB_REPOSITORY_ID="1388276590", GITHUB_ACTOR_ID="26708589",
+                   GITHUB_ACTOR="MGYamada", GITHUB_REF="refs/heads/main", GITHUB_REF_PROTECTED="true",
+                   GITHUB_EVENT_NAME="workflow_dispatch", GITHUB_RUN_ATTEMPT="1",
+                   GITHUB_SHA="a" * 40, GITHUB_WORKFLOW_SHA="a" * 40,
+                   PLAN_SHA256=digest(raw), NATIVE_PLAN=base64.b64encode(raw).decode())
+        with patch.object(inputs, "git", return_value=b"a" * 40), patch.dict(os.environ, env, clear=True):
+            self.assertEqual(inputs.inputs()[0], plan())
+            for key in env:
+                with self.subTest(field=key), patch.dict(os.environ, {key: "2"}), self.assertRaises(ValueError):
+                    inputs.inputs()
+
+    def test_changed_hosted_record_does_not_select_a_download(self):
+        item = dict(full_name=inputs.REPO)
+        selected = plan()["support"]
+        metadata = dict(id=11, run_attempt=1, head_sha="c", head_branch="main", event="push", repository=item,
+                        head_repository=item, path=".github/workflows/ci.yml", status="completed", conclusion="success")
+        inputs.verify_run(metadata, selected, "ci.yml", "c", "push")
+        for name in metadata:
+            wrong = dict(metadata)
+            wrong[name] = dict(full_name="unknown") if name.endswith("repository") else "other"
+            with self.subTest(name=name), self.assertRaises(ValueError):
+                inputs.verify_run(wrong, selected, "ci.yml", "c", "push")
+        with self.assertRaises(ValueError):
+            inputs.verify_run(metadata, dict(selected, attempt=True), "ci.yml", "c", "push")
+
+    def test_download_has_both_zip_and_member_checks(self):
+        raw = io.BytesIO()
+        with zipfile.ZipFile(raw, "w") as archive:
+            archive.writestr("pkg", b"selected")
+        data = raw.getvalue()
+        self.assertEqual(inputs.member(data, "pkg", 8), b"selected")
+        with self.assertRaises(ValueError):
+            inputs.member(data, "pkg", 7)
+        with self.assertRaises(ValueError):
+            inputs.member(data, "../pkg", 8)
+        artifact = dict(id=12, name="package", expired=False, workflow_run=dict(id=11, head_sha="c"),
+                        digest=build.pin(data), size_in_bytes=len(data))
+        selected = dict(plan()["support"], zip_sha256=digest(data))
+        with patch.object(inputs, "verify_run"), patch.object(inputs, "api", return_value=artifact), \
+                patch.object(inputs.subprocess, "check_output", return_value=data) as get:
+            self.assertEqual(inputs.download(selected, "ci.yml", "c", "package", "pkg"), b"selected")
+            get.return_value = data[:-1] + b"X"
+            with self.assertRaises(ValueError):
+                inputs.download(selected, "ci.yml", "c", "package", "pkg")
+            artifact["expired"] = True
+            with self.assertRaises(ValueError):
+                inputs.download(selected, "ci.yml", "c", "package", "pkg")
+            self.assertEqual(get.call_count, 2)
+
+    def test_companion_has_exact_modes_paths_and_bytes(self):
+        root = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        for name in build.TOOLS:
+            put(root / name, name.encode())
+            (root / name).chmod(0o755)
+        path = root / "archive"
+        identities = build.pack(root, path)
+        self.assertEqual(identities, build.pack(root, root / "second"))
+        self.assertEqual(path.read_bytes(), (root / "second").read_bytes())
+        receipt = dict(executables=identities, companion_asset=build.identity(path.read_bytes()))
+        build.install(path, receipt, root / "tools")
+        self.assertEqual(sorted(p.name for p in (root / "tools").iterdir()), sorted(build.TOOLS))
+        with self.assertRaises(ValueError):
+            build.install(path, dict(receipt, companion_asset={}), root / "changed")
+        identities["qlirgo"] = build.identity(b"other")
+        with self.assertRaises(ValueError):
+            build.install(path, receipt, root / "other")
+
+    def test_only_current_native_baselines_are_accepted(self):
+        with patch.object(build.platform, "freedesktop_os_release", return_value={"VERSION_ID": "24.04",
+                          "ID": "ubuntu", "PRETTY_NAME": "Ubuntu 24.04"}), \
+             patch.object(build.platform, "system", return_value="Linux"), \
+             patch.object(build.platform, "machine", return_value="x86_64"), \
+             patch.object(build.os, "confstr", return_value="glibc 2.39") as libc:
+            self.assertEqual(build.native_host(build.GNU)["libc"], "2.39")
+            libc.return_value = "glibc 2.40"
+            with self.assertRaises(ValueError):
+                build.native_host(build.GNU)
+        with patch("sign_macos_package.require_native_target"), patch.object(build.platform, "mac_ver",
+                return_value=("27.3", (), "")), self.assertRaises(ValueError):
+            build.native_host(build.TARGETS[0])
+
+
+class FirstUse(unittest.TestCase):
+    def test_image_correlation_requires_complete_exact_uuid_paths_and_addresses(self):
+        exe = Path("/Library/Qleisli/0.3.4/bin/qleisli")
+        paths = [str(exe), mac.DYLD, mac.DIRECT[1]]
+        vm = "\n".join(f"__TEXT {i}000-{i}fff [ 4K] SM=COW {path}" for i, path in enumerate(paths, 1))
+        vm += "\n__TEXT total 3"
+        uuids = [mac.uuid(str(i) * 32) for i in (1, 2, 3)]
+        sampled = "Binary Images:\n" + "\n".join(
+            f"0x{i}000 - 0x{i}fff image <{u}> {p}" for i, (p, u) in enumerate(zip(paths, uuids), 1))
+        mapped = mac.mappings(vm, exe)
+        self.assertEqual(mac.correlate(sampled, exe, uuids[0], mapped), dict(zip(paths, uuids)))
+        for changed in (vm.replace("total 3", "total 4"), vm.replace(paths[-1], "/tmp/x.dylib"),
+                        vm.replace(paths[-1], paths[1]), vm.splitlines()[0]):
+            with self.assertRaises(ValueError):
+                mac.mappings(changed, exe)
+        for changed in (sampled.replace(uuids[0], uuids[1]), sampled.replace("0x2000", "0x2100"),
+                        sampled.replace(paths[-1], "/tmp/x.dylib"), sampled.rsplit("\n", 1)[0]):
+            with self.assertRaises(ValueError):
+                mac.correlate(changed, exe, uuids[0], mapped)
+
+    def test_resolve_required_edges_and_keep_unloaded_weak_declarations(self):
+        extra = "/usr/lib/extra.dylib"
+        weak = "/usr/lib/weak.dylib"
+        ids = {p: mac.uuid(str(i) * 32) for i, p in enumerate((*mac.DIRECT, extra), 1)}
+
+        def dyld(*args, **kwargs):
+            lines = []
+            for path in args[4:]:
+                lines.extend([f"{path} [arm64e]:", "-uuid:", ids[path], "-dependents:"])
+                if path == mac.DYLD:
+                    lines.extend([extra, "weak " + weak])
+            return "\n".join(lines)
+
+        with patch.object(mac, "command", side_effect=dyld), patch.object(mac.platform, "machine", return_value="arm64"):
+            result = mac.resolve_system({mac.DYLD: ids[mac.DYLD]})
+            self.assertEqual(set(result), set(ids))
+            self.assertEqual(result[mac.DYLD]["dependencies"][1], dict(attributes="weak", observed=False, path=weak))
+            with self.assertRaises(ValueError):
+                mac.resolve_system({mac.DYLD: ids[extra]})
+        with self.assertRaises(ValueError):
+            mac.dependency_rows(dyld("", "", "", "", mac.DYLD).replace(extra, "/tmp/x"), [mac.DYLD], "arm64")
+
+    def test_tool_edges_use_the_upstream_baseline(self):
+        path = Path("/tools/qlirgo")
+        libs = {name: {"uuid": mac.uuid(str(i) * 32)} for i, name in enumerate(mac.DIRECT, 1)}
+        declared = dict(deployment=dict(minimum="15.0"), rpaths=[],
+                        dependencies=[dict(install_name=p) for p in mac.DIRECT[:2]])
+        with patch.object(images.macho, "inspect", return_value=declared):
+            result = images.mac_image(path, build.TARGETS[0], libs)
+            self.assertEqual(result["os_dependencies"][0]["uuid"], libs[mac.DYLD]["uuid"])
+            for field, value in (("rpaths", ["/usr/local/lib"]), ("deployment", dict(minimum="15.1")),
+                                 ("dependencies", [dict(install_name="/usr/local/lib/libgmp.dylib")])):
+                with patch.dict(declared, {field: value}), self.assertRaises(ValueError):
+                    images.mac_image(path, build.TARGETS[0], libs)
+        loader = "/lib64/" + images.elf.LOADER_NAME
+        policy = dict(interpreter=loader, os_libraries={images.elf.LOADER_NAME: {}, "libc.so.6": {}})
+        elf = dict(kind="DYN", interpreter=[loader], soname=[], runpath=[], needed=["libc.so.6"])
+        startup = {name: "/" + name for name in policy["os_libraries"]}
+        with patch.object(images.elf, "parse_elf", return_value=elf), patch.object(images.elf, "run"), \
+                patch.object(images.elf, "parse_startup", return_value=startup), \
+                patch.object(images.elf, "bound_os_file", return_value={}):
+            self.assertEqual(set(images.linux_image(path, policy)["startup"]), set(startup))
+            for field, value in (("interpreter", ["/other"]), ("needed", ["libgmp.so"]), ("runpath", ["$ORIGIN"])):
+                with patch.dict(elf, {field: value}), self.assertRaises(ValueError):
+                    images.linux_image(path, policy)
+            with patch.dict(startup, {}, clear=True), self.assertRaises(ValueError):
+                images.linux_image(path, policy)
+
+    def test_network_probes_distinguish_connected_and_isolated_modes(self):
+        for target in (build.GNU, build.TARGETS[0]):
+            for disconnected in (True, False):
+                expectation = "denied" if disconnected else "connected"
+                with patch.object(install.socket, "create_connection") as connect, \
+                        patch.object(install, "check_isolation") as check_isolation:
+                    self.assertEqual(install.check_network(100, target != build.GNU, disconnected), expectation)
+                    self.assertEqual((connect.call_count, check_isolation.call_count),
+                                     (int(not disconnected), int(disconnected)))
+                    connect.side_effect = check_isolation.side_effect = RuntimeError
+                    with self.assertRaises(RuntimeError):
+                        install.check_network(100, target != build.GNU, disconnected)
+
+
+class AcquiredTrial(unittest.TestCase):
+    def setUp(self):
+        fixture = fixtures.Acquisition034()
+        fixture.setUp()
+        self.addCleanup(fixture.doCleanups)
+        self.receipt = fixture.verify()
+        self.fixture = fixture
+        self.root = fixture.root
+        self.host = dict(policy_sha256=self.receipt["policy_sha256"], os_abi="test",
+                         authority_sha256=self.receipt["key_sha256"])
+        self.report = dict(source="a" * 40, requirements_sha256=digest(b"criteria"), mode="online",
+                           target=build.GNU, acquisition=self.receipt, platform={}, challenge="b" * 32,
+                           run_id=10, attempt=1, controller="c" * 40, plan_sha256="f" * 64)
+        public = {name: self.root / name for name in native.PUBLIC}
+        public.update({"authority.pub": fixture.args.key, "policy.sig": fixture.args.signature})
+        self.host["documents"] = {name: base64.b64encode(p.read_bytes()).decode() for name, p in public.items()}
+
+    def test_dispatch_binds_public_files_and_signing_artifacts(self):
+        data = plan()
+        host = deepcopy(self.host)
+        host.update(build_sha256=build.pin(b"build"), platform_sha256=build.pin(b"host"), modes=["online"])
+        data.update(hosts={build.GNU: host}, phase="initial")
+        self.assertEqual(dispatch(data)[1][0]["mode"], "online")
+        record = data["support"]
+        target = build.TARGETS[0]
+        mac = dict(host, signed_controller="a" * 40, transfer_sha256="c" * 64, apple_team="X" * 10,
+                   envelope=dict(record, artifact_id=13), receipts=dict(record, artifact_id=14))
+        data["hosts"][target] = mac
+        self.assertEqual(len(dispatch(data)[1]), 2)
+        for key, value in (("signed_controller", "main"), ("receipts", mac["envelope"]),
+                           ("apple_team", "none"), ("receipts", dict(record, run_id=99)),
+                           ("envelope", dict(record, attempt=2)), ("envelope", dict(record, artifact_id=True)),
+                           ("transfer_sha256", "other")):
+            with self.subTest(key=key), self.assertRaises(ValueError):
+                dispatch(dict(data, hosts={target: dict(mac, **{key: value})}))
+        for filename in ("authority.key", "policy.json", "authority.pub", "policy.sig", "issued.json"):
+            documents = dict(host["documents"], **{filename: "e30="})
+            with self.subTest(filename=filename), self.assertRaises(ValueError):
+                dispatch(dict(data, hosts={build.GNU: dict(host, documents=documents)}))
+        with self.assertRaises(ValueError):
+            dispatch(dict(data, phase="replay", hosts={build.GNU: dict(host, modes=["replay"])}))
+
+    def test_retain_exact_trial_bytes_and_reject_substitutions(self):
+        snapshot = self.fixture.snap
+        files = {"/test/" + name: item["sha256"] for name, item in snapshot["executables"].items()}
+        control = trial.trial_control(self.report, "/prefix", "/bin", "/project/Qlirgo.toml")
+        receipt = self.fixture.receipt("candidate", "online", 138)
+        receipt["environment_id"] = control["environment_id"]
+        observation = {k: self.receipt[k] for k in ("snapshot_sha256", "revocations_sha256", "revocations_as_of")}
+        observation.update(route="candidate", checker_path="/prefix/bin/qleisli-kernel",
+                           checker_sha256=snapshot["executables"]["kernel"]["sha256"], native_requests=1, verification_time=138,
+                           upstream_target=build.GNU, companion_target=build.GNU,
+                           compatibility_sha256=snapshot["compatibility_id"], declared_rinfty_write_profile="wide_gmp",
+                           components=[dict(path=k, sha256=v) for k, v in files.items()])
+        checks = [dict(name=k, status="ready", tool=dict(executable_sha256=files["/test/" + k]))
+                  for k in ("qlilint", "qlifmt", "qlidoc")]
+        checks.append(dict(name="native_checker", status="ready"))
+        doctor = dict(qualification=deepcopy(observation), checks=checks)
+        check = dict(qualification=deepcopy(observation), source_count=1, input_id=receipt["qrate_input_id"],
+                     qleisli_check=dict(status="passed"),
+                     native_decisions=dict(complete=True, count=1, requests_checked=1,
+                                           checker_paths=[observation["checker_path"]]),
+                     effective_std=dict(std=dict(content_id=snapshot["std_content_id"])))
+
+        def make_result():
+            inner = dict(doctor=build.encode(doctor).decode(), check=build.encode(check).decode().rstrip())
+            for k, v in inner.items():
+                receipt[k + "_sha256"] = build.pin(v.encode())
+            body = build.encode(receipt)
+            return dict(**inner, receipt=body.decode(), receipt_sha256=build.pin(body), trial_only=True,
+                        release_authority=False, control_sha256=build.pin(build.encode(control)))
+
+        def validate(result):
+            return trial.validate(result, control, snapshot, self.receipt, files, 139)
+
+        original = make_result()
+        self.assertEqual(validate(original), original)
+        for name in original:
+            bad = original[name] + " " if isinstance(original[name], str) else not original[name]
+            with self.subTest(name=name), self.assertRaises(ValueError):
+                validate(dict(original, **{name: bad}))
+        for record, key, value in ((receipt, "environment_id", build.pin(b"wrong")),
+                                   (receipt, "acquired_at", 134), (check, "source_count", 0),
+                                   (doctor["qualification"], "verification_time", 137),
+                                   (check["native_decisions"], "requests_checked", 2),
+                                   (check["native_decisions"], "checker_paths", []),
+                                   (check["qleisli_check"], "status", "rejected"),
+                                   (check["native_decisions"], "complete", False), (checks[0], "status", "other"),
+                                   (check["effective_std"]["std"], "content_id", build.pin(b"wrong")),
+                                   (doctor["qualification"], "checker_path", "/ambient/bin/qleisli-kernel"),
+                                   (check["qualification"], "native_requests", 0),
+                                   (check["qualification"], "components", observation["components"][1:])):
+            with self.subTest(key=key), patch.dict(record, {key: value}), self.assertRaises(ValueError):
+                validate(make_result())
+
+    def test_authority_and_clock_are_checked_before_use(self):
+        native.bind_acquisition(self.receipt, self.report, build.GNU, "online", self.host)
+        for name in ("source_commit", "requirements_sha256", "target", "companion_target", "os_abi", "key_sha256",
+                     "policy_sha256", "stage", "route", "clock", "product_version"):
+            with self.subTest(name=name), self.assertRaises(ValueError):
+                native.bind_acquisition(dict(self.receipt, **{name: "other"}), self.report, build.GNU, "online", self.host)
+        with self.assertRaises(ValueError):
+            native.bind_acquisition(self.receipt, self.report, build.GNU, "replay", self.host)
+        for now in (136, 153, 180):
+            with self.assertRaises(ValueError):
+                trial.unexpired(self.receipt, now)
+        trial.unexpired(self.receipt, 152)
+
+    def test_only_exact_public_files_and_reviewed_key(self):
+        for name in ("issued.json", "../other", "policy.key"):
+            changed = deepcopy(self.host)
+            changed["documents"][name] = "YWJj"
+            with self.assertRaises(ValueError):
+                native.record_inputs(self.root, changed, False)
+        with self.assertRaises(ValueError):
+            native.record_inputs(self.root, self.host, True)
+        stored = native.record_inputs(self.root, self.host, False)
+        self.assertEqual((stored / "policy.sig").read_bytes(), self.fixture.args.signature.read_bytes())
+        new = self.root / "bad"
+        new.mkdir()
+        with self.assertRaises(ValueError):
+            native.record_inputs(new, dict(self.host, authority_sha256=build.pin(b"other")), False)
+
+    def test_acquisition_precedes_installer_and_rejects_changed_bytes(self):
+        tools = {name: self.fixture.snap["executables"][name] for name in build.TOOLS}
+        self.report["build"] = dict(executables=tools, support_crate=build.identity(b"support"),
+                                    companion_asset=build.identity(b"companion"))
+        self.host.update(build_sha256=build.pin(build.encode(self.report["build"])),
+                         platform_sha256=build.pin(build.encode({})))
+        put(self.root / build.SUPPORT, b"support")
+        put(self.root / build.ARCHIVE, b"companion")
+        put(self.root / native.upstream(build.GNU), b"upstream")
+        put(self.root / "scope.json", build.encode(dict(source_audit=dict(std_content_id=build.pin(b"stdlib")))))
+        previous = self.root / "legacy"
+        put(previous, b"pinned")
+        policy = {"targets": {build.GNU: dict(checker_sha256=digest(b"pinned"))}}
+        with patch.dict(os.environ, {"LEGACY_KERNEL": str(previous)}), patch.object(native, "load_pins", return_value=policy):
+            selected = native.select(self.root, self.report, self.host)
+        self.assertEqual(selected, install.snapshot_file(self.root, self.report))
+        (self.root / self.report["package"]).write_bytes(b"other")
+        with self.assertRaises(ValueError):
+            install.snapshot_file(self.root, self.report)
+
+    def test_replay_is_a_separate_environment_and_control(self):
+        a = trial.trial_control(self.report, "/prefix", "/bin", "/project/Qlirgo.toml")
+        b = trial.trial_control(dict(self.report, mode="fresh_offline"), "/prefix", "/bin", "/project/Qlirgo.toml")
+        self.receipt["replay_sha256"] = build.pin(b"issued")
+        c = trial.trial_control(dict(self.report, mode="replay"), "/prefix", "/bin", "/project/Qlirgo.toml")
+        self.assertEqual(len({x["environment_id"] for x in (a, b, c)}), 3)
+        self.assertEqual(c["pass"], dict(kind="replay", issued_sha256=self.receipt["replay_sha256"]))
+        self.assertNotIn("issued_sha256", a["pass"])
+        with self.assertRaises(ValueError):
+            trial.validate({"trial_only": True, "release_authority": True}, a, {}, self.receipt, {}, 137)
+
+
+if __name__ == "__main__":
+    unittest.main()

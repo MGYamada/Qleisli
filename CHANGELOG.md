@@ -12,6 +12,9 @@ development milestones from the scope of their evidence.
 - Check both unsigned Mac packages against version-specific criteria.
   Bind the offline package, GMP relinking and acquisition trials to the
   selected release. Rehearse the Book and native reference before promotion.
+- Verify the source-linked pair on clean Linux, Apple Silicon and Intel Mac
+  hosts. Separate temporary encrypted installer transfer from owner retention
+  and check the measured tools before each candidate trial.
 
 - Check an immutable graph of local qrates through the linked Rust
   `qrate_graph` API. Resolve explicit direct aliases and preserve per-module
