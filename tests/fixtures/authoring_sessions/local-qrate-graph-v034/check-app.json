@@ -1,0 +1,45 @@
+{
+  "command": [
+    "qleisli",
+    "check",
+    "tests/fixtures/authoring_sessions/local-qrate-graph-v034/attempt-01/app/src",
+    "--format=json"
+  ],
+  "recorded_utc": "2026-12-20T02:01:13.133450+00:00",
+  "exit_code": 1,
+  "stdout": {
+    "format": "qleisli.result",
+    "version": 1,
+    "command": "check",
+    "outcome": "error",
+    "diagnostics": [
+      {
+        "code": "parse",
+        "severity": "error",
+        "message": "unexpected character `@`",
+        "primary": {
+          "path": "main.qli",
+          "start": 4,
+          "end": 5,
+          "line": 1,
+          "column": 5
+        },
+        "related": []
+      },
+      {
+        "code": "project",
+        "severity": "warning",
+        "message": "unused manifest key `dependencies`; this Qleisli command ignores it; check the schema-2 spelling (qlirgo may reject unsupported metadata)",
+        "primary": {
+          "path": "../Qlirgo.toml",
+          "start": 142,
+          "end": 154,
+          "line": 12,
+          "column": 2
+        },
+        "related": []
+      }
+    ],
+    "result": null
+  }
+}

@@ -82,6 +82,7 @@ pub mod host;
 pub mod interchange;
 pub mod interop;
 pub mod ir;
+pub mod qrate_graph;
 pub mod sim;
 
 #[path = "bin/qleisli/digest.rs"]

@@ -4,7 +4,7 @@
   "authority": "Lean",
   "external_schemas_enabled": false,
   "groups": [
-    {"id":"raw-core","status":"mixed-boundary","blocker":"Full-profile Soundness, source/native/decoder/runtime correspondence and independent specification review remain open; release checks are separate from implementation authority.","evidence":["tests/native_raw.rs"],"proof_gates":["S05-C1","S05-C2","S05-C3","S05-C4","S05-C5"],"cutover_gates":["MIG-1","MIG-2","MIG-3","MIG-4","MIG-5"],"surface_sha256":"60619e82fde38032ab42ec29d1849cc524608903dfd10b45c5b3771090207452"},
+    {"id":"raw-core","status":"mixed-boundary","blocker":"Full-profile Soundness, source/native/decoder/runtime correspondence and independent specification review remain open; release checks are separate from implementation authority.","evidence":["tests/native_raw.rs"],"proof_gates":["S05-C1","S05-C2","S05-C3","S05-C4","S05-C5"],"cutover_gates":["MIG-1","MIG-2","MIG-3","MIG-4","MIG-5"],"surface_sha256":"37e392b8d650c698fbda731d18c8b2aac4d4b286634ace96855a4b4e84488597"},
     {
       "id": "scalar",
       "status": "untrusted-host",
@@ -109,7 +109,7 @@
       ],
       "proof_gates": ["S05-C1","S05-C2","S05-C3","S05-C4","S05-C5"],
       "cutover_gates": ["MIG-1","MIG-2","MIG-3","MIG-4","MIG-5"],
-      "surface_sha256": "ac9a3f8419dca57606c7c90dcf27a91476f487934a3576f71ff04ab853e5009e"
+      "surface_sha256": "da42aa7d7b133413237a5b6c6b1aa24967707fbc55a873e76306ed4c065e634d"
     },
     {"id":"foreign","status":"mixed-boundary","blocker":"Full-profile Soundness, source/native/decoder/runtime correspondence and independent specification review remain open; release checks are separate from implementation authority.","evidence":["tests/interop.rs"],"proof_gates":["S05-C1","S05-C2","S05-C3","S05-C4","S05-C5"],"cutover_gates":["MIG-1","MIG-2","MIG-3","MIG-4","MIG-5"],"surface_sha256":"7a31b6d51df31f3c02178106b19c3e93d6c97f0a18b526635415f85fc0333ac2"},
     {"id":"hierarchy","status":"mixed-boundary","blocker":"Full-profile Soundness, source/native/decoder/runtime correspondence and independent specification review remain open; release checks are separate from implementation authority.","evidence":["tests/hierarchical_host.rs"],"proof_gates":["S05-C1","S05-C2","S05-C3","S05-C4","S05-C5"],"cutover_gates":["MIG-1","MIG-2","MIG-3","MIG-4","MIG-5"],"surface_sha256":"c7ab3935ff347bda72593b70b2b874917edc94151260604fb11ec759bb9027f2"},
@@ -628,7 +628,20 @@
     },
     {
       "id": "source",
-      "entry_points": ["compile/check_project","compile/check_project_diagnostic","compile/check_project_with_policy","CLI check/run/sample/emit-ir/doc","compile/check_project_with_kernel","QrateSource::{compile_with_kernel,check_with_kernel}","compile::check_project_report_with_kernel","QrateSource::check_report_with_kernel","Project::{check_report_with_kernel,compile_with_kernel}","frontend::ast::QuantumMatchArm::operation (public AST field)"],
+      "entry_points": [
+        "compile/check_project",
+        "compile/check_project_diagnostic",
+        "compile/check_project_with_policy",
+        "CLI check/run/sample/emit-ir/doc",
+        "compile/check_project_with_kernel",
+        "QrateSource::{compile_with_kernel,check_with_kernel}",
+        "compile::check_project_report_with_kernel",
+        "QrateSource::check_report_with_kernel",
+        "Project::{check_report_with_kernel,compile_with_kernel}",
+        "frontend::ast::QuantumMatchArm::operation (public AST field)",
+        "qrate_graph::FrozenGraph::bind (selection metadata)",
+        "qrate_graph::check_graph"
+      ],
       "status": "mixed-boundary",
       "blocker": "S05 full-profile proof/review and source/export/runtime preservation remain open. Published 0.2.9 validation and current unpublished development are recorded separately. Exact-label source checking and the small built-in coherent slice do not complete finite ADTs, full12/64 qmatch execution or original-source preservation.",
       "evidence": [
@@ -652,7 +665,8 @@
         "src/frontend/compile/lower/quantum_match/tests.rs",
         "tests/static_semantics.rs",
         "src/frontend/compile/lower/nominal/tests/table_preparation.rs",
-        "tests/selected_ordinary_execution.rs"
+        "tests/selected_ordinary_execution.rs",
+        "tests/local_qrates.rs"
       ],
       "selection": "See classified paths for native acceptance or dedicated native hierarchy checks. Proposals, documentation, views and host execution cannot issue a fresh native decision.",
       "legacy": "removed; no Rust acceptance fallback",
@@ -660,7 +674,7 @@
       "proof_gates": ["S05-C1","S05-C2","S05-C3","S05-C4","S05-C5"],
       "cutover_gates": ["MIG-1","MIG-2","MIG-3","MIG-4","MIG-5"],
       "paths": ["checked-views","finite-coefficient-selection","ordinary-acceptance","source-documentation"],
-      "surface_sha256": "e44b443002fa8070272e94621681b104967e5d87a1804cbfc770809cb93743c5"
+      "surface_sha256": "132770c0596e541cdc4cefafe75ea79db7c2fea38705d181c9124a85d3b8e0a4"
     },
     {
       "id": "foreign",

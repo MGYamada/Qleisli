@@ -1,0 +1,196 @@
+//! The ordinary checker consumes each immutable module with its actual owner.
+// Copyright 2026 Qleisli Project Contributors. SPDX-License-Identifier: Apache-2.0.
+
+use qleisli::qrate_graph::{Edge, FrozenGraph, Instance, check_graph, linked_std_id};
+use std::collections::BTreeMap;
+use std::path::Path;
+
+#[path = "../src/bin/qleisli/digest.rs"]
+mod digest;
+
+type Files = BTreeMap<String, Vec<u8>>;
+type Inputs = BTreeMap<&'static str, Files>;
+
+fn inputs() -> Inputs {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("tests/fixtures/authoring_sessions/local-qrate-graph-v034/attempt-01");
+    ["algebra", "gates", "app"]
+        .into_iter()
+        .map(|name| {
+            let mut files = Files::new();
+            for label in match name {
+                "app" => vec!["Qlirgo.toml", "src/gates.qli", "src/main.qli"],
+                _ => vec!["Qlirgo.toml", "src/api.qli"],
+            } {
+                files.insert(
+                    label.into(),
+                    std::fs::read(root.join(name).join(label)).unwrap(),
+                );
+            }
+            (name, files)
+        })
+        .collect()
+}
+
+fn graph<'a>(input: &'a Inputs, std_id: &'a str, checker: &'a str) -> FrozenGraph<'a> {
+    let instances = input
+        .iter()
+        .map(|(&key, files)| {
+            let target = match key {
+                "app" => Some("gates"),
+                "gates" => Some("algebra"),
+                _ => None,
+            };
+            let direct = target
+                .into_iter()
+                .map(|dep| {
+                    (
+                        dep.into(),
+                        Edge {
+                            target: dep.into(),
+                            path: format!("../{dep}"),
+                            version: None,
+                        },
+                    )
+                })
+                .collect();
+            (
+                key,
+                Instance {
+                    version: "1.0.0",
+                    source_root: "src",
+                    files,
+                    direct,
+                },
+            )
+        })
+        .collect();
+    FrozenGraph {
+        run: "first",
+        host_image: "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        route: "developer",
+        root: "app",
+        instances,
+        frontend: env!("CARGO_PKG_VERSION"),
+        std_id,
+        checker: Some(checker),
+    }
+}
+
+#[test]
+fn graph_binding_checks_the_full_closure_and_separates_storage() {
+    let mut input = inputs();
+    let std_id = linked_std_id().unwrap();
+    let checker = "a".repeat(64);
+    let mut request = graph(&input, &std_id, &checker);
+    let original = request.bind().unwrap();
+    request.run = "second";
+    let rerun = request.bind().unwrap();
+    assert_eq!(original.subject_id, rerun.subject_id);
+    assert_ne!(original.request_id, rerun.request_id);
+    request.route = "candidate";
+    assert_ne!(request.bind().unwrap().request_id, rerun.request_id);
+    request.route = "developer";
+    request.checker = Some("not-a-digest");
+    assert!(request.bind().is_err());
+    request.checker = Some(&checker);
+    request.std_id = "substitute";
+    assert!(request.bind().is_err());
+    request.std_id = &std_id;
+    request.root = "gates";
+    assert!(request.bind().is_err());
+    request.root = "app";
+    request
+        .instances
+        .get_mut("app")
+        .unwrap()
+        .direct
+        .get_mut("gates")
+        .unwrap()
+        .path = "../override".into();
+    assert!(request.bind().is_err());
+    request.instances.get_mut("app").unwrap().direct.clear();
+    assert!(request.bind().is_err());
+    input
+        .get_mut("algebra")
+        .unwrap()
+        .insert("docs/readme.md".into(), b"hello".to_vec());
+    let metadata = graph(&input, &std_id, &checker).bind().unwrap();
+    assert_eq!(original.subject_id, metadata.subject_id);
+    assert_ne!(original.request_id, metadata.request_id);
+    input
+        .get_mut("algebra")
+        .unwrap()
+        .get_mut("src/api.qli")
+        .unwrap()
+        .push(b' ');
+    let changed = graph(&input, &std_id, &checker).bind().unwrap();
+    for key in ["app", "gates", "algebra"] {
+        assert_ne!(
+            original.instances[key].instance_id,
+            changed.instances[key].instance_id
+        );
+    }
+}
+
+#[test]
+fn a_missing_direct_edge_cannot_be_filled_by_a_transitive_or_interned_name() {
+    let std_id = linked_std_id().unwrap();
+    let checker = "a".repeat(64);
+    for (reference, class) in [
+        ("@algebra::api::keep", "undeclared_dependency"),
+        ("__qg0_::keep", "unresolved_item"),
+        ("@gates::local", "unresolved_item"),
+    ] {
+        let mut input = inputs();
+        let main = input
+            .get_mut("app")
+            .unwrap()
+            .get_mut("src/main.qli")
+            .unwrap();
+        *main = format!(
+            "// @missing::ignored::x 日本語\n{}",
+            std::str::from_utf8(main)
+                .unwrap()
+                .replace("@gates::api::run", reference)
+        )
+        .into_bytes();
+        let error = check_graph(
+            &graph(&input, &std_id, &checker),
+            Some(Path::new("never-opened")),
+        )
+        .unwrap_err();
+        assert_eq!(error.class, class);
+        let primary = error.primary.unwrap();
+        assert_eq!(primary.instance, "app");
+        let span = primary.source.span;
+        assert_eq!(
+            &input["app"]["src/main.qli"][span.start..span.end],
+            reference.as_bytes()
+        );
+    }
+}
+
+#[cfg_attr(
+    not(qleisli_native_tests),
+    ignore = "native-kernel gate: requires QLEISLI_KERNEL"
+)]
+#[test]
+fn captured_graph_reexports_keep_the_checked_origin() {
+    let kernel = std::env::var_os("QLEISLI_KERNEL").unwrap();
+    let path = std::fs::canonicalize(kernel).unwrap();
+    let digest = digest::sha256(&std::fs::read(&path).unwrap());
+    let std_id = linked_std_id().unwrap();
+    let input = inputs();
+    let request = graph(&input, &std_id, &digest);
+    let report = check_graph(&request, Some(&path)).unwrap();
+    assert_eq!(&request.bind().unwrap(), report.binding());
+    let checked = report.ordinary().unwrap();
+    assert!(checked.native_decisions().complete());
+    assert!(checked.concrete_local_roots() >= 6);
+    let origins = report.origins();
+    assert_eq!(origins["gates::api::State"], "algebra::api::State");
+    assert_eq!(origins["app::main::State"], "algebra::api::State");
+    assert_eq!(origins["app::main::@gates::api::run"], "gates::api::run");
+    assert_eq!(origins["app::main::gates::local"], "app::gates::local");
+}

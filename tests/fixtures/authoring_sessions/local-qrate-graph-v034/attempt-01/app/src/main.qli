@@ -1,0 +1,3 @@
+use @gates::api::State;
+pub unitary fn forward(q: Q<State>) -> Q<State> { @gates::api::run(q) }
+pub unitary fn here(q: Q<Bit>) -> Q<Bit> { gates::local(q) }

@@ -6,6 +6,10 @@ development milestones from the scope of their evidence.
 
 ## Unreleased
 
+- Check an immutable graph of local qrates through the linked Rust
+  `qrate_graph` API. Resolve explicit direct aliases and preserve per-module
+  diagnostic spans and public declaration origins for qlirgo #178.
+
 - Compare QFT2 and QFT3 with a positive exact Fourier reference in QLT.
   Add a bounded Raw lifetime schedule to QCP with explicit scratch reuse,
   dependencies and per-step counts for structural XOR scopes (#50, #103).
