@@ -83,6 +83,14 @@
         ],
         [
           "python3",
+          "scripts/test_v034_transfer.py"
+        ],
+        [
+          "python3",
+          "scripts/test_v034_native.py"
+        ],
+        [
+          "python3",
           "scripts/test_check_release_tag.py"
         ],
         [
