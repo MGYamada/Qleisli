@@ -6,6 +6,10 @@ development milestones from the scope of their evidence.
 
 ## Unreleased
 
+- Prepare the 0.3.4 compiler, native checker and tooling library with the
+  source-linked qlirgo companion. Check the versioned diagnostic replay and
+  require separate review of the candidate tree and all four original locks.
+
 - Check an immutable graph of local qrates through the linked Rust
   `qrate_graph` API. Resolve explicit direct aliases and preserve per-module
   diagnostic spans and public declaration origins for qlirgo #178.

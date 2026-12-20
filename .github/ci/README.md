@@ -219,10 +219,20 @@ publish, change proof status or issue GitHub producer receipts.
 bash scripts/validate_local.sh full "$BASE_SHA"
 ```
 
-For a v0.3.2 or v0.3.3 release rehearsal, use a trusted verifier checkout and pass the
+For a v0.3.2, v0.3.3 or v0.3.4 release rehearsal, use a trusted verifier checkout and pass the
 independently reviewed criteria and approval commits. The positional commit
 still selects the continuity comparison. The approval check precedes builds
 and records its receipt with the local results.
+
+For v0.3.4, authenticate the release criteria with
+`scripts/check_v034_requirements.py`. The candidate, criteria and owner
+approval use three distinct commits. The review binds the exact source tree,
+the 0.3.4 source companion and all four original locks from the pairing file.
+The companion resolves the staged graph frontend from `qleisli-tooling`.
+Use `release/v0.3.4-requirements.json`, `release/v0.3.4-requirements-review.md`
+and `release/v0.3.4-requirements-approval.json` for this version. Follow the
+[signature and publication checks](../../CONTRIBUTING.md#tags-and-releases)
+at each boundary.
 
 For v0.3.3, the separately reviewed `release/v0.3.3-requirements.json`
 identifies the exact candidate. Its `scope.source_tree` is the candidate
@@ -271,7 +281,7 @@ checks the gate sequence, operand order and terminal slots in the resulting IR.
 | `distribution` | Verified support crate and maintained-source audit with the pinned companion in v0.3.2 and v0.3.3. The v0.3.1 path uses the compiler package and source archive. |
 | `full` | Size, integrity, proof, Rust, native, interop, Julia, bundle, distribution and Book checks on this host |
 | `site` | Distribution plus stdlib API, QPTL HTML and site rehearsal |
-| `release` | Full checks and versioned site rehearsal. v0.3.2 and v0.3.3 authenticate the approval as shown above and use the support-linked audit. For v0.3.1 set `RELEASE_APPROVAL_COMMIT` and use the reviewed requirements commit as the base. |
+| `release` | Full checks and versioned site rehearsal. v0.3.2 through v0.3.4 authenticate the approval as shown above and use the support-linked audit. For v0.3.1 set `RELEASE_APPROVAL_COMMIT` and use the reviewed requirements commit as the base. |
 | `shadow` | Opt-in native driver comparison |
 | `records` | Regenerate a reviewable proof-record patch in a disposable checkout |
 
