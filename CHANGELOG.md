@@ -17,6 +17,8 @@ development milestones from the scope of their evidence.
   and check the measured tools before each candidate trial.
 - Verify the signed tag and anonymous public downloads against the
   approved assets. Bind clean first use to the prior candidate replay.
+- Check the separately acquired registry and prebuilt pairs, including
+  fresh installation, their native dependencies and activated first use.
 
 - Check an immutable graph of local qrates through the linked Rust
   `qrate_graph` API. Resolve explicit direct aliases and preserve per-module

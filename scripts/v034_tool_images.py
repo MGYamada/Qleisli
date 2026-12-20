@@ -1,4 +1,4 @@
-"""Check the four unactivated qlirgo executables against the same OS baseline.
+"""Check the four qlirgo executables against the selected host and layout.
 
 Copyright 2026 Qleisli Project Contributors. SPDX-License-Identifier: Apache-2.0
 """
@@ -11,9 +11,13 @@ from v034_companion import GNU, TOOLS, identity, pin
 from v034_transfer import digest, read
 
 
-def linux_image(path, policy):
+def linux_image(path, policy, *, static=False):
     image = elf.parse_elf(elf.run("readelf", "--wide", "--file-header", "--program-headers", "--dynamic",
                                   path, cwd=path.parent))
+    if static:
+        require(image["kind"] in {"DYN", "EXEC"} and not any(image[k] for k in (
+            "interpreter", "soname", "runpath", "needed")), "unexpected dynamic dependency in static bundle")
+        return dict(declared=image, startup={})
     require(image["kind"] in {"DYN", "EXEC"} and image["interpreter"] == [policy["interpreter"]]
             and not image["soname"] and not image["runpath"] and image["needed"]
             and set(image["needed"]) <= set(policy["os_libraries"]), "unexpected qlirgo ELF dependency")
@@ -37,8 +41,7 @@ def mac_image(path, target, closure):
     return dict(declared=image, os_dependencies=edges)
 
 
-def audit(work, report, tests):
-    tools = work / "source-tools/bin"
+def audit(work, report, tests, *, tools):
     target = report["target"]
     expected = report["build"]["executables"]
     require(set(expected) == set(TOOLS) == {f.name for f in tools.iterdir()}, "wrong tools")
@@ -52,7 +55,8 @@ def audit(work, report, tests):
     for name in sorted(TOOLS):
         path = tools / name
         require(identity(read(path)) == expected[name], "changed companion executable")
-        records[name] = (linux_image(path, policy) if target == GNU
+        static = report["acquisition"]["route"] == "prebuilt"
+        records[name] = (linux_image(path, policy, static=static) if target == GNU
                          else mac_image(path, target, tests["os_libraries"]))
         require(identity(read(path)) == expected[name], "image changed during inspection")
     return records
