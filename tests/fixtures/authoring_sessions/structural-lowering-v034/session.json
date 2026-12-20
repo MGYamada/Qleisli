@@ -1,0 +1,54 @@
+{
+  "format": 1,
+  "kind": "informed_first_attempt",
+  "task": "Check exact source occurrence intervals on the original finite caller and reject changed source and missing calls (#631).",
+  "author": "Codex (GPT-6)",
+  "project_version": "0.3.3",
+  "baseline_commit": "b85fd5d390ceaba744b5a6dfd59f65c1bc6078e8",
+  "context": "README.md",
+  "attempts": [
+    {
+      "id": "attempt-01",
+      "reason": "Two source calls of one shared operation provider followed by a two-step fold and two distinct coherent selections.",
+      "sha256": {
+        "leaf.qli": "13fd13343f05f64262fe178f8b140bbdbf8cd7ccb6e3a74b701a4b3449458bef",
+        "main.qli": "82216dab052054f6db22e355af81ad8c1249c84e9d1a4808d652b25737ff4dcc"
+      },
+      "manifest_sha256": {
+        "Qlirgo.toml": "680bb4c9356ba638c4fe2dbeba1bd53c0dff644a3b7a5a985fc4cb89eec63b37"
+      },
+      "observations": [
+        "capture-01.json",
+        "run-01.json"
+      ]
+    },
+    {
+      "id": "attempt-02",
+      "reason": "Select the other static arm, keep a zero-iteration fold and test a measured branch after paired gates.",
+      "sha256": {
+        "leaf.qli": "13fd13343f05f64262fe178f8b140bbdbf8cd7ccb6e3a74b701a4b3449458bef",
+        "main.qli": "593863fa5d48131ef64a06d0855ea742ea6a3adb1a6786620f7bbdcb945eefc2"
+      },
+      "manifest_sha256": {
+        "Qlirgo.toml": "680bb4c9356ba638c4fe2dbeba1bd53c0dff644a3b7a5a985fc4cb89eec63b37"
+      },
+      "observations": [
+        "run-02.json"
+      ]
+    },
+    {
+      "id": "attempt-03",
+      "reason": "Use an ordinary pair of independent calls in the prelude-free profile after cnot was unresolved.",
+      "sha256": {
+        "leaf.qli": "13fd13343f05f64262fe178f8b140bbdbf8cd7ccb6e3a74b701a4b3449458bef",
+        "main.qli": "eb135f5c2b77f12125faf29e08313a1055244dad5b805920aac3e97d2c722775"
+      },
+      "manifest_sha256": {
+        "Qlirgo.toml": "680bb4c9356ba638c4fe2dbeba1bd53c0dff644a3b7a5a985fc4cb89eec63b37"
+      },
+      "observations": [
+        "run-03.json"
+      ]
+    }
+  ]
+}

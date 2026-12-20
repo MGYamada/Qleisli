@@ -4,7 +4,9 @@ The Source Evidence Checker uses the existing Lean verifier and versioned
 typed request. Stage 1 specifies the obligations and exercises diagnostic
 handoff with a bounded fixture. Stage 2 implements immutable evidence
 transport in the supported routes below. Stage 3 independently compares
-source judgments in the [finite project fragment](#stage-3-finite-project-fragment). The
+source judgments in the [finite project fragment](#stage-3-finite-project-fragment).
+Stage 4 checks [ordered occurrence intervals](#stage-4-structural-lowering)
+against the same caller. The
 [production boundary](production-boundary.md) governs admission. The later
 stages establish correspondence between original `.qli` and a checked
 artifact under the supported source interpretation.
@@ -285,6 +287,9 @@ The initial `finite-project-judgments-v1` profile has these limits.
   value, tuple and basis trees. Nonrecursive bodies admit literals, moves,
   grouping, calls, bindings, sequencing, basis preparation and ordinary
   and static conditionals under the existing rules. Both arms are visited.
+  The structural extension also retains the original `qfor` bounds, index,
+  carry pattern, initializer and body. Coherent selections retain the
+  original selector, target, arm tokens and control duties.
   Whole-catalogue inference checks effect bounds, references and visibility.
 - Static headers admit Nat and `Op<Bit>` with `Applicable`. The existing
   symbolic call checker transfers the original natural premises in caller
@@ -292,7 +297,8 @@ The initial `finite-project-judgments-v1` profile has these limits.
   actuals and direct named, nongeneric unitary bit providers. Calls retain
   their original token slices, scope, resolved target and mixed formal
   ordinals. Application requirements retain their origins. The comparison
-  excludes Meaning obligations, adjoint and control duties.
+  excludes Meaning obligations and adjoint duties. Control duties are
+  limited to the named and primitive selection forms below.
 - At most eight modules, 64 functions, 64 imports and 65 expression levels.
   The sum of UTF-8 path and content sizes plus one per module and one for
   the project is at most 16,384. Reserve 128 work units per such unit from
@@ -314,10 +320,57 @@ It does not issue an execution handle. The judgment excludes the mapping
 from occurrences to emitted intervals, ownership and access evidence,
 mandatory admission and general source preservation.
 
+## Stage 4 structural lowering
+
+The internal `Protocol.StructuralLowering.check` comparison for
+`finite-structural-lowering-v1` consumes a stage 3 subject, its complete
+source evidence and a proposed ordered event list. It repeats the actual
+native caller and source checks. It then walks the parsed bodies against
+the checked graph. Each operation must match the next instruction in the
+current program and branch. A successful root consumes every instruction
+and covers every program and evidence entry.
+
+An event identifies a declaration, its original byte span and child path,
+its closed Nat and named operation arguments, loop coordinates and its
+immediate caller event when present. A program index and a path of branch
+offsets and choices identify a block. Intervals count instructions from
+zero and exclude the end. Input and output positions distinguish quantum
+tokens from classical identifiers. An inline call contains its body
+interval. A shared provider has a distinct occurrence for every application.
+
+| Constructor | Required correspondence |
+| --- | --- |
+| Moves, bindings and tuples | Resolve original names and flat tuple patterns. Visit arguments, tuple components and statements left to right. Preserve the resulting port order. |
+| Named calls | Check the original resolved target, token slice and mixed static ordinals. Bind each argument to the corresponding original parameter. Visit the body even for an empty interval. |
+| Operation formals | Match the exact one-bit contract step, evidence index, provider name, source rows and ports. Traverse the implementation and circuit specification separately at each use. |
+| Static selection and fold | Evaluate the written predicate or bounds with the closed natural bindings. Keep both arms in the source judgment. Check just the selected interval and every half-open iteration, including an unchanged carry for an empty range. |
+| Coherent selection | For a Bit selector, check the join, controlled actions and split. The supported labels are zero then one, with an identity provider or the primitive H in each arm. Check control polarity, target axis and step ranges even for an empty arm. |
+| Ordinary conditional | Match the condition, both blocks and the exact ordered merge of a single quantum or classical result. |
+| Primitive operations | Match unit packing, one-bit literal basis preparation, H, CNOT, join, discard, bit constants and Z measurement on the supported direct forms. |
+
+The comparison admits up to 64 programs, 64 evidence entries, 96 nested
+expression and call levels and 64 iterations per fold. It allows at most
+512 visits, events and instructions combined. Each consumes 4,096 units
+from the work left after stage 3. The original native and catalogue
+limits also apply. Unsupported forms and exhausted budgets refuse.
+
+The [two caller examples](https://github.com/MGYamada/Qleisli/tree/main/tests/fixtures/authoring_sessions/structural-lowering-v034)
+exercise 29 and 21 hand-listed events. Substituting the loop bound, static
+argument or arm assignments in every copy of the source can preserve a
+valid native program and valid source judgments. It fails the structural
+check. Dropping a genuine event yields missing evidence. Duplicating,
+reordering or changing one yields invalid evidence.
+
+On a mismatch, the diagnostic context contains only the initial events
+that agree with the independently checked intervals. Earlier failures
+supply no links. The comparison issues no execution handle and enables
+no public stack trace. Ownership, capability, exact Meaning, observation
+and full preservation proofs have separate obligations.
+
 ## History
 
 The [Stage 3 comparison](https://github.com/MGYamada/Qleisli/issues/630)
-has separate follow-ups for occurrence mapping (#631), ownership and
+feeds the occurrence mapping (#631). Separate follow-ups cover ownership and
 access (#632), mandatory admission (#636) and source preservation (#356).
 
 [Stage 1](https://github.com/MGYamada/Qleisli/issues/628) and the

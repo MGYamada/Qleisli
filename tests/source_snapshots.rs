@@ -28,6 +28,37 @@ fn project_judgment_fixture_matches_the_compiler_and_simulation() {
     }
 }
 
+#[cfg_attr(
+    not(qleisli_native_tests),
+    ignore = "native-kernel gate: requires QLEISLI_KERNEL"
+)]
+#[test]
+fn lowering_intervals_use_the_actual_checked_programs() {
+    let study = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("tests/fixtures/authoring_sessions/structural-lowering-v034");
+    for (attempt, original, one) in [
+        (
+            "attempt-01",
+            include_bytes!("fixtures/authoring_sessions/structural-lowering-v034/project.qirf")
+                .as_slice(),
+            0.5,
+        ),
+        (
+            "attempt-03",
+            include_bytes!("fixtures/authoring_sessions/structural-lowering-v034/branches.qirf")
+                .as_slice(),
+            0.25,
+        ),
+    ] {
+        let program = compile_project(&study.join(attempt)).unwrap();
+        assert_eq!(export(&program, None, Version::V2).unwrap(), original);
+        let result = run_closed(&program, SimulationLimits::default()).unwrap();
+        assert_eq!(result.len(), 2);
+        assert!((result[&vec![true]] - one).abs() < 1e-12);
+        assert!((result[&vec![false]] - (1.0 - one)).abs() < 1e-12);
+    }
+}
+
 fn assert_one_bit_outcome(
     distribution: &std::collections::BTreeMap<Vec<bool>, f64>,
     expected: bool,
