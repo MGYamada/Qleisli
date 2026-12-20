@@ -1,0 +1,31 @@
+{
+  "format": 1,
+  "kind": "informed_first_attempt",
+  "task": "Check captured local qrates through ordinary Qleisli with original module and declaration identity (qlirgo #178).",
+  "author": "Codex (GPT-6)",
+  "project_version": "0.3.3",
+  "baseline_commit": "b85fd5d390ceaba744b5a6dfd59f65c1bc6078e8",
+  "context": "README.md",
+  "attempts": [
+    {
+      "id": "attempt-01",
+      "reason": "Relate the published qlirgo graph fixture to the single-project parser and an explicit direct-edge table.",
+      "sha256": {
+        "algebra/src/api.qli": "09d065de6f49adc8e1960a0992cceb8b3590de71a6f2a93760badcf1d3b09592",
+        "gates/src/api.qli": "adb37374c7619462d9500dd6a63ad753e49931abf0c4768533595f8371fbc5af",
+        "app/src/gates.qli": "4ffa3868179558829a0ddc6121af823da56317dd9d5c2d7343f230fcad4d4ad4",
+        "app/src/main.qli": "c2681e4bb3792e0d37c1099525eec136d64aa5fed1a4adcb2bbefec05aa33082"
+      },
+      "manifest_sha256": {
+        "algebra/Qlirgo.toml": "9e7b664ede6a2d2ba153e6cf2c6434c1282b1940611e3ab45f5a79bb2165e2a5",
+        "gates/Qlirgo.toml": "95fff41aab11ddb663d3db10a2d9c9404bb7c7dde3dce595538b8613ffa8f09d",
+        "app/Qlirgo.toml": "da5eda961d8092bbbb010b73c1a2d7c6d3f543ab7c91dc64aab90c109c113c92"
+      },
+      "observations": [
+        "check-algebra.json",
+        "check-gates.json",
+        "check-app.json"
+      ]
+    }
+  ]
+}

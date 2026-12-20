@@ -1,0 +1,2 @@
+pub use @algebra::api::State;
+pub unitary fn run(q: Q<State>) -> Q<State> { @algebra::api::keep(q) }

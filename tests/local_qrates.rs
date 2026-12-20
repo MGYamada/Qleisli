@@ -1,0 +1,347 @@
+//! The ordinary checker consumes each immutable module with its actual owner.
+// Copyright 2026 Qleisli Project Contributors. SPDX-License-Identifier: Apache-2.0.
+
+use qleisli::qrate_graph::{Edge, FrozenGraph, Instance, check_graph, linked_std_id};
+use std::collections::BTreeMap;
+use std::path::Path;
+
+#[path = "../src/bin/qleisli/digest.rs"]
+mod digest;
+
+type Files = BTreeMap<String, Vec<u8>>;
+type Inputs = BTreeMap<&'static str, Files>;
+
+fn inputs() -> Inputs {
+    [
+        ("algebra", "tests/fixtures/authoring_sessions/local-qrate-graph-v034/attempt-01/algebra/Qlirgo.toml"),
+        ("gates", "tests/fixtures/authoring_sessions/local-qrate-graph-v034/attempt-01/gates/Qlirgo.toml"),
+        ("app", "tests/fixtures/authoring_sessions/local-qrate-graph-v034/attempt-01/app/Qlirgo.toml"),
+    ].into_iter().map(|(name, manifest)| {
+            let path = Path::new(env!("CARGO_MANIFEST_DIR")).join(manifest);
+            let root = path.parent().unwrap();
+            let mut files = Files::from([("Qlirgo.toml".into(),std::fs::read(&path).unwrap())]);
+            for label in match name {
+                "app" => vec!["src/gates.qli", "src/main.qli"],
+                _ => vec!["src/api.qli"],
+            } {
+                files.insert(
+                    label.into(),
+                    std::fs::read(root.join(label)).unwrap(),
+                );
+            }
+            (name, files)
+        })
+        .collect()
+}
+
+fn graph<'a>(input: &'a Inputs, std_id: &'a str, checker: &'a str) -> FrozenGraph<'a> {
+    let instances = input
+        .iter()
+        .map(|(&key, files)| {
+            let target = match key {
+                "app" => Some("gates"),
+                "gates" => Some("algebra"),
+                _ => None,
+            };
+            let direct = target
+                .into_iter()
+                .map(|dep| {
+                    (
+                        dep.into(),
+                        Edge {
+                            target: dep.into(),
+                            path: format!("../{dep}"),
+                            version: None,
+                        },
+                    )
+                })
+                .collect();
+            (
+                key,
+                Instance {
+                    manifest_label: "Qlirgo.toml",
+                    version: "1.0.0",
+                    source_root: "src",
+                    files,
+                    direct,
+                },
+            )
+        })
+        .collect();
+    FrozenGraph {
+        run: "first",
+        host_image: "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        route: "developer",
+        root: "app",
+        instances,
+        frontend: env!("CARGO_PKG_VERSION"),
+        std_id,
+        checker: Some(checker),
+    }
+}
+
+#[test]
+fn graph_binding_checks_the_full_closure_and_separates_storage() {
+    let mut input = inputs();
+    let std_id = linked_std_id().unwrap();
+    let checker = "a".repeat(64);
+    let mut request = graph(&input, &std_id, &checker);
+    let original = request.bind().unwrap();
+    request.run = "second";
+    let rerun = request.bind().unwrap();
+    assert_eq!(original.subject_id, rerun.subject_id);
+    assert_ne!(original.request_id, rerun.request_id);
+    request.route = "candidate";
+    assert_ne!(request.bind().unwrap().request_id, rerun.request_id);
+    request.route = "developer";
+    request.checker = Some("not-a-digest");
+    assert!(request.bind().is_err());
+    request.checker = Some(&checker);
+    request.std_id = "substitute";
+    assert!(request.bind().is_err());
+    request.std_id = &std_id;
+    request.root = "gates";
+    assert!(request.bind().is_err());
+    request.root = "app";
+    request
+        .instances
+        .get_mut("app")
+        .unwrap()
+        .direct
+        .get_mut("gates")
+        .unwrap()
+        .path = "../override".into();
+    assert!(request.bind().is_err());
+    request.instances.get_mut("app").unwrap().direct.clear();
+    assert!(request.bind().is_err());
+    input
+        .get_mut("algebra")
+        .unwrap()
+        .insert("docs/readme.md".into(), b"hello".to_vec());
+    let metadata = graph(&input, &std_id, &checker).bind().unwrap();
+    assert_eq!(original.subject_id, metadata.subject_id);
+    assert_ne!(original.request_id, metadata.request_id);
+    input
+        .get_mut("algebra")
+        .unwrap()
+        .get_mut("src/api.qli")
+        .unwrap()
+        .push(b' ');
+    let changed = graph(&input, &std_id, &checker).bind().unwrap();
+    for key in ["app", "gates", "algebra"] {
+        assert_ne!(
+            original.instances[key].instance_id,
+            changed.instances[key].instance_id
+        );
+    }
+}
+
+#[test]
+fn a_missing_direct_edge_cannot_be_filled_by_a_transitive_or_interned_name() {
+    let std_id = linked_std_id().unwrap();
+    let checker = "a".repeat(64);
+    for (reference, class) in [
+        ("@algebra::api::keep", "undeclared_dependency"),
+        ("__qg0_::keep", "unresolved_item"),
+        ("@gates::local", "unresolved_item"),
+    ] {
+        let mut input = inputs();
+        let main = input
+            .get_mut("app")
+            .unwrap()
+            .get_mut("src/main.qli")
+            .unwrap();
+        *main = format!(
+            "// @missing::ignored::x 日本語\n{}",
+            std::str::from_utf8(main)
+                .unwrap()
+                .replace("@gates::api::run", reference)
+        )
+        .into_bytes();
+        let error = check_graph(
+            &graph(&input, &std_id, &checker),
+            Some(Path::new("never-opened")),
+        )
+        .unwrap_err();
+        assert_eq!(error.class, class);
+        let primary = error.primary.unwrap();
+        assert_eq!(primary.instance, "app");
+        let span = primary.source.span;
+        assert_eq!(
+            &input["app"]["src/main.qli"][span.start..span.end],
+            reference.as_bytes()
+        );
+    }
+}
+
+#[cfg_attr(
+    not(qleisli_native_tests),
+    ignore = "native-kernel gate: requires QLEISLI_KERNEL"
+)]
+#[test]
+fn captured_graph_reexports_keep_the_checked_origin() {
+    let kernel = std::env::var_os("QLEISLI_KERNEL").unwrap();
+    let path = std::fs::canonicalize(kernel).unwrap();
+    let digest = digest::sha256(&std::fs::read(&path).unwrap());
+    let std_id = linked_std_id().unwrap();
+    let input = inputs();
+    let request = graph(&input, &std_id, &digest);
+    // Exercise a relative path without changing process-wide working state.
+    #[cfg(unix)]
+    let selected = {
+        let cwd = std::env::current_dir().unwrap().canonicalize().unwrap();
+        let mut relative = std::path::PathBuf::new();
+        for _ in cwd.strip_prefix("/").unwrap().components() {
+            relative.push("..");
+        }
+        relative.join(path.strip_prefix("/").unwrap())
+    };
+    #[cfg(not(unix))]
+    let selected = path.clone();
+    let report = check_graph(&request, Some(&selected)).unwrap();
+    assert_eq!(&request.bind().unwrap(), report.binding());
+    let checked = report.ordinary().unwrap();
+    assert!(checked.native_decisions().complete());
+    assert!(
+        checked
+            .native_decisions()
+            .checker_paths()
+            .all(|p| p == path)
+    );
+    assert!(checked.concrete_local_roots() >= 6);
+    let origins = report.origins();
+    assert_eq!(origins["gates::api::State"], "algebra::api::State");
+    assert_eq!(origins["app::main::State"], "algebra::api::State");
+    assert_eq!(origins["app::main::@gates::api::run"], "gates::api::run");
+    assert_eq!(origins["app::main::gates::local"], "app::gates::local");
+}
+
+#[cfg_attr(
+    not(qleisli_native_tests),
+    ignore = "native-kernel gate: requires QLEISLI_KERNEL"
+)]
+#[test]
+fn variant_type_prefixes_are_distinct_from_module_paths() {
+    let path = std::fs::canonicalize(std::env::var_os("QLEISLI_KERNEL").unwrap()).unwrap();
+    let digest = digest::sha256(&std::fs::read(&path).unwrap());
+    let std_id = linked_std_id().unwrap();
+    let mut input = inputs();
+    let app = input.get_mut("app").unwrap();
+    app.insert(
+        "src/State.qli".into(),
+        b"pub classical fn echo(x: Bit) -> Bit { x }\n".to_vec(),
+    );
+    app.get_mut("src/main.qli").unwrap().extend_from_slice(
+        br#"
+pub classical fn label() -> State { State::Zero }
+pub classical fn read(x: State) -> Bit {
+    match x { State::Zero => State::echo(0), State::One => 0 }
+}
+pub classical fn qualified() -> State { @gates::api::State::One }
+"#,
+    );
+    let gates = input.get_mut("gates").unwrap();
+    gates.insert(
+        "src/api/State.qli".into(),
+        b"pub classical fn other(x: Bit) -> Bit { x }\n".to_vec(),
+    );
+    let algebra = input.get_mut("algebra").unwrap();
+    algebra.insert(
+        "src/State.qli".into(),
+        b"pub classical fn local(x: Bit) -> Bit { x }\n".to_vec(),
+    );
+    algebra
+        .get_mut("src/api.qli")
+        .unwrap()
+        .extend_from_slice(b"\npub classical fn zero() -> State { State::Zero }\n");
+    let request = graph(&input, &std_id, &digest);
+    let report = check_graph(&request, Some(&path)).unwrap();
+    let origins = report.origins();
+    assert_eq!(origins["app::main::State::echo"], "app::State::echo");
+    assert_eq!(
+        origins["app::main::@gates::api::State::One"],
+        "algebra::api::State"
+    );
+}
+
+#[test]
+fn selections_bind_the_manifest_label_and_all_original_file_bytes() {
+    let std_id = linked_std_id().unwrap();
+    let checker = "a".repeat(64);
+    let mut input = inputs();
+    let app = input.get_mut("app").unwrap();
+    app.insert("Qargo.toml".into(), app["Qlirgo.toml"].clone());
+    let mut request = graph(&input, &std_id, &checker);
+    let conventional = request.bind().unwrap();
+    request.instances.get_mut("app").unwrap().manifest_label = "Qargo.toml";
+    let explicit = request.bind().unwrap();
+    assert_ne!(conventional.request_id, explicit.request_id);
+    assert_eq!(conventional.subject_id, explicit.subject_id);
+    assert_eq!(
+        conventional.instances["app"].input_id,
+        explicit.instances["app"].input_id
+    );
+    assert_eq!(explicit.instances["app"].manifest_label, "Qargo.toml");
+    request.instances.get_mut("app").unwrap().manifest_label = "Missing.toml";
+    assert!(request.bind().is_err());
+    let app = input.get_mut("app").unwrap();
+    let custom = app.remove("Qlirgo.toml").unwrap();
+    app.insert("Custom.toml".into(), custom);
+    let mut request = graph(&input, &std_id, &checker);
+    request.instances.get_mut("app").unwrap().manifest_label = "Custom.toml";
+    assert_ne!(
+        request.bind().unwrap().instances["app"].input_id,
+        explicit.instances["app"].input_id
+    );
+}
+
+#[cfg_attr(
+    not(qleisli_native_tests),
+    ignore = "native-kernel gate: requires QLEISLI_KERNEL"
+)]
+#[test]
+fn grouped_imports_use_expanded_modules_and_original_leaf_spans() {
+    let path = std::fs::canonicalize(std::env::var_os("QLEISLI_KERNEL").unwrap()).unwrap();
+    let digest = digest::sha256(&std::fs::read(&path).unwrap());
+    let std_id = linked_std_id().unwrap();
+    let mut input = inputs();
+    input.get_mut("gates").unwrap().insert("src/extras/math.qli".into(),
+        b"pub classical fn identity(x: Bit) -> Bit { x }\nclassical fn hidden(x: Bit) -> Bit { x }\n".to_vec());
+    let group = "// 日本語\npub use @gates::{api::{run, State}, extras::math::identity};\n";
+    let main = format!(
+        "{group}use {{gates::local}};\npub unitary fn f(q: Q<State>) -> Q<State> {{ run(q) }}\n"
+    );
+    input
+        .get_mut("app")
+        .unwrap()
+        .insert("src/main.qli".into(), main.as_bytes().to_vec());
+    let report = check_graph(&graph(&input, &std_id, &digest), Some(&path)).unwrap();
+    assert_eq!(report.origins()["app::main::State"], "algebra::api::State");
+    assert_eq!(
+        report.origins()["app::main::identity"],
+        "gates::extras::math::identity"
+    );
+    assert_eq!(report.origins()["app::main::local"], "app::gates::local");
+    for (changed, item, class) in [
+        (main.replace("identity", "hidden"), "hidden", "private_item"),
+        (
+            main.replace("run(q)", "@algebra::api::keep(q)"),
+            "@algebra::api::keep",
+            "undeclared_dependency",
+        ),
+        (
+            main.replace("math::identity", "@math::identity"),
+            "@",
+            "parse",
+        ),
+    ] {
+        input
+            .get_mut("app")
+            .unwrap()
+            .insert("src/main.qli".into(), changed.as_bytes().to_vec());
+        let e = check_graph(&graph(&input, &std_id, &digest), Some(&path)).unwrap_err();
+        assert_eq!(e.class, class, "{e:?}");
+        let span = e.primary.unwrap().source.span;
+        assert_eq!(&changed[span.start..span.end], item);
+    }
+}

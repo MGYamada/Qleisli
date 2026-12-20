@@ -1,3 +1,7 @@
+The [local qrate graph](local-qrate-graph-v034/README.md) records
+the first application, re-export and defining modules and the ordinary
+single-project parser diagnostics for qlirgo #178.
+
 The [register study](register-loans-v033/README.md) compares in-place
 and owned CNOT calls. The [first syndrome helpers](syndrome-draft-v033/README.md)
 and the [revised round](syndrome-round-v033/README.md) exercise six

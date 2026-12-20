@@ -1,0 +1,40 @@
+{
+  "command": [
+    "qleisli",
+    "check",
+    "tests/fixtures/authoring_sessions/local-qrate-graph-v034/attempt-01/algebra/src",
+    "--format=json"
+  ],
+  "recorded_utc": "2026-12-20T02:01:13.101912+00:00",
+  "exit_code": 0,
+  "stdout": {
+    "format": "qleisli.result",
+    "version": 1,
+    "command": "check",
+    "outcome": "ok",
+    "diagnostics": [],
+    "result": {
+      "checker_paths": [
+        "<QLEISLI_KERNEL>"
+      ],
+      "checker_identity": "unpinned",
+      "native_decisions": {
+        "count": 67,
+        "requests_checked": 4,
+        "complete": true
+      },
+      "entry": {
+        "present": false,
+        "request_checked": null,
+        "ordinary_result_checked": false,
+        "runtime_result_checked": false
+      },
+      "concrete_ir_roots": {
+        "local": 2,
+        "bundled": 32
+      },
+      "source_preservation_verified": false,
+      "coefficient_paradigm": "R_infty"
+    }
+  }
+}

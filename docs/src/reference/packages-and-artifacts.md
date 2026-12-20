@@ -812,6 +812,86 @@ operation providers or with two different static sizes. The two selections
 are not interchangeable evidence for one resolved program. `foo@1.2.0` is
 conceptual package notation here. It is not a dependency syntax.
 
+## Captured local graphs
+
+The Rust entry point `qrate_graph::check_graph` checks a closed collection
+of local qrates. The caller selects the directories. It supplies a
+`FrozenGraph` with a root, a run identifier, the host image digest, the
+acquisition route, the linked product version, the bundled std content
+identifier and the selected native image digest. Only the checker path
+can refer to a live executable. The caller verifies the host and route.
+Qleisli resolves the checker to a canonical path and verifies its target
+and digest before and after the native calls. It reads every source
+from the supplied bytes.
+
+Each logical name selects one version and one instance. The instance
+contains its selected manifest label, original schema-2 manifest labels
+and bytes, relative file inventory, source root and resolved direct edges.
+The root may select a custom manifest filename. A dependency directory
+uses its conventional manifest. The request records the selection even
+when two files have identical contents. The following table
+illustrates a declaration in the referring manifest.
+
+```toml
+[dependencies]
+gates = { path = "../gates", version = "1.0.0" }
+```
+
+The alias is an identifier. An optional `package` field selects the logical
+name when it differs from the alias. A version constraint is exact.
+`FrozenGraph::bind` reads those declarations again, compares the selected
+edges and checks reachability, acyclicity, explicit edition 2026 and the
+paired std. It rejects a local replacement for std. A binding records
+selection metadata and can exist for an ill-typed program.
+
+The graph grammar uses `@alias::module::item` for external names in
+imports, public re-exports, type paths and calls. For example, a library
+can expose a type from its own direct dependency.
+
+```text
+pub use @algebra::api::State;
+pub unitary fn run(q: Q<State>) -> Q<State> { @algebra::api::keep(q) }
+```
+
+An application with only the `gates` edge can use
+`@gates::api::State` and `@gates::api::run`. It must declare its own
+edge to use `@algebra::api::keep`. A bare `gates::local` names an item
+in the application's local `gates` module. The ordinary single-project
+parser has no external aliases. An external path cannot fall back to
+a local module or the dependencies of a sibling.
+
+Grouped imports resolve each expanded path separately. For example,
+`use @gates::{api::run, api::State};` selects two items in the direct
+dependency. In a constructor or match label the final two segments
+denote a type and its variant. A module with the same name as the type
+does not change that interpretation.
+
+The graph adapter assigns a distinct internal key to each pair of
+instance and module. The root's `main` module retains the ordinary entry
+role. The lexer locates each qualified path in its own original source.
+The adapter resolves its module key in the referring instance and keeps
+a map of replaced intervals to half-open UTF-8 byte ranges. The ordinary
+project checker then resolves declarations and re-exports and checks
+visibility, nominal types, ownership, contracts and all bodies, including
+unused dependencies. It issues the usual native requests for concrete
+obligations. A graph with no source modules omits native selection.
+A graph failure rejects the entire request.
+
+The profile accepts up to 128 instances and 1024 source modules, at most
+1 MiB per source and 16 MiB of source text in total. The ordinary checker
+limits also apply. Each instance identity binds the name, version,
+edition, profile, linked frontend and std, named module bodies and
+the instance identities of its direct targets in alias order. The
+request also binds the run, host, route, protocol, selected checker,
+raw manifests and all captured files. Relocating a directory preserves
+identity for identical relative paths and bytes.
+
+A successful `GraphReport` exposes the binding, declaration origins and
+the ordinary decision report. The host compares them with the actual
+capture. The module map and reports supply diagnostic provenance.
+They confer no execution authority or proof that the original external
+spelling and the checked program have the same meaning.
+
 ## There is no trusted build script
 
 A build can run code of its own, such as a generator or a script. This
@@ -1123,9 +1203,8 @@ Limits of the implementation:
 - The preferred in-language generator is a typed static and meta layer. The
   [bounded static fragment](static-language.md) does not implement that
   general system.
-- The module-import rules are not a completed qrate dependency model.
-  Frontend work on module and import ergonomics does not implement qrate
-  dependency resolution.
+- The [captured graph API](#captured-local-graphs) checks a given local
+  selection. The host owns directory selection and lockfile policy.
 - Two tasks are separate work: general resolution across qrates, and reuse
   of evidence that does not depend on storage.
 - This chapter implements no external build action.
