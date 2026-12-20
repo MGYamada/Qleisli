@@ -1,0 +1,32 @@
+{
+  "command": [
+    "target/debug/qleisli",
+    "run",
+    "tests/fixtures/authoring_sessions/structural-lowering-v034/attempt-02",
+    "--format=json"
+  ],
+  "recorded_utc": "2026-12-20T01:47:50.031200+00:00",
+  "exit_code": 1,
+  "stdout": {
+    "format": "qleisli.result",
+    "version": 1,
+    "command": "run",
+    "outcome": "error",
+    "diagnostics": [
+      {
+        "code": "unknown_name",
+        "severity": "error",
+        "message": "unresolved function cnot",
+        "primary": {
+          "path": "main.qli",
+          "start": 639,
+          "end": 643,
+          "line": 18,
+          "column": 18
+        },
+        "related": []
+      }
+    ],
+    "result": null
+  }
+}

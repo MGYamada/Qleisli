@@ -10,6 +10,11 @@ development milestones from the scope of their evidence.
   Add a bounded Raw lifetime schedule to QCP with explicit scratch reuse,
   dependencies and per-step counts for structural XOR scopes (#50, #103).
 
+- Check structural source evidence against the original finite caller in
+  Lean. Compare occurrence-specific intervals, provider programs, static
+  folds and branch positions, with checked caller links on the matching
+  prefix. This internal comparison issues no execution handle (#631).
+
 - Prove fixed identity-block families by natural induction in QPTL. Replay
   two exact ordered propositions against a pinned Lean environment (#51).
 
