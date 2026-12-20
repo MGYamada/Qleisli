@@ -12,19 +12,21 @@ type Files = BTreeMap<String, Vec<u8>>;
 type Inputs = BTreeMap<&'static str, Files>;
 
 fn inputs() -> Inputs {
-    let root = Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("tests/fixtures/authoring_sessions/local-qrate-graph-v034/attempt-01");
-    ["algebra", "gates", "app"]
-        .into_iter()
-        .map(|name| {
-            let mut files = Files::new();
+    [
+        ("algebra", "tests/fixtures/authoring_sessions/local-qrate-graph-v034/attempt-01/algebra/Qlirgo.toml"),
+        ("gates", "tests/fixtures/authoring_sessions/local-qrate-graph-v034/attempt-01/gates/Qlirgo.toml"),
+        ("app", "tests/fixtures/authoring_sessions/local-qrate-graph-v034/attempt-01/app/Qlirgo.toml"),
+    ].into_iter().map(|(name, manifest)| {
+            let path = Path::new(env!("CARGO_MANIFEST_DIR")).join(manifest);
+            let root = path.parent().unwrap();
+            let mut files = Files::from([("Qlirgo.toml".into(),std::fs::read(&path).unwrap())]);
             for label in match name {
-                "app" => vec!["Qlirgo.toml", "src/gates.qli", "src/main.qli"],
-                _ => vec!["Qlirgo.toml", "src/api.qli"],
+                "app" => vec!["src/gates.qli", "src/main.qli"],
+                _ => vec!["src/api.qli"],
             } {
                 files.insert(
                     label.into(),
-                    std::fs::read(root.join(name).join(label)).unwrap(),
+                    std::fs::read(root.join(label)).unwrap(),
                 );
             }
             (name, files)
