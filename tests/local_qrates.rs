@@ -186,10 +186,28 @@ fn captured_graph_reexports_keep_the_checked_origin() {
     let std_id = linked_std_id().unwrap();
     let input = inputs();
     let request = graph(&input, &std_id, &digest);
-    let report = check_graph(&request, Some(&path)).unwrap();
+    // Exercise a relative path without changing process-wide working state.
+    #[cfg(unix)]
+    let selected = {
+        let cwd = std::env::current_dir().unwrap().canonicalize().unwrap();
+        let mut relative = std::path::PathBuf::new();
+        for _ in cwd.strip_prefix("/").unwrap().components() {
+            relative.push("..");
+        }
+        relative.join(path.strip_prefix("/").unwrap())
+    };
+    #[cfg(not(unix))]
+    let selected = path.clone();
+    let report = check_graph(&request, Some(&selected)).unwrap();
     assert_eq!(&request.bind().unwrap(), report.binding());
     let checked = report.ordinary().unwrap();
     assert!(checked.native_decisions().complete());
+    assert!(
+        checked
+            .native_decisions()
+            .checker_paths()
+            .all(|p| p == path)
+    );
     assert!(checked.concrete_local_roots() >= 6);
     let origins = report.origins();
     assert_eq!(origins["gates::api::State"], "algebra::api::State");

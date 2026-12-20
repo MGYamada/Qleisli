@@ -820,7 +820,9 @@ of local qrates. The caller selects the directories. It supplies a
 acquisition route, the linked product version, the bundled std content
 identifier and the selected native image digest. Only the checker path
 can refer to a live executable. The caller verifies the host and route.
-Qleisli reads every source from the supplied bytes.
+Qleisli resolves the checker to a canonical path and verifies its target
+and digest before and after the native calls. It reads every source
+from the supplied bytes.
 
 Each logical name selects one version and one instance. The instance
 contains its selected manifest label, original schema-2 manifest labels
