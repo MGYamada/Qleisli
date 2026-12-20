@@ -15,6 +15,7 @@ from unittest.mock import patch
 import zipfile
 
 import test_v033_acquisition as fixtures
+import v034_clock as clock
 import v034_companion as build
 import v034_inputs as inputs
 import v034_install as install
@@ -36,6 +37,69 @@ def plan():
 def dispatch(data):
     raw = build.encode(data)
     return inputs.dispatch(raw, digest(raw), "a" * 40)
+
+
+class AcquisitionClock(unittest.TestCase):
+    def setUp(self):
+        self.ref = dict(start=self.tick(99), end=self.tick(100), date="Thu, 01 Jan 1970 00:01:40 GMT",
+                        age=0, source_id=clock.TIME_SOURCE)
+        self.acquisition = dict(clock="system_utc", time_source_id=clock.TIME_SOURCE,
+                                acquired_at=101, expires_at=164, max_offline_seconds=50)
+
+    @staticmethod
+    def tick(wall, mono=None):
+        return dict(utc_ns=wall * clock.SECOND, monotonic_ns=((wall if mono is None else mono) + 10) * clock.SECOND)
+
+    def test_public_reference_and_elapsed_time(self):
+        clock.check(self.ref, self.acquisition, self.tick(102))
+        clock.check(self.ref, self.acquisition, self.tick(102), self.tick(150))
+        with self.assertRaises(ValueError):
+            clock.NoRedirect().redirect_request()
+        self.assertEqual(clock.TIME_SOURCE, build.pin(build.encode(clock.RULE)))
+
+    def test_unusable_reference(self):
+        for field, value in (("age", True), ("age", 2), ("age", -1), ("date", "not UTC"),
+                             ("date", "Thu, 01 Jan 1970 00:01:46 GMT"), ("date", "Thu, 01 Jan 1970 00:01:33 GMT"),
+                             ("source_id", "other"), ("start", self.tick(88)), ("end", self.tick(98))):
+            with self.subTest(field=field, value=value), self.assertRaises(ValueError):
+                clock.check_reference(dict(self.ref, **{field: value}))
+
+    def test_receipt_binding_drift_and_deadlines(self):
+        for change in (dict(time_source_id="other"), dict(clock="local"), dict(acquired_at=99),
+                       dict(acquired_at=103), dict(expires_at=110), dict(max_offline_seconds=9)):
+            with self.subTest(change=change), self.assertRaises(ValueError):
+                clock.check(self.ref, self.acquisition | change, self.tick(102), self.tick(110))
+        for finish in (self.tick(101), self.tick(103, 101), self.tick(115, 105),
+                       self.tick(151), self.tick(150, 151), self.tick(165)):
+            with self.subTest(finish=finish), self.assertRaises(ValueError):
+                clock.check(self.ref, self.acquisition, self.tick(102), finish)
+
+    def test_response_is_unique_fresh_and_credential_free(self):
+        from email.message import Message
+        from unittest.mock import MagicMock
+
+        for status, redirect, count, ages in ((200, False, 1, []), (200, False, 1, ["1"]),
+                                              (200, True, 1, []), (403, False, 1, []), (200, False, 0, []),
+                                              (200, False, 2, []), (200, False, 1, ["0", "1"]),
+                                              (200, False, 1, ["-1"]), (200, False, 1, ["2"])):
+            response = MagicMock(status=status, url="other" if redirect else clock.RULE["source"], headers=Message())
+            for _ in range(count):
+                response.headers["Date"] = self.ref["date"]
+            for value in ages:
+                response.headers["Age"] = value
+            with patch.object(clock.urllib.request, "build_opener") as opener, \
+                    patch.object(clock, "sample", side_effect=[self.tick(99), self.tick(100)]):
+                opener.return_value.open.return_value.__enter__.return_value = response
+                if status == 200 and not redirect and count == 1 and ages in ([], ["1"]):
+                    self.assertEqual(clock.reference(), self.ref | dict(age=int(ages[0]) if ages else 0))
+                else:
+                    with self.assertRaises(ValueError):
+                        clock.reference()
+                request = opener.return_value.open.call_args.args[0]
+                self.assertEqual(request.full_url, clock.RULE["source"])
+                self.assertEqual(set(k.lower() for k in request.headers), {"pragma", "cache-control", "user-agent"})
+                self.assertIsNone(request.data)
+                self.assertEqual(opener.call_args.args[0].proxies, {})
 
 
 class Controller(unittest.TestCase):
@@ -266,6 +330,8 @@ class AcquiredTrial(unittest.TestCase):
         fixture = fixtures.Acquisition034()
         fixture.setUp()
         self.addCleanup(fixture.doCleanups)
+        fixture.policy["time_source_id"] = clock.TIME_SOURCE
+        fixture.snap["test_scope"]["time_source_id"] = clock.TIME_SOURCE
         self.receipt = fixture.verify()
         self.fixture = fixture
         self.root = fixture.root
@@ -397,8 +463,13 @@ class AcquiredTrial(unittest.TestCase):
         previous = self.root / "legacy"
         put(previous, b"pinned")
         policy = {"targets": {build.GNU: dict(checker_sha256=digest(b"pinned"))}}
-        with patch.dict(os.environ, {"LEGACY_KERNEL": str(previous)}), patch.object(native, "load_pins", return_value=policy):
+        ref = dict(start=AcquisitionClock.tick(136), end=AcquisitionClock.tick(137),
+                   date="Thu, 01 Jan 1970 00:02:17 GMT", age=0, source_id=clock.TIME_SOURCE)
+        with patch.dict(os.environ, {"LEGACY_KERNEL": str(previous)}), patch.object(native, "load_pins", return_value=policy), \
+                patch.object(clock, "reference", return_value=ref), patch.object(clock, "sample", return_value=AcquisitionClock.tick(138)):
             selected = native.select(self.root, self.report, self.host)
+        self.assertEqual(self.report["clock_reference"], ref)
+        self.assertEqual(self.report["clock_acquired"], AcquisitionClock.tick(138))
         self.assertEqual(selected, install.snapshot_file(self.root, self.report))
         (self.root / self.report["package"]).write_bytes(b"other")
         with self.assertRaises(ValueError):

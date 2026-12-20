@@ -16,6 +16,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from check_ratification_packet import json_object
 from check_release_ready import require
 from legacy_kernel import load_pins
+import v034_clock as clock
 from v034_companion import ARCHIVE, GNU, SUPPORT, VERSION, build, encode, native_host, pin
 from v034_inputs import CONTROLLER, PUBLIC, inputs, positive
 from v034_transfer import SECRET, digest, put, read
@@ -72,8 +73,12 @@ def select(work, report, host):
     args = SimpleNamespace(policy=folder / "policy.json", policy_sha256=host["policy_sha256"],
                            key=folder / "authority.pub", signature=folder / "policy.sig", records=folder,
                            upstream=work / upstream(target), companion=work / ARCHIVE, support=work / SUPPORT)
+    reference = clock.reference()
     acquisition = verify(args)
+    acquired = clock.sample()
     bind_acquisition(acquisition, report, target, mode, host)
+    clock.check(reference, acquisition, acquired)
+    report.update(clock_reference=reference, clock_acquired=acquired)
     snapshot = json_object(read(folder / "snapshot.json"), "trial inputs")
     require(snapshot["companion_asset"] == report["build"]["companion_asset"]
             and snapshot["support_crate"] == report["build"]["support_crate"]
@@ -117,6 +122,9 @@ def run():
         from v034_install import launch
         snapshot = select(work, report, plan["hosts"][target])
         report["trial"] = launch(work, report, snapshot)
+        report["clock_finished"] = clock.sample()
+        clock.check(report["clock_reference"], report["acquisition"], report["clock_acquired"],
+                    report["clock_finished"])
     report["completed"] = int(time.time())
     require(report["completed"] >= report["started"], "clock moved backwards")
     put(work / "observation.json", encode(report))
