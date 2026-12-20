@@ -20,7 +20,7 @@ TIME_SOURCE = pin(encode(RULE))
 
 
 def policy(stage):
-    require(stage in ("candidate", "public"), "unsupported clock scope")
+    require(stage in ("candidate", "public", "pair", "installed"), "unsupported clock scope")
     return dict(RULE, stage=stage)
 
 

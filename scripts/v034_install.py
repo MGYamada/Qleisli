@@ -149,8 +149,17 @@ def child(work, expected, port, disconnected):
     tests["wide_compatibility"] = wide(prefix, cli[1], checker[1], version=VERSION, legacy=old_image)
     tests["matrices"] = verify_matrices(cli, old_image, checker)
     tests["checker_selection"] = smoke(cli[0], checker[0], legacy=old_image, require_bound_identity=True)
-    retained = trial.run(work, report, snapshot, prefix)
-    tests["companion_native"] = v034_tool_images.audit(work, report, tests)
+    if report["acquisition"]["stage"] in ("pair", "installed"):
+        import v034_pair_use as released
+        retained = released.run(work, report, snapshot, prefix)
+        if report["acquisition"]["stage"] == "installed":
+            from check_packaged_qft import check as qft
+            tests["book_qft"] = qft(prefix, {"qleisli": cli[1], "qleisli-kernel": checker[1]}, work / "book-qft")
+        tools = released.tools_path(work, report["acquisition"]["route"])
+    else:
+        retained = trial.run(work, report, snapshot, prefix)
+        tools = work / "source-tools/bin"
+    tests["companion_native"] = v034_tool_images.audit(work, report, tests, tools=tools)
     require(snapshot_file(work, report) == snapshot and check_network(port, mac, disconnected) == network,
             "changed acquisition or network")
     if mac:

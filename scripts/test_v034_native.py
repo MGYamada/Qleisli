@@ -23,6 +23,8 @@ import v034_inputs as inputs
 import v034_install as install
 import v034_native as native
 import v034_public as public
+import v034_pair_use as paired
+import v034_pair_checks as paired_checks
 import v034_macos as mac
 import v034_trial as trial
 import v034_tool_images as images
@@ -79,7 +81,8 @@ class AcquisitionClock(unittest.TestCase):
             with self.assertRaises(ValueError):
                 clock.check(ref, receipt, self.tick(102))
         with self.assertRaises(ValueError):
-            clock.reference("pair")
+            clock.reference("unsupported")
+        self.assertEqual(len({clock.source_id(s) for s in ("candidate", "public", "pair", "installed")}), 4)
 
     def test_receipt_binding_drift_and_deadlines(self):
         for change in (dict(time_source_id="other"), dict(clock="local"), dict(acquired_at=99),
@@ -261,6 +264,163 @@ class Controller(unittest.TestCase):
         with patch("sign_macos_package.require_native_target"), patch.object(build.platform, "mac_ver",
                 return_value=("27.3", (), "")), self.assertRaises(ValueError):
             build.native_host(build.TARGETS[0])
+
+
+class PairedInstallation(unittest.TestCase):
+    def test_separate_hosts_routes_and_stages(self):
+        for route in ("crates_io", "prebuilt"):
+            for target in build.TARGETS:
+                is_static = target == build.GNU and route == "prebuilt"
+                companion = paired.MUSL if is_static else target
+                for stage in ("pair", "installed"):
+                    approval = dict(route=route, target=target, companion_target=companion, stage=stage)
+                    record = dict(route=route, target=target, companion_target=companion,
+                                  candidate_id=build.pin(b"candidate"), public_id=build.pin(b"public"))
+                    if stage == "installed":
+                        record.update(schema=1, pair_id=build.pin(b"pair"))
+                    else:
+                        record.update(schema=2, test_scope=dict(stage=stage))
+                    self.assertEqual(paired.routes(approval, record), route)
+                    for name, wrong in (("schema", 3), ("schema", True), ("route", "other"), ("companion_target", "other"),
+                                        ("target", "other"), ("candidate_id", record["public_id"]),
+                                        ("pair_id", None if stage == "installed" else build.pin(b"self"))):
+                        with self.subTest(route=route, target=target, stage=stage, field=name), self.assertRaises(ValueError):
+                            paired.routes(approval, dict(record, **{name: wrong}))
+                    alternate = "installed" if stage == "pair" else "pair"
+                    with self.assertRaises(ValueError):
+                        paired.routes(dict(approval, stage=alternate), record)
+                    if target == build.GNU:
+                        wrong = build.GNU if is_static else paired.MUSL
+                        with self.assertRaises(ValueError):
+                            paired.routes(dict(approval, companion_target=wrong), dict(record, companion_target=wrong))
+
+    def test_install_requires_a_distinct_request_and_replay_requires_its_pin(self):
+        host = build.TARGETS[0]
+        installer = dict(installer_sha256=build.pin(b"installer"))
+        replay = dict(replay_sha256=build.pin(b"issued"))
+        modes = ("online", "fresh_offline")
+        for phase, stage, passes in (("installed", "installed", modes), ("pair_initial", "pair", modes),
+                                     ("pair_replay", "pair", ("replay",))):
+            for mode in passes:
+                report = dict(phase=phase, target=host, mode=mode)
+                control = dict(stage=stage, target=host)
+                if phase == "installed":
+                    report.update(installer)
+                if mode == "replay":
+                    control.update(replay)
+                paired.check_pass(report, control)
+                for key, values in (("phase", ("measure", "candidate", "public_initial")),
+                                    ("target", (build.GNU,)), ("mode", set((*modes, "replay", "unknown")) - set(passes))):
+                    for value in values:
+                        with self.assertRaises(ValueError):
+                            paired.check_pass(dict(report, **{key: value}), control)
+                changed = dict(report, **installer)
+                if phase == "installed":
+                    del changed["installer_sha256"]
+                with self.assertRaises(ValueError):
+                    paired.check_pass(changed, control)
+                changed = dict(control, **replay)
+                if mode == "replay":
+                    del changed["replay_sha256"]
+                with self.assertRaises(ValueError):
+                    paired.check_pass(report, changed)
+
+    def test_refusal_requires_the_specific_failure(self):
+        response = dict(format="qlirgo.result", version=2, command="doctor", outcome="error", result=None,
+                        diagnostics=[dict(id="pair_qualification", message="the selected image is revoked")])
+        tool = Path("/test/qlirgo")
+
+        def inspect(value, status=1):
+            binary = subprocess.CompletedProcess([], status, stdout=build.encode(value))
+            with patch.object(paired_checks.subprocess, "run", return_value=binary):
+                return paired_checks.refusal(tool, ["doctor"], tool.parent, {}, "pair_qualification", "is revoked")
+
+        self.assertEqual(inspect(response)["id"], "pair_qualification")
+        for change in [dict(outcome="ok"), dict(result={}), dict(version=1), dict(diagnostics=[]),
+                       dict(diagnostics=[dict(id="other", message="is revoked")]),
+                       dict(diagnostics=[dict(id="pair_qualification", message="wrong path")])]:
+            with self.subTest(change=change), self.assertRaises(ValueError):
+                inspect(response | change)
+        with self.assertRaises(ValueError):
+            inspect(response, 0)
+
+    def test_unavailable_backend_is_not_a_completed_test(self):
+        binary = Path("/test/qlirgo")
+        report = dict(format="qlirgo.result", version=2, command="test", outcome="error",
+                      result=dict(backend=dict(name="QLT", status="unavailable", reason="not_implemented")),
+                      diagnostics=[dict(id="backend_unavailable", message="QLT execution is not implemented.")])
+        with patch.object(paired_checks.subprocess, "run") as cmd:
+            cmd.return_value = subprocess.CompletedProcess([], 1, stdout=build.encode(report))
+            paired_checks.refusal(binary, ["test"], binary.parent, {}, "backend_unavailable")
+            report["result"]["backend"]["status"] = "success"
+            cmd.return_value = subprocess.CompletedProcess([], 1, stdout=build.encode(report))
+            with self.assertRaises(ValueError):
+                paired_checks.refusal(binary, ["test"], binary.parent, {}, "backend_unavailable")
+
+    def test_fresh_layout_and_inventory(self):
+        def fixture(work, route):
+            root = work / "pair-source"
+            (root / "bin").mkdir(parents=True)
+            files, executables = {}, {}
+            for name in sorted({"bin/" + k for k in build.TOOLS} | paired.EXTRAS[route]):
+                path = root / name
+                raw = ("test-only " + name).encode()
+                put(path, raw)
+                files[name] = build.identity(raw)
+                if name.startswith("bin/"):
+                    path.chmod(0o700)
+                    executables[path.name] = files[name]
+                else:
+                    path.chmod(0o600)
+            return dict(files=files, executables=executables), dict(executables=executables, route=route)
+
+        def protected(path):
+            # Test directories can be below a shared system temporary directory.
+            if path.resolve(strict=True) != path or path.stat().st_mode & 0o022:
+                raise ValueError("unexpected local path")
+
+        with patch.object(trial, "private", side_effect=protected):
+            for route, relative in (("crates_io", "tracked/bin"), ("prebuilt", "bundle/lib/qlirgo/paired/bin")):
+                with tempfile.TemporaryDirectory() as tmp:
+                    work = Path(tmp).resolve()
+                    spec, snapshot = fixture(work, route)
+                    installed = paired.install(work, spec, snapshot)
+                    self.assertEqual(installed, work / relative)
+                    for name in spec["files"]:
+                        self.assertEqual((installed.parent / name).read_bytes(), (work / "pair-source" / name).read_bytes())
+                    with self.assertRaises(ValueError):
+                        paired.install(work, spec, snapshot)
+                for change in ("missing", "extra", "modified", "linked", "mode", "bound"):
+                    with self.subTest(route=route, change=change), tempfile.TemporaryDirectory() as tmp:
+                        work = Path(tmp).resolve()
+                        spec, snapshot = fixture(work, route)
+                        tools = work / "pair-source/bin"
+                        file = tools / "qlirgo"
+                        if change == "missing":
+                            (tools.parent / sorted(paired.EXTRAS[route])[0]).unlink()
+                        elif change == "extra":
+                            put(tools.parent / "unexpected", b"additional")
+                        elif change == "modified":
+                            file.write_bytes(b"other")
+                        elif change == "linked":
+                            file.unlink()
+                            file.symlink_to(tools / "qlilint")
+                        elif change == "mode":
+                            file.chmod(0o600)
+                        else:
+                            snapshot["executables"] = dict(spec["executables"], qlirgo=build.identity(b"other"))
+                        with self.assertRaises(ValueError):
+                            paired.install(work, spec, snapshot)
+                        self.assertFalse((work / relative).exists())
+
+    def test_linux_static_bundle_has_no_dynamic_loader_or_libraries(self):
+        image = dict(kind="DYN", interpreter=[], needed=[], soname=[], runpath=[])
+        path = Path("/test/bin/qlirgo")
+        with patch.object(images.elf, "run"), patch.object(images.elf, "parse_elf", return_value=image):
+            self.assertEqual(images.linux_image(path, {}, static=True)["startup"], {})
+            for key in ("interpreter", "needed", "soname", "runpath", "kind"):
+                with self.subTest(field=key), patch.dict(image, {key: "other"}), self.assertRaises(ValueError):
+                    images.linux_image(path, {}, static=True)
 
 
 class FirstUse(unittest.TestCase):
@@ -469,16 +629,31 @@ class AcquiredTrial(unittest.TestCase):
         self.report.update(phase="public_initial", acquisition=self.receipt)
         self.check_trial_bytes("public")
 
+    def check_pair(self, route, target):
+        self.fixture.advance("public", "candidate")
+        self.fixture.advance("pair", route)
+        self.fixture.route(route, build.GNU, target)
+        self.receipt = self.fixture.verify()
+        self.report.update(phase="pair_initial", acquisition=self.receipt)
+        self.check_trial_bytes("pair")
+
+    def test_registry_uses_gnu_and_both_parents(self):
+        self.check_pair("crates_io", build.GNU)
+
+    def test_prebuilt_uses_musl_and_both_parents(self):
+        self.check_pair("prebuilt", "x86_64-unknown-linux-musl")
+
     def check_trial_bytes(self, stage):
         snapshot = self.fixture.snap
         files = {"/test/" + name: item["sha256"] for name, item in snapshot["executables"].items()}
         control = trial.trial_control(self.report, "/prefix", "/bin", "/project/Qlirgo.toml")
         receipt = self.fixture.receipt(stage, "online", 138, snapshot.get("candidate_id"))
+        receipt["subject"]["public_id"] = snapshot.get("public_id")
         receipt["environment_id"] = control["environment_id"]
         observation = {k: self.receipt[k] for k in ("snapshot_sha256", "revocations_sha256", "revocations_as_of")}
-        observation.update(route="candidate", checker_path="/prefix/bin/qleisli-kernel",
+        observation.update(route=self.receipt["route"], checker_path="/prefix/bin/qleisli-kernel",
                            checker_sha256=snapshot["executables"]["kernel"]["sha256"], native_requests=1, verification_time=138,
-                           upstream_target=build.GNU, companion_target=build.GNU,
+                           upstream_target=build.GNU, companion_target=self.receipt["companion_target"],
                            compatibility_sha256=snapshot["compatibility_id"], declared_rinfty_write_profile="wide_gmp",
                            components=[dict(path=k, sha256=v) for k, v in files.items()])
         checks = [dict(name=k, status="ready", tool=dict(executable_sha256=files["/test/" + k]))
@@ -504,7 +679,7 @@ class AcquiredTrial(unittest.TestCase):
 
         original = make_result()
         self.assertEqual(validate(original), original)
-        for k, v in (("stage", "pair"), ("candidate_id", build.pin(b"other")), ("public_id", build.pin(b"self"))):
+        for k, v in (("stage", "public" if stage == "pair" else "pair"), ("candidate_id", build.pin(b"other")), ("public_id", build.pin(b"self"))):
             with patch.dict(receipt["subject"], {k: v}), self.assertRaises(ValueError):
                 validate(make_result())
         for name in original:
@@ -512,6 +687,8 @@ class AcquiredTrial(unittest.TestCase):
             with self.subTest(name=name), self.assertRaises(ValueError):
                 validate(dict(original, **{name: bad}))
         for record, key, value in ((receipt, "environment_id", build.pin(b"wrong")),
+                                   (check["qualification"], "route", "other"),
+                                   (doctor["qualification"], "companion_target", "other"),
                                    (receipt, "acquired_at", 134), (check, "source_count", 0),
                                    (doctor["qualification"], "verification_time", 137),
                                    (check["native_decisions"], "requests_checked", 2),
