@@ -57,6 +57,19 @@ def mappings(text, program):
     return rows
 
 
+def executable_spelling(path, program):
+    # sample may redact intermediate components of the process image.
+    # Only vmmap and proc_pidpath supply the actual executable path.
+    if path == str(program):
+        return True
+    if str(program).startswith("/Users/"):
+        return path == "/Users/*/" + program.name
+    if not re.fullmatch(r"/Library/Qleisli/[0-9]+\.[0-9]+\.[0-9]+/bin", str(program.parent)):
+        return False
+    return (program.name in {Path(CLI).name, Path(CHECKER).name}
+            and path in {"/Library/Qleisli/*/" + program.name, "/Library/*/" + program.name})
+
+
 def correlate(text, program, expected_id, mapped):
     blocks = text.split("Binary Images:\n")
     require(len(blocks) == 2, "missing native image section")
@@ -66,9 +79,9 @@ def correlate(text, program, expected_id, mapped):
                              line.rstrip())
         require(match, "unrecognised sampled image")
         identifier, path = uuid(match[2]), match[3]
-        # sample elides home-directory components. Correlate the executable
-        # only, using the exact path from vmmap, start address and Mach-O UUID.
-        if path == str(program) or (path == "/Users/*/" + program.name and str(program).startswith("/Users/")):
+        # A redacted spelling still requires the same mapped start address
+        # and the LC_UUID of the installed architecture.
+        if executable_spelling(path, program):
             path = str(program)
             require(identifier == expected_id, "wrong executable UUID")
         else:
