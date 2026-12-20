@@ -104,8 +104,23 @@ fn other_abort_macros_refuse_but_unrelated_punctuation_stays_distinct() {
         let error = parse_module(&source("unitary", &format!("{name}!();q"))).unwrap_err();
         assert!(error.message.contains(&format!("`{name}!` runtime exits")));
     }
-    let error = parse_module(&source("unitary", "custom!();q")).unwrap_err();
-    assert_eq!(error.message, "unexpected character `!`");
+    for body in ["custom!();q", "custom! (q)"] {
+        let text = source("unitary", body);
+        let error = parse_module(&text).unwrap_err();
+        assert_eq!(&text[error.span.start..error.span.end], "!");
+        assert!(
+            error.message.starts_with("Qleisli has no macros."),
+            "{error}"
+        );
+        assert!(error.message.contains("`qleisli run`"), "{error}");
+        assert!(!error.message.contains("runtime exits"), "{error}");
+    }
+    for body in ["!q", "custom!;q"] {
+        let text = source("unitary", body);
+        let error = parse_module(&text).unwrap_err();
+        assert_eq!(&text[error.span.start..error.span.end], "!");
+        assert_eq!(error.message, "unexpected character `!`");
+    }
 }
 
 #[test]

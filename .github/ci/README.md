@@ -13,7 +13,7 @@ the compatibility matrix against the pinned v0.3.1 checkers from
 | Check | Hosted work | Minutes allowed |
 | --- | --- | ---: |
 | distribution | Exact PR and fixture budgets, preflight regressions, constitutional continuity, schema and guarantee identities, package inventory and policy | 9 |
-| rust | Rust 1.99.1 formatting, Clippy, library and parser tests, and GMP crate tests under Valgrind | 10 |
+| rust | Rust 1.99.1 formatting, Clippy, library and parser tests, corpus discovery and GMP crate tests under Valgrind | 10 |
 | rust-msrv | Rust 1.85.0 library and binary check, GMP crate tests | 6 |
 | macos-source | Rust 1.85.0 descriptor-relative source tests | 7 |
 | interop | Python host isolation and Julia 1.13.1 reference tests | 7 |
@@ -336,8 +336,13 @@ an empty test run. Dedicated generated-fixture/Python-oracle tests and deferred
 stress tests retain their separate schedules and explicit ignore reasons.
 
 Every name-filtered Rust invocation must also report a positive libtest pass
-count. The macOS source filter uses `scripts/run_selected_tests.py`. Dedicated
-Fourier, instrument, sized and decoder schedules check their own captured
+count. The macOS source filter and the Rust smoke checks use
+`scripts/run_selected_tests.py`. The parser check distinguishes runtime exits,
+unsupported macro calls and unrelated punctuation. When the finite corpus
+changes, review the provider counts in `tests/common/roundtrip.rs` against
+the added or removed projects. The smoke check verifies those counts and the selected migration
+snapshots. The full profile also verifies and executes each current project.
+Dedicated Fourier, instrument, sized and decoder schedules check their own captured
 output. Native comparisons check each direct Cargo test separately and
 require its count in the command record. A successful exit, ignored tests or
 a previous command's output cannot satisfy an empty selection.

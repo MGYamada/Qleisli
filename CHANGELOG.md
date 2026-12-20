@@ -32,7 +32,8 @@ development milestones from the scope of their evidence.
 - Add nine finite corpus translations and paired semantic faults from the
   three pinned sources. Eight return measured bit registers. Check every
   complex entry, including the phase of a controlled reflection and both
-  selector outcomes of a two-term block encoding (#175).
+  selector outcomes of a two-term block encoding (#175). Check all 109
+  reviewed project selections in the Rust smoke job.
 
 - Explain which checks the v0.3.3 downloads support and when to stop
   installation. Check the authorized signing key before pushing a release
@@ -102,6 +103,8 @@ development milestones from the scope of their evidence.
 - Point to the extra semicolon on a matching block result and give
   examples for nested conditionals, output without macros, finite data
   types and single-expression classical functions (#1298, #1300, #1301).
+  Test that unsupported macro calls keep their own diagnostic and `!`
+  span without masking runtime exits or unrelated punctuation.
 
 - Clarify which calls change inside `reflect_uniform2`, which runtime loop
   rules are open and which trait-style `impl` designs were withdrawn in
