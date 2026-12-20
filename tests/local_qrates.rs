@@ -196,3 +196,51 @@ fn captured_graph_reexports_keep_the_checked_origin() {
     assert_eq!(origins["app::main::@gates::api::run"], "gates::api::run");
     assert_eq!(origins["app::main::gates::local"], "app::gates::local");
 }
+
+#[cfg_attr(
+    not(qleisli_native_tests),
+    ignore = "native-kernel gate: requires QLEISLI_KERNEL"
+)]
+#[test]
+fn variant_type_prefixes_are_distinct_from_module_paths() {
+    let path = std::fs::canonicalize(std::env::var_os("QLEISLI_KERNEL").unwrap()).unwrap();
+    let digest = digest::sha256(&std::fs::read(&path).unwrap());
+    let std_id = linked_std_id().unwrap();
+    let mut input = inputs();
+    let app = input.get_mut("app").unwrap();
+    app.insert(
+        "src/State.qli".into(),
+        b"pub classical fn echo(x: Bit) -> Bit { x }\n".to_vec(),
+    );
+    app.get_mut("src/main.qli").unwrap().extend_from_slice(
+        br#"
+pub classical fn label() -> State { State::Zero }
+pub classical fn read(x: State) -> Bit {
+    match x { State::Zero => State::echo(0), State::One => 0 }
+}
+pub classical fn qualified() -> State { @gates::api::State::One }
+"#,
+    );
+    let gates = input.get_mut("gates").unwrap();
+    gates.insert(
+        "src/api/State.qli".into(),
+        b"pub classical fn other(x: Bit) -> Bit { x }\n".to_vec(),
+    );
+    let algebra = input.get_mut("algebra").unwrap();
+    algebra.insert(
+        "src/State.qli".into(),
+        b"pub classical fn local(x: Bit) -> Bit { x }\n".to_vec(),
+    );
+    algebra
+        .get_mut("src/api.qli")
+        .unwrap()
+        .extend_from_slice(b"\npub classical fn zero() -> State { State::Zero }\n");
+    let request = graph(&input, &std_id, &digest);
+    let report = check_graph(&request, Some(&path)).unwrap();
+    let origins = report.origins();
+    assert_eq!(origins["app::main::State::echo"], "app::State::echo");
+    assert_eq!(
+        origins["app::main::@gates::api::State::One"],
+        "algebra::api::State"
+    );
+}

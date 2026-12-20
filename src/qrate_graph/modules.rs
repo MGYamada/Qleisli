@@ -75,6 +75,12 @@ impl Original<'_> {
         // documentation and nested comments. No rewritten comment is retained.
         let tokens = lex(&self.text.replace('@', "#"))
             .map_err(|e| self.failure("parse", e.span, e.message))?;
+        // Preserve byte offsets when removing the external marker. The
+        // ordinary syntax determines whether a path ends in a variant.
+        let variants = super::variants::starts(
+            &parse_module(&self.text.replace('@', " "))
+                .map_err(|e| self.failure("parse", e.span, e.message))?,
+        );
         let mut source = String::new();
         let mut copied = 0;
         let mut i = 0;
@@ -151,8 +157,9 @@ impl Original<'_> {
                 &self.id.owner
             };
             let path = &parts[usize::from(external)..];
-            let module_parts = path.len().saturating_sub(usize::from(!grouped));
-            if module_parts == 0 {
+            let suffix = usize::from(!grouped) + usize::from(variants.contains(&parts[0].1.start));
+            let count = path.len().saturating_sub(suffix);
+            if count == 0 {
                 if external {
                     return Err(self.failure(
                         "unresolved_item",
@@ -165,26 +172,15 @@ impl Original<'_> {
             if !external && first == "std" {
                 continue;
             }
-            let mut key = None;
-            // A qualified enum constructor may contain an additional type name.
-            for count in [module_parts, module_parts - 1]
-                .into_iter()
-                .filter(|n| *n != 0)
-            {
-                let name = path[..count]
-                    .iter()
-                    .map(|p| p.0)
-                    .collect::<Vec<_>>()
-                    .join("::");
-                if let Some(symbol) = symbols.keys.get(&Module {
-                    owner: owner.clone(),
-                    name,
-                }) {
-                    key = Some((symbol, count));
-                    break;
-                }
-            }
-            let Some((symbol, count)) = key else {
+            let name = path[..count]
+                .iter()
+                .map(|p| p.0)
+                .collect::<Vec<_>>()
+                .join("::");
+            let Some(symbol) = symbols.keys.get(&Module {
+                owner: owner.clone(),
+                name,
+            }) else {
                 if external || symbols.names.contains_key(first) {
                     return Err(self.failure(
                         "unresolved_item",

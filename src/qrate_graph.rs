@@ -25,6 +25,7 @@ use super::interchange::native::Kernel;
 
 mod binding;
 mod modules;
+mod variants;
 
 pub const PROFILE: &str = "local-qrate-ordinary-2026-v1";
 pub const PROTOCOL: &str = "QLV3";
