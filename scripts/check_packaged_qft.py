@@ -16,8 +16,9 @@ import tempfile
 from check_ratification_packet import ROOT, json_object
 from check_release_ready import require
 from check_v032_wide_package import executable_hashes
+from stage_qlirgo_support import rehearsal_version
 
-VERSION = "0.3.3"
+VERSION = rehearsal_version()
 SWAP = "transpose_axes[3, 0, 2](qft_stages[3](q))"
 
 

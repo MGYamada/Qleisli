@@ -78,7 +78,7 @@ class SourceChecksTests(unittest.TestCase):
             'test_run_rust_tests', 'test_native_verification_scheduler', 'test_ci_actions',
             'test_check_release_tag',
             'test_build_pinned_gmp', 'test_build_paired_native', 'test_gmp_relink',
-            'test_rehearse_v033_companion',
+            'test_rehearse_source_companion',
             'test_check_gmp_boundary', 'check_gmp_boundary', 'test_check_rinf_limits', 'check_rinf_limits',
             'test_check_rinf_ledger', 'check_rinf_ledger',
             'test_check_wide_phase_cross', 'test_measure_wide_limits', 'test_check_wide_dependencies',

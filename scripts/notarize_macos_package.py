@@ -216,7 +216,7 @@ def main():
     install = verify.add_mutually_exclusive_group()
     install.add_argument("--install-distribution", action="store_true",
                          help="install only the selected distribution on a clean native qualification runner")
-    verify.add_argument("--distribution-version", choices=("0.3.2", "0.3.3"),
+    verify.add_argument("--distribution-version", choices=WIDE_VERSIONS,
                         help="expected distribution version from the authenticated source selection")
     install.add_argument("--install-rehearsal", action="store_true",
                         help="install the validated native rehearsal into a clean prefix before verifying first use")

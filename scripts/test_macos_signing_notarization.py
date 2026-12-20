@@ -264,6 +264,9 @@ class InstallationTests(unittest.TestCase):
         self.args.offline_first_use = True
         self.check_installation()
         self.product["component"]["version"] = "0.3.4"
+        self.product["install_location"] = "/Library/Qleisli-Rehearsal/0.3.4"
+        self.check_installation()
+        self.product["component"]["version"] = "0.3.5"
         with self.assertRaisesRegex(PacketError, "unreviewed wide-phase"):
             self.check_installation()
 
@@ -609,12 +612,12 @@ class HostedSigningInputTests(unittest.TestCase):
 
     def test_selected_source_determines_the_rehearsal_version_and_tree(self):
         with patch("stage_github_macos_signing_input.git") as git:
-            for version in ("0.3.2", "0.3.3"):
+            for version in ("0.3.2", "0.3.3", "0.3.4"):
                 git.side_effect = [f'[package]\nname="qleisli"\nversion="{version}"'.encode(), b"f" * 40]
                 self.assertEqual(source_product(self.source), (version, "f" * 40))
                 self.assertEqual(git.call_args_list[-2].args[-1], f"{self.source}:Cargo.toml")
                 self.assertEqual(git.call_args.args[-1], f"{self.source}^{{tree}}")
-            git.side_effect = [b'[package]\nname="qleisli"\nversion="0.3.4"']
+            git.side_effect = [b'[package]\nname="qleisli"\nversion="0.3.5"']
             with self.assertRaisesRegex(PacketError, "unsupported unsigned"):
                 source_product(self.source)
             with self.assertRaisesRegex(PacketError, "exact unsigned"):

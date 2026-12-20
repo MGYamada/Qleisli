@@ -12,6 +12,7 @@ import unittest
 from unittest.mock import patch
 
 import verify_v033_acquisition as acq
+import verify_v034_acquisition as v034
 from verify_v032_acquisition import NAMESPACE as OLD_NAMESPACE, digest
 
 
@@ -24,6 +25,8 @@ def identity(name):
 
 
 class Acquisition(unittest.TestCase):
+    verifier = acq
+
     def setUp(self):
         self.root = root = Path(self.enterContext(tempfile.TemporaryDirectory()))
         self.now = self.enterContext(patch.object(acq.time, "time", return_value=137))
@@ -41,7 +44,7 @@ class Acquisition(unittest.TestCase):
         self.policy = dict(**host, **scope, source_commit="a" * 40, requirements_sha256=digest(b"criteria"),
                            key_sha256=digest(self.args.key.read_bytes()), os_abi="test", clock="system_utc")
         self.rev = dict(schema=1, **host, issued_at=101, expires_at=180, revoked=[])
-        self.compat = dict(format="qlirgo.pair-compatibility", schema=2, qleisli_version="0.3.3", qlirgo_version="0.3.3",
+        self.compat = dict(format="qlirgo.pair-compatibility", schema=2, qleisli_version=self.verifier.VERSION, qlirgo_version=self.verifier.VERSION,
                            profile="finite-v0", edition="2026", qrate_schema=2, std_content_id=digest(b"stdlib"),
                            support_crate_sha256=digest(b"support"),
                            native=dict(request="QLR1", response="qleisli.native-result 4"),
@@ -50,7 +53,7 @@ class Acquisition(unittest.TestCase):
                            runtime=dict(finite_matrix=dict(format="qleisli.finite-matrix", domain="rinfty-dyadic",
                                                            read=[2], write=2, max_dimension=256),
                                         gmp="static", tooling_requires_gmp=False))
-        self.snap = dict(schema=2, **host, issued_at=100, expires_at=200, product_version="0.3.3", os_abi="test",
+        self.snap = dict(schema=2, **host, issued_at=100, expires_at=200, product_version=self.verifier.VERSION, os_abi="test",
                          test_scope=scope, profile="finite-v0", edition="2026", qrate_schema=2,
                          std_content_id=digest(b"stdlib"), upstream_asset=identity("upstream"),
                          companion_asset=identity("companion"), support_crate=identity("support"),
@@ -61,7 +64,9 @@ class Acquisition(unittest.TestCase):
         (self.root / name).write_bytes(data)
         return digest(data)
 
-    def sign(self, namespace=acq.NAMESPACE):
+    def sign(self, namespace=None):
+        if namespace is None:
+            namespace = self.verifier.NAMESPACE
         self.snap["compatibility_id"] = self.put("compatibility.json", encode(self.compat))
         snapshot, revocations = encode(self.snap), encode(self.rev)
         self.policy["snapshot_sha256"] = self.put("snapshot.json", snapshot)
@@ -69,19 +74,19 @@ class Acquisition(unittest.TestCase):
         policy = encode(self.policy)
         self.args.policy_sha256 = self.put("policy.json", policy)
         signed = subprocess.run(["/usr/bin/ssh-keygen", "-Y", "sign", "-f", self.signer, "-n", namespace],
-                                input=acq.statement(policy, snapshot, revocations), capture_output=True, check=True)
+                                input=self.verifier.statement(policy, snapshot, revocations), capture_output=True, check=True)
         self.args.signature.write_bytes(signed.stdout)
 
     def verify(self):
         self.sign()
-        return acq.verify(self.args)
+        return self.verifier.verify(self.args)
 
     def reject(self, reason):
         with self.assertRaisesRegex(ValueError, reason):
             self.verify()
 
     def receipt(self, stage, run, time, candidate=None):
-        upstream, companion = acq.trial_subject(self.snap)
+        upstream, companion = self.verifier.trial_subject(self.snap)
         subject = dict(stage=stage, input_id=digest(encode(self.snap)), upstream_id=upstream, companion_id=companion,
                        candidate_id=candidate, public_id=None)
         return dict(schema=1, subject=subject, run=run, environment_id=digest(encode(run)), acquired_at=time - 1,
@@ -109,7 +114,7 @@ class Acquisition(unittest.TestCase):
         result = self.verify()
         self.assertEqual(result["snapshot_sha256"],
                          "sha256:cbfd8b06fcb2250ee659c2f92df6e01a68cd6cc828bcadaa3ca4b93f2f4ce8e7")
-        self.assertEqual(acq.trial_subject(self.snap), (
+        self.assertEqual(self.verifier.trial_subject(self.snap), (
             "sha256:68fa5466ad8150c1b38467d9310c8b1813c9327092025c48e574e441b9b979d3",
             "sha256:220f43e104d190c4c72ccdc0739154c01cffdc79ce1bce6b322ba23cbcd3bea4"))
         self.assertEqual((result["stage"], result["acquired_at"], result["expires_at"]), ("candidate", 137, 180))
@@ -206,18 +211,18 @@ class Acquisition(unittest.TestCase):
     def test_policy_and_signature_are_independent(self):
         self.sign(OLD_NAMESPACE)
         with self.assertRaisesRegex(ValueError, "signature"):
-            acq.verify(self.args)
+            self.verifier.verify(self.args)
         self.sign()
         self.args.policy_sha256 = digest(b"different")
         with self.assertRaisesRegex(ValueError, "untrusted acquisition policy"):
-            acq.verify(self.args)
+            self.verifier.verify(self.args)
         for path in (self.args.key, self.root / "snapshot.json", self.root / "revocations.json",
                      self.root / "compatibility.json", self.args.signature):
             saved = path.read_bytes()
             self.sign()
             path.write_bytes(b"changed")
             with self.assertRaises(ValueError):
-                acq.verify(self.args)
+                self.verifier.verify(self.args)
             path.write_bytes(saved)
 
     def test_policy_restrictions(self):
@@ -239,7 +244,7 @@ class Acquisition(unittest.TestCase):
             (self.compat["runtime"]["finite_matrix"], "read", [1, 2]),
             (self.compat["runtime"]["finite_matrix"], "write", 2.0)):
             with patch.dict(field, {key: value}):
-                self.reject("unsupported v0.3.3")
+                self.reject(f"unsupported v{self.verifier.VERSION}")
 
     def test_stale_revoked_and_expired_during_read(self):
         self.rev["issued_at"] = 138
@@ -266,6 +271,31 @@ class Acquisition(unittest.TestCase):
         for size in (True, 0, 1.0, (256 << 20) + 1):
             self.snap["executables"]["kernel"]["bytes"] = size
             self.reject("file size")
+
+
+class Acquisition034(Acquisition):
+    verifier = v034
+
+    def test_candidate_matches_qlirgo_vector(self):
+        # Generated independently with qlirgo 0.3.4's Rust review_pair_trial fixture.
+        result = self.verify()
+        self.assertEqual(result["format"], "qleisli.v034-acquisition-input")
+        self.assertEqual(result["product_version"], "0.3.4")
+        self.assertEqual(result["snapshot_sha256"],
+                         "sha256:dea67f6c009bf81c4cc35273c406c27292cf1b477272c8b46065aa3430bbf235")
+        self.assertEqual(self.verifier.trial_subject(self.snap), (
+            "sha256:073e7453c7c44b3b886e26287ca917cd04fca2e88cb6a1b66e1ac90deb1b6a25",
+            "sha256:7251ff5239e45881217262a9260c2d702f8321b5f80fc5cb5ed714820ac1ff77"))
+        self.assertEqual((result["stage"], result["acquired_at"], result["expires_at"]), ("candidate", 137, 180))
+        self.assertNotIn("candidate_id", result)
+
+    def test_previous_namespace_cannot_authorize_the_new_release(self):
+        self.sign(acq.NAMESPACE)
+        with self.assertRaises(ValueError):
+            self.verifier.verify(self.args)
+        self.sign()
+        with self.assertRaises(ValueError):
+            acq.verify(self.args)
 
 
 if __name__ == "__main__":

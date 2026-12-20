@@ -41,13 +41,14 @@ class Candidate:
     version: str
 
 
-def select_candidate(root, commit, tree):
-    if commit is None and tree is None:
+def select_candidate(root, commit, tree, *, version="0.3.3"):
+    require(version in ("0.3.3", "0.3.4"), "unknown relink version")
+    if commit is None and tree is None and version == "0.3.3":
         selected = Candidate(CANDIDATE, TREE, "0.3.2")
     else:
         require(all(isinstance(value, str) and re.fullmatch(r"[0-9a-f]{40}", value)
-                    for value in (commit, tree)), "supply both the v0.3.3 commit and tree")
-        selected = Candidate(commit, tree, "0.3.3")
+                    for value in (commit, tree)), f"supply both the v{version} commit and tree")
+        selected = Candidate(commit, tree, version)
     require(git(root, "--no-replace-objects", "rev-parse", "HEAD").decode().strip() == selected.commit
             and git(root, "--no-replace-objects", "rev-parse", "HEAD^{tree}").decode().strip() == selected.tree
             and not git(root, "status", "--porcelain"), "wrong or dirty candidate checkout")
@@ -183,7 +184,7 @@ def prepare_sources(source, work, selected):
     record = stage_compiler(source, selected.commit, compiler)
     require(record["source_tree"] == selected.tree and record["product_version"] == selected.version,
             "wrong compiler source tree")
-    if selected.version == "0.3.3":
+    if selected.version in ("0.3.3", "0.3.4"):
         stage_checker(source, selected.commit, work / "inputs")
     else:
         # The immutable 0.3.2 kernel has just the one external input.
@@ -258,11 +259,17 @@ def main():
     parser.add_argument("--target", required=True)
     parser.add_argument("--v033-commit", help="full 0.3.3 commit, requires --v033-tree")
     parser.add_argument("--v033-tree", help="independently supplied 0.3.3 source tree")
+    parser.add_argument("--v034-commit", help="full 0.3.4 commit, requires --v034-tree")
+    parser.add_argument("--v034-tree", help="independently supplied 0.3.4 source tree")
     parser.add_argument("--offline-control", type=int, help=argparse.SUPPRESS)
     args = parser.parse_args()
     require(args.target == host_target(), "use the native target")
     require(not re.search(r'[\s,"]', str(args.work)), "use a work path without quotes, spaces or commas")
-    args.selected = select_candidate(args.source, args.v033_commit, args.v033_tree)
+    if args.v034_commit is not None or args.v034_tree is not None:
+        require(args.v033_commit is None and args.v033_tree is None, "mixed relink selections")
+        args.selected = select_candidate(args.source, args.v034_commit, args.v034_tree, version="0.3.4")
+    else:
+        args.selected = select_candidate(args.source, args.v033_commit, args.v033_tree)
     if args.offline_control is None:
         offline(Path(__file__).resolve(), sys.argv[1:], args.target.endswith("-darwin"), sys.executable)
     else:

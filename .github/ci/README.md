@@ -72,7 +72,7 @@ limits on the same pair and records the AC5 benchmarks on its pinned GMP for
 when the cache has no copy matching the pin, accounts for the 90-minute
 allowance.
 
-The 0.3.3 Intel workflow uses two native jobs. The first builds the
+The 0.3.3 and 0.3.4 Intel workflow uses two native jobs. The first builds the
 package and runs the native, compatibility, QFT, timing and GMP checks.
 It passes an intermediate ZIP and its independently recorded digest
 to the same run and attempt. The second verifies and expands that
@@ -82,7 +82,7 @@ combined rehearsal artifact. The intermediate ZIP cannot be selected
 for signing. On failure, rerun the entire workflow so both jobs and the
 package receipts use one attempt.
 
-For 0.3.3 the same pair also runs the Book's three-qubit QFT project
+For 0.3.3 and 0.3.4 the same pair also runs the Book's three-qubit QFT project
 and the exercise without the final axis reversal. See
 `evidence/book-qft/report.json` for project and binary digests, the
 native decisions and both distributions. The replay compares the
@@ -92,7 +92,7 @@ comparison with `std::transform::qft` remains in
 [the native lesson tests](../../tests/qft_hierarchy/book.rs).
 These observations do not establish general source preservation.
 
-The 0.3.3 package job also stages the support crate and fetches the
+The 0.3.3 and 0.3.4 package job also stages the support crate and fetches the
 source companion pinned by that commit. It verifies all four locks
 before and after local linking. Run the four frozen workspace test
 suites before isolation because their process tests require `ps` on
@@ -122,6 +122,13 @@ roles on one network-isolated host. Actual distribution requires
 separate environments, authenticated acquisitions and independent review.
 
 ### D12 recipient relinking
+
+For v0.3.4, run the [three-host relink workflow](../workflows/v034-relink-rehearsal.yml)
+on the reviewed source commit. Supply both the commit and its tree. The controller
+checks both identities before fetching the independent source. Use the matching
+[unsigned Mac input review](../workflows/v034-macos-inputs.yml) and
+[distribution procedure](../../release/v0.3.4-distribution.md). Verify external
+inputs under the [v0.3.4 acquisition profile](../../release/v0.3.4-acquisition.md).
 
 For v0.3.3, run the [three-host exercise](../workflows/v033-relink-rehearsal.yml)
 with the reviewed `source_commit` and `source_tree`. Select the ref that
@@ -278,7 +285,7 @@ checks the gate sequence, operand order and terminal slots in the resulting IR.
 | `proofs` | Rebuild and audit the schema, kernel and mathematical proofs, replay the fixed constitutional verifiers, audit QPTL and its application modules with private-axiom regressions |
 | `rust` | Native-gated Rust and MSRV suites, research and lint, source contracts, semantics and representative corpus |
 | `native`, `interop`, `bundle` | Complete comparison manifest, independent external validators, or fresh relocated native archive |
-| `distribution` | Verified support crate and maintained-source audit with the pinned companion in v0.3.2 and v0.3.3. The v0.3.1 path uses the compiler package and source archive. |
+| `distribution` | Verified support crate and maintained-source audit with the pinned companion in v0.3.2 through v0.3.4. The v0.3.1 path uses the compiler package and source archive. |
 | `full` | Size, integrity, proof, Rust, native, interop, Julia, bundle, distribution and Book checks on this host |
 | `site` | Distribution plus stdlib API, QPTL HTML and site rehearsal |
 | `release` | Full checks and versioned site rehearsal. v0.3.2 through v0.3.4 authenticate the approval as shown above and use the support-linked audit. For v0.3.1 set `RELEASE_APPROVAL_COMMIT` and use the reviewed requirements commit as the base. |
@@ -829,6 +836,10 @@ links to the original declaration. Declarations and verification records
 must link to each other. `qft` and `qft2` remain named witnesses, and `qft2`
 links to its Lean verification record. The same run checks the existing
 0.3.1 QFT page. [#882](https://github.com/MGYamada/Qleisli/issues/882)
+
+Run the read-only [v0.3.4 rehearsal](../workflows/v034-site-rehearsal.yml)
+on the candidate before any versioned publication. Compare the checked
+0.3.4 release with the registered mirror and retain the browser result.
 
 The read-only [v0.3.3 rehearsal](../workflows/v033-site-rehearsal.yml)
 requires the full commit at the selected ref. It builds the Book, native

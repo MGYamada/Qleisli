@@ -9,7 +9,7 @@ on:
         type: boolean
         default: false
       requirements_approval:
-        description: Exact approval commit for a v0.3.3 distribution candidate. Leave empty for v0.3.2 and rehearsals.
+        description: Exact approval commit for a v0.3.3 or v0.3.4 distribution candidate. Leave empty for v0.3.2 and rehearsals.
         type: string
         required: false
         default: ''

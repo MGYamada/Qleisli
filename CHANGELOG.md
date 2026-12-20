@@ -9,6 +9,9 @@ development milestones from the scope of their evidence.
 - Prepare the 0.3.4 compiler, native checker and tooling library with the
   source-linked qlirgo companion. Check the versioned diagnostic replay and
   require separate review of the candidate tree and all four original locks.
+- Check both unsigned Mac packages against version-specific criteria.
+  Bind the offline package, GMP relinking and acquisition trials to the
+  selected release. Rehearse the Book and native reference before promotion.
 
 - Check an immutable graph of local qrates through the linked Rust
   `qrate_graph` API. Resolve explicit direct aliases and preserve per-module

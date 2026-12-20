@@ -99,7 +99,7 @@
         ],
         [
           "python3",
-          "scripts/test_rehearse_v033_companion.py"
+          "scripts/test_rehearse_source_companion.py"
         ],
         [
           "python3",

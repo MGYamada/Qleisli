@@ -39,6 +39,14 @@ GMP_MARKERS = (WIDE_CRATE, GMP_CRATE, 'links = "gmp"', "rinf-gmp/")
 REGISTRY = "registry+https://github.com/rust-lang/crates.io-index"
 
 
+def rehearsal_version(root=ROOT):
+    """Select the package rehearsal from this checkout's compiler manifest."""
+    package = tomllib.loads((root / "Cargo.toml").read_text(encoding="utf-8"))["package"]
+    require(package["name"] == "qleisli" and package.get("publish") is False
+            and package["version"] in ("0.3.3", "0.3.4"), "unsupported compiler for the paired rehearsal")
+    return package["version"]
+
+
 def verify_v033_unix_pins(manifest, lock, *, companion=None):
     """Review the original lock before any local support-library substitution."""
     unix = manifest.get("target", {}).get("cfg(unix)", {}).get("dependencies", {})

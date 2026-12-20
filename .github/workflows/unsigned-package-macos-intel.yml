@@ -86,7 +86,7 @@ jobs:
           python3 scripts/intel_package_handoff.py stage "${transfer[@]}"
           receipt="$work/evidence/rehearsal.json"
           control="$work/expanded/legacy-checker"
-          python3 -I -B scripts/rehearse_v033_companion.py \
+          python3 -I -B scripts/rehearse_source_companion.py \
             --root "$GITHUB_WORKSPACE" --commit "$EXPECTED_COMMIT" --target x86_64-apple-darwin \
             --pair "$work/evidence/paired-native-build.json" --payload "$work/expanded/payload" \
             --cli-sha256 "$(jq -er '.wide_phase.executables.qleisli' "$receipt")" \

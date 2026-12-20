@@ -12,7 +12,7 @@ from unittest.mock import patch
 
 from check_distribution import DistributionError, File, digest
 import intel_package_handoff as handoff
-import rehearse_v033_companion as trial
+import rehearse_source_companion as trial
 
 
 class OfflineCompanion(unittest.TestCase):
@@ -36,6 +36,23 @@ class OfflineCompanion(unittest.TestCase):
             self.pair[key] = dict(sha256=value)
             setattr(self.args, ("cli" if key == "cli" else "kernel") + "_sha256", value)
         self.args.pair.write_text(json.dumps(self.pair))
+
+    def test_rehearsal_requires_a_known_unpublished_compiler(self):
+        from stage_qlirgo_support import rehearsal_version
+
+        root = self.args.work
+        def manifest(name, version, publish):
+            (root / "Cargo.toml").write_text(
+                f'[package]\nname="{name}"\nversion="{version}"\npublish={publish}\n')
+
+        for version in ("0.3.3", "0.3.4"):
+            manifest("qleisli", version, "false")
+            self.assertEqual(rehearsal_version(root), version)
+        for name, version, publish in (("qlirgo", "0.3.4", "false"), ("qleisli", "0.3.5", "false"),
+                                       ("qleisli", "0.3.4", "true"), ("qleisli", "0.3.2", "false")):
+            manifest(name, version, publish)
+            with self.assertRaises(DistributionError):
+                rehearsal_version(root)
 
     def test_extracted_bytes_and_build_must_agree_on_both_images(self):
         self.assertEqual(trial.check_images(self.args), {
@@ -77,7 +94,7 @@ class OfflineCompanion(unittest.TestCase):
         locks = {name: digest(name.encode()) for name in trial.WORKSPACES}
         ids = {name: dict(original_lock_sha256=value, linked_lock_sha256=value)
                for name, value in locks.items()}
-        archive = self.args.work / "target/package/qleisli-tooling-0.3.3.crate"
+        archive = self.args.work / f"target/package/qleisli-tooling-{trial.VERSION}.crate"
         archive.parent.mkdir(parents=True)
         archive.write_bytes(b"staged")
         pin = dict(commit="c" * 40, locks=locks)
@@ -98,7 +115,7 @@ class OfflineCompanion(unittest.TestCase):
         (target / "package").mkdir()
         files = [target / "debug" / name for name in trial.TOOLS]
         files.extend(trial.workspace_log(self.args, name) for name in trial.WORKSPACES)
-        files.append(target / "package/qleisli-tooling-0.3.3.crate")
+        files.append(target / f"package/qleisli-tooling-{trial.VERSION}.crate")
         for item in files:
             item.write_bytes(item.name.encode())
         prepared = trial.preparation(self.args)
@@ -155,7 +172,7 @@ class OfflineCompanion(unittest.TestCase):
     def test_trial_transcript_requires_both_images_and_every_reviewed_stage(self):
         source, pair = "1" * 64, "2" * 64
         rows = [
-            f"0.3.3 {trial.GNU} {stage} {route} three passes reviewed, synthetic only sha256:{image}"
+            f"{trial.VERSION} {trial.GNU} {stage} {route} three passes reviewed, synthetic only sha256:{image}"
             for stage, route, image in (("candidate", "candidate", source), ("public", "candidate", source),
                                         ("pair", "crates_io", pair))
         ]
@@ -163,7 +180,7 @@ class OfflineCompanion(unittest.TestCase):
         trial.verify_trial_log(log, trial.GNU, "crates_io", source, pair)
         for changed in ("", log + log, "\n".join(rows[:-1]), "\n".join(reversed(rows)),
                         log.replace(source, pair), log.replace(pair, source), log.replace(trial.GNU, trial.MUSL),
-                        log.replace("crates_io", "prebuilt"), log.replace("0.3.3", "0.3.2")):
+                        log.replace("crates_io", "prebuilt"), log.replace(trial.VERSION, "0.3.2")):
             with self.subTest(changed=changed), self.assertRaises(DistributionError):
                 trial.verify_trial_log(changed, trial.GNU, "crates_io", source, pair)
 
@@ -203,7 +220,7 @@ class OfflineCompanion(unittest.TestCase):
             self.assertEqual(argv[argv.index("--target") + 1], target)
             for stage in ("candidate", "public", "pair"):
                 selected, image = (route, pair) if stage == "pair" else ("candidate", source)
-                first = f"0.3.3 {target} {stage} {selected} three passes reviewed, synthetic only"
+                first = f"{trial.VERSION} {target} {stage} {selected} three passes reviewed, synthetic only"
                 kw["stdout"].write(f"{first} sha256:{trial.file_digest(image / 'qlirgo')}\n".encode())
 
         with patch.object(trial.subprocess, "run", side_effect=execute):
@@ -296,7 +313,7 @@ class IntelPackageTransfer(unittest.TestCase):
                 with patch.object(self.args, field, bad), self.assertRaises(ValueError):
                     handoff.transfer(self.args)
             stage.assert_not_called()
-        with patch("stage_github_macos_signing_input.source_product", return_value=("0.3.3", "a" * 40)):
+        with patch("stage_github_macos_signing_input.source_product", return_value=(trial.VERSION, "a" * 40)):
             with self.assertRaisesRegex(ValueError, "archive run context"):
                 handoff.transfer(self.args)
         self.assertFalse((self.args.work / "evidence").exists())
@@ -330,7 +347,7 @@ class IntelPackageTransfer(unittest.TestCase):
             self.assertIn("timeout-minutes: 90", job)
             self.assertNotIn("secrets.", job)
         order = ("needs.build-intel-package.outputs.sha256", "actions/download-artifact@",
-                 "scripts/intel_package_handoff.py stage", "scripts/rehearse_v033_companion.py",
+                 "scripts/intel_package_handoff.py stage", "scripts/rehearse_source_companion.py",
                  '--payload "$work/expanded/payload"', 'test -s "$work/evidence/source-companion/receipt.json"',
                  "scripts/intel_package_handoff.py verify", "development-macos-pair-x86_64-apple-darwin-")
         self.assertEqual(sorted(order, key=completion.index), list(order))

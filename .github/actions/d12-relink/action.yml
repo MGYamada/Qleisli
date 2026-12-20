@@ -11,6 +11,10 @@ inputs:
     description: Exact v0.3.3 source tree at the workflow commit. Older jobs use the fixed v0.3.2 source.
     required: false
     default: ''
+  v034-tree:
+    description: Exact v0.3.4 source tree at the workflow commit
+    required: false
+    default: ''
 runs:
   using: composite
   steps:
@@ -19,6 +23,7 @@ runs:
       env:
         EXPECTED: ${{ inputs.workflow-commit }}
         V033_TREE: ${{ inputs.v033-tree }}
+        V034_TREE: ${{ inputs.v034-tree }}
         TARGET: ${{ inputs.target }}
       run: |
         set -euo pipefail
@@ -26,8 +31,12 @@ runs:
         test "$EXPECTED" = "$GITHUB_WORKFLOW_SHA"
         test "$EXPECTED" = "$(git rev-parse HEAD)"
         if [[ -n "$V033_TREE" ]]; then
+          test -z "$V034_TREE"
           [[ "$V033_TREE" =~ ^[0-9a-f]{40}$ ]]
           test "$V033_TREE" = "$(git --no-replace-objects rev-parse HEAD^{tree})"
+        elif [[ -n "$V034_TREE" ]]; then
+          [[ "$V034_TREE" =~ ^[0-9a-f]{40}$ ]]
+          test "$V034_TREE" = "$(git --no-replace-objects rev-parse HEAD^{tree})"
         fi
         test -z "$(git status --porcelain)"
         test "$TARGET" = "$(PYTHONPATH=scripts python3 -B -c 'from build_pinned_gmp import host_target; print(host_target())')"
@@ -38,13 +47,13 @@ runs:
           "$EXPECTED" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" "$TARGET" > "$work/context.txt"
 
     - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      if: inputs.v033-tree == ''
+      if: inputs.v033-tree == '' && inputs.v034-tree == ''
       with:
         ref: c194dfdaf36dbdab44288ec7dcc4bb57a3679150
         path: d12-source
         persist-credentials: false
     - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      if: inputs.v033-tree != ''
+      if: inputs.v033-tree != '' || inputs.v034-tree != ''
       with:
         ref: ${{ github.sha }}
         path: d12-source
@@ -66,11 +75,14 @@ runs:
       env:
         TARGET: ${{ inputs.target }}
         V033_TREE: ${{ inputs.v033-tree }}
+        V034_TREE: ${{ inputs.v034-tree }}
       run: |
         set -euo pipefail
         source_args=()
         if [[ -n "$V033_TREE" ]]; then
           source_args=(--v033-commit "$GITHUB_SHA" --v033-tree "$V033_TREE")
+        elif [[ -n "$V034_TREE" ]]; then
+          source_args=(--v034-commit "$GITHUB_SHA" --v034-tree "$V034_TREE")
         fi
         python3 -B scripts/build_pinned_gmp.py fetch --work "$D12_WORK"
         rustup run 1.99.1 cargo vendor --locked --versioned-dirs \

@@ -15,10 +15,11 @@ from build_pinned_gmp import host_target
 from check_qleisli_sources import file_digest
 from check_release_ready import COMMIT, SHA, require
 from stable_readiness import positive_id
+from stage_qlirgo_support import rehearsal_version
 from stage_github_macos_signing_input import GMP_PREFIX, MAX_COMPONENT, stage_input
 
 TARGET = "x86_64-apple-darwin"
-PACKAGE = f"output/qleisli-0.3.3-{TARGET}-rehearsal.pkg"
+PACKAGE = f"output/qleisli-{rehearsal_version()}-{TARGET}-rehearsal.pkg"
 CONTROL = "evidence/v0.3.1-compatibility-checker"
 STATIC = {PACKAGE, *GMP_PREFIX}
 REQUIRED = STATIC | {
