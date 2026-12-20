@@ -32,7 +32,8 @@ development milestones from the scope of their evidence.
 - Add nine finite corpus translations and paired semantic faults from the
   three pinned sources. Eight return measured bit registers. Check every
   complex entry, including the phase of a controlled reflection and both
-  selector outcomes of a two-term block encoding (#175).
+  selector outcomes of a two-term block encoding (#175). Check all 109
+  reviewed project selections in the Rust smoke job.
 
 - Explain which checks the v0.3.3 downloads support and when to stop
   installation. Check the authorized signing key before pushing a release
