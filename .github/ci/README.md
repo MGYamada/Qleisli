@@ -270,9 +270,17 @@ RELEASE_APPROVAL_COMMIT="$APPROVAL_SHA" \
 Install Python 3.11+, Git, rustup with Rust 1.99.1 and 1.85.0 including
 Clippy and rustfmt, elan with Lean 4.35.0, Julia 1.13.1, mdBook 0.5.4 and a
 C compiler. For external interop use LLVM 18 (`llvm-as-18`, `opt-18`) and a
-virtual environment with `python3 -m pip install -r scripts/interop-validation-requirements.txt
--r scripts/qir-reader-requirements.txt ./python`. Cargo and Lake need access to
-their locked dependencies. Run host-specific validation on each target host.
+virtual environment. Install the third-party wheels with the required hashes
+and install the local Python package separately.
+
+```sh
+python3 -m pip install -r scripts/interop-validation-requirements.txt -r scripts/qir-reader-requirements.txt
+python3 -m pip install --no-deps ./python
+python3 -m pip check
+```
+
+Cargo and Lake need access to their locked dependencies. Run host-specific
+validation on each target host.
 
 To check the LLQ 1 exporter against a separate [LLVQM](https://github.com/llvqm/llvqm-project)
 build, first build the Qleisli CLI and audit the native checker. Then run
