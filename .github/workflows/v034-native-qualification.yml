@@ -134,6 +134,7 @@ jobs:
         env:
           NATIVE_PLAN: ${{ inputs.plan }}
           LEGACY_KERNEL: ${{ steps.legacy.outputs.checker }}
+          LEGACY_KERNEL_SHA256: ${{ steps.legacy.outputs.sha256 }}
         run: |
           set -euo pipefail
           export RUST_BIN="$(dirname "$(rustup which --toolchain 1.99.1 rustc)")"

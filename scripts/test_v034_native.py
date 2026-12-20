@@ -9,6 +9,7 @@ import io
 import json
 import os
 from pathlib import Path
+import tarfile
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -125,6 +126,9 @@ class Controller(unittest.TestCase):
         indices = [workflow.index(s) for s in order]
         self.assertEqual(indices, sorted(indices))
         self.assertIn("ref: " + build.COMPANION, workflow)
+        self.assertIn("report: ${{ env.MEASURE }}/legacy.json", workflow)
+        for variable, output in (("LEGACY_KERNEL", "checker"), ("LEGACY_KERNEL_SHA256", "sha256")):
+            self.assertIn(variable + ": ${{ steps.legacy.outputs." + output + " }}", workflow)
         self.assertNotIn("include-hidden-files: true", workflow)
 
     def test_native_matrix_and_scope_cannot_select_other_runners(self):
@@ -325,6 +329,77 @@ class FirstUse(unittest.TestCase):
                         install.check_network(100, target != build.GNU, disconnected)
 
 
+def legacy_fixture(work):
+    pins = native.load_pins()
+    entry = pins["targets"][build.GNU]
+    assert "checker_sha256" not in entry
+    old = work / "legacy/bin/qleisli-kernel"
+    old.parent.mkdir(parents=True)
+    data = b"legacy fixture"
+    put(old, data)
+    old.chmod(0o755)
+    archive = work / "legacy" / entry["archive"]
+    with tarfile.open(archive, "w:gz") as bundle:
+        bundle.add(old, arcname="release/bin/qleisli-kernel")
+    entry["archive_sha256"] = digest(archive.read_bytes())
+    receipt = dict(format="qleisli.legacy-kernel", version=1, product_version="0.3.1", route="release",
+                   checker=str(old), checker_sha256=digest(data), target=build.GNU,
+                   archive=dict(filename=entry["archive"], sha256=entry["archive_sha256"]))
+    put(work / "legacy.json", build.encode(receipt))
+    return pins, {"LEGACY_KERNEL": str(old), "LEGACY_KERNEL_SHA256": digest(data)}, receipt
+
+
+class LegacyControl(unittest.TestCase):
+    def test_linux_only_pins_the_archive(self):
+        entry = native.load_pins()["targets"][build.GNU]
+        self.assertEqual(set(entry), {"archive", "archive_sha256"})
+        path = Path("/tmp/legacy/bin/qleisli-kernel")
+        sha = "91e02b43202a653ac302670ab734adc4cc90695b807df743b039845fe913ba5f"
+        record = dict(format="qleisli.legacy-kernel", version=1, product_version="0.3.1",
+                      route="release", checker=str(path), checker_sha256=sha, target=build.GNU,
+                      archive=dict(filename=entry["archive"], sha256=entry["archive_sha256"]))
+        self.assertEqual(native.legacy_identity(build.GNU, record, path, sha), sha)
+        for key, value in (("checker_sha256", "0" * 64), ("product_version", "0.3.4"), ("version", True),
+                           ("route", "tag-build"), ("target", "another"), ("checker", "/tmp/other"),
+                           ("archive", dict(record["archive"], sha256="0" * 64))):
+            with self.subTest(key=key), self.assertRaises(ValueError):
+                native.legacy_identity(build.GNU, record | {key: value}, path, sha)
+
+    def test_changed_release_archive_or_checker_is_rejected(self):
+        for change in ("archive", "checker", "mixed", "action"):
+            with self.subTest(change=change), tempfile.TemporaryDirectory() as folder:
+                root = Path(folder).resolve()
+                pins, env, receipt = legacy_fixture(root)
+                if change == "archive":
+                    (root / "legacy" / receipt["archive"]["filename"]).write_bytes(b"different")
+                if change in ("checker", "mixed"):
+                    Path(receipt["checker"]).write_bytes(b"substitution!")
+                if change in ("action", "mixed"):
+                    env["LEGACY_KERNEL_SHA256"] = digest(b"substitution!")
+                if change == "mixed":
+                    receipt["checker_sha256"] = env["LEGACY_KERNEL_SHA256"]
+                    (root / "legacy.json").write_bytes(build.encode(receipt))
+                with patch.object(native, "load_pins", return_value=pins), patch.dict(os.environ, env), self.assertRaises(ValueError):
+                    native.legacy_control(root, build.GNU)
+                self.assertFalse((root / "old-checker").exists())
+
+    def test_both_macs_still_require_the_direct_checker_pin(self):
+        pins = native.load_pins()
+        checker = Path("/tmp/bin/qleisli-kernel")
+        for target in ("aarch64-apple-darwin", "x86_64-apple-darwin"):
+            entry = pins["targets"][target]
+            sha = entry["checker_sha256"]
+            report = dict(format="qleisli.legacy-kernel", version=1, product_version="0.3.1", target=target,
+                          route=native.choose_route(target, entry), checker=str(checker), checker_sha256=sha)
+            if "archive" in entry:
+                report["archive"] = dict(filename=entry["archive"], sha256=entry["archive_sha256"])
+            else:
+                report["source"] = {k: pins["source"][k] for k in ("tag", "commit", "toolchain")}
+            self.assertEqual(native.legacy_identity(target, report, checker, sha), sha)
+            with self.assertRaises(ValueError):
+                native.legacy_identity(target, dict(report, checker_sha256="0" * 64), checker, "0" * 64)
+
+
 class AcquiredTrial(unittest.TestCase):
     def setUp(self):
         fixture = fixtures.Acquisition034()
@@ -334,7 +409,7 @@ class AcquiredTrial(unittest.TestCase):
         fixture.snap["test_scope"]["time_source_id"] = clock.TIME_SOURCE
         self.receipt = fixture.verify()
         self.fixture = fixture
-        self.root = fixture.root
+        self.root = fixture.root.resolve()
         self.host = dict(policy_sha256=self.receipt["policy_sha256"], os_abi="test",
                          authority_sha256=self.receipt["key_sha256"])
         self.report = dict(source="a" * 40, requirements_sha256=digest(b"criteria"), mode="online",
@@ -460,14 +535,15 @@ class AcquiredTrial(unittest.TestCase):
         put(self.root / build.ARCHIVE, b"companion")
         put(self.root / native.upstream(build.GNU), b"upstream")
         put(self.root / "scope.json", build.encode(dict(source_audit=dict(std_content_id=build.pin(b"stdlib")))))
-        previous = self.root / "legacy"
-        put(previous, b"pinned")
-        policy = {"targets": {build.GNU: dict(checker_sha256=digest(b"pinned"))}}
+        policy, legacy_env, receipt = legacy_fixture(self.root)
         ref = dict(start=AcquisitionClock.tick(136), end=AcquisitionClock.tick(137),
                    date="Thu, 01 Jan 1970 00:02:17 GMT", age=0, source_id=clock.TIME_SOURCE)
-        with patch.dict(os.environ, {"LEGACY_KERNEL": str(previous)}), patch.object(native, "load_pins", return_value=policy), \
+        with patch.dict(os.environ, legacy_env), patch.object(native, "load_pins", return_value=policy), \
                 patch.object(clock, "reference", return_value=ref), patch.object(clock, "sample", return_value=AcquisitionClock.tick(138)):
             selected = native.select(self.root, self.report, self.host)
+        self.assertEqual(self.report["legacy_receipt"], receipt)
+        self.assertEqual(self.report["legacy_sha256"], legacy_env["LEGACY_KERNEL_SHA256"])
+        self.assertEqual((self.root / "old-checker").read_bytes(), b"legacy fixture")
         self.assertEqual(self.report["clock_reference"], ref)
         self.assertEqual(self.report["clock_acquired"], AcquisitionClock.tick(138))
         self.assertEqual(selected, install.snapshot_file(self.root, self.report))

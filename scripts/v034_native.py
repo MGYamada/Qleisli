@@ -4,18 +4,20 @@
 Copyright 2026 Qleisli Project Contributors. SPDX-License-Identifier: Apache-2.0
 """
 import base64
+import io
 import os
 from pathlib import Path
 import re
 import subprocess
 import sys
+import tarfile
 import time
 from types import SimpleNamespace
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from check_ratification_packet import json_object
 from check_release_ready import require
-from legacy_kernel import load_pins
+from legacy_kernel import MAX_ARCHIVE_BYTES, choose_route, load_pins
 import v034_clock as clock
 from v034_companion import ARCHIVE, GNU, SUPPORT, VERSION, build, encode, native_host, pin
 from v034_inputs import CONTROLLER, PUBLIC, inputs, positive
@@ -64,6 +66,53 @@ def bind_acquisition(receipt, report, target, mode, host):
             and (mode == "replay") == ("replay_sha256" in receipt), "wrong acquisition scope")
 
 
+def legacy_identity(target, receipt, checker, action_digest):
+    """Bind the legacy action's output to its checked archive or tag build."""
+    pins = load_pins()
+    entry = pins["targets"][target]
+    route = choose_route(target, entry)
+    expected = receipt["checker_sha256"]
+    require(receipt["format"] == "qleisli.legacy-kernel"
+            and type(receipt["version"]) is int and receipt["version"] == 1
+            and receipt["product_version"] == pins["source"]["version"] == "0.3.1"
+            and receipt["target"] == target and receipt["route"] == route
+            and receipt["checker"] == str(checker) and checker.is_absolute()
+            and re.fullmatch("[0-9a-f]{64}", expected)
+            and expected == action_digest, "wrong legacy action receipt")
+    if route == "release":
+        require(receipt["archive"] == dict(filename=entry["archive"], sha256=entry["archive_sha256"]),
+                "wrong legacy release archive")
+    else:
+        require(all(receipt["source"][k] == pins["source"][k] for k in ("tag", "commit", "toolchain")),
+                "wrong legacy tag build")
+    if "checker_sha256" in entry:
+        require(expected == entry["checker_sha256"], "wrong pinned legacy checker")
+    return expected
+
+
+def legacy_control(work, target):
+    old = work / "legacy/bin/qleisli-kernel"
+    require(str(old) == os.environ["LEGACY_KERNEL"] and old.resolve(strict=True) == old,
+            "wrong legacy checker path")
+    receipt = json_object(read(work / "legacy.json", 65536), "legacy checker receipt")
+    expected = legacy_identity(target, receipt, old, os.environ["LEGACY_KERNEL_SHA256"])
+    contents = read(old, 256 << 20)
+    require(digest(contents) == expected, "wrong legacy control")
+    if receipt["route"] == "release":
+        archive = receipt["archive"]
+        data = read(work / "legacy" / archive["filename"], MAX_ARCHIVE_BYTES)
+        require(digest(data) == archive["sha256"], "changed legacy archive")
+        with tarfile.open(fileobj=io.BytesIO(data), mode="r:gz") as bundle:
+            checkers = [m for m in bundle if Path(m.name).name == old.name]
+            require(len(checkers) == 1 and checkers[0].isreg() and checkers[0].mode & 0o111
+                    and checkers[0].size == len(contents)
+                    and bundle.extractfile(checkers[0]).read() == contents, "different archived legacy checker")
+    control = work / "old-checker"
+    put(control, contents)
+    control.chmod(0o755)
+    return receipt
+
+
 def select(work, report, host):
     target, mode = report["target"], report["mode"]
     require(mode in {"online", "fresh_offline", "replay"}, "unknown trial pass")
@@ -86,14 +135,9 @@ def select(work, report, host):
             "the signed inventory differs from the measured build")
     scope = json_object(read(work / "scope.json"), "release scope")
     require(snapshot["std_content_id"] == scope["source_audit"]["std_content_id"], "wrong standard library")
-    old = Path(os.environ["LEGACY_KERNEL"])
-    expected = load_pins()["targets"][target]["checker_sha256"]
-    contents = read(old, 256 << 20)
-    require(digest(contents) == expected, "wrong legacy control")
-    control = work / "old-checker"
-    put(control, contents)
-    control.chmod(0o755)
-    report.update(acquisition=acquisition, legacy_sha256=expected, package=upstream(target))
+    receipt = legacy_control(work, target)
+    report.update(acquisition=acquisition, legacy_sha256=receipt["checker_sha256"], package=upstream(target),
+                  legacy_receipt=receipt)
     if target != GNU:
         team = host["apple_team"]
         require(re.fullmatch("[A-Z0-9]{10}", team), "expected a reviewed team identifier")
