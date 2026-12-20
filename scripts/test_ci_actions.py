@@ -115,8 +115,8 @@ class CIActions(unittest.TestCase):
                          ['audit.yml', 'ci.yml', 'macos-signing-readiness.yml', 'macos-signing-rehearsal.yml',
                           'unsigned-package-linux.yml', 'unsigned-package-macos-arm64.yml',
                           'unsigned-package-macos-intel.yml', 'v033-macos-inputs.yml', 'v033-relink-rehearsal.yml',
-                          'v033-site-rehearsal.yml', 'v034-macos-inputs.yml', 'v034-relink-rehearsal.yml',
-                          'v034-site-rehearsal.yml'])
+                          'v033-site-rehearsal.yml', 'v034-macos-inputs.yml', 'v034-native-qualification.yml',
+                          'v034-relink-rehearsal.yml', 'v034-site-rehearsal.yml'])
         workflow = (workflows / 'ci.yml').read_text()
         self.assertIn("tags: ['v*']", workflow)
         self.assertIn("  pull_request:\n  workflow_dispatch:", workflow)
@@ -304,9 +304,17 @@ cp "$FIXTURE" "$2"
         self.assertLess(protected.index('native-installation.json'), protected.index('retain_macos_package.py seal'))
         guard = "if: success() && inputs.verify_installed && inputs.retention_certificate_sha256 != ''"
         self.assertEqual(protected.count(guard), 2)
-        self.assertEqual(protected.count('uses: actions/upload-artifact@'), 2)
+        transfer = ("if: success() && inputs.distribution_candidate && inputs.verify_installed "
+                    "&& inputs.qualification_certificate_sha256 != ''")
+        self.assertEqual(protected.count(transfer), 2)
+        self.assertIn("default: ''", triggers.split('      qualification_certificate_sha256:\n')[1])
+        self.assertNotIn('QLEISLI_V034_TRANSFER_KEY', workflow)
+        self.assertLess(protected.index('v034_transfer.py check'), protected.index('sign-checker --work'))
+        self.assertLess(protected.index('retain_macos_package.py seal'), protected.index('v034_transfer.py seal'))
+        self.assertEqual(protected.count('uses: actions/upload-artifact@'), 3)
         self.assertEqual(re.findall(r'(?m)^          path: (.+)$', protected),
                          ['${{ runner.temp }}/macos-signed-rehearsal/stapled.pkg.cms',
+                          '${{ runner.temp }}/macos-signed-rehearsal/qualification-v034.cms',
                           '${{ runner.temp }}/macos-signed-rehearsal/receipts/*.json'])
 
     def test_install_step_with_and_without_a_legacy_checker(self):
