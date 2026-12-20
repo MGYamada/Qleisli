@@ -823,8 +823,11 @@ can refer to a live executable. The caller verifies the host and route.
 Qleisli reads every source from the supplied bytes.
 
 Each logical name selects one version and one instance. The instance
-contains its original schema-2 manifest labels and bytes, relative file
-inventory, source root and resolved direct edges. The following table
+contains its selected manifest label, original schema-2 manifest labels
+and bytes, relative file inventory, source root and resolved direct edges.
+The root may select a custom manifest filename. A dependency directory
+uses its conventional manifest. The request records the selection even
+when two files have identical contents. The following table
 illustrates a declaration in the referring manifest.
 
 ```toml
@@ -854,6 +857,12 @@ edge to use `@algebra::api::keep`. A bare `gates::local` names an item
 in the application's local `gates` module. The ordinary single-project
 parser has no external aliases. An external path cannot fall back to
 a local module or the dependencies of a sibling.
+
+Grouped imports resolve each expanded path separately. For example,
+`use @gates::{api::run, api::State};` selects two items in the direct
+dependency. In a constructor or match label the final two segments
+denote a type and its variant. A module with the same name as the type
+does not change that interpretation.
 
 The graph adapter assigns a distinct internal key to each pair of
 instance and module. The root's `main` module retains the ordinary entry

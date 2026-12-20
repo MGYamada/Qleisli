@@ -59,6 +59,7 @@ fn graph<'a>(input: &'a Inputs, std_id: &'a str, checker: &'a str) -> FrozenGrap
             (
                 key,
                 Instance {
+                    manifest_label: "Qlirgo.toml",
                     version: "1.0.0",
                     source_root: "src",
                     files,
@@ -243,4 +244,86 @@ pub classical fn qualified() -> State { @gates::api::State::One }
         origins["app::main::@gates::api::State::One"],
         "algebra::api::State"
     );
+}
+
+#[test]
+fn selections_bind_the_manifest_label_and_all_original_file_bytes() {
+    let std_id = linked_std_id().unwrap();
+    let checker = "a".repeat(64);
+    let mut input = inputs();
+    let app = input.get_mut("app").unwrap();
+    app.insert("Qargo.toml".into(), app["Qlirgo.toml"].clone());
+    let mut request = graph(&input, &std_id, &checker);
+    let conventional = request.bind().unwrap();
+    request.instances.get_mut("app").unwrap().manifest_label = "Qargo.toml";
+    let explicit = request.bind().unwrap();
+    assert_ne!(conventional.request_id, explicit.request_id);
+    assert_eq!(conventional.subject_id, explicit.subject_id);
+    assert_eq!(
+        conventional.instances["app"].input_id,
+        explicit.instances["app"].input_id
+    );
+    assert_eq!(explicit.instances["app"].manifest_label, "Qargo.toml");
+    request.instances.get_mut("app").unwrap().manifest_label = "Missing.toml";
+    assert!(request.bind().is_err());
+    let app = input.get_mut("app").unwrap();
+    let custom = app.remove("Qlirgo.toml").unwrap();
+    app.insert("Custom.toml".into(), custom);
+    let mut request = graph(&input, &std_id, &checker);
+    request.instances.get_mut("app").unwrap().manifest_label = "Custom.toml";
+    assert_ne!(
+        request.bind().unwrap().instances["app"].input_id,
+        explicit.instances["app"].input_id
+    );
+}
+
+#[cfg_attr(
+    not(qleisli_native_tests),
+    ignore = "native-kernel gate: requires QLEISLI_KERNEL"
+)]
+#[test]
+fn grouped_imports_use_expanded_modules_and_original_leaf_spans() {
+    let path = std::fs::canonicalize(std::env::var_os("QLEISLI_KERNEL").unwrap()).unwrap();
+    let digest = digest::sha256(&std::fs::read(&path).unwrap());
+    let std_id = linked_std_id().unwrap();
+    let mut input = inputs();
+    input.get_mut("gates").unwrap().insert("src/extras/math.qli".into(),
+        b"pub classical fn identity(x: Bit) -> Bit { x }\nclassical fn hidden(x: Bit) -> Bit { x }\n".to_vec());
+    let group = "// 日本語\npub use @gates::{api::{run, State}, extras::math::identity};\n";
+    let main = format!(
+        "{group}use {{gates::local}};\npub unitary fn f(q: Q<State>) -> Q<State> {{ run(q) }}\n"
+    );
+    input
+        .get_mut("app")
+        .unwrap()
+        .insert("src/main.qli".into(), main.as_bytes().to_vec());
+    let report = check_graph(&graph(&input, &std_id, &digest), Some(&path)).unwrap();
+    assert_eq!(report.origins()["app::main::State"], "algebra::api::State");
+    assert_eq!(
+        report.origins()["app::main::identity"],
+        "gates::extras::math::identity"
+    );
+    assert_eq!(report.origins()["app::main::local"], "app::gates::local");
+    for (changed, item, class) in [
+        (main.replace("identity", "hidden"), "hidden", "private_item"),
+        (
+            main.replace("run(q)", "@algebra::api::keep(q)"),
+            "@algebra::api::keep",
+            "undeclared_dependency",
+        ),
+        (
+            main.replace("math::identity", "@math::identity"),
+            "@",
+            "parse",
+        ),
+    ] {
+        input
+            .get_mut("app")
+            .unwrap()
+            .insert("src/main.qli".into(), changed.as_bytes().to_vec());
+        let e = check_graph(&graph(&input, &std_id, &digest), Some(&path)).unwrap_err();
+        assert_eq!(e.class, class, "{e:?}");
+        let span = e.primary.unwrap().source.span;
+        assert_eq!(&changed[span.start..span.end], item);
+    }
 }
