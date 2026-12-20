@@ -11,6 +11,7 @@ import Protocol.EngineeringOpenQasm
 import Protocol.EngineeringPureTensor
 import Protocol.ExecutionView.StructuralComputed
 import Protocol.SourceJudgment
+import Protocol.StructuralLowering
 
 /-! Compatibility import for the unproved transport adapters. The pure kernel
 never imports this module or its children.

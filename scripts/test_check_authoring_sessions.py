@@ -12,6 +12,22 @@ from check_authoring_sessions import check_session
 
 
 class JudgmentSubject(unittest.TestCase):
+    def test_structural_callers_keep_the_original_programs_and_refusals(self):
+        root = Path(__file__).resolve().parents[1] / "tests/fixtures/authoring_sessions/structural-lowering-v034"
+        self.assertEqual(check_session(root / "session.json"), (3, 4))
+        refused = json.loads((root / "run-02.json").read_bytes())
+        self.assertEqual(refused["stdout"]["diagnostics"][0]["code"], "unknown_name")
+        for folder, packet, artifact in (("attempt-01", "caller.qlv3.hex", "project.qirf"),
+                                         ("attempt-03", "branches.qlv3.hex", "branches.qirf")):
+            data = bytes.fromhex((root / packet).read_text())
+            body = (root / artifact).read_bytes()
+            self.assertEqual(data[:12], b"QLV3" + (2026).to_bytes(4, "little") + (2).to_bytes(4, "little"))
+            self.assertEqual(data[28:40], b"QLV1" + len(body).to_bytes(4, "little") + bytes(4))
+            self.assertEqual(data[40:40 + len(body)], body)
+            self.assertEqual(json.loads(body)["sources"], [
+                {"path": name, "text": (root / folder / (name + ".qli")).read_text()} for name in ("leaf", "main")
+            ])
+
     def test_checked_caller_retains_the_exact_project_and_all_attempts(self):
         session = Path(__file__).resolve().parents[1] / "tests/fixtures/authoring_sessions/source-judgments-v033/session.json"
         self.assertEqual(check_session(session), (5, 5))

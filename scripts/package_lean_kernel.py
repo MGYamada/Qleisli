@@ -23,6 +23,7 @@ ROOT = Path(__file__).resolve().parents[1]
 PRODUCT_VERSION = tomllib.loads((ROOT / "Cargo.toml").read_text())["package"]["version"]
 # Explicit, shared allowlist of compile-time inputs outside lean-kernel.
 _JUDGMENTS = "tests/fixtures/authoring_sessions/source-judgments-v033"
+_LOWERING = "tests/fixtures/authoring_sessions/structural-lowering-v034"
 CHECKER_FIXTURES = (
     "tests/fixtures/interop/clean-reuse.qasm",
     f"{_JUDGMENTS}/attempt-05/leaf.qli",
@@ -30,6 +31,14 @@ CHECKER_FIXTURES = (
     f"{_JUDGMENTS}/attempt-05/Qlirgo.toml",
     f"{_JUDGMENTS}/caller.qlv3.hex",
     f"{_JUDGMENTS}/project.qirf",
+    f"{_LOWERING}/attempt-01/leaf.qli",
+    f"{_LOWERING}/attempt-01/main.qli",
+    f"{_LOWERING}/attempt-01/Qlirgo.toml",
+    f"{_LOWERING}/attempt-03/main.qli",
+    f"{_LOWERING}/caller.qlv3.hex",
+    f"{_LOWERING}/project.qirf",
+    f"{_LOWERING}/branches.qlv3.hex",
+    f"{_LOWERING}/branches.qirf",
 )
 NATIVE_BUILD_SUPPORT = {
     "scripts/check_lean_kernel.py",

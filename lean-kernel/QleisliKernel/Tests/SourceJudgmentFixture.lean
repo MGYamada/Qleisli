@@ -10,4 +10,15 @@ def qrate := include_str "../../../tests/fixtures/authoring_sessions/source-judg
 def hex := include_str "../../../tests/fixtures/authoring_sessions/source-judgments-v033/caller.qlv3.hex"
 def artifact := include_str "../../../tests/fixtures/authoring_sessions/source-judgments-v033/project.qirf"
 
+namespace Structural
+def file := include_str "../../../tests/fixtures/authoring_sessions/structural-lowering-v034/attempt-01/leaf.qli"
+def entry := include_str "../../../tests/fixtures/authoring_sessions/structural-lowering-v034/attempt-01/main.qli"
+def manifest := include_str "../../../tests/fixtures/authoring_sessions/structural-lowering-v034/attempt-01/Qlirgo.toml"
+def caller := include_str "../../../tests/fixtures/authoring_sessions/structural-lowering-v034/caller.qlv3.hex"
+def original := include_str "../../../tests/fixtures/authoring_sessions/structural-lowering-v034/project.qirf"
+def branch := include_str "../../../tests/fixtures/authoring_sessions/structural-lowering-v034/attempt-03/main.qli"
+def other := include_str "../../../tests/fixtures/authoring_sessions/structural-lowering-v034/branches.qlv3.hex"
+def conditional := include_str "../../../tests/fixtures/authoring_sessions/structural-lowering-v034/branches.qirf"
+end Structural
+
 end QleisliKernel.Tests.SourceJudgment.Fixture

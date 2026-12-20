@@ -35,6 +35,8 @@ inductive Node where
   | sequence
   | conditional
   | staticConditional
+  | staticFold (first last : List LocatedToken) (index : LocatedToken) (pattern : QuantumMoves.Term)
+  | coherent (selection : QuantumMatch.Parsed)
   | basis
   deriving BEq, DecidableEq, Repr
 
@@ -78,6 +80,13 @@ private def expressions (id : DefId) : Nat → List Nat → {tokens : List Locat
       return here .conditional :: ((← child 0 condition) ++ (← child 1 yes) ++ (← child 2 no))
     | .staticConditional _ yes no =>
       return here .staticConditional :: ((← child 0 yes) ++ (← child 1 no))
+    | .staticFold written initial body =>
+      if written.parts.keyword.text != "qfor" then throw .unsupported
+      let fold := Node.staticFold written.parts.first written.parts.last written.parts.index written.carryPattern
+      return here fold :: ((← child 0 initial) ++ (← child 1 body))
+    | .selection _ parsed _ => return [here (.coherent parsed)]
+    | .selectionExpression _ parsed _ selector target =>
+      return here (.coherent parsed) :: ((← child 0 selector) ++ (← child 1 target))
     | _ => throw .unsupported)
 
 private def signature {sources} (c : GenericCatalogue.Checked sources)
@@ -119,14 +128,17 @@ private def application {sources} (entries : List (DefId × Signature)) (caller 
 
 private def applicable {sources} (body : DefId) (duty : GenericOperation.Duty sources) :
     Except Failure Row := do
-  let .access ⟨true,false,false⟩ := duty.requirement | throw .unsupported
   let [node] := duty.subject.nodes | throw .unsupported
   if duty.subject.root != 0 then throw .invalid
-  match duty.kind,node with
-  | .formalAccess _,.formal _ | .formalAccess _,.provider _ _ [] [] [] [] | .application,.formal _ =>
+  match duty.requirement,duty.kind,node with
+  | .access ⟨true,false,false⟩,.formalAccess _,.formal _
+  | .access ⟨true,false,false⟩,.formalAccess _,.provider _ _ [] [] [] []
+  | .access ⟨true,false,false⟩,.application,.formal _
+  | .access ⟨false,false,true⟩,.selectionControl,.provider _ _ [] [] [] []
+  | .access ⟨false,false,true⟩,.selectionControl,.primitive .h _ =>
     let env := duty.origin.state
     return .applicable body (env.owner,env.name) duty.origin.offset duty.kind node
-  | _,_ => throw .unsupported
+  | _,_,_ => throw .unsupported
 
 /-- No traversal starts from an entry's reachability set. Include every
 import and every original body in source-table order, including unused ones. -/

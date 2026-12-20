@@ -164,6 +164,7 @@ import QleisliKernel.Tests.WideScalar
 import QleisliKernel.Qirf.ControlAccess
 import Protocol.NativeContext.Bindings
 import Protocol.SourceJudgment
+import Protocol.StructuralLowering
 
 /-! Pure kernel regressions. Copyright 2026 Qleisli Project Contributors. Apache-2.0. -/
 
@@ -2299,9 +2300,11 @@ open Judgment SourceEffectClosure
    Recreate the outer product field using the actual local version. -/
 open Fixture
 private def digit (b : UInt8) := if b ≤ 57 then b-48 else b-87
-private def packet : ByteArray :=
+private def decodePacket (hex : String) : ByteArray :=
   let bytes := hex.toUTF8.data.filter (· != 10)
   ⟨(List.range (bytes.size/2)).toArray.map fun i => (16 : UInt8) * digit bytes[2*i]! + digit bytes[2*i+1]!⟩
+
+private def packet := decodePacket hex
 
 private def le (n : Nat) : ByteArray :=
   ByteArray.mk ((List.range 4).map fun shift => (n / 256^shift % 256).toUInt8).toArray
@@ -2430,3 +2433,148 @@ private def rejectsSource (mainText leafText : String) : Bool :=
 #print axioms Protocol.SourceJudgment.missing_rows
 
 end QleisliKernel.Tests.SourceJudgment
+
+namespace QleisliKernel.Tests.SourceJudgment.Lowering
+open QleisliKernel.Protocol QleisliKernel.SourceTypes Protocol.StructuralLowering
+open SourceEffectClosure Port
+
+private def first : SourceJudgment.Subject :=
+  ⟨SourceJudgment.profile,Fixture.Structural.manifest,("main","main"),#[("leaf",Fixture.Structural.file),("main",Fixture.Structural.entry)],request (decodePacket Fixture.Structural.caller)⟩
+private def other : SourceJudgment.Subject :=
+  {first with sources := #[("leaf",Fixture.Structural.file),("main",Fixture.Structural.branch)],request := request (decodePacket Fixture.Structural.other)}
+
+private def mainFrame : Frame := {declaration := ("main","main")}
+private def mainBlock : Block := {program := 0}
+private def forwardId : DefId := ("main","forward")
+private def chooseId : DefId := ("main","choose")
+private def args (n : Nat) : Actuals := ⟨[("n",n)],[("U",forwardId)]⟩
+private def atMain (n a b : Nat) (rest : List Nat := []) : Site :=
+  ⟨mainFrame,List.replicate n 1 ++ [0] ++ rest,⟨a,b⟩⟩
+
+/-- Hand-listed ordered paths, ports and intervals. Neither example obtains
+structural evidence from the checker or from the QIRF decoder. -/
+private def preparations : List Event := [
+  ⟨atMain 0 419 427 [0],.primitive "unit",mainBlock,0,1,[],[quantum 0]⟩,
+  ⟨atMain 0 413 438,.primitive "basis",mainBlock,1,2,[quantum 0],[quantum 1]⟩,
+  ⟨atMain 1 458 466 [0],.primitive "unit",mainBlock,2,3,[],[quantum 2]⟩,
+  ⟨atMain 1 452 477,.primitive "basis",mainBlock,3,4,[quantum 2],[quantum 3]⟩]
+
+private def invocation (site : Site) (index op input output : Nat) : List Event :=
+  let body : Frame := ⟨chooseId,some index,args 0,[]⟩
+  let actual : Frame := {declaration := forwardId,caller := some (index+2)}
+  let children : Nat → Nat → List Event := fun program caller =>
+    let target : DefId := ("leaf","turn")
+    let leafFrame : Frame := {declaration := target,caller := some caller}
+    let block : Block := {program}
+    [⟨⟨actual,[],⟨167,174⟩⟩,.invoke target {},block,0,1,[quantum 0],[quantum 1]⟩,
+     ⟨⟨leafFrame,[],⟨152,156⟩⟩,.primitive "h",block,0,1,[quantum 0],[quantum 1]⟩]
+  [⟨site,.invoke chooseId (args 0),mainBlock,op,op+1,[quantum input],[quantum output]⟩,
+   ⟨⟨body,[],⟨286,322⟩⟩,.staticChoice true,mainBlock,op,op+1,[],[quantum output]⟩,
+   ⟨⟨body,[0],⟨305,309⟩⟩,.provider "U" forwardId 0 1 2,mainBlock,op,op+1,[quantum input],[quantum output]⟩]
+    ++ children 1 (index+3) ++ children 2 (index+5)
+
+private def iteration (i : Nat) : Site :=
+  {atMain 4 626 635 [1] with frame := {mainFrame with iterations := [i],actuals := {naturals := [("i",i)]}}}
+
+private def armSite (index parent child a b : Nat) : Site :=
+  {atMain index a b [child] with frame := {mainFrame with caller := some parent}}
+
+private def trace : List Event :=
+  let plain : Option DefId := some ("main","keep")
+  preparations ++ invocation (atMain 2 495 516) 4 4 3 4 ++ invocation (atMain 3 533 558) 11 5 4 5 ++ [
+    ⟨atMain 4 576 638,.fold 0 2,mainBlock,6,8,[quantum 5],[quantum 7]⟩,
+    ⟨iteration 0,.primitive "h",mainBlock,6,7,[quantum 5],[quantum 6]⟩,
+    ⟨iteration 1,.primitive "h",mainBlock,7,8,[quantum 6],[quantum 7]⟩,
+    ⟨atMain 5 657 692,.coherent "qif",mainBlock,8,11,[quantum 1,quantum 7],[quantum 10,quantum 11]⟩,
+    ⟨armSite 5 21 2 678 682,.arm false plain 0 0,mainBlock,9,9,[],[]⟩,
+    ⟨armSite 5 21 3 689 690,.arm true none 0 1,mainBlock,9,9,[],[]⟩,
+    ⟨atMain 6 711 745,.coherent "qmatch",mainBlock,11,14,[quantum 10,quantum 11],[quantum 14,quantum 15]⟩,
+    ⟨armSite 6 24 2 731 732,.arm false none 0 1,mainBlock,12,12,[],[]⟩,
+    ⟨armSite 6 24 3 739 743,.arm true plain 1 1,mainBlock,12,12,[],[]⟩,
+    ⟨atMain 7 751 761,.primitive "discard",mainBlock,14,15,[quantum 14],[]⟩,
+    ⟨⟨mainFrame,List.replicate 8 1,⟨767,779⟩⟩,.primitive "measure_z",mainBlock,15,16,[quantum 15],[classical 0]⟩]
+
+private def branches : List Event :=
+  let chooseFrame : Frame := ⟨chooseId,some 11,args 1,[]⟩
+  let tailSite := fun (a b : Nat) (path : List Nat) =>
+    (⟨mainFrame,List.replicate 6 1 ++ path,⟨a,b⟩⟩ : Site)
+  preparations ++ invocation (atMain 2 491 512) 4 4 3 4 ++ [
+    ⟨atMain 3 526 547,.invoke chooseId (args 1),mainBlock,5,5,[quantum 4],[quantum 4]⟩,
+    ⟨⟨chooseFrame,[],⟨286,322⟩⟩,.staticChoice false,mainBlock,5,5,[],[quantum 4]⟩,
+    ⟨atMain 4 561 620,.fold 0 0,mainBlock,5,5,[quantum 4],[quantum 4]⟩,
+    ⟨atMain 5 640 644 [0],.primitive "h",mainBlock,5,6,[quantum 1],[quantum 5]⟩,
+    ⟨atMain 5 646 650 [1],.primitive "h",mainBlock,6,7,[quantum 4],[quantum 6]⟩,
+    ⟨atMain 6 660 672,.primitive "measure_z",mainBlock,7,8,[quantum 5],[classical 0]⟩,
+    ⟨tailSite 657 714 [],.conditional,mainBlock,8,9,[classical 0],[classical 3]⟩,
+    ⟨tailSite 675 687 [1],.primitive "measure_z",⟨0,[(8,true)]⟩,0,1,[quantum 6],[classical 1]⟩,
+    ⟨tailSite 707 711 [2,0],.primitive "h",⟨0,[(8,false)]⟩,0,1,[quantum 6],[quantum 7]⟩,
+    ⟨tailSite 697 712 [2],.primitive "measure_z",⟨0,[(8,false)]⟩,1,2,[quantum 7],[classical 2]⟩]
+
+private def replay (s : SourceJudgment.Subject) (events : List Event)
+    (artifact : String) (rows : Nat) : Bool :=
+  match SourceJudgment.derive s with
+  | .error _ => false
+  | .ok d =>
+    match check s ⟨profile,⟨s,d.rows⟩,events⟩ with
+    | .error _ => false
+    | .ok ok => d.rows.length == rows && ok.original.derivation.input.value.body.data == artifact.toUTF8.data
+
+#guard replay first trace Fixture.Structural.original 62
+#guard replay other branches Fixture.Structural.conditional 61
+
+private def refuses (s : SourceJudgment.Subject) (proposed : List Event)
+    (failure : StructuralLowering.Failure) (count : Nat) : Bool :=
+  match SourceJudgment.derive s with
+  | .error _ => false
+  | .ok d =>
+    match check s ⟨profile,⟨s,d.rows⟩,proposed⟩ with
+    | .ok _ => false
+    | .error r => r.reason == failure && r.matched == proposed.take count && r.matched.length == count
+
+#guard refuses first (trace.eraseIdx 11) .missing 11
+#guard refuses first (trace.take 11 ++ trace.drop 4) .invalid 11
+#guard refuses first (trace.take 4 ++ trace.drop 11 ++ (trace.drop 4).take 7) .invalid 4
+#guard refuses first (trace.take 18) .missing 18
+#guard refuses first (trace ++ trace.take 1) .invalid 29
+#guard refuses first (trace.modify 13 fun row => {row with kind := .provider "U" forwardId 0 2 1}) .invalid 13
+#guard refuses first (trace.modify 15 fun row =>
+  {row with site := {row.site with frame := {row.site.frame with caller := some 7}}}) .invalid 15
+#guard refuses first (trace.modify 18 fun row => {row with kind := .fold 0 1}) .invalid 18
+#guard refuses first (trace.modify 21 fun row => {row with inputs := row.inputs.reverse}) .invalid 21
+#guard refuses first (trace.modify 22 fun row => {row with kind := .arm true none 0 1}) .invalid 22
+#guard refuses first (trace.modify 25 fun row => {row with stop := 13}) .invalid 25
+#guard refuses other (branches.modify 12 fun row => {row with kind := .staticChoice true}) .invalid 12
+#guard refuses other (branches.modify 18 fun row => {row with block := ⟨0,[(8,false)]⟩}) .invalid 18
+
+-- Replace every copy of the original text in the source table and
+-- packet, preserving lengths, IR and all original caller aliases.
+private def change (before after : String) : SourceJudgment.Subject :=
+  let bytes := (decodePacket Fixture.Structural.caller).data
+  let fromBytes := before.toUTF8.data
+  let positions := (List.range bytes.size).filter fun i =>
+    bytes.extract i (i+fromBytes.size) == fromBytes
+  let changed := bytes.mapIdx fun i b =>
+    match positions.find? (fun pos => pos ≤ i && i < pos + fromBytes.size) with
+    | some pos => after.toUTF8.data[i-pos]?.getD b
+    | none => b
+  {first with sources := #[("leaf",Fixture.Structural.file),("main",Fixture.Structural.entry.replace before after)],request := request ⟨changed⟩}
+
+-- Each existing native caller check and complete source judgment succeeds
+-- first. A generic wrong-packet refusal cannot satisfy these regressions.
+#guard refuses (change "0..2" "0..1") trace .invalid 0
+#guard refuses (change "0 => keep, 1 => h" "0 => h, 1 => keep") trace .invalid 0
+#guard refuses (change "let next = choose[0" "let next = choose[1") trace .invalid 0
+#guard refuses {first with request := request (decodePacket Fixture.Structural.caller) 808167} trace .capacity 0
+
+#guard match SourceJudgment.derive first with
+  | .error _ => false
+  | .ok d =>
+    match check first ⟨profile,⟨other,d.rows⟩,trace⟩ with
+    | .error r => r.reason == .source .identity && r.matched.isEmpty
+    | .ok _ => false
+
+#print axioms Protocol.StructuralLowering.refusal_links
+#print axioms Protocol.StructuralLowering.check_binding
+#print axioms Protocol.StructuralLowering.check_unique
+#print axioms Protocol.StructuralLowering.agreed_prefix
+end QleisliKernel.Tests.SourceJudgment.Lowering

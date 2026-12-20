@@ -1,0 +1,33 @@
+{
+  "command": [
+    "target/debug/qleisli",
+    "run",
+    "tests/fixtures/authoring_sessions/structural-lowering-v034/attempt-01",
+    "--format=json",
+    "--lean-kernel=$STUDY/save-packet"
+  ],
+  "recorded_utc": "2026-12-20T01:38:59.272111+00:00",
+  "exit_code": 1,
+  "stdout": {
+    "format": "qleisli.result",
+    "version": 1,
+    "command": "run",
+    "outcome": "error",
+    "diagnostics": [
+      {
+        "code": "project",
+        "severity": "error",
+        "message": "io: invalid Lean native stream capability reply while checking leaf::spare",
+        "primary": {
+          "path": "leaf.qli",
+          "start": 160,
+          "end": 235,
+          "line": 5,
+          "column": 1
+        },
+        "related": []
+      }
+    ],
+    "result": null
+  }
+}

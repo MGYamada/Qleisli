@@ -1,0 +1,201 @@
+import Protocol.SourceJudgment
+
+/-! Finite structural evidence for the already checked QLR1 caller. Every
+interval is half open in one literal block. At a call the event index, not
+the callee name or the program index, identifies the new instance.
+Copyright 2026 Qleisli Project Contributors. SPDX-License-Identifier: Apache-2.0 -/
+namespace QleisliKernel.Protocol.StructuralLowering
+open SourceTypes SourceEffectClosure GenericTypeTrace
+
+inductive Port where
+  | quantum (token : Nat)
+  | classical (id : Nat)
+  deriving BEq, DecidableEq, Repr
+
+abbrev Ports := List Port
+abbrev Environment := List (String × Ports)
+
+structure Actuals where
+  naturals : List (String × Nat) := []
+  providers : List (String × DefId) := []
+  deriving BEq, DecidableEq, Repr
+
+structure Frame where
+  declaration : DefId
+  caller : Option Nat := none
+  actuals : Actuals := {}
+  iterations : List Nat := []
+  deriving BEq, DecidableEq, Repr
+
+structure Site where
+  frame : Frame
+  path : List Nat
+  span : SourceSpan
+  deriving BEq, DecidableEq, Repr
+
+inductive Kind where
+  | primitive (name : String)
+  | invoke (declaration : DefId) (actuals : Actuals)
+  | provider (formal : String) (declaration : DefId) (entry implementation specification : Nat)
+  | staticChoice (chosen : Bool)
+  | fold (start stop : Nat)
+  | coherent (keyword : String)
+  | arm (one : Bool) (callee : Option DefId) (stepsBefore stepsAfter : Nat)
+  | conditional
+  deriving BEq, DecidableEq, Repr
+
+structure Block where
+  program : Nat
+  branches : List (Nat × Bool) := []
+  deriving BEq, DecidableEq, Repr
+
+structure Event where
+  site : Site
+  kind : Kind
+  block : Block
+  start : Nat
+  stop : Nat
+  inputs : Ports
+  outputs : Ports
+  deriving BEq, DecidableEq, Repr
+
+inductive Failure where
+  | source (reason : SourceJudgment.Error)
+  | unsupported | capacity | missing | invalid
+  deriving BEq, DecidableEq, Repr
+
+structure Stream where
+  block : Block
+  offset : Nat := 0
+  pending : List Semantics.Observation.Op
+
+structure State where
+  cursor : Stream
+  remaining : Nat
+  events : Array Event := #[]
+  programs : List Nat := []
+  entries : List Nat := []
+
+abbrev ReadM := StateT State (Except Failure)
+
+/-- Charge visits, calls, dispatch steps and every literal instruction.
+The source and graph limits bound each local lookup separately. -/
+def tick : ReadM Unit := do
+  let state ← get
+  if state.remaining == 0 then throw .capacity
+  set {state with remaining := state.remaining - 1}
+
+def require (ok : Bool) : ReadM Unit := do
+  if !ok then throw .invalid
+
+def instruction : ReadM Semantics.Observation.Op := do
+  tick
+  let cursor := (← get).cursor
+  let op :: rest := cursor.pending | throw .invalid
+  modify fun s => {s with cursor := {cursor with pending := rest,offset := cursor.offset + 1}}
+  return op
+
+def atSite (frame : Frame) (path : List Nat) (tokens : List LocatedToken) : ReadM Site := do
+  let some first := tokens.head? | throw .invalid
+  let some last := tokens.getLast? | throw .invalid
+  return ⟨frame,path,⟨first.span.startByte,last.span.endByte⟩⟩
+
+/-- Reserve a caller index before reading its body. Nothing is returned
+until every child and the closing interval have also been checked. -/
+def interval (site : Site) (kind : Kind) (inputs : Ports)
+    (body : Nat → ReadM Ports) : ReadM Ports := do
+  tick
+  let s ← get
+  let i := s.events.size
+  let event : Event := ⟨site,kind,s.cursor.block,s.cursor.offset,s.cursor.offset,inputs,[]⟩
+  set {s with events := s.events.push event}
+  let outputs ← body i
+  let finished ← get
+  require (finished.cursor.block == event.block && finished.cursor.offset ≥ event.start)
+  if h : i < finished.events.size then
+    set {finished with events := finished.events.set i {event with stop := finished.cursor.offset,outputs} h}
+    return outputs
+  else throw .invalid
+
+def oneName : QuantumMoves.Term → ReadM String
+  | [.name name] => pure name
+  | _ => throw .unsupported
+
+def moved (env : Environment) (term : QuantumMoves.Term) : ReadM Ports := do
+  let name ← oneName term
+  let some ports := env.lookup name | throw .invalid
+  return ports
+
+def bindPattern (env : Environment) (pattern : QuantumMoves.Term) (ports : Ports) : ReadM Environment := do
+  match pattern with
+  | [.name name] => return (name,ports) :: env
+  | .tuple n :: names =>
+    require (names.length == n && ports.length == n)
+    let fields ← (names.zip ports).mapM fun pair => do
+      let name ← oneName [pair.1]
+      pure (name,[pair.2])
+    return fields ++ env
+  | _ => throw .unsupported
+
+def parameters {src} (body : BodyRecord src) (args : List Ports) : ReadM Environment := do
+  let .ok patterns := ParameterPatterns.read body.definition.original.envelope | throw .invalid
+  require (patterns.length == args.length)
+  (patterns.zip args).foldlM (fun env (pattern,value) => do
+    let .ok term := QuantumMoves.parsePattern 65 pattern | throw .unsupported
+    bindPattern env term value) []
+
+def definition {s} (d : SourceJudgment.Derivation s) (id : DefId) : ReadM (BodyRecord s.sources) := do
+  let some b := d.catalogue.records.find? (fun b => b.id == id) | throw .invalid
+  return b
+
+def named {s} (d : SourceJudgment.Derivation s) (caller : DefId)
+    (written : List LocatedToken) : ReadM (Option (DefId × Actuals)) := do
+  let matchesFound := d.rows.filterMap fun
+    | .application owner target tokens _ ns ops =>
+      if owner == caller && tokens == written then some (target,ns,ops) else none
+    | _ => none
+  if matchesFound.isEmpty then return none
+  let [(target,ns,ops)] := matchesFound | throw .invalid
+  let b ← definition d target
+  let mut bindings : Actuals := {}
+  for f in b.definition.original.header.formals do
+    let key : Semantics.SymbolicBasis.Parameter := ⟨target.1,target.2,f.ordinal⟩
+    match f.kind with
+    | .natural =>
+      let some n := ns.lookup key | throw .invalid
+      require (n.constant ≥ 0 && n.constant ≤ 4294967295 && n.coefficients.all (· == 0))
+      bindings := {bindings with naturals := bindings.naturals ++ [(f.name,n.constant.toNat)]}
+    | .operation ["Bit"] =>
+      let some provider := ops.lookup key | throw .invalid
+      bindings := {bindings with providers := bindings.providers ++ [(f.name,provider)]}
+    | _ => throw .unsupported
+  return some (target,bindings)
+
+def literal (name : String) (args : List Ports) : ReadM Ports := do
+  match name,args with
+  | "unit",[[]] =>
+    let .pure (.packUnit out) ← instruction | throw .invalid
+    return [.quantum out]
+  | "h",[[.quantum q]] =>
+    let .pure (.gate .h a out) ← instruction | throw .invalid
+    require (q == a)
+    return [.quantum out]
+  | "cnot",[[.quantum c],[.quantum q]] =>
+    let .pure (.cnot a b x y) ← instruction | throw .invalid
+    require (c == a && q == b)
+    return [.quantum x,.quantum y]
+  | "join",[[.quantum a],[.quantum b]] =>
+    let .pure (.join x y out) ← instruction | throw .invalid
+    require (a == x && b == y)
+    return [.quantum out]
+  | "measure_z",[[.quantum q]] =>
+    let .measure a out ← instruction | throw .invalid
+    require (q == a)
+    return [.classical out]
+  | "discard",[[.quantum q]] =>
+    let .discard a ← instruction | throw .invalid
+    require (q == a)
+    return []
+  | _,_ => throw .unsupported
+
+end QleisliKernel.Protocol.StructuralLowering
