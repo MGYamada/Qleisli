@@ -283,6 +283,31 @@ class FirstUse(unittest.TestCase):
             with self.assertRaises(ValueError):
                 mac.correlate(changed, exe, uuids[0], mapped)
 
+    def test_sample_masks_only_the_installed_program_with_matching_uuid_and_address(self):
+        ids = [mac.uuid(str(i) * 32) for i in (1, 2, 3)]
+        for name in ("qleisli", "qleisli-kernel"):
+            exe = Path("/Library/Qleisli/0.3.4/bin") / name
+            paths = [str(exe), mac.DYLD, mac.DIRECT[1]]
+            vm = "\n".join(f"__TEXT {i}000-{i}fff [ 4K] SM=COW {p}" for i, p in enumerate(paths, 1))
+            vm += "\n__TEXT total 3"
+            mapped = mac.mappings(vm, exe)
+            for mask in ("/Library/Qleisli/*/" + name, "/Library/*/" + name):
+                sample = "Binary Images:\n" + "\n".join(
+                    f"0x{i}000 - 0x{i}fff image <{u}> {p}"
+                    for i, (p, u) in enumerate(zip([mask, *paths[1:]], ids), 1))
+                self.assertEqual(mac.correlate(sample, exe, ids[0], mapped), dict(zip(paths, ids)))
+                with self.assertRaises(ValueError):
+                    mac.mappings(vm.replace(str(exe), mask), exe)
+                for changed in (sample.replace(ids[0], ids[1]), sample.replace("0x1000", "0x1100"),
+                                sample.replace(mask, "/Library/Other/*/" + name),
+                                sample.replace(mask, "/Library/Qleisli/0.3.3/bin/" + name),
+                                sample.replace(mask, mask + ".dylib"), sample.replace(paths[2], mask),
+                                sample.replace(mask, "/Library/Qleisli/*/other")):
+                    with self.subTest(mask=mask, changed=changed), self.assertRaises(ValueError):
+                        mac.correlate(changed, exe, ids[0], mapped)
+        self.assertFalse(mac.executable_spelling("/Library/Qleisli/*/qleisli", Path("/tmp/qleisli")))
+        self.assertFalse(mac.executable_spelling("/Library/*/lib.dylib", Path("/Library/Qleisli/0.3.4/bin/lib.dylib")))
+
     def test_resolve_required_edges_and_keep_unloaded_weak_declarations(self):
         extra = "/usr/lib/extra.dylib"
         weak = "/usr/lib/weak.dylib"
