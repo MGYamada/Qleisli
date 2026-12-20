@@ -38,7 +38,7 @@
             const path_to_root = "../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../searchindex-3216841f.js";
+            window.path_to_searchindex_js = "../searchindex-46fec232.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../toc-9a09d6fc.js"></script>
@@ -186,7 +186,7 @@ version. The <code>qleisli</code> CLI reads projects, includes the
 standard library, and runs the reference simulator. The native
 <code>qleisli-kernel</code> verifies each program before execution.</p>
 <p>See the <a href="https://github.com/MGYamada/Qleisli/releases/latest">latest stable release</a>
-and select its version below. For v0.3.3, use the
+and select its version below. For v0.3.3 and later, use the
 <a href="#releases-after-v031">matched package for your host</a>.</p>
 <h2 id="install-v030"><a class="header" href="#install-v030">Install v0.3.0</a></h2>
 <ol>
@@ -338,6 +338,19 @@ the checker.</p>
 on GitHub Releases. Each package holds the CLI together with its matching
 checker. Cargo does not install these packages, and <code>cargo install qleisli</code>
 cannot select a release after v0.3.1.</p>
+<h3 id="verifying-v034"><a class="header" href="#verifying-v034">Verifying v0.3.4</a></h3>
+<p>Use the <a href="https://github.com/MGYamada/Qleisli/releases">release list</a> to
+check availability. Until v0.3.4 is published, use the latest published
+pair or <a href="#build-from-source">build both tools from source</a>.</p>
+<p>For v0.3.4, verify the signed Git tag against the independently authorized
+Qleisli signing key. The <a href="https://github.com/MGYamada/Qleisli/blob/main/CONTRIBUTING.md#tags-and-releases">tag verification procedure</a>
+checks the exact tag object and commit. A tag signature authenticates
+the source revision. Verify the downloaded package, its contents and the
+installed pair separately using the instructions for that release.
+Stop if any identity or required evidence is missing.</p>
+<p>Keep the CLI, native checker, bundled std and qlirgo on the same version.
+Run a nonempty project through the matching checker to test the installation.
+Formatting alone does not exercise the native checker.</p>
 <h3 id="verifying-the-v033-packages"><a class="header" href="#verifying-the-v033-packages">Verifying the v0.3.3 packages</a></h3>
 <p><a href="https://github.com/MGYamada/Qleisli/releases/tag/v0.3.3">Qleisli v0.3.3</a>
 was published on December 16, 2026. The draft notice in the attached
