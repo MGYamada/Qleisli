@@ -121,8 +121,11 @@ def validate(result, control, snapshot, acquired, files, now):
     expected = {"replay": acquired["replay_sha256"]} if mode == "replay" else mode
     subject = check_receipt(receipt, expected, now)
     up, companion = trial_subject(snapshot)
-    require(subject == dict(stage="candidate", input_id=acquired["snapshot_sha256"], upstream_id=up,
-                            companion_id=companion, candidate_id=None, public_id=None),
+    require(acquired["stage"] in ("candidate", "public") and acquired["route"] == "candidate"
+            and snapshot["test_scope"]["stage"] == acquired["stage"]
+            and (snapshot.get("candidate_id") is not None) == (acquired["stage"] == "public")
+            and subject == dict(stage=acquired["stage"], input_id=acquired["snapshot_sha256"], upstream_id=up,
+                               companion_id=companion, candidate_id=snapshot.get("candidate_id"), public_id=None),
             "wrong stage or trial subject")
     require(result["receipt_sha256"] == pin(raw["receipt"]) and receipt["environment_id"] == control["environment_id"]
             and all(receipt[k] == acquired[k] for k in ("acquired_at", "revocations_sha256", "revocations_as_of")),
@@ -172,6 +175,8 @@ def run(work, report, snapshot, prefix):
     install(work / ARCHIVE, report["build"], tools)
     files = images(snapshot, prefix, tools)
     records = ["snapshot.json", "revocations.json", "compatibility.json"]
+    if acquired["stage"] == "public":
+        records.append("previous-replay.json")
     if report["mode"] == "replay":
         records.append("issued.json")
     for name in records:

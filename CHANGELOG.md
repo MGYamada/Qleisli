@@ -15,6 +15,8 @@ development milestones from the scope of their evidence.
 - Verify the source-linked pair on clean Linux, Apple Silicon and Intel Mac
   hosts. Separate temporary encrypted installer transfer from owner retention
   and check the measured tools before each candidate trial.
+- Verify the signed tag and anonymous public downloads against the
+  approved assets. Bind clean first use to the prior candidate replay.
 
 - Check an immutable graph of local qrates through the linked Rust
   `qrate_graph` API. Resolve explicit direct aliases and preserve per-module

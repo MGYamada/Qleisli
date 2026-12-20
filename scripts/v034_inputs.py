@@ -18,12 +18,14 @@ from check_release_ready import require
 from check_v034_requirements import APPROVAL, REQUIREMENTS, check
 from v034_companion import COMPANION, GNU, SUPPORT, TARGETS, encode, native_host, pin
 from v034_transfer import ENVELOPE, PIN, digest, put, read
+import v034_public as public
 
 REPO = "MGYamada/Qleisli"
 API = "repos/" + REPO
 CONTROLLER = Path(__file__).resolve().parents[1]
 RUNNERS = dict(zip(TARGETS, ("macos-15", "macos-15-intel", "ubuntu-24.04"), strict=True))
-MODES = {"measure": ("build-a", "build-b"), "initial": ("online", "fresh_offline"), "replay": ("replay",)}
+MODES = {"measure": ("build-a", "build-b"), "initial": ("online", "fresh_offline"), "replay": ("replay",),
+         **public.PHASES}
 LIMIT = 128 << 20
 
 
@@ -58,21 +60,27 @@ def host_inputs(target, item, phase):
         return
     pins = {"build_sha256", "platform_sha256", "authority_sha256", "policy_sha256"}
     fields = {"modes", "documents", "os_abi"} | pins
+    published = phase in public.PHASES
     if target != GNU:
-        fields.update(("apple_team", "signed_controller", "transfer_sha256", "envelope", "receipts"))
+        fields.add("apple_team")
+        if not published:
+            fields.update(("signed_controller", "transfer_sha256", "envelope", "receipts"))
     require(set(item) == fields and type(item["os_abi"]) is str and item["os_abi"].strip()
             and all(re.fullmatch("sha256:[0-9a-f]{64}", item[k]) for k in pins), "wrong native input fields")
     if target != GNU:
+        require(re.fullmatch("[A-Z0-9]{10}", item["apple_team"]), "unexpected Apple team")
+    if target != GNU and not published:
         require(re.fullmatch("[0-9a-f]{40}", item["signed_controller"])
-                and re.fullmatch("[0-9a-f]{64}", item["transfer_sha256"])
-                and re.fullmatch("[A-Z0-9]{10}", item["apple_team"]), "wrong signing host inputs")
+                and re.fullmatch("[0-9a-f]{64}", item["transfer_sha256"]), "wrong signing host inputs")
         left, right = item["envelope"], item["receipts"]
         artifact(left)
         artifact(right)
         require(left["run_id"] == right["run_id"] and left["attempt"] == right["attempt"] == 1
                 and left["artifact_id"] != right["artifact_id"], "mixed or repeated transfer artifacts")
     documents = item["documents"]
-    names = PUBLIC | ({"issued.json"} if phase == "replay" else set())
+    names = PUBLIC | ({"issued.json"} if phase in ("replay", "public_replay") else set())
+    if published:
+        names.add("previous-replay.json")
     require(type(documents) is dict and set(documents) == names, "wrong public acquisition documents")
     for name, data in documents.items():
         raw = base64.b64decode(data, validate=True)
@@ -90,7 +98,11 @@ def host_inputs(target, item, phase):
 def dispatch(raw, expected, controller):
     require(len(raw) <= 48000 and digest(raw) == expected, "changed native verification plan")
     plan = json_object(raw, "native verification plan")
-    require(set(plan) == PLAN_KEYS and plan["format"] == "qleisli.v034-native-plan" and type(plan["version"]) is int
+    keys = PLAN_KEYS
+    if plan.get("phase") in public.PHASES:
+        keys = keys | {"release"}
+        public.decision(plan.get("release"))
+    require(set(plan) == keys and plan["format"] == "qleisli.v034-native-plan" and type(plan["version"]) is int
             and plan["version"] == 1 and plan["controller"] == controller
             and plan["phase"] in MODES and re.fullmatch("[0-9a-f]{32}", plan["challenge"]),
             "wrong version, workflow or challenge")
@@ -220,7 +232,9 @@ def fetch(plan, scope, target, work):
                     "maintained-support/package-target/package/" + SUPPORT, event="push", maximum=10 << 20)
     require(pin(data) == plan["support_sha256"], "support archive mismatch")
     put(work / SUPPORT, data)
-    if plan["phase"] != "measure":
+    if plan["phase"] in public.PHASES:
+        public.acquire(plan["release"], plan["source"], target, work)
+    elif plan["phase"] != "measure":
         installer(plan, scope, target, work)
     put(work / "scope.json", encode(scope))
 
@@ -230,6 +244,8 @@ if __name__ == "__main__":
     plan, matrix = inputs()
     if sys.argv[1:] == ["matrix"]:
         review(plan)
+        if plan["phase"] in public.PHASES:
+            public.preflight(plan["release"], plan["source"])
         with open(os.environ["GITHUB_OUTPUT"], "a") as stream:
             print("matrix=" + encode(dict(include=matrix)).decode().strip(), file=stream)
             print("phase=" + plan["phase"], file=stream)

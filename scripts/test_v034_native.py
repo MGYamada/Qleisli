@@ -9,6 +9,7 @@ import io
 import json
 import os
 from pathlib import Path
+import subprocess
 import tarfile
 import tempfile
 import unittest
@@ -21,6 +22,7 @@ import v034_companion as build
 import v034_inputs as inputs
 import v034_install as install
 import v034_native as native
+import v034_public as public
 import v034_macos as mac
 import v034_trial as trial
 import v034_tool_images as images
@@ -44,7 +46,7 @@ class AcquisitionClock(unittest.TestCase):
     def setUp(self):
         self.ref = dict(start=self.tick(99), end=self.tick(100), date="Thu, 01 Jan 1970 00:01:40 GMT",
                         age=0, source_id=clock.TIME_SOURCE)
-        self.acquisition = dict(clock="system_utc", time_source_id=clock.TIME_SOURCE,
+        self.acquisition = dict(stage="candidate", clock="system_utc", time_source_id=clock.TIME_SOURCE,
                                 acquired_at=101, expires_at=164, max_offline_seconds=50)
 
     @staticmethod
@@ -64,6 +66,20 @@ class AcquisitionClock(unittest.TestCase):
                              ("source_id", "other"), ("start", self.tick(88)), ("end", self.tick(98))):
             with self.subTest(field=field, value=value), self.assertRaises(ValueError):
                 clock.check_reference(dict(self.ref, **{field: value}))
+
+    def test_public_clock_cannot_reuse_the_candidate_pin(self):
+        self.assertEqual(clock.source_id("candidate"), clock.TIME_SOURCE)
+        public_id = clock.source_id("public")
+        self.assertNotEqual(public_id, clock.TIME_SOURCE)
+        published = dict(self.acquisition, stage="public", time_source_id=public_id)
+        observed = dict(self.ref, source_id=public_id)
+        clock.check(observed, published, self.tick(102))
+        for ref, receipt in ((observed, self.acquisition), (self.ref, published),
+                             (self.ref, dict(self.acquisition, stage="public"))):
+            with self.assertRaises(ValueError):
+                clock.check(ref, receipt, self.tick(102))
+        with self.assertRaises(ValueError):
+            clock.reference("pair")
 
     def test_receipt_binding_drift_and_deadlines(self):
         for change in (dict(time_source_id="other"), dict(clock="local"), dict(acquired_at=99),
@@ -412,7 +428,7 @@ class AcquiredTrial(unittest.TestCase):
         self.root = fixture.root.resolve()
         self.host = dict(policy_sha256=self.receipt["policy_sha256"], os_abi="test",
                          authority_sha256=self.receipt["key_sha256"])
-        self.report = dict(source="a" * 40, requirements_sha256=digest(b"criteria"), mode="online",
+        self.report = dict(source="a" * 40, requirements_sha256=digest(b"criteria"), mode="online", phase="initial",
                            target=build.GNU, acquisition=self.receipt, platform={}, challenge="b" * 32,
                            run_id=10, attempt=1, controller="c" * 40, plan_sha256="f" * 64)
         public = {name: self.root / name for name in native.PUBLIC}
@@ -445,10 +461,19 @@ class AcquiredTrial(unittest.TestCase):
             dispatch(dict(data, phase="replay", hosts={build.GNU: dict(host, modes=["replay"])}))
 
     def test_retain_exact_trial_bytes_and_reject_substitutions(self):
+        self.check_trial_bytes("candidate")
+
+    def test_public_uses_the_exact_candidate_parent(self):
+        self.fixture.advance("public", "candidate")
+        self.receipt = self.fixture.verify()
+        self.report.update(phase="public_initial", acquisition=self.receipt)
+        self.check_trial_bytes("public")
+
+    def check_trial_bytes(self, stage):
         snapshot = self.fixture.snap
         files = {"/test/" + name: item["sha256"] for name, item in snapshot["executables"].items()}
         control = trial.trial_control(self.report, "/prefix", "/bin", "/project/Qlirgo.toml")
-        receipt = self.fixture.receipt("candidate", "online", 138)
+        receipt = self.fixture.receipt(stage, "online", 138, snapshot.get("candidate_id"))
         receipt["environment_id"] = control["environment_id"]
         observation = {k: self.receipt[k] for k in ("snapshot_sha256", "revocations_sha256", "revocations_as_of")}
         observation.update(route="candidate", checker_path="/prefix/bin/qleisli-kernel",
@@ -479,6 +504,9 @@ class AcquiredTrial(unittest.TestCase):
 
         original = make_result()
         self.assertEqual(validate(original), original)
+        for k, v in (("stage", "pair"), ("candidate_id", build.pin(b"other")), ("public_id", build.pin(b"self"))):
+            with patch.dict(receipt["subject"], {k: v}), self.assertRaises(ValueError):
+                validate(make_result())
         for name in original:
             bad = original[name] + " " if isinstance(original[name], str) else not original[name]
             with self.subTest(name=name), self.assertRaises(ValueError):
@@ -561,6 +589,124 @@ class AcquiredTrial(unittest.TestCase):
         self.assertNotIn("issued_sha256", a["pass"])
         with self.assertRaises(ValueError):
             trial.validate({"trial_only": True, "release_authority": True}, a, {}, self.receipt, {}, 137)
+
+
+class PublicRelease(unittest.TestCase):
+    def setUp(self):
+        fixture = fixtures.Acquisition034()
+        fixture.setUp()
+        self.addCleanup(fixture.doCleanups)
+        self.fixture = fixture
+        self.folder = fixture.root / "downloads"
+        self.folder.mkdir()
+        fixture.advance("public", "candidate")
+        self.receipt = fixture.verify()
+        self.files = {n: n.encode() for n in public.NAMES - {"SHA256SUMS"}}
+        self.files[public.filename(build.GNU)] = b"upstream"
+        self.files["SHA256SUMS"] = "".join(digest(self.files[n]) + "  " + n + "\n"
+                                          for n in sorted(self.files)).encode()
+        self.assets = {n: dict(id=120 + i, **build.identity(self.files[n]))
+                       for i, n in enumerate(sorted(self.files))}
+        key = " ".join(fixture.args.key.read_text().split()[:2])
+        fingerprint = subprocess.check_output(["ssh-keygen", "-lf", fixture.args.key, "-E", "sha256"],
+                                              text=True).split()[1]
+        self.selection = dict(id=20, tag_object="1" * 40, tag_key=key, tag_fingerprint=fingerprint, assets=self.assets)
+        self.release = dict(id=20, tag_name=public.TAG, html_url=public.ORIGIN + "/releases/tag/" + public.TAG,
+                            immutable=True, draft=False, prerelease=False, published_at="2026-12-20T00:00:00Z",
+                            assets=[dict(name=n, id=a["id"], size=a["bytes"], digest=a["sha256"],
+                                         browser_download_url=public.DOWNLOAD + n, state="uploaded") for n, a in self.assets.items()])
+
+    def test_release_checks_every_identity_and_exact_anonymous_bytes(self):
+        def remote(url, limit):
+            return (build.encode(self.release) if url == public.API + "tags/" + public.TAG
+                    else self.files[url.removeprefix(public.DOWNLOAD)])
+
+        for target in build.TARGETS:
+            folder = self.folder / target
+            folder.mkdir()
+            with patch.object(public, "verify_tag", return_value="1" * 40) as verify, \
+                    patch.object(public, "anonymous", side_effect=remote) as get:
+                public.acquire(self.selection, "a" * 40, target, folder)
+            self.assertEqual(verify.call_args.args[:2], (public.TAG, "a" * 40))
+            self.assertEqual(get.call_count, 3)
+            self.assertEqual(get.call_args.args[0], public.DOWNLOAD + public.filename(target))
+            self.assertEqual(public.observation(self.selection, target, folder)["package"],
+                             self.assets[public.filename(target)])
+            (folder / public.filename(target)).write_bytes(b"changed")
+            with self.assertRaises(ValueError):
+                public.observation(self.selection, target, folder)
+        for key, bad in (("draft", True), ("prerelease", True), ("immutable", False), ("id", 21),
+                         ("published_at", None), ("tag_name", "v0.3.3"), ("assets", self.release["assets"][:-1])):
+            with self.subTest(key=key), self.assertRaises(ValueError):
+                public.manifest(build.encode(dict(self.release, **{key: bad})), self.selection)
+        for key, bad in (("id", True), ("digest", build.pin(b"different")), ("browser_download_url", "https://example.org/"),
+                         ("state", "pending"), ("size", 1), ("name", "../INSTALL.md")):
+            changed = deepcopy(self.release)
+            changed["assets"][0][key] = bad
+            with self.subTest(key=key), self.assertRaises(ValueError):
+                public.manifest(build.encode(changed), self.selection)
+        with patch.dict(self.assets["INSTALL.md"], url="https://example.org/"), self.assertRaises(ValueError):
+            public.decision(self.selection)
+        with patch.object(public, "verify_tag", return_value="2" * 40), self.assertRaises(ValueError):
+            public.tag(self.selection, "a" * 40)
+        for key, bad in (("tag_fingerprint", "other"), ("tag_object", "main"), ("id", True),
+                         ("tag_key", self.selection["tag_key"] + "\n"), ("assets", {})):
+            with self.subTest(key=key), self.assertRaises(ValueError):
+                public.decision(dict(self.selection, **{key: bad}))
+        for filename in ("SHA256SUMS", public.filename(build.GNU)):
+            with patch.object(public, "verify_tag", return_value="1" * 40), \
+                    patch.object(public, "anonymous", side_effect=remote), \
+                    patch.dict(self.files, {filename: b"changed"}), self.assertRaises(ValueError):
+                public.acquire(self.selection, "a" * 40, build.GNU, self.folder)
+
+    def test_anonymous_download_omits_job_authentication(self):
+        with patch.dict(os.environ, GH_TOKEN="ignored"), patch.object(subprocess, "check_output", return_value=b"test") as run:
+            self.assertEqual(public.anonymous(public.DOWNLOAD + "INSTALL.md", 4), b"test")
+            self.assertEqual(run.call_args.kwargs["env"], {"LC_ALL": "C"})
+            args = run.call_args.args[0]
+            self.assertEqual(args[1], "--disable")
+            self.assertEqual(args.count("=https"), 2)
+            self.assertNotIn("ignored", str(args))
+            with self.assertRaises(ValueError):
+                public.anonymous(public.DOWNLOAD + "INSTALL.md", 3)
+            with self.assertRaises(ValueError):
+                public.anonymous("https://example.org/INSTALL.md", 10)
+
+    def test_public_trial_requires_the_candidate_replay_and_rejects_transfer_fields(self):
+        names = inputs.PUBLIC | {"previous-replay.json"}
+        paths = {name: self.fixture.root / name for name in names}
+        paths.update({"authority.pub": self.fixture.args.key, "policy.sig": self.fixture.args.signature})
+        docs = {name: base64.b64encode(path.read_bytes()).decode() for name, path in paths.items()}
+        host = dict(modes=["online", "fresh_offline"], build_sha256=build.pin(b"build"),
+                    platform_sha256=build.pin(b"platform"), documents=docs, os_abi="test",
+                    policy_sha256=self.receipt["policy_sha256"], authority_sha256=self.receipt["key_sha256"])
+        p = dict(plan(), phase="public_initial", release=self.selection, hosts={build.GNU: host})
+        mac = dict(host, apple_team="A" * 10)
+        p["hosts"][build.TARGETS[0]] = mac
+        self.assertEqual(len(dispatch(p)[1]), 4)
+        before = native.record_inputs(self.folder, host, False, published=True)
+        self.assertEqual((before / "previous-replay.json").read_bytes(), paths["previous-replay.json"].read_bytes())
+        scope = dict(phase="public_initial", source="a" * 40, requirements_sha256=digest(b"criteria"))
+        native.bind_acquisition(self.receipt, scope, build.GNU, "online", host)
+        with self.assertRaises(ValueError):
+            native.bind_acquisition(self.receipt, dict(scope, phase="initial"), build.GNU, "online", host)
+        with self.assertRaises(ValueError):
+            dispatch(dict(p, phase="initial"))
+        with self.assertRaises(ValueError):
+            dispatch(dict(p, hosts={build.TARGETS[0]: dict(mac, envelope=p["support"])}))
+        with self.assertRaises(ValueError):
+            dispatch({k: v for k, v in p.items() if k != "release"})
+        with patch.dict(docs, {}):
+            del docs["previous-replay.json"]
+            with self.assertRaises(ValueError):
+                dispatch(p)
+        replay = dict(p, phase="public_replay", hosts={build.GNU: dict(host, modes=["replay"])})
+        with self.assertRaises(ValueError):
+            dispatch(replay)
+        docs["issued.json"] = base64.b64encode(b"{}").decode()
+        self.assertEqual(dispatch(replay)[1][0]["mode"], "replay")
+        workflow = (inputs.CONTROLLER / ".github/workflows/v034-native-qualification.yml").read_text()
+        self.assertIn("(needs.plan.outputs.phase == 'initial' || needs.plan.outputs.phase == 'replay') &&", workflow)
 
 
 if __name__ == "__main__":

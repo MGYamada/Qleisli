@@ -1,4 +1,4 @@
-name: Native v0.3.4 candidate trials
+name: Native v0.3.4 candidate and public trials
 run-name: Native v0.3.4 inputs ${{ inputs.plan_sha256 }}
 
 on:
@@ -90,7 +90,9 @@ jobs:
           bash scripts/check_v034_environment.sh
           python3 -I -B scripts/v034_inputs.py fetch
       - name: Open the selected encrypted transfer on this macOS host
-        if: needs.plan.outputs.phase != 'measure' && matrix.target != 'x86_64-unknown-linux-gnu'
+        if: >-
+          (needs.plan.outputs.phase == 'initial' || needs.plan.outputs.phase == 'replay') &&
+          matrix.target != 'x86_64-unknown-linux-gnu'
         env:
           QLEISLI_V034_TRANSFER_KEY: ${{ secrets.QLEISLI_V034_TRANSFER_KEY }}
           TRANSFER_SHA256: ${{ steps.fetch.outputs.transfer }}
