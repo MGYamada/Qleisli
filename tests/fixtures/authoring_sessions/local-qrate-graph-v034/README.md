@@ -3,8 +3,10 @@
 This [informed study](session.json) replays the original public
 [qlirgo graph corpus](https://github.com/MGYamada/qlirgo/blob/2c82b53cdeecb3a2580db54bfa06acf06ff17bca/tests/fixtures/qrate-graph.json)
 for [qlirgo #178](https://github.com/MGYamada/qlirgo/issues/178).
-The source texts are the first positive fixture. The schema-2 manifests
-add the two local path declarations. Empty tests and docs roots have no
+The source texts are the first positive fixture.
+The [app manifest](attempt-01/app/Qlirgo.toml) selects the gates library.
+The [gates manifest](attempt-01/gates/Qlirgo.toml) selects the
+[algebra qrate](attempt-01/algebra/Qlirgo.toml). Empty tests and docs roots have no
 entries in the in-memory input table.
 
 The baseline single-project checks use the retained source roots with
