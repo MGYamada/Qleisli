@@ -21,9 +21,8 @@ structure Refusal where
   matched : List Event := []
   deriving Repr
 
-def agreed : List Event → List Event → List Event
-  | x :: xs,y :: ys => if x = y then y :: agreed xs ys else []
-  | _,_ => []
+def agreed (proposed observed : List Event) : List Event :=
+  ((proposed.zip observed).takeWhile (fun p => decide (p.1 = p.2))).map Prod.fst
 
 theorem agreed_prefix (proposed observed : List Event) :
     List.IsPrefix (agreed proposed observed) observed ∧
