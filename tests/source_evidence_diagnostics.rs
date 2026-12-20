@@ -354,23 +354,33 @@ fn check_paired_reply(request: &[u8], reply: &str, version: &[u8]) -> Identity {
 
 #[test]
 fn versioned_replies_bind_their_own_requests_to_the_same_source_and_artifact() {
-    let reply032 = include_str!("fixtures/source_evidence_v032/refusal.txt");
-    let reply033 = include_str!("fixtures/source_evidence_v033/refusal.txt");
-    let id032 = check_paired_reply(
-        include_bytes!("fixtures/source_evidence_v032/main.qlr"),
-        reply032,
-        b"0.3.2",
-    );
-    let id033 = check_paired_reply(
-        include_bytes!("fixtures/source_evidence_v033/main.qlr"),
-        reply033,
-        b"0.3.3",
-    );
-    for (reply, other) in [(reply032, id033), (reply033, id032)] {
-        assert_eq!(
-            parse_refusal(reply, &other),
-            Err(ProtocolError::MismatchedRequest)
-        );
+    let fixtures: [(&[u8], &str, &[u8]); 3] = [
+        (
+            include_bytes!("fixtures/source_evidence_v032/main.qlr"),
+            include_str!("fixtures/source_evidence_v032/refusal.txt"),
+            b"0.3.2",
+        ),
+        (
+            include_bytes!("fixtures/source_evidence_v033/main.qlr"),
+            include_str!("fixtures/source_evidence_v033/refusal.txt"),
+            b"0.3.3",
+        ),
+        (
+            include_bytes!("fixtures/source_evidence_v034/main.qlr"),
+            include_str!("fixtures/source_evidence_v034/refusal.txt"),
+            b"0.3.4",
+        ),
+    ];
+    for (request, reply, version) in fixtures {
+        let identity = check_paired_reply(request, reply, version);
+        for (_, other, other_version) in fixtures {
+            if version != other_version {
+                assert_eq!(
+                    parse_refusal(other, &identity),
+                    Err(ProtocolError::MismatchedRequest)
+                );
+            }
+        }
     }
 }
 

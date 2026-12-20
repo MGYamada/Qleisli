@@ -115,7 +115,8 @@ class CIActions(unittest.TestCase):
                          ['audit.yml', 'ci.yml', 'macos-signing-readiness.yml', 'macos-signing-rehearsal.yml',
                           'unsigned-package-linux.yml', 'unsigned-package-macos-arm64.yml',
                           'unsigned-package-macos-intel.yml', 'v033-macos-inputs.yml', 'v033-relink-rehearsal.yml',
-                          'v033-site-rehearsal.yml'])
+                          'v033-site-rehearsal.yml', 'v034-macos-inputs.yml', 'v034-relink-rehearsal.yml',
+                          'v034-site-rehearsal.yml'])
         workflow = (workflows / 'ci.yml').read_text()
         self.assertIn("tags: ['v*']", workflow)
         self.assertIn("  pull_request:\n  workflow_dispatch:", workflow)
@@ -148,6 +149,14 @@ class CIActions(unittest.TestCase):
             paths[name] = timeout
         self.assertEqual(checks, {'rust', 'rust-msrv', 'macos-source', 'interop', 'lean',
                                   'lean-kernel', 'distribution', 'docs'})
+
+    def test_v034_reviews_keep_the_read_only_source_and_artifact_controls(self):
+        for task in ("macos-inputs", "site-rehearsal"):
+            with self.subTest(task=task):
+                path = ROOT / ".github/workflows"
+                previous = (path / f"v033-{task}.yml").read_text()
+                current = (path / f"v034-{task}.yml").read_text()
+                self.assertEqual(current, previous.replace("0.3.3", "0.3.4").replace("v033", "v034"))
 
     def test_versioned_site_rehearsal_is_manual_read_only_and_bound_to_one_source(self):
         workflow = (ROOT / '.github/workflows/v033-site-rehearsal.yml').read_text()
@@ -420,7 +429,7 @@ printf 'unreviewed archive' > "$2"
                  'scripts/check_v032_wide_package.py',
                  'scripts/check_sparse_matrix_cutover.py',
                  'scripts/measure_wide_limits.py', 'research/rinf-scalar-gmp/check.py',
-                 'scripts/rehearse_v033_companion.py', 'test -s "$work/evidence/source-companion/receipt.json"',
+                 'scripts/rehearse_source_companion.py', 'test -s "$work/evidence/source-companion/receipt.json"',
                  'Retain the verified package and evidence', 'Retain evidence from a failed rehearsal')
         self.assertEqual(sorted(order, key=steps.index), list(order))
         self.assertEqual(steps.count("--payload \"$work/stage\""), 4)
@@ -437,7 +446,7 @@ printf 'unreviewed archive' > "$2"
 
     def test_offline_source_rehearsal_uses_extraction_digests_and_the_matching_toolchain(self):
         block = action('unsigned-package-rehearsal').split(
-            '    - name: Exercise the pinned 0.3.3 companion with the package binaries offline\n')[1]
+            '    - name: Exercise the pinned source companion with the package binaries offline\n')[1]
         script = textwrap.dedent(block.split('      run: |\n')[1].split('    - name:')[0])
         stub = r'''
 rustup() {
@@ -476,7 +485,7 @@ python3() {
                 (evidence / 'source-companion').rmdir()
                 subprocess.run(command, cwd=root, env=env | {'OMIT_RECEIPT': 'no'}, check=True)
                 self.assertEqual((root / 'probe-args').read_text().splitlines(), [
-                    '-I', '-B', 'scripts/rehearse_v033_companion.py', '--root', str(root),
+                    '-I', '-B', 'scripts/rehearse_source_companion.py', '--root', str(root),
                     '--commit', 'd' * 40, '--target', target, '--pair', str(evidence / 'paired-native-build.json'),
                     '--payload', str(work / 'stage'), '--cli-sha256', 'a' * 64, '--kernel-sha256', 'b' * 64,
                     '--legacy-kernel', 'previous checker', '--legacy-kernel-sha256', 'c' * 64,

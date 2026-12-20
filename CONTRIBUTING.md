@@ -187,6 +187,13 @@ are never rewritten.
 Apply with `--write --refresh-registry` to run the existing complete registry
 build/audit/replay, followed by source, metadata, docs and edition checks.
 The report retains the exact proposed diffs, hashes and command outcomes.
+
+The [GMP boundary review](rinf-gmp/README.md) binds the complete backend
+manifest. Even a version-only edit requires D7 reapproval. Check the exact
+diff, reopen the review with `python3 scripts/check_gmp_boundary.py --write-digests`
+and record the named reviewer's approval for those exact inputs before running
+`python3 scripts/check_gmp_boundary.py` again.
+
 Pass `--inventory-base COMMIT` with the full commit ID that contains the
 recorded source bytes when planning against an older checked inventory.
 The report compares those files to the recorded hashes before showing their

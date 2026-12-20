@@ -21,13 +21,13 @@ from check_release_ready import digest
 from test_check_release_ready import encoded, next_approval, next_owner_comment
 
 
-def mac_inputs(source, tree):
+def mac_inputs(source, tree, version=dist.VERSION):
     records = {}
     for index, target in enumerate(dist.TARGETS, 1):
-        identifier, path = dist.rehearsal_component(target, dist.VERSION)
+        identifier, path = dist.rehearsal_component(target, version)
         records[target] = dict(
             target=target, identifier=identifier, install_location=path,
-            source_commit=source, source_tree=tree, product_version="0.3.3",
+            source_commit=source, source_tree=tree, product_version=version,
             minimum_macos="15.0", run_id=str(index), artifact_id=index, attempt="1",
             checker=dict(sha256=digest(target.encode()), size=5, mode="100755"),
             artifact=dict(sha256=digest((target + ".zip").encode()), size=7),
@@ -108,7 +108,7 @@ class DistributionInputs(unittest.TestCase):
         fixed = ["notarize_macos_package.py", "verify-installed", "--offline-first-use",
                  "--legacy-kernel", "legacy", "--archive", "stapled-distribution.pkg", "--sha256", "a" * 64,
                  "--team", "TESTTEAM01", "--target", "aarch64-apple-darwin", "--minimum-macos", "15.0"]
-        for version in (None, "0.3.2", "0.3.3"):
+        for version in (None, "0.3.2", "0.3.3", "0.3.4"):
             argv = fixed + ["--install-distribution"]
             if version:
                 argv.extend(["--distribution-version", version])
@@ -132,6 +132,9 @@ class DistributionInputs(unittest.TestCase):
 
 
 class ReviewedInputs(unittest.TestCase):
+    version = "0.3.3"
+    label = "v033"
+
     def git(self, *args):
         return subprocess.check_output(["git", "-c", "user.name=Fixture", "-c", "user.email=test@example.invalid",
                                         "-c", "commit.gpgSign=false", *args], cwd=self.root).decode().strip()
@@ -152,23 +155,25 @@ class ReviewedInputs(unittest.TestCase):
         self.enterContext(patch.dict(os.environ, {k: v for k, v in os.environ.items()
                                                    if not k.startswith("GIT_")}, clear=True))
         self.git("init", "-q")
-        pin = (ROOT / dist.criteria.PIN).read_bytes()
-        source = self.commit({"Cargo.toml": b'[package]\nname="qleisli"\nversion="0.3.3"\npublish=false\n',
-                              dist.criteria.PIN: pin})
+        self.profile = dist.PROFILES[self.version]
+        self.input_path = dist.input_path(self.version)
+        pin = (ROOT / self.profile.PIN).read_bytes()
+        source = self.commit({"Cargo.toml": f'[package]\nname="qleisli"\nversion="{self.version}"\npublish=false\n'.encode(),
+                              self.profile.PIN: pin})
         tree = self.git("rev-parse", "HEAD^{tree}")
-        self.rows = mac_inputs(source, tree)
+        self.rows = mac_inputs(source, tree, self.version)
         self.inputs = encoded(self.rows)
         text = b"Release qualification stages\n"
-        self.scope = dict(source_tree=tree, support_pair=support_pin(pin, "0.3.3"),
-                          macos_inputs=dict(path=dist.INPUTS, sha256=digest(self.inputs)),
-                          review=dict(path=dist.criteria.REVIEW, sha256=digest(text)))
-        requirements = encoded(dict(format="qleisli.v033-release-requirements", version=1, product_version="0.3.3",
+        self.scope = dict(source_tree=tree, support_pair=support_pin(pin, self.version),
+                          macos_inputs=dict(path=self.input_path, sha256=digest(self.inputs)),
+                          review=dict(path=self.profile.REVIEW, sha256=digest(text)))
+        requirements = encoded(dict(format=f"qleisli.{self.label}-release-requirements", version=1, product_version=self.version,
                                     candidate=source, lineage="independent-review", scope=self.scope))
-        self.base = self.commit({dist.INPUTS: self.inputs, dist.criteria.REVIEW: text,
-                                 dist.criteria.REQUIREMENTS: requirements})
-        decision = dict(next_approval(self.base, requirements), product_version="0.3.3",
+        self.base = self.commit({self.input_path: self.inputs, self.profile.REVIEW: text,
+                                 self.profile.REQUIREMENTS: requirements})
+        decision = dict(next_approval(self.base, requirements), product_version=self.version,
                         record="https://github.com/MGYamada/Qleisli/issues/858#issuecomment-1")
-        self.approval = self.commit({dist.criteria.APPROVAL: encoded(decision)})
+        self.approval = self.commit({self.profile.APPROVAL: encoded(decision)})
         self.comment = next_owner_comment(decision)
         self.comment["issue_url"] = "https://api.github.com/repos/MGYamada/Qleisli/issues/858"
         self.selected = [{key: record[key] for key in dist.SELECTED} for record in self.rows.values()]
@@ -185,7 +190,7 @@ class ReviewedInputs(unittest.TestCase):
                            api=lambda _: encoded(dict(self.comment, body="different release")))
         for change in (dict(run_id="2"), dict(artifact_id=True), dict(artifact_id=1.0),
                        dict(source_commit=self.base), dict(artifact=self.selected[1]["artifact"])):
-            with self.assertRaisesRegex(PacketError, "unexpected v0.3.3"):
+            with self.assertRaisesRegex(PacketError, f"unexpected v{self.version}"):
                 dist.preflight(item | change, self.approval, root=self.root, api=self.fail)
         with self.assertRaises(PacketError):
             dist.preflight(item, "HEAD", root=self.root, api=self.fail)
@@ -195,9 +200,27 @@ class ReviewedInputs(unittest.TestCase):
 
     def test_updated_other_architecture_still_needs_fresh_review(self):
         self.rows[self.selected[1]["target"]]["gmp"]["header_sha256"] = "0" * 64
-        self.commit({dist.INPUTS: encoded(self.rows)})
+        self.commit({self.input_path: encoded(self.rows)})
         with self.assertRaisesRegex(PacketError, "differ from"):
             dist.preflight(self.selected[0], self.approval, root=self.root, api=self.fail)
+
+
+class ReviewedInputs034(ReviewedInputs):
+    version = "0.3.4"
+    label = "v034"
+
+    def test_staged_inputs_are_isolated_from_prior_approvals_and_prefixes(self):
+        with patch.object(dist, "read_file", return_value=self.inputs) as read:
+            for target, entry in self.rows.items():
+                product = dist.signing_input(entry)
+                read.assert_called_with(ROOT, "release/v0.3.4-unsigned-macos.json")
+                self.assertEqual(product["install_location"], "/Library/Qleisli/0.3.4")
+                product["component"] = dict(version=self.version, identifier=product["identifier"])
+                dist.check_product(product, target, self.version)
+                with self.assertRaises(PacketError):
+                    dist.check_product(product, target, "0.3.3")
+                with self.assertRaises(PacketError):
+                    dist.signing_input(entry | {"product_version": "0.3.3"})
 
 
 if __name__ == "__main__":

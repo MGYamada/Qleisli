@@ -102,7 +102,7 @@ def capture_companion(root, commit, package, version, support_lock):
         manifest = (Path(workspace) / "Cargo.toml").as_posix()
         lockfile = (Path(workspace) / "Cargo.lock").as_posix()
         original = files[lockfile].data
-        if version == "0.3.3":
+        if version in ("0.3.3", "0.3.4"):
             verify_v033_unix_pins(tomllib.loads(files[manifest].data.decode()), original, companion=workspace)
         edited, old_package = linked_manifest(files[manifest].data.decode(), workspace, version, package)
         lock = linked_lock(original, old_package, version, support_lock)

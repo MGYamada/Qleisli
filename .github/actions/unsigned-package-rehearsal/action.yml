@@ -166,7 +166,7 @@ runs:
         cli_sha256=$(jq -er '.wide_phase.executables.qleisli' "$receipt")
         checker_sha256=$(jq -er '.wide_phase.executables["qleisli-kernel"]' "$receipt")
         version=$(python3 -c 'import tomllib; print(tomllib.load(open("Cargo.toml", "rb"))["package"]["version"])')
-        if [[ "$version" == 0.3.3 ]]; then
+        if [[ "$version" == 0.3.3 || "$version" == 0.3.4 ]]; then
           python3 scripts/check_packaged_qft.py --payload "$work/stage" \
             --cli-sha256 "$cli_sha256" --kernel-sha256 "$checker_sha256" \
             --evidence "$work/evidence/book-qft"
@@ -223,7 +223,7 @@ runs:
             --repetitions 3000 | tee "$work/evidence/ac5-benchmark-$round.txt"
         done
 
-    - name: Exercise the pinned 0.3.3 companion with the package binaries offline
+    - name: Exercise the pinned source companion with the package binaries offline
       if: inputs.intel-handoff != 'true'
       shell: bash
       env:
@@ -235,7 +235,7 @@ runs:
         set -euo pipefail
         work="$QLEISLI_REHEARSAL"
         version=$(python3 -c 'import tomllib; print(tomllib.load(open("Cargo.toml", "rb"))["package"]["version"])')
-        if [[ "$version" == 0.3.3 ]]; then
+        if [[ "$version" == 0.3.3 || "$version" == 0.3.4 ]]; then
           if [[ "$REHEARSAL_TARGET" == x86_64-unknown-linux-gnu ]]; then
             rustup target add --toolchain 1.99.1 x86_64-unknown-linux-musl
             if ! command -v musl-gcc >/dev/null; then
@@ -244,7 +244,7 @@ runs:
             fi
           fi
           receipt="$work/evidence/rehearsal.json"
-          python3 -I -B scripts/rehearse_v033_companion.py \
+          python3 -I -B scripts/rehearse_source_companion.py \
             --root "$GITHUB_WORKSPACE" --commit "$EXPECTED_COMMIT" --target "$REHEARSAL_TARGET" \
             --pair "$work/evidence/paired-native-build.json" --payload "$work/stage" \
             --cli-sha256 "$(jq -er '.wide_phase.executables.qleisli' "$receipt")" \

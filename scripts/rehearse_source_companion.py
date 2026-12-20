@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Rehearse the pinned source companion with the exact 0.3.3 package binaries offline.
+"""Rehearse the pinned source companion with the exact selected package binaries offline.
 
 The opt-in qlirgo tests use fixture authorities. This records a source rehearsal
 only. It cannot issue candidate, public, or registry qualification.
@@ -24,9 +24,9 @@ from check_qleisli_sources import PIN, file_digest
 from check_qlirgo_support import TOOLS, WORKSPACES, capture_companion, test_workspace
 from check_ratification_packet import json_object
 from gmp_relink_probe import check_isolation, offline
-from stage_qlirgo_support import NAME, support_files, verify_package
+from stage_qlirgo_support import NAME, rehearsal_version, support_files, verify_package
 
-VERSION = "0.3.3"
+VERSION = rehearsal_version()
 GNU = "x86_64-unknown-linux-gnu"
 MUSL = "x86_64-unknown-linux-musl"
 PROBES = (
@@ -61,7 +61,7 @@ def capture(args):
     require(source["commit"] == args.commit, "unexpected source checkout")
     files, record = support_files(args.root, args.commit)
     require(record["source_tree"] == source["tree"] and record["product_version"] == VERSION,
-            "expected the 0.3.3 support tree")
+            f"expected the {VERSION} support tree")
     pin = support_pin(git(args.root, "--no-replace-objects", "show", f"{args.commit}:{PIN}"), VERSION)
     return files, source, pin
 

@@ -6,7 +6,7 @@ standard library, and runs the reference simulator. The native
 `qleisli-kernel` verifies each program before execution.
 
 See the [latest stable release](https://github.com/MGYamada/Qleisli/releases/latest)
-and select its version below. For v0.3.3, use the
+and select its version below. For v0.3.3 and later, use the
 [matched package for your host](#releases-after-v031).
 
 ## Install v0.3.0
@@ -178,6 +178,23 @@ Official Qleisli releases after v0.3.1 are distributed as prebuilt packages
 on GitHub Releases. Each package holds the CLI together with its matching
 checker. Cargo does not install these packages, and `cargo install qleisli`
 cannot select a release after v0.3.1.
+
+### Verifying v0.3.4
+
+Use the [release list](https://github.com/MGYamada/Qleisli/releases) to
+check availability. Until v0.3.4 is published, use the latest published
+pair or [build both tools from source](#build-from-source).
+
+For v0.3.4, verify the signed Git tag against the independently authorized
+Qleisli signing key. The [tag verification procedure](https://github.com/MGYamada/Qleisli/blob/main/CONTRIBUTING.md#tags-and-releases)
+checks the exact tag object and commit. A tag signature authenticates
+the source revision. Verify the downloaded package, its contents and the
+installed pair separately using the instructions for that release.
+Stop if any identity or required evidence is missing.
+
+Keep the CLI, native checker, bundled std and qlirgo on the same version.
+Run a nonempty project through the matching checker to test the installation.
+Formatting alone does not exercise the native checker.
 
 ### Verifying the v0.3.3 packages
 

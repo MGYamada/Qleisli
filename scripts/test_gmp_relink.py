@@ -38,6 +38,14 @@ class RelinkTests(unittest.TestCase):
             self.assertIn(f"if: inputs.v033-tree {op} ''", action)
         self.assertIn('--v033-commit "$GITHUB_SHA" --v033-tree "$V033_TREE"', action)
 
+    def test_v034_relink_requires_its_own_pinned_pair(self):
+        workflow = (ROOT / ".github/workflows/v034-relink-rehearsal.yml").read_text()
+        legacy = (ROOT / ".github/workflows/v033-relink-rehearsal.yml").read_text()
+        self.assertEqual(workflow, legacy.replace("0.3.3", "0.3.4").replace("v033", "v034"))
+        action = (ROOT / ".github/actions/d12-relink/action.yml").read_text()
+        self.assertIn('test -z "$V034_TREE"', action)
+        self.assertIn('--v034-commit "$GITHUB_SHA" --v034-tree "$V034_TREE"', action)
+
     @patch("rehearse_gmp_relink.git")
     def test_explicit_selection_requires_both_ids_a_clean_checkout_and_the_product(self, git):
         commit, tree = "a" * 40, "b" * 40
@@ -49,6 +57,14 @@ class RelinkTests(unittest.TestCase):
         checkout()
         selected = select_candidate(ROOT, commit, tree)
         self.assertEqual((selected.commit, selected.tree, selected.version), (commit, tree, "0.3.3"))
+        checkout(version="0.3.4")
+        selected = select_candidate(ROOT, commit, tree, version="0.3.4")
+        self.assertEqual((selected.commit, selected.tree, selected.version), (commit, tree, "0.3.4"))
+        checkout()
+        with self.assertRaises(BuildError):
+            select_candidate(ROOT, commit, tree, version="0.3.4")
+        with self.assertRaises(BuildError):
+            select_candidate(ROOT, None, None, version="0.3.4")
         for ids in [(commit, None), (None, tree), ("", ""), ("main", tree), (commit, "b" * 39)]:
             with self.subTest(ids=ids), self.assertRaises(BuildError):
                 select_candidate(ROOT, *ids)

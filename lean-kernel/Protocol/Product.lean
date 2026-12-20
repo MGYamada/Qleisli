@@ -2,6 +2,6 @@
 Copyright 2026 Qleisli Project Contributors. SPDX-License-Identifier: Apache-2.0 -/
 namespace QleisliKernel.Protocol
 
-def productVersion : String := "0.3.3"
+def productVersion : String := "0.3.4"
 
 end QleisliKernel.Protocol

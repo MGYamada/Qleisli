@@ -68,16 +68,16 @@ class CoefficientProbeTests(unittest.TestCase):
         self.assertEqual(results["word-outside-r3"]["response"]["payload"], ("coefficient_domain",))
         self.assertEqual(results["reflected-r3-word-limit"]["response"]["payload"], ("limit",))
 
-    def test_v033_requests_and_replies_use_the_selected_release(self):
-        version = "0.3.3"
-        results = coefficient_probes(self.kernel, self.runner(product=version), version=version)
-        packet = membership_request(REFLECTED, version)
-        self.assertNotEqual(packet, membership_request(REFLECTED, "0.3.2"))
-        self.assertEqual(results["reflected-65-bit"]["request_sha256"], hashlib.sha256(packet).hexdigest())
-        with self.assertRaisesRegex(ValueError, "packaged coefficient probes failed"):
-            coefficient_probes(self.kernel, self.runner(product=version, reply="0.3.2"), version=version)
+    def test_requests_and_replies_use_the_selected_release(self):
+        for version in ("0.3.3", "0.3.4"):
+            results = coefficient_probes(self.kernel, self.runner(product=version), version=version)
+            packet = membership_request(REFLECTED, version)
+            self.assertNotEqual(packet, membership_request(REFLECTED, "0.3.2"))
+            self.assertEqual(results["reflected-65-bit"]["request_sha256"], hashlib.sha256(packet).hexdigest())
+            with self.assertRaisesRegex(ValueError, "packaged coefficient probes failed"):
+                coefficient_probes(self.kernel, self.runner(product=version, reply="0.3.2"), version=version)
         with self.assertRaisesRegex(ValueError, "unsupported packaged"):
-            check_v032_wide_package.check(None, None, None, version="0.3.4")
+            check_v032_wide_package.check(None, None, None, version="0.3.5")
 
     def test_word_reader_does_not_qualify_by_passing_the_controls(self):
         with self.assertRaisesRegex(ValueError, "reflected-65-bit: exit 1, error.*limit"):
@@ -199,7 +199,12 @@ class CompatibilityMatrixTests(unittest.TestCase):
         return compatibility_probes(self.payload, self.kernel, self.legacy, self.work, self.execute)
 
     def test_v033_uses_the_selected_reader_and_rejects_old_trace(self):
-        version = "0.3.3"
+        self.check_selected_reader("0.3.3")
+
+    def test_v034_uses_the_selected_reader_and_rejects_old_trace(self):
+        self.check_selected_reader("0.3.4")
+
+    def check_selected_reader(self, version):
         self.readers[self.kernel] = (version, True)
         report = compatibility_probes(self.payload, self.kernel, self.legacy, self.work, self.execute,
                                       version=version)

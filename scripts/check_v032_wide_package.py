@@ -25,7 +25,7 @@ from check_v031_first_use import PROJECT, SOURCE as FIRST_QUBIT
 from native_packet import envelope, parse_reply, verification_projection, verification_request
 
 VERSION = "0.3.2"
-WIDE_VERSIONS = (VERSION, "0.3.3")
+WIDE_VERSIONS = (VERSION, "0.3.3", "0.3.4")
 LEGACY_VERSION = "0.3.1"
 EDITION = "2026"
 COEFFICIENT_MODE = "--coefficient-check"

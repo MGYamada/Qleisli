@@ -208,7 +208,7 @@ def main():
     parser.add_argument("--gmp", type=Path, help="optional bundled libgmp.10.dylib")
     parser.add_argument("--gmp-source", type=Path, help="GMP source directory with upstream license texts")
     parser.add_argument("--notice", type=Path, action="append", default=[], help="additional third-party notice")
-    parser.add_argument("--wide-phase", action="store_true", help="require wide-phase probes (automatic for v0.3.2 and v0.3.3)")
+    parser.add_argument("--wide-phase", action="store_true", help="require wide-phase probes (automatic for v0.3.2 through v0.3.4)")
     parser.add_argument("--minimum-macos", help="reviewed deployment floor that both executables must declare")
     args = parser.parse_args()
     try:

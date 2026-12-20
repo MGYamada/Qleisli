@@ -279,7 +279,7 @@ class SupportCrateTests(unittest.TestCase):
         from check_qlirgo_support import WORKSPACES
 
         root = Path(__file__).resolve().parents[1]
-        for version in ("0.3.1", "0.3.2", "0.3.3"):
+        for version in ("0.3.1", "0.3.2", "0.3.3", "0.3.4"):
             pinned = selected_pin(root, version)
             self.assertEqual(pinned["version"], version)
             self.assertEqual(set(pinned["locks"]), set(WORKSPACES))
@@ -293,14 +293,18 @@ class SupportCrateTests(unittest.TestCase):
             with self.subTest(version=version), self.assertRaisesRegex(DistributionError, "pairing pin"):
                 verify_locks({".": original["."]}, pinned["locks"])
 
-    def test_v033_unpublished_support_links_all_four_original_locks(self):
+    def test_unpublished_support_links_all_four_original_locks(self):
+        for version in ("0.3.3", "0.3.4"):
+            with self.subTest(version=version):
+                self.check_unpublished_support(version)
+
+    def check_unpublished_support(self, version):
         from check_maintained_support import verify_locks
         from check_qlirgo_support import NAME, REGISTRY, WORKSPACES, capture_companion, verify_resolution
         from stage_qlirgo_support import verify_v033_unix_pins
 
         package = Path("/captured/qleisli-tooling")
-        version = "0.3.3"
-        support = ('version = 4\n\n[[package]]\nname = "qleisli-tooling"\nversion = "0.3.3"\n'
+        support = (f'version = 4\n\n[[package]]\nname = "qleisli-tooling"\nversion = "{version}"\n'
                    'dependencies = [\n "rustix",\n]\n\n')
         for dependency, pin in (("libc", "0.2.182"), ("rustix", "1.1.6")):
             support += (f'[[package]]\nname = "{dependency}"\nversion = "{pin}"\n'
@@ -310,15 +314,15 @@ class SupportCrateTests(unittest.TestCase):
         files, locks = {}, {}
         for workspace in WORKSPACES:
             name = Path(workspace).name or "qlirgo"
-            manifest = f'[package]\nname = "{name}"\nversion = "0.3.3"\n'
+            manifest = f'[package]\nname = "{name}"\nversion = "{version}"\n'
             if workspace == ".":
                 manifest += ('[dependencies]\nqleisli = { workspace = true }\n'
                              '[workspace.dependencies]\nlibc = "=0.2.182"\n')
             else:
                 manifest += '[dependencies]\n'
-            manifest += 'qleisli = { package = "qleisli-tooling", version = "=0.3.3" }\n' + unix
+            manifest += f'qleisli = {{ package = "qleisli-tooling", version = "={version}" }}\n' + unix
             manifest += 'libc = { workspace = true }\n' if workspace == "." else 'libc = "=0.2.182"\n'
-            lock = support + (f'[[package]]\nname = "{name}"\nversion = "0.3.3"\n'
+            lock = support + (f'[[package]]\nname = "{name}"\nversion = "{version}"\n'
                               'dependencies = [\n "qleisli-tooling",\n "libc",\n "rustix",\n]\n')
             files[str(Path(workspace) / "Cargo.toml")] = File(manifest.encode())
             files[str(Path(workspace) / "Cargo.lock")] = File(lock.encode())
@@ -338,8 +342,9 @@ class SupportCrateTests(unittest.TestCase):
             self.assertIn(f'path = "{package}"'.encode(), linked[manifest].data)
             for path, before, after in (
                 (manifest, b"=1.1.6", b"=1.1.3"), (manifest, b"=0.2.182", b"0.2.182"),
-                (manifest, b"=0.3.3", b"=0.3.2"), (lock, b"1.1.6", b"1.1.3"),
-                (lock, b"0.2.182", b"0.2.177"), (lock, b'"0.3.3"', b'"0.3.3"\nchecksum = "fake"'),
+                (manifest, f"={version}".encode(), b"=0.3.2"), (lock, b"1.1.6", b"1.1.3"),
+                (lock, b"0.2.182", b"0.2.177"), (lock, f'"{version}"'.encode(),
+                                                  f'"{version}"\nchecksum = "fake"'.encode()),
             ):
                 changed = File(files[path].data.replace(before, after, 1))
                 with self.subTest(path=path, after=after), self.assertRaises(DistributionError):

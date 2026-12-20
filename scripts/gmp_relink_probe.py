@@ -36,7 +36,7 @@ def exercise(directory, original, expected, results, *, version):
         shutil.copytree(directory, payload)
         cli, kernel = payload / "bin/qleisli", payload / "bin/qleisli-kernel"
         require(wide.executable_hashes(payload) == expected, "relocation changed the pair")
-        selection = smoke(cli, kernel, require_bound_identity=version == "0.3.3")
+        selection = smoke(cli, kernel, require_bound_identity=version in ("0.3.3", "0.3.4"))
         phases = wide.check(payload, expected[cli.name], expected[kernel.name], version=version)
         require(phases["project_native_decisions"]["requests_checked"] > 0
                 and phases["checked_phases"]["exact-adjoint"]["response"]["claim"] == "coefficient-checked",

@@ -78,7 +78,7 @@ class SourceChecksTests(unittest.TestCase):
             'test_run_rust_tests', 'test_native_verification_scheduler', 'test_ci_actions',
             'test_check_release_tag',
             'test_build_pinned_gmp', 'test_build_paired_native', 'test_gmp_relink',
-            'test_rehearse_v033_companion',
+            'test_rehearse_source_companion',
             'test_check_gmp_boundary', 'check_gmp_boundary', 'test_check_rinf_limits', 'check_rinf_limits',
             'test_check_rinf_ledger', 'check_rinf_ledger',
             'test_check_wide_phase_cross', 'test_measure_wide_limits', 'test_check_wide_dependencies',
@@ -91,6 +91,7 @@ class SourceChecksTests(unittest.TestCase):
             'SyntheticRelease.test_smoke_workflow_cannot_issue_release_receipts',
             'SyntheticRelease.test_v032_approval_binds_the_exact_candidate_and_review',
             'SyntheticRelease.test_v033_approval_binds_the_candidate_tree_and_all_companion_locks',
+            'SyntheticRelease.test_v034_approval_binds_the_candidate_tree_and_all_companion_locks',
         ))
         self.assertEqual(commands, expected)
         workflow = (checks.ROOT / '.github/workflows/ci.yml').read_text()
@@ -398,7 +399,7 @@ from pathlib import Path
 with Path(os.environ["QLEISLI_ROUTE_TEST_TRACE"]).open("a", encoding="utf-8") as stream:
     stream.write(json.dumps(sys.argv[1:]) + "\n")
 script = Path(sys.argv[1]).name
-if script in {"check_v032_requirements.py", "check_v033_requirements.py"}:
+if script in {"check_v032_requirements.py", "check_v033_requirements.py", "check_v034_requirements.py"}:
     if os.environ.get("QLEISLI_ROUTE_TEST_APPROVAL_FAILURE") == "1":
         raise SystemExit(82)
     print(json.dumps({"status": "fixture approval"}))
@@ -468,25 +469,26 @@ python3() {
                  str(output / "native-runtime/results.json"), "--work", str(output / "maintained-support")],
             ])
 
-            manifest.write_text('[package]\nversion = "0.3.3"\n', encoding="utf-8")
-            git("commit", "--quiet", "-am", "aligned candidate fixture")
-            head = git("rev-parse", "HEAD")
-            distribution, calls = run("distribution")
-            self.assertEqual(distribution.returncode, 0, distribution.stderr)
-            self.assertEqual([entry[0] for entry in calls],
-                             ["scripts/ci_profiles.py", "scripts/check_maintained_support.py"])
-            self.assertEqual(calls[1][1:3], ["--commit", head])
-            self.assertIn("--kernel-report", calls[1])
-            refused, calls = run("release", variables | {"QLEISLI_ROUTE_TEST_APPROVAL_FAILURE": "1"})
-            self.assertEqual(refused.returncode, 82)
-            self.assertEqual(calls, [[str(verifier / "scripts/check_v033_requirements.py"),
-                                      "--root", str(candidate), "--base-ref", requirements,
-                                      "--approval-commit", approval]])
-            release, calls = run("release", variables)
-            self.assertEqual(release.returncode, 81)
-            self.assertEqual(len(list(root.glob("qleisli-validation.*/v033-requirements-approval.json"))), 1)
+            for version, profile in (("0.3.3", "v033"), ("0.3.4", "v034")):
+                manifest.write_text(f'[package]\nversion = "{version}"\n', encoding="utf-8")
+                git("commit", "--quiet", "-am", "aligned candidate fixture")
+                head = git("rev-parse", "HEAD")
+                distribution, calls = run("distribution")
+                self.assertEqual(distribution.returncode, 0, distribution.stderr)
+                self.assertEqual([entry[0] for entry in calls],
+                                 ["scripts/ci_profiles.py", "scripts/check_maintained_support.py"])
+                self.assertEqual(calls[1][1:3], ["--commit", head])
+                self.assertIn("--kernel-report", calls[1])
+                refused, calls = run("release", variables | {"QLEISLI_ROUTE_TEST_APPROVAL_FAILURE": "1"})
+                self.assertEqual(refused.returncode, 82)
+                self.assertEqual(calls, [[str(verifier / f"scripts/check_{profile}_requirements.py"),
+                                          "--root", str(candidate), "--base-ref", requirements,
+                                          "--approval-commit", approval]])
+                release, calls = run("release", variables)
+                self.assertEqual(release.returncode, 81)
+                self.assertEqual(len(list(root.glob(f"qleisli-validation.*/{profile}-requirements-approval.json"))), 1)
 
-            manifest.write_text('[package]\nversion = "0.3.4"\n', encoding="utf-8")
+            manifest.write_text('[package]\nversion = "0.3.5"\n', encoding="utf-8")
             git("commit", "--quiet", "-am", "future release fixture")
             unknown, calls = run("release")
             self.assertEqual(unknown.returncode, 2)

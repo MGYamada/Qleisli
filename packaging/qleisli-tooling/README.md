@@ -3,7 +3,9 @@
 `qleisli-tooling` is the linked Rust support library for qlirgo, qlilint,
 qlifmt and qlidoc. It provides the Qleisli AST, lexer and parser, documented
 syntax, checked frontend and project loading, bundled standard library, and
-the native checker adapter used by qlirgo and qlilint. Qlirgo doctests also
+the native checker adapter used by qlirgo and qlilint. The `qrate_graph`
+module checks immutable local dependencies with that same frontend and
+native checker. It never reads dependency paths. Qlirgo doctests also
 use the accepted-program types and reference simulator, including exact-zero
 classification. Formatting and documentation generation operate on syntax.
 The matching native Lean subprocess supplies production acceptance.

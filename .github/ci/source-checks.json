@@ -99,7 +99,7 @@
         ],
         [
           "python3",
-          "scripts/test_rehearse_v033_companion.py"
+          "scripts/test_rehearse_source_companion.py"
         ],
         [
           "python3",
@@ -154,7 +154,8 @@
           "scripts/test_check_release_ready.py",
           "SyntheticRelease.test_smoke_workflow_cannot_issue_release_receipts",
           "SyntheticRelease.test_v032_approval_binds_the_exact_candidate_and_review",
-          "SyntheticRelease.test_v033_approval_binds_the_candidate_tree_and_all_companion_locks"
+          "SyntheticRelease.test_v033_approval_binds_the_candidate_tree_and_all_companion_locks",
+          "SyntheticRelease.test_v034_approval_binds_the_candidate_tree_and_all_companion_locks"
         ],
         [
           "python3",
