@@ -23,6 +23,7 @@ SHARED = (
     "src/interop", "src/ir", "src/ir.rs", "src/sim", "src/sim.rs", "src/bin/qleisli/digest.rs",
     "stdlib/Qlirgo.toml", "stdlib/src", "LICENSE", "NOTICE",
 )
+GRAPH_PATHS = ("src/qrate_graph.rs", "src/qrate_graph")
 PATHS = ("Cargo.toml", "Cargo.lock", f"{RECIPE}/lib.rs", f"{RECIPE}/README.md", *SHARED)
 # The support crate never builds or locks the compiler's GMP dependency.
 PACKAGED_FEATURES = {"packaged-kernel": []}
@@ -44,7 +45,7 @@ def verify_v033_unix_pins(manifest, lock, *, companion=None):
     rustix = unix.get("rustix")
     require(isinstance(rustix, dict) and rustix.get("version") == "=1.1.6"
             and not {"path", "git", "registry", "workspace"} & rustix.keys(),
-            "v0.3.3 needs the exact registry pin rustix =1.1.6")
+            "support pair needs the exact registry pin rustix =1.1.6")
     packages = tomllib.loads(lock.decode())["package"]
 
     def locked(name):
@@ -54,11 +55,11 @@ def verify_v033_unix_pins(manifest, lock, *, companion=None):
                 f"expected one checksummed registry lock for {name}")
         return rows[0]["version"]
 
-    require(locked("rustix") == "1.1.6", "v0.3.3 lock must resolve rustix 1.1.6")
+    require(locked("rustix") == "1.1.6", "support pair lock must resolve rustix 1.1.6")
     libc = locked("libc")
     require(re.fullmatch(r"(?:0|[1-9][0-9]*)(?:\.(?:0|[1-9][0-9]*)){2}", libc)
             and tuple(map(int, libc.split("."))) >= (0, 2, 182),
-            "v0.3.3 requires libc 0.2.182 or later")
+            "support pair requires libc 0.2.182 or later")
     if companion is not None:
         declared = unix.get("libc")
         if companion == ".":
@@ -171,13 +172,17 @@ def support_files(root, commit):
     resolved = git(root, "--no-replace-objects", "rev-parse", "--verify", f"{commit}^{{commit}}")
     require(resolved.strip().decode() == commit, "support source selector must name a commit")
     captured = tracked_files(root, commit, paths=PATHS)
-    for path in PATHS:
-        require(path in captured or any(name.startswith(path + "/") for name in captured),
-                f"missing support crate input: {path}")
     manifest = tomllib.loads(captured["Cargo.toml"].data.decode())
     version = manifest["package"]["version"]
     require(manifest["package"]["name"] == "qleisli" and re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", version),
             "expected a Qleisli product version")
+    paths = PATHS
+    if tuple(map(int, version.split("."))) >= (0, 3, 4):
+        captured.update(tracked_files(root, commit, paths=GRAPH_PATHS))
+        paths += GRAPH_PATHS
+    for path in paths:
+        require(path in captured or any(name.startswith(path + "/") for name in captured),
+                f"missing support crate input: {path}")
     std = tomllib.loads(captured["stdlib/Qlirgo.toml"].data.decode())
     require(std["qrate"]["version"] == version, "bundled std and support crate versions differ")
     tree = git(root, "--no-replace-objects", "rev-parse", "--verify", f"{commit}^{{tree}}").strip().decode()
@@ -198,7 +203,7 @@ def support_files(root, commit):
     for name in ("Cargo.toml", "Cargo.lock"):
         text = files[name].data.decode()
         require(not any(marker in text for marker in GMP_MARKERS), f"the support crate's {name} names GMP")
-    if version == "0.3.3":
+    if version in ("0.3.3", "0.3.4"):
         verify_v033_unix_pins(manifest, captured["Cargo.lock"].data)
         verify_v033_unix_pins(tomllib.loads(files["Cargo.toml"].data.decode()), files["Cargo.lock"].data)
     return files, receipt

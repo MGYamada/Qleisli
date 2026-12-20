@@ -1,0 +1,9 @@
+qleisli.source-evidence-fixture 1
+1de92d390d464579e282d83e83058f5b918337f18a4ef56e23bef80b91ab38cf
+327e4ae279882a0d8c4ae0ff96d6c697d0a9a31264bef6d572f75bb529609127
+016a15fe75427311d23be7b6ad803225cbc70d01710d2fc8df67ce6777a70e8b
+contract
+invalid_evidence
+meaning
+5 0
+The exact Meaning claim differs at the selected occurrence

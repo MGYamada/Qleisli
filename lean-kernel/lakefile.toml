@@ -1,5 +1,5 @@
 name = "qleisli_kernel"
-version = "0.3.3"
+version = "0.3.4"
 defaultTargets = ["QleisliKernel", "qleisli-kernel"]
 
 [leanOptions]

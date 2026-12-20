@@ -10,6 +10,7 @@ pub mod edition;
 pub mod frontend;
 pub mod interchange;
 pub mod ir;
+pub mod qrate_graph;
 pub mod sim;
 
 // Shared runtime implementation needed by the checked frontend and native
