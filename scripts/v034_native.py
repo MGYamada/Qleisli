@@ -19,6 +19,7 @@ from check_ratification_packet import json_object
 from check_release_ready import require
 from legacy_kernel import MAX_ARCHIVE_BYTES, choose_route, load_pins
 import v034_clock as clock
+import v034_public as public
 from v034_companion import ARCHIVE, GNU, SUPPORT, VERSION, build, encode, native_host, pin
 from v034_inputs import CONTROLLER, PUBLIC, inputs, positive
 from v034_transfer import SECRET, digest, put, read
@@ -42,8 +43,10 @@ def platform_record(work, target):
     return details
 
 
-def record_inputs(work, host, replay):
+def record_inputs(work, host, replay, *, published=False):
     names = PUBLIC | ({"issued.json"} if replay else set())
+    if published:
+        names.add("previous-replay.json")
     documents = host["documents"]
     require(type(documents) is dict and set(documents) == names, "unexpected public acquisition files")
     folder = work / "acquisition"
@@ -57,10 +60,11 @@ def record_inputs(work, host, replay):
 
 
 def bind_acquisition(receipt, report, target, mode, host):
+    expected_stage = "public" if report["phase"] in public.PHASES else "candidate"
     require(receipt["source_commit"] == report["source"]
             and receipt["requirements_sha256"] == "sha256:" + report["requirements_sha256"]
             and receipt["product_version"] == VERSION and receipt["target"] == receipt["companion_target"] == target
-            and receipt["stage"] == receipt["route"] == "candidate" and receipt["os_abi"] == host["os_abi"]
+            and receipt["stage"] == expected_stage and receipt["route"] == "candidate" and receipt["os_abi"] == host["os_abi"]
             and receipt["clock"] == "system_utc" and receipt["key_sha256"] == host["authority_sha256"]
             and receipt["policy_sha256"] == host["policy_sha256"]
             and (mode == "replay") == ("replay_sha256" in receipt), "wrong acquisition scope")
@@ -118,17 +122,22 @@ def select(work, report, host):
     require(mode in {"online", "fresh_offline", "replay"}, "unknown trial pass")
     require(pin(encode(report["build"])) == host["build_sha256"]
             and pin(encode(report["platform"])) == host["platform_sha256"], "changed measured build or host")
-    folder = record_inputs(work, host, mode == "replay")
+    published = report["phase"] in public.PHASES
+    folder = record_inputs(work, host, mode == "replay", published=published)
     args = SimpleNamespace(policy=folder / "policy.json", policy_sha256=host["policy_sha256"],
                            key=folder / "authority.pub", signature=folder / "policy.sig", records=folder,
                            upstream=work / upstream(target), companion=work / ARCHIVE, support=work / SUPPORT)
-    reference = clock.reference()
+    reference = clock.reference("public" if published else "candidate")
     acquisition = verify(args)
     acquired = clock.sample()
     bind_acquisition(acquisition, report, target, mode, host)
     clock.check(reference, acquisition, acquired)
     report.update(clock_reference=reference, clock_acquired=acquired)
     snapshot = json_object(read(folder / "snapshot.json"), "trial inputs")
+    if published:
+        expected = report["public"]["package"]
+        require(snapshot["upstream_asset"] == {k: expected[k] for k in ("bytes", "sha256")},
+                "published archive differs from the authenticated selection")
     require(snapshot["companion_asset"] == report["build"]["companion_asset"]
             and snapshot["support_crate"] == report["build"]["support_crate"]
             and all(snapshot["executables"][k] == v for k, v in report["build"]["executables"].items()),
@@ -164,6 +173,8 @@ def run():
                             dict(plan, target=target))
     if plan["phase"] != "measure":
         from v034_install import launch
+        if plan["phase"] in public.PHASES:
+            report["public"] = public.observation(plan["release"], target, work)
         snapshot = select(work, report, plan["hosts"][target])
         report["trial"] = launch(work, report, snapshot)
         report["clock_finished"] = clock.sample()

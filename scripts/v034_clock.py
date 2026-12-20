@@ -19,6 +19,15 @@ RULE = dict(format="qleisli.v034-clock", version=1, stage="candidate", clock="sy
 TIME_SOURCE = pin(encode(RULE))
 
 
+def policy(stage):
+    require(stage in ("candidate", "public"), "unsupported clock scope")
+    return dict(RULE, stage=stage)
+
+
+def source_id(stage):
+    return pin(encode(policy(stage)))
+
+
 class NoRedirect(urllib.request.HTTPRedirectHandler):
     def redirect_request(self, *args, **kwargs):
         raise ValueError("unexpected clock redirect")
@@ -39,9 +48,9 @@ def interval(first, last):
     return max(wall, elapsed)
 
 
-def check_reference(data):
+def check_reference(data, stage="candidate"):
     require(type(data) is dict and set(data) == {"start", "end", "date", "age", "source_id"}
-            and data["source_id"] == TIME_SOURCE, "unknown clock source")
+            and data["source_id"] == source_id(stage), "unknown clock source")
     require(interval(data["start"], data["end"]) <= RULE["max_round_trip_seconds"] * SECOND,
             "slow clock reference")
     require(type(data["age"]) is int and 0 <= data["age"] <= RULE["max_age_seconds"], "stale clock reference")
@@ -57,7 +66,8 @@ def check_reference(data):
             "runner clock disagrees with UTC reference")
 
 
-def reference():
+def reference(stage="candidate"):
+    expected = source_id(stage)
     request = urllib.request.Request(RULE["source"], headers={
         "User-Agent": "Qleisli-qualification", "Cache-Control": "no-cache", "Pragma": "no-cache"})
     opener = urllib.request.build_opener(urllib.request.ProxyHandler({}), NoRedirect)
@@ -67,14 +77,14 @@ def reference():
         ages = response.headers.get_all("Age", [])
         require(response.status == 200 and response.url == RULE["source"] and len(dates) == 1
                 and (not ages or len(ages) == 1 and re.fullmatch("[0-9]+", ages[0])), "invalid UTC response")
-        result = dict(start=start, end=sample(), date=dates[0], age=int(ages[0]) if ages else 0, source_id=TIME_SOURCE)
-    check_reference(result)
+        result = dict(start=start, end=sample(), date=dates[0], age=int(ages[0]) if ages else 0, source_id=expected)
+    check_reference(result, stage)
     return result
 
 
 def check(reference_record, receipt, acquired, finished=None):
-    check_reference(reference_record)
-    require(receipt["clock"] == RULE["clock"] and receipt["time_source_id"] == TIME_SOURCE,
+    check_reference(reference_record, receipt["stage"])
+    require(receipt["clock"] == RULE["clock"] and receipt["time_source_id"] == reference_record["source_id"],
             "clock policy differs from approved acquisition")
     first = reference_record["end"]
     interval(first, acquired)
