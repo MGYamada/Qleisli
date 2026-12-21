@@ -1,0 +1,1 @@
+main.qli:12:1: limit: exact matrix work budget exhausted while checking main::main. The project was charged 6468256 of 20000000 exact work units before refusal. The largest local charges, including nested calls, were 6420022 for main::oracle at main:3:1, 3784 for main::main at main:12:1. Bundled declaration checks were charged 44450 units.

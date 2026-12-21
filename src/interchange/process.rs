@@ -21,9 +21,8 @@ thread_local! {
     static PROJECT: RefCell<Option<Project>> = const { RefCell::new(None) };
 }
 
-/// All ordinary and hierarchical calls for the selected checker use this
-/// compilation's session. Checkers explicitly selected elsewhere are separate.
-/// Dropping a failed compilation kills its worker and restores an outer scope.
+/// A compilation or execution owns one lazy transport for its checker.
+/// Dropping a failed operation kills its worker and restores the outer scope.
 pub(crate) struct ProjectRequests {
     prior: Option<Project>,
     active: bool,
@@ -37,8 +36,13 @@ impl ProjectRequests {
         if let Ok(absolute) = std::fs::canonicalize(&*path) {
             *path = absolute;
         }
+        Self::for_checker(path)
+    }
+
+    // Execution already holds the canonical path from the original check.
+    pub(super) fn for_checker(path: &Path) -> Self {
         let project = Project {
-            executable: path.clone(),
+            executable: path.to_owned(),
             #[cfg(unix)]
             transport: stream::Transport::Unknown,
             first_error: None,
@@ -49,6 +53,17 @@ impl ProjectRequests {
             active: true,
             thread: PhantomData,
         }
+    }
+
+    /// Caller-provided randomness may itself invoke the checker. Keep those
+    /// requests separate, restoring the batch transport even on unwind.
+    pub(super) fn outside<T>(&self, f: impl FnOnce() -> T) -> T {
+        let _restore = Self {
+            prior: PROJECT.with(|scope| scope.take()),
+            active: true,
+            thread: PhantomData,
+        };
+        f()
     }
 
     fn leave(&mut self) -> Option<Project> {
@@ -71,7 +86,7 @@ impl ProjectRequests {
     }
 
     pub(crate) fn finish(mut self) -> Result<()> {
-        let project = self.leave().expect("active compilation");
+        let project = self.leave().expect("active checker session");
         #[cfg(unix)]
         project.transport.finish()?;
         #[cfg(not(unix))]
@@ -628,6 +643,8 @@ mod tests {
             record_failure(&checker, &transport);
             assert_eq!(inner.transport_error().as_ref(), Some(&transport));
         }
+        assert!(outer.transport_error().is_none());
+        outer.outside(|| record_failure(&checker, &transport));
         assert!(outer.transport_error().is_none());
         record_failure(&checker, &Error::format("bound refusal"));
         record_failure(&checker, &transport);

@@ -1,6 +1,6 @@
 # Installing Qleisli @VERSION@
 
-Choose one download for your computer. Each package contains the CLI, its matching native Lean checker, the standard library and license notices. The [source for this release](https://github.com/MGYamada/Qleisli/tree/@COMMIT@) is commit `@COMMIT@`.
+Choose the package for your computer on the [release page](https://github.com/MGYamada/Qleisli/releases/tag/v@VERSION@). Each package contains the CLI, its matching native Lean checker, the standard library and license notices. The [source for this release](https://github.com/MGYamada/Qleisli/tree/@COMMIT@) is commit `@COMMIT@`.
 
 ## Verify the download
 
@@ -14,8 +14,9 @@ If your installation requires that evidence, stop until you obtain it
 from a source you already trust.
 
 Compare the file size and SHA-256 below and check the digest against
-`SHA256SUMS`. A verified Git tag identifies the selected source revision
-only. Stop if a required check fails.
+[`SHA256SUMS`](https://github.com/MGYamada/Qleisli/releases/download/v@VERSION@/SHA256SUMS).
+Verifying the Git tag with an independently approved key authenticates
+only the source revision. Stop if a required check fails.
 
 | Native host | Package | Bytes | SHA-256 |
 | --- | --- | ---: | --- |

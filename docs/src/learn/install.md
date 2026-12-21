@@ -186,9 +186,11 @@ ships one package for each supported host. Choose the Intel or Apple Silicon
 installer for macOS 15 or later, or the x86-64 archive for Ubuntu 24.04
 with glibc 2.39. Each includes the CLI, native checker and standard library.
 
-The [published instructions](https://github.com/MGYamada/Qleisli/releases/download/v0.3.4/INSTALL.md)
-refer to an independent record. The immutable release cannot supply all
-the evidence those instructions require.
+Use the [corrected v0.3.4 installation guide](https://github.com/MGYamada/Qleisli/blob/main/release/v0.3.4/INSTALL.md)
+for package sizes, checksums and host instructions. The
+[original attachment](https://github.com/MGYamada/Qleisli/releases/download/v0.3.4/INSTALL.md)
+on the immutable release asks for an independent record and an installed-file
+inventory that the release does not provide.
 
 The published `SHA256SUMS` lets you check the downloaded bytes. A
 checksum from the same page cannot authenticate the publisher. The
@@ -209,7 +211,7 @@ object `e924210f75e83e827b84a623ed1e61131c95f93f` identifies
 Verifying the signature against an independently approved key authenticates
 the source revision only. It does not cover the uploaded packages.
 
-After verification and installation, run the Bell example in `INSTALL.md`
+After verification and installation, run the [Bell example](https://github.com/MGYamada/Qleisli/blob/main/release/v0.3.4/INSTALL.md#first-use)
 through `qleisli check` and `qleisli run`. Expect equal probabilities for
 `00` and `11` up to rounding.
 

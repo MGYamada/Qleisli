@@ -6,6 +6,14 @@ development milestones from the scope of their evidence.
 
 ## Unreleased
 
+- Share bounded checker streams across exact phase requests in a native
+  hierarchy run or sample batch on Unix (#1378).
+- Show the refused native root charge, remaining exact work and the
+  largest `with_computed` lowering charges in project diagnostics (#1358).
+- Link the [corrected v0.3.4 installation guide](release/v0.3.4/INSTALL.md)
+  from the Book. It lists the verification material available for each
+  host and explains the limits of the published checksums (#1336).
+
 - Run `qleisli test stdlib --qrate` to check X and its prelude re-export,
   axis permutations and small Fourier transforms against exact references.
 

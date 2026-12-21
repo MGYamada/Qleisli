@@ -215,8 +215,6 @@ pub(super) fn accept(
         .check_ordinary_root(proposed.artifact(), &bytes)?;
     lower
         .compiler
-        .exact_work
-        .charge(checked.native_exact_work())
-        .map_err(|e| limit(e.to_string()))?;
+        .charge_native_root(checked.native_exact_work())?;
     Ok(checked.into_program())
 }
