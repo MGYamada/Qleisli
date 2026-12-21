@@ -440,6 +440,24 @@ Here `slot` selects the whole bit. The assignment is the last use of
 `r`, so the tail expression moves the updated `b`. Moving `b` before
 the assignment would conflict with the live loan.
 
+**Preserve affine ownership when lowering a lens.** The equation
+`s1 = put(s, update(get(s)))` describes the mathematical result.
+If `get` consumes `s` by value, passing `s` by value to `put` would
+use a moved binding. One valid lowering decomposes the owner once.
+The following pseudocode illustrates the internal data flow.
+
+```text
+(part, rest) = decompose(s)
+updated = update(part)
+s1 = rebuild(rest, updated)
+```
+
+The original `s` is unavailable after decomposition. Keep the untouched
+remainder in `rest` without retaining a second owner of `part`. At last
+use, rebuild once from `rest` and `updated`. For `slot` the remainder
+is empty. Equivalent lowerings must preserve the same ownership and
+cleanup obligations. This translation grants no partial moves in source.
+
 #### Mutation and release
 
 Allow initialized classical `let mut` locals, whole-local assignment
@@ -1352,6 +1370,7 @@ source-to-Core correspondence requires independent Lean validation.
 | --- | --- |
 | Source | Check positive and negative cases independently of the implementation. Include classical and quantum higher-order calls, erasure, capture refusal, zero-width interfaces, wrong effects, conflicting loans and exhausted limits. |
 | Borrowing | Compare the [borrowed calls](#borrowing-mutation-and-release) with explicit pure functions. Check both inputs to [`set_one`](#returned-references) in all three uses. Reject a changed shared value, a false origin, an early loan end or a missing or duplicated write-back even when the ordinary result agrees. |
+| Lens lowering | Check `(a, b) ↦ (1 − a, b)` on all four bit pairs in an internal test. Require one transfer of the pair and one reconstruction. Reject passing the original pair by value to both `get` and `put` even if the output bits agree. |
 | Generation | Compare one pure helper across all three uses. For `qfor static`, check explicit and implicit `yield` with `carry mut` and reject a plain exclusive carry. Exercise both quantum runtime loops with tuple and single-owner cases. |
 | Families | Replay the base, step and fold rules. Compare small exact instances and record large structural costs. Mutate a child, substitution, phase and ordered port separately. |
 | Cross-qrate | Check imported static use, synthesis, hidden private effects and derived reference origins. Repeat a locked workflow twice offline with unchanged lock bytes. Refuse altered captured inputs, incompatible tools and forged replies. |
