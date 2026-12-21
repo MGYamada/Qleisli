@@ -78,10 +78,20 @@ In `main.qli`, add `use oracle::mark;` to the imports and change the final
 expression to `measure_z2(mark(prepared))`. Predict what will happen to
 the line for `11`. Check and run the project again.
 
-All four lines have the same probabilities as before. Each candidate
-started with an amplitude of +½. Marking takes the amplitude of `11` to
-−½. Measurement gives the squared magnitude of each amplitude, and
-both +½ and −½ give ¼. How can the program make use of that sign?
+All four lines have the same probabilities as before. Read the
+amplitudes in the order `00`, `01`, `10`, `11`. Only the last one
+changes sign.
+
+\\[
+  \begin{aligned}
+    \text{Prepared} &\quad \tfrac12(1,1,1,1),\\
+    \text{Marked}   &\quad \tfrac12(1,1,1,-1).
+  \end{aligned}
+\\]
+
+The factor in front multiplies every entry. For `11` the probability
+is \\(\lvert-1/2\rvert^2=1/4\\), just as it was before marking.
+How can the program make use of that sign?
 
 ## Turn the sign into a measurable difference
 
@@ -109,14 +119,27 @@ time the simulator prints one line.
 11: 1.000000000000e0
 ```
 
-To see where the other three candidates went, follow their amplitudes.
-After marking, the four signed amplitudes have mean ¼. The reflection
-takes each amplitude to twice that mean minus its old value.
+To see where the other three candidates went, find the mean
+\\(\mu\\) of the four **signed amplitudes** after marking.
 
-| Candidate | After marking | After reflection | Probability |
-| --- | --- | --- | --- |
-| `11` | −½ | 2 × ¼ − (−½) = 1 | 1 |
-| Each of `00`, `01`, `10` | +½ | 2 × ¼ − ½ = 0 | 0 |
+\\[
+  \mu = \frac{\tfrac12+\tfrac12+\tfrac12-\tfrac12}{4}
+      = \frac14.
+\\]
+
+`reflect_uniform2` takes an amplitude \\(a\\) to \\(2\mu-a\\).
+A value above the mean ends up the same distance below it. Try the
+marked input first, then any one of the other three.
+
+\\[
+  \begin{aligned}
+    \text{Marked}   &\quad 2\mu-(-\tfrac12) = 1,\\
+    \text{Unmarked} &\quad 2\mu-\tfrac12 = 0.
+  \end{aligned}
+\\]
+
+Only `11` has any amplitude left. Squaring it gives the single line
+you saw in the simulator.
 
 ## Choose a different answer
 

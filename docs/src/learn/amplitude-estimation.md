@@ -43,8 +43,19 @@ qleisli run estimate-lab
 ```
 
 The checker accepts the project. The line for 1 has probability
-about 0.1464. Write down **14.64%** for comparison. This run measured
-the target immediately after preparation.
+about 0.1464. Check the value with the
+[formula for a turn between Hadamards](phase.md#choose-the-size-of-the-turn).
+The gate `phase[1, 3]` makes one eighth of a turn.
+
+\\[
+  \begin{aligned}
+    P(1)&=\sin^2(\pi/8)\\
+        &=\frac{2-\sqrt{2}}{4}\approx 0.1464.
+  \end{aligned}
+\\]
+
+Write down **14.64%** for comparison. This run measured the target
+immediately after preparation.
 
 ## Build a step around the preparation
 
@@ -74,9 +85,17 @@ Read the four calls from top to bottom.
 | Second `z` | Reflect about 0 |
 | `prepare` | Take 0 back to the prepared direction |
 
-Written as a product acting from right to left, the step is
-`G = A Z A† Z`. The last three calls in the program play the role
-of `reflect_uniform2` in [amplitude amplification](amplification.md#take-one-step).
+Write \\(A\\) for `prepare` and \\(\adj{A}\\) for `adjoint(prepare)`.
+To match the calls in the table, read the product from right to left.
+
+\\[
+  G = \underbrace{A Z \adj{A}} _{\text{reflect about }A\ket{0}}
+      \quad\underbrace{Z} _{\text{mark}}.
+\\]
+
+The rightmost \\(Z\\) is the first call. The three gates grouped on the
+left play the role of `reflect_uniform2` in
+[amplitude amplification](amplification.md#take-one-step).
 
 Run the two commands again. Should the probability have changed?
 It is 14.64% as before. We have defined the step, but `main` has
@@ -120,13 +139,18 @@ Look for `100` and `111`. Each has probability 1/2. You may also
 see lines of order `1e-31` from floating-point roundoff. Their
 theoretical probability is zero.
 
-| Controls | y | φ | Estimated chance of 1 |
-| --- | --- | --- | --- |
-| `100` | 1 | 1/8 | sin(22.5°)² ≈ 14.64% |
-| `111` | 7 | 7/8 | sin(157.5°)² ≈ 14.64% |
+Divide the control reading \\(y\\) by eight to get the phase
+\\(\phi\\). As in [quantum counting](counting.md#read-a-probability-from-a-turn),
+halve the angle and square its sine to estimate the probability \\(\hat p\\).
 
-Stop here. We wanted a probability, so there is no count to multiply
-out. Each of the two readings leads to the same estimate.
+| Bits | \\(y\\) | \\(\phi\\) | \\(\hat p\\) |
+| --- | --- | --- | --- |
+| `100` | 1 | 1/8 | \\(\sin^2(22.5^\circ)\\) |
+| `111` | 7 | 7/8 | \\(\sin^2(157.5^\circ)\\) |
+
+The two angles add to \\(180^\circ\\), so they have the same sine.
+Either reading predicts the **14.64%** you measured directly.
+Stop here because the quantity we want is a probability.
 
 Why was 14.64% too low in the previous lesson? There we measured
 phases of 1/6 and 5/6 on an eight-mark dial. Here the phases of G
@@ -141,9 +165,11 @@ Leave `main.qli` and `meter.qli` alone.
 
 Do you expect the chance of 1 to rise or fall? Check and run the
 project. Write down the two readings with probability close to 1/2.
-Fill in one row for each before measuring directly.
+Fill in one row for each before measuring directly. For bits `abc`,
+compute \\(y=a+2b+4c\\), then \\(\phi=y/8\\). The angle to use for
+the sine is \\(180^\circ\phi\\).
 
-| Controls `abc` | y = a + 2b + 4c | φ = y/8 | Angle = 180° × φ | Sine squared |
+| Bits | \\(y\\) | \\(\phi\\) | Angle | \\(\hat p\\) |
 | --- | --- | --- | --- | --- |
 | … | … | … | … | … |
 | … | … | … | … | … |
@@ -162,15 +188,26 @@ qleisli run estimate-lab
 <details>
 <summary>Compare your two calculations with the direct run</summary>
 
-| Controls | y | φ | Angle | Sine squared |
+| Bits | \\(y\\) | \\(\phi\\) | Angle | \\(\hat p\\) |
 | --- | --- | --- | --- | --- |
 | `110` | 3 | 3/8 | 67.5° | ≈ 0.8536 |
 | `101` | 5 | 5/8 | 112.5° | ≈ 0.8536 |
 
 The weight-1 bit comes first, so `110` means 1 + 2, and `101`
 means 1 + 4. Both estimates agree with the line for 1 in the
-direct run, about **85.36%**. The two phase readings each occur
-half the time. That 50% describes the meter.
+direct run, about **85.36%**. Compare the two experiments.
+
+\\[
+  \begin{aligned}
+    P_{\text{meter}}(110)&=\tfrac12,\\
+    P_{\text{target}}(1)&=\sin^2(3\pi/8)\\
+      &=\frac{2+\sqrt{2}}{4}\approx 0.8536.
+  \end{aligned}
+\\]
+
+The first probability describes how often the meter gives one
+particular reading. The second describes a direct measurement of
+the prepared qubit.
 
 </details>
 

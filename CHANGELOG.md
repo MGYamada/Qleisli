@@ -6,6 +6,9 @@ development milestones from the scope of their evidence.
 
 ## Unreleased
 
+- Trace amplitudes and probabilities alongside the Beginner and Intermediate
+  examples, from a first measurement to reading a phase estimate.
+
 - Render book equations at build time with KaTeX, MathML and local fonts.
   Split long derivations for narrow screens and print.
 

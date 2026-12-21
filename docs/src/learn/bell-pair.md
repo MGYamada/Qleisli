@@ -37,18 +37,37 @@ qleisli run bell-lab
 ```
 
 The checker accepts the program. The simulator assigns probability one half
-to `00` and one half to `11`. Before measurement the two qubits form an
-entangled Bell pair. The two names tell you which qubit each operation uses.
-The joint state determines how their measurements are correlated.
+to `00` and one half to `11`. Where did the other two pairs go?
+
+Read a two-qubit ket in the same order as the returned pair. For example,
+\\(\ket{10}\\) has control one and target zero. Follow the two components
+through `cnot`. Only the second component changes.
+
+\\[
+  \begin{aligned}
+    \text{Before} &\quad \frac{\ket{00}+\ket{10}}{\sqrt{2}},\\
+    \text{After}  &\quad \frac{\ket{00}+\ket{11}}{\sqrt{2}}.
+  \end{aligned}
+\\]
+
+The second line is an entangled **Bell pair**. The two names give you
+separate owners, but the state describes both qubits together. Neither
+\\(\ket{01}\\) nor \\(\ket{10}\\) has any amplitude after the gate.
 
 ## Try two independent preparations
 
 Replace the three `let` lines inside `main` with
 `let (control, target) = (h(init0()), h(init0()));`. Keep the two measurement
-calls and run the project again. Each individual bit has equal chances
-of being zero or one. This time all four pairs, including `01` and
-`10`, have probability one quarter. Look at pairs when you want to
-distinguish independence from perfect correlation.
+calls and run the project again. This time the two Hadamards prepare
+
+\\[
+  \frac{\ket{00}+\ket{01}+\ket{10}+\ket{11}}{2}.
+\\]
+
+All four pairs have probability \\((1/2)^2=1/4\\). Either circuit gives
+a fair bit if you look only at the control. Look at both bits and ask
+how often they disagree. For the Bell pair the answer is zero. For the
+independent pair, add the probabilities of `01` and `10` to get one half.
 
 Next, [give the Bell circuit its own function and module](functions-and-modules.md)
 so you can try different inputs.

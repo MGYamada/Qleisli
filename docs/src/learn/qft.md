@@ -40,9 +40,16 @@ qleisli check qft-lab
 qleisli run qft-lab
 ```
 
-Both runs give 0 and 1 with equal probability. For input 0 the two
-amplitudes point the same way. For input 1 they point in opposite
-directions, half a turn apart.
+Both runs give 0 and 1 with equal probability. Compare the two outputs
+**before** measurement. For input 0 the amplitudes point the same way.
+For input 1 they point in opposite directions, half a turn apart.
+
+\\[
+  \begin{aligned}
+    H\ket{0}&=\tfrac1{\sqrt{2}}(\ket{0}+\ket{1}),\\
+    H\ket{1}&=\tfrac1{\sqrt{2}}(\ket{0}-\ket{1}).
+  \end{aligned}
+\\]
 
 With input 1, change the last expression to `measure_z(h(output))`.
 Predict the answer and run both commands again. You get 1 with
@@ -52,7 +59,8 @@ same run, with no measurement between them.
 ## Give four outputs different phases
 
 With two qubits, axis 0 has weight 1 and axis 1 has weight 2. We'll
-call them `low` and `high`. The pair `(1, 0)` represents the number
+call them `low` and `high`. If the printed bits are \\((a,b)\\),
+read the label as \\(a+2b\\). The pair `(1, 0)` represents the number
 1. We want its four output amplitudes to advance by 1/4 turn at a time.
 
 Replace `qft-lab/main.qli` with this program.
@@ -87,15 +95,19 @@ Follow `forward2` on input 1. Keep the order of the two names in view.
 4. `permute_axes` exchanges the output positions. The quarter turn
    goes to the position of weight 1 and the half turn to weight 2.
 
-When both output bits are 1, add the two turns. Fill in the last row
-before checking the table.
+A quarter turn multiplies an amplitude by the imaginary unit \\(i\\).
+Two quarter turns give \\(i^2=-1\\). When both bits are 1, add the
+two turns. What amplitude belongs in the last row?
 
-| Output label | Printed pair, low first | Phase in turns |
-| --- | --- | --- |
-| 0 | `00` | 0 |
-| 1 | `10` | 1/4 |
-| 2 | `01` | 1/2 |
-| 3 | `11` | 3/4 |
+| Label | Pair | Turns | Amplitude |
+| --- | --- | --- | --- |
+| 0 | `00` | 0 | \\(1/2\\) |
+| 1 | `10` | 1/4 | \\(i/2\\) |
+| 2 | `01` | 1/2 | \\(-1/2\\) |
+| 3 | `11` | 3/4 | \\(-i/2\\) |
+
+Read down the last column in **label order**. The two middle rows
+show why the printed order matters. The quarter turn goes with `10`.
 
 Predict what a measurement of these four equal-length amplitudes can
 show. Run `qleisli check qft-lab` and `qleisli run qft-lab`. Each pair
@@ -121,6 +133,18 @@ and run after each edit.
 | Restore `join(x(init0()), init0())` | `10`, the number 1 |
 | Replace `adjoint(qft2)` with `qft2` | `11`, the number 3 |
 
+Write \\(F_4\\) for the transform on four labels. The dagger in
+\\(\adj{F_4}\\) stands for `adjoint(qft2)`. Use decimal labels inside
+the kets in these two equations. Here \\(\ket{1}\\) means the pair
+printed as `10`, and \\(\ket{3}\\) means `11`.
+
+\\[
+  \begin{aligned}
+    \adj{F_4}F_4\ket{1} &= \ket{1},\\
+    F_4 F_4\ket{1} &= \ket{3}.
+  \end{aligned}
+\\]
+
 The inverse cancels the quarter-turn steps. A second forward transform
 reads them with the opposite sign. Going back one place around a circle
 of four labels lands on 3. Unlike H, the two-qubit QFT can tell the
@@ -130,8 +154,8 @@ two directions apart.
 
 Open Figure 5.1 in Nielsen and Chuang, *Quantum Computation and
 Quantum Information*, p. 219, or follow the table below. The figure
-starts at the highest weight. For `n` qubits its wire `|j_m⟩`
-is `reg[n - m]`. In our register axis `i` has weight `2^i`.
+starts at the highest weight. For \\(n\\) qubits its wire \\(\ket{j_m}\\)
+is `reg[n - m]`. In our register axis \\(i\\) has weight \\(2^i\\).
 For three qubits the top wire is axis 2.
 
 Each stage applies H to one target. Then lower axes control rotations
@@ -140,8 +164,8 @@ will the last stage need?
 
 | Stage | Target `hi` | After H, in order |
 | --- | --- | --- |
-| 0 | 2 | Axis 1 controls R₂ (1/4 turn), then axis 0 controls R₃ (1/8 turn) |
-| 1 | 1 | Axis 0 controls R₂ |
+| 0 | 2 | Axis 1 controls \\(R_2\\) (1/4 turn), then axis 0 controls \\(R_3\\) (1/8 turn) |
+| 1 | 1 | Axis 0 controls \\(R_2\\) |
 | 2 | 0 | No controls |
 
 Read this circuit from left to right. Each dot controls the rotation
@@ -249,7 +273,7 @@ We tested a particular input. To compare two three-qubit transforms
 exactly, we need the complex amplitudes for all eight inputs in the
 same axis order. The [lesson test](https://github.com/MGYamada/Qleisli/blob/main/tests/qft_hierarchy/book.rs)
 compares the complete operation with the standard QFT. It also tries
-the inverse, skips the reversal and omits R₃ in three separate checks.
+the inverse, skips the reversal and omits \\(R_3\\) in three separate checks.
 Each change must break equality. A table of measurement probabilities
 alone would miss phase differences.
 

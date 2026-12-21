@@ -74,8 +74,18 @@ on every shot? The `x` gate flips a basis bit. Try giving the second
 parameter `x(init0())` and predict which pairs you will see.
 
 Run `qleisli run bell-lab`. The two outcomes are `01` and `10`, each
-with probability one half. The target starts at one. On the component
-where the control is one, `cnot` flips the target back to zero.
+with probability one half. Compare the two calls to `entangle`. Write
+\\(E\\) for the function and put the control first.
+
+\\[
+  \begin{aligned}
+    E\ket{00} &= \frac{\ket{00}+\ket{11}}{\sqrt{2}},\\
+    E\ket{01} &= \frac{\ket{01}+\ket{10}}{\sqrt{2}}.
+  \end{aligned}
+\\]
+
+Changing the second argument flips the target in both terms. The
+control is equally likely to give either bit in both calls.
 
 Keep your `pair.qli` file. Next, [choose an effect](effects.md) for two
 more functions in it. In [Teleporting a qubit](teleportation.md), you'll

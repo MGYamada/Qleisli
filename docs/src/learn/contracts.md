@@ -37,7 +37,15 @@ Read it from the top. `flipped` is an ordinary function on one bit. The
 one qubit that sends each basis state to the state `flipped` names. A
 **meaning** says what an operation does. It contains no gates.
 
-`direct` is an implementation. It uses the `x` gate.
+Write the promise of `Flip` as two equations. `direct` implements both
+with the `x` gate, written \\(X\\).
+
+\\[
+  \begin{aligned}
+    X\ket{0}&=\ket{1},\\
+    X\ket{1}&=\ket{0}.
+  \end{aligned}
+\\]
 
 `client` has a parameter in square brackets. `U` is an operation on `Q<Bit>`
 whose meaning is `Flip`. The caller chooses it when the program is checked,
@@ -75,9 +83,21 @@ observe fn main() -> (Bit, Bit) {
 ```
 
 Check and run the project. The checker accepts both calls, and the
-simulator reports `11` with probability one. `client` did not change. It
-names the meaning it needs, and any implementation the checker has compared
-with that meaning can take the place of `U`.
+simulator reports `11` with probability one. To see why `sandwich`
+works, read `h(z(h(q)))` from the inside out. The middle gate swaps
+the [plus and minus states](teleportation.md#find-a-missing-correction).
+
+\\[
+  \begin{aligned}
+    \ket{0} &\xrightarrow{H} \ket{+} \xrightarrow{Z} \ket{-}
+             \xrightarrow{H} \ket{1},\\
+    \ket{1} &\xrightarrow{H} \ket{-} \xrightarrow{Z} \ket{+}
+             \xrightarrow{H} \ket{0}.
+  \end{aligned}
+\\]
+
+Both rows match `Flip`, so \\(HZH=X\\). The caller `client` can use
+either checked implementation without changing its body.
 
 ## Try an implementation that is almost right
 
@@ -94,11 +114,21 @@ The diagnostic points to the second `checked_op`. The simulator never ran.
 The measured bits would have been the same, and the checker rejected the
 program anyway.
 
-`z` reverses the sign of the amplitude for one. So `z(x(q))` sends zero to
-one with a minus sign and sends one to zero with a plus sign. `Flip` gives
-both a plus sign. You saw in [the teleportation project](teleportation.md)
-that a relative sign changes what a later measurement shows. A meaning is
-exact. Equal probabilities on one input do not satisfy it.
+Compare `z(x(q))` with the two equations for `Flip`. Read \\(ZX\\)
+as `x` followed by `z`.
+
+\\[
+  \begin{aligned}
+    ZX\ket{0}&=-\ket{1},\\
+    ZX\ket{1}&=\phantom{-}\ket{0}.
+  \end{aligned}
+\\]
+
+Only the first row picks up a minus sign. Try an equal superposition
+to see why that matters. \\(X\ket{+}=\ket{+}\\), whereas
+\\(ZX\ket{+}=\ket{-}\\). A final Hadamard would let you tell those
+states apart. A meaning is exact. Equal measurement probabilities on
+one input do not satisfy it.
 
 Restore `h(z(h(q)))` and check that the project passes.
 

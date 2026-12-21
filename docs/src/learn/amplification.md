@@ -58,7 +58,8 @@ qleisli run amplify-lab
 The checker accepts the project. Each pair has probability 1/4.
 Replace `measure_z2(prepared)` with `measure_z2(mark(prepared))`.
 Predict the line for `11` and run both commands again. It has
-probability 1/4 again. Its amplitude changed from +1/2 to −1/2.
+probability \\(1/4\\) again. Its amplitude changed from \\(+1/2\\) to
+\\(-1/2\\).
 
 ## Take one step
 
@@ -78,16 +79,25 @@ a pair, so we can feed its result directly into another step.
 ## Take a second step
 
 Replace the final expression with `measure_z2(step(step(prepared)))`.
-Before running, mark `11` again on paper. The four amplitudes are
-0, 0, 0 and −1. Their mean is −1/4. The reflection takes each
-amplitude to twice the mean minus that amplitude.
+Before running, mark `11` again on paper. Read the amplitudes in the
+order `00`, `01`, `10`, `11`. Marking takes the last amplitude from
+\\(+1\\) to \\(-1\\), so the mean changes sign too.
 
-| Candidate | After marking again | After reflecting again |
-| --- | --- | --- |
-| `11` | −1 | −1/2 − (−1) = +1/2 |
-| Each other pair | 0 | −1/2 − 0 = −1/2 |
+\\[
+  \mu=\frac{0+0+0-1}{4}=-\frac14.
+\\]
 
-Square the last column. Should the distribution match the one at
+Apply the [same reflection](search.md#turn-the-sign-into-a-measurable-difference)
+as before, \\(a\mapsto 2\mu-a\\). Use the negative mean this time.
+
+\\[
+  \begin{aligned}
+    \text{Marked} &\quad -\tfrac12-(-1)=+\tfrac12,\\
+    \text{Unmarked} &\quad -\tfrac12-0=-\tfrac12.
+  \end{aligned}
+\\]
+
+Square each result. Should the distribution match the one at
 the start or the one after a single step?
 
 ```sh
@@ -124,6 +134,14 @@ the vertical and the height fell to 1/2. That explains why the
 second step brought the success probability back to 1/4.
 
 Each pair of reflections turns the arrow by twice the starting
-angle. Here that is 60°, or **1/6 of a turn**. If the starting angle
-tells us how many pairs are marked, can we learn it by measuring
-the turn? Try [quantum counting](counting.md).
+angle. Here that is \\(60^\circ\\), or **1/6 of a turn**. Write
+\\(r\\) for the number of steps. Read the height from the diagram
+as the sine of the angle, then square it to predict success.
+
+\\[
+  P_r(11)=\sin^2(30^\circ + r\cdot60^\circ).
+\\]
+
+Try \\(r=0,1,2\\). The three probabilities are \\(1/4,1,1/4\\).
+If the starting angle tells us how many pairs are marked, can we
+learn it by measuring the turn? Try [quantum counting](counting.md).

@@ -82,6 +82,26 @@ Take `101` as an example. Alice obtained phase bit `1` and parity bit
 `0`, so Bob applied only `z`. His readout is the final `1`. All four
 messages are equally likely, and Bob reads one for every message.
 
+To see why the order of Bob's two calls works, write \\(\ket{\psi}\\)
+for the caller's input state. Read a product of gates from right to
+left, just as you read `z(x(bob))` from the inner call out. For
+example, \\(ZX\\) applies `x` first. The middle column shows Bob's
+state after Alice measures and before he applies either correction.
+
+| Phase, parity | Bob's state | Bob applies |
+| --- | --- | --- |
+| `00` | \\(\ket{\psi}\\) | No gate |
+| `01` | \\(X\ket{\psi}\\) | `x` |
+| `10` | \\(Z\ket{\psi}\\) | `z` |
+| `11` | \\(XZ\ket{\psi}\\) | `x` then `z` |
+
+In the last row the two flips cancel first, then the two sign changes
+cancel. Each gate undoes itself.
+
+\\[
+  (ZX)(XZ)\ket{\psi}=Z(XX)Z\ket{\psi}=\ket{\psi}.
+\\]
+
 ## Find a missing correction
 
 Try removing just the `let bob = if phase_bit { z(bob) } else { bob };`
@@ -92,10 +112,20 @@ input would let you see that the phase correction is missing?
 
 Keep that line out for one more run. In `main.qli`, change the preparation
 to `let input = h(x(init0()));` and the readout to
-`(message, measure_z(h(bob)))`. The preparation makes the *minus state*,
-a superposition in which the zero and one components have opposite signs.
-The Hadamard before readout measures Bob's qubit in the X basis. If he
-recovers the minus state, that Hadamard takes it back to one.
+`(message, measure_z(h(bob)))`. Compare this preparation, the
+**minus state**, with the **plus state** from the first lesson.
+
+\\[
+  \begin{aligned}
+    H\ket{1} &= \ket{-} = \frac{\ket{0}-\ket{1}}{\sqrt{2}},\\
+    H\ket{0} &= \ket{+} = \frac{\ket{0}+\ket{1}}{\sqrt{2}}.
+  \end{aligned}
+\\]
+
+The Hadamard before readout measures Bob's qubit in the X basis.
+It turns \\(\ket{-}\\) back into \\(\ket{1}\\) and \\(\ket{+}\\)
+back into \\(\ket{0}\\). Which state will reach that gate when the
+phase bit is one?
 
 Run the project and look first at the messages whose phase bit is one.
 
@@ -106,11 +136,10 @@ Run the project and look first at the messages whose phase bit is one.
 110: 2.500000000000e-1
 ```
 
-For messages `10` and `11`, Bob reads zero. On those branches the two
-components have the same sign, and the final Hadamard takes that state
-to zero. Restore the phase correction and run again. Bob reads one for
-all four messages. You used the same protocol on two inputs and chose a
-measurement that makes a relative sign observable.
+For messages `10` and `11`, Bob reads zero. After the parity correction
+one \\(Z\\) is left over. It flips the relative sign, so
+\\(Z\ket{-}=\ket{+}\\). Restore the phase correction and run again.
+Bob reads one for all four messages.
 
 For one last experiment, return to the first `main`, which prepares one.
 Keep the phase correction and remove the parity correction. Which messages

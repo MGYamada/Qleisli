@@ -43,7 +43,7 @@ observe fn main() -> ((Bit, Bit), Bit) {
 }
 ```
 
-The first two digits give a number `y = a + 2b`. The last digit
+The first two digits give a number \\(y = a + 2b\\). The last digit
 measures the target. Which two digits should encode a quarter turn?
 
 ```sh
@@ -52,8 +52,8 @@ qleisli run precision-lab
 ```
 
 The checker accepts the project. Read `101` as `10` followed by `1`.
-The controls give y = 1 on a dial with four marks. That is 1/4 of a
-turn. The target stayed at 1.
+The controls give \\(y=1\\) on a dial with four marks. That is
+\\(1/4\\) of a turn. The target stayed at 1.
 
 ## Put the phase halfway between marks
 
@@ -61,10 +61,10 @@ In `evolution.qli` replace `use std::gate::s;` with `use std::gate::t;`
 and `s(q)` with `t(q)`. T makes an eighth turn on 1. Which two marks
 are closest to 1/8?
 
-Check and run again. Group the lines by the value of y.
+Check and run again. Group the lines by the value of \\(y\\).
 The table rounds the probabilities.
 
-| Output | y | Mark (turns) | Probability |
+| Output | \\(y\\) | Turns | Probability |
 | --- | --- | --- | --- |
 | `001` | 0 | 0 | 42.68% |
 | `101` | 1 | 1/4 | 42.68% |
@@ -86,7 +86,15 @@ qleisli sample precision-lab --shots=8 --seed=0
 ```
 
 Try `--shots=32`. More shots help you estimate how often each line
-occurs. Each shot has the same four marks to choose from.
+occurs. Each shot has the same four marks to choose from. An eighth
+turn sits exactly halfway between the first two.
+
+\\[
+  \frac18-0 = \frac14-\frac18 = \frac18.
+\\]
+
+The spacing depends on the number of controls. With \\(m\\) controls
+the dial has \\(2^m\\) marks, spaced \\(1/2^m\\) of a turn apart.
 
 Keep T. To add the mark at 1/8 we need eight marks, so add a third
 control with weight 4. Save this file as `precision-lab/meter.qli`.
@@ -111,7 +119,7 @@ The function measures the three controls and returns the target owner
 to the caller. We will reuse that choice in [amplitude estimation](amplitude-estimation.md).
 
 Replace `precision-lab/main.qli` with the following. Predict the first
-three digits using `y = a + 2b + 4c`.
+three digits using \\(y = a + 2b + 4c\\).
 
 ```qli
 use meter::phase3;
