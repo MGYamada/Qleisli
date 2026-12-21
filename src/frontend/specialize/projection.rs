@@ -554,6 +554,12 @@ impl Projection<'_, '_> {
                     "workspace scopes require finite native checking",
                 ));
             }
+            source::ExprKind::WithComputed { .. } | source::ExprKind::CertifiedComputed { .. } => {
+                return Err(unsupported(
+                    expr.span,
+                    "unsupported runtime expression (with_computed requires finite native checking)",
+                ));
+            }
             _ => return Err(unsupported(expr.span, "unsupported runtime expression")),
         };
         Ok(Expr {

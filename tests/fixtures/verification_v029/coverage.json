@@ -109,9 +109,9 @@
       ],
       "proof_gates": ["S05-C1","S05-C2","S05-C3","S05-C4","S05-C5"],
       "cutover_gates": ["MIG-1","MIG-2","MIG-3","MIG-4","MIG-5"],
-      "surface_sha256": "3803cac6d2ba37c7b84c8767ed738caf961c917485b5120d1114ec7c3b6a3bb8"
+      "surface_sha256": "ddb80eb749c04219c44c3a24177739d350f3f2251683c5fa0d304d4d4e132048"
     },
-    {"id":"foreign","status":"mixed-boundary","blocker":"Full-profile Soundness, source/native/decoder/runtime correspondence and independent specification review remain open; release checks are separate from implementation authority.","evidence":["tests/interop.rs"],"proof_gates":["S05-C1","S05-C2","S05-C3","S05-C4","S05-C5"],"cutover_gates":["MIG-1","MIG-2","MIG-3","MIG-4","MIG-5"],"surface_sha256":"f8b0b79fb3685a18c110cef27150fd9490330575ad82f7c2d77fe6f98deb789a"},
+    {"id":"foreign","status":"mixed-boundary","blocker":"Full-profile Soundness, source/native/decoder/runtime correspondence and independent specification review remain open; release checks are separate from implementation authority.","evidence":["tests/interop.rs"],"proof_gates":["S05-C1","S05-C2","S05-C3","S05-C4","S05-C5"],"cutover_gates":["MIG-1","MIG-2","MIG-3","MIG-4","MIG-5"],"surface_sha256":"56242004192cb9ae41b9b1d4d1ad199258e0d05b6f4d823d03c256da821b61b4"},
     {"id":"hierarchy","status":"mixed-boundary","blocker":"Full-profile Soundness, source/native/decoder/runtime correspondence and independent specification review remain open; release checks are separate from implementation authority.","evidence":["tests/hierarchical_host.rs"],"proof_gates":["S05-C1","S05-C2","S05-C3","S05-C4","S05-C5"],"cutover_gates":["MIG-1","MIG-2","MIG-3","MIG-4","MIG-5"],"surface_sha256":"4c329499be9b465139b6e6bac2d3ca770d78538a814600380adfa240863975e1"},
     {
       "id": "execution",
@@ -302,7 +302,7 @@
       ],
       "proof_gates": ["S05-C1","S05-C2","S05-C3","S05-C4","S05-C5"],
       "cutover_gates": ["MIG-1","MIG-2","MIG-3","MIG-4","MIG-5"],
-      "surface_sha256": "eb73ce410b3020abc59dc895e01ca3a8fdf575f841b167fbffeb0102afcda1b7"
+      "surface_sha256": "f663db473a07d3c4047488a35643f49777735fe36fd953d09589943bf77d94ae"
     },
     {
       "id": "named-qpe-host",

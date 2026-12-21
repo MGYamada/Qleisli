@@ -241,7 +241,7 @@ pub(super) fn step(
             }
             _ => {
                 return Err(InteropError::unsupported(
-                    "circuit action or controls outside the terminal gate vocabulary",
+                    "circuit action or coherent control outside the terminal gate vocabulary",
                 ));
             }
         }
@@ -442,7 +442,7 @@ pub(super) fn axis_permutation(
 ) -> Result<Vec<usize>, InteropError> {
     let unsupported = || {
         InteropError::unsupported(
-            "only equal-width axis permutations can export LiftBasis; general table synthesis is unavailable",
+            "only equal-width axis permutations can export a basis table (LiftBasis)",
         )
     };
     if input != output || table.len() != 1usize << input {

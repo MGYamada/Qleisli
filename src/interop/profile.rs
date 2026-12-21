@@ -351,7 +351,7 @@ impl BasisLifts {
                 Ok(vec![control, target])
             }
             (Self::WithBitFanout, ..) if wires.len() != width => Err(InteropError::unsupported(
-                "LLQ only supports width-changing LiftBasis for |0⟩ preparation and |x⟩ to |xx⟩",
+                "LLQ only supports a width-changing basis table (LiftBasis) for |0⟩ preparation and |x⟩ to |xx⟩",
             )),
             _ => {
                 let axes = super::export::axis_permutation(table, wires.len(), width)?;
@@ -400,6 +400,12 @@ fn extract_inner(
     let mut expansion = super::export::ExpansionBudget::for_program(program);
     let mut measured = BTreeMap::new();
     let mut observed = false;
+    // Classical producers often precede the branch that needs them. Report
+    // the feed-forward operation itself, preserving earlier quantum errors.
+    let branch = raw
+        .operations
+        .iter()
+        .position(|op| matches!(op, RawOp::ClassicalBranch { .. }));
     // Fixed storage: at most one boundary per original gate position. Record
     // allocation/observation boundaries before final target normalization;
     // duplicate zero-gate boundaries cannot grow an unbounded side table.
@@ -407,6 +413,22 @@ fn extract_inner(
     let mut alignment = super::placement::AlignmentBuilder::new(intervals, raw.operations.len());
     for (index, op) in raw.operations.iter().enumerate() {
         alignment.record(index, circuit.gates.len(), &mut normalization_barriers);
+        if let Some(branch) = branch.filter(|_| {
+            matches!(
+                op,
+                RawOp::ClassicalConst { .. }
+                    | RawOp::ClassicalNot { .. }
+                    | RawOp::ClassicalXor { .. }
+                    | RawOp::ClassicalAnd { .. }
+                    | RawOp::ClassicalBranch { .. }
+            )
+        }) {
+            let mut error = InteropError::unsupported(
+                "classical branch (feed-forward) outside the terminal profile",
+            );
+            error.operation = Some(branch);
+            return Err(error);
+        }
         let result = (|| {
             if observed
                 && !matches!(
@@ -419,9 +441,15 @@ fn extract_inner(
                         | RawOp::UnpackUnit { .. }
                 )
             {
-                return Err(InteropError::unsupported(
-                    "quantum operation after terminal observation",
-                ));
+                return Err(InteropError::unsupported(match op {
+                    RawOp::ClassicalConst { .. } => "classical constant after terminal observation",
+                    RawOp::ClassicalNot { .. }
+                    | RawOp::ClassicalXor { .. }
+                    | RawOp::ClassicalAnd { .. } => {
+                        "classical post-processing after terminal observation"
+                    }
+                    _ => "quantum operation after terminal observation (measurement or discard)",
+                }));
             }
             let computed = matches!(
                 op,
@@ -658,9 +686,22 @@ fn extract_inner(
                     owners.remove(input);
                 }
                 _ => {
-                    return Err(InteropError::unsupported(
-                        "IR constructor outside the terminal profile",
-                    ));
+                    return Err(InteropError::unsupported(match op {
+                        RawOp::QuantumIf { .. } => "coherent control outside the terminal profile",
+                        RawOp::Reset { .. } => "reset outside the terminal profile",
+                        RawOp::ClassicalConst { .. } => {
+                            "classical constant outside the terminal profile"
+                        }
+                        RawOp::ClassicalNot { .. }
+                        | RawOp::ClassicalXor { .. }
+                        | RawOp::ClassicalAnd { .. } => {
+                            "classical bit operation outside the terminal profile"
+                        }
+                        RawOp::CertifiedCompute { .. } => {
+                            "unsupported certified compute scope in the terminal profile"
+                        }
+                        _ => "IR constructor outside the terminal profile",
+                    }));
                 }
             }
             if computed {

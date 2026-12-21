@@ -1672,6 +1672,12 @@ The [CLI](../learn/tools.md#export-a-qirf-file-to-llvqm) accepts only
 input, then assembles the terminal circuit in Rust. The library requires a
 portable handle. It refuses a separate typed result frame.
 
+Terminal export refusals identify the zero-based Raw operation when
+available. A classical branch points to the feed-forward step even when
+a literal bit supplies its condition. Portable QIRF has no source map.
+When exporting QLI directly to OpenQASM or QIR, the CLI can also report
+the original expression location from the compiled project.
+
 The output is UTF-8 [LLQ 1 Lean source](https://github.com/llvqm/llvqm-project/blob/ff6697d79368da4124a6c801933013730a3b4b58/docs/Guide.md)
 with the header `llq 1`, a closed `circuit : Circuit (Vector Bool n)` for
 the visible width `n`, and `#run circuit`. Qleisli emits fixed declarations,

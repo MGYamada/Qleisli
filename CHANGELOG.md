@@ -6,6 +6,12 @@ development milestones from the scope of their evidence.
 
 ## Unreleased
 
+- Preserve source coordinates in QCP refusals, explain hierarchy limits
+  and label each workspace interval with its checked compute form.
+- Locate recursive register preparation incompatible with structural
+  computed scopes. Identify terminal export refusals by construct and
+  point to the classical branch that needs feed-forward.
+
 - Apply manifest nesting, root component and grouped import limits across
   captured qrate graphs. Explain dependency paths and standalone command
   limits, single-owner applications and reserved names.

@@ -695,6 +695,13 @@ Rules:
   block results, selected `if static` arms, static fold initializers and
   iteration bodies, call arguments, Boolean operands, runtime conditions,
   tuple and record fields, and field receivers.
+- A recursive register builder can execute `put_bit` in a selected
+  `if static` arm. The original-body check required by a structural
+  `with_computed` scope cannot replay that register insertion in a
+  static arm. When the two occur in the same project root, the compiler
+  can identify the builder call and the computed scope before submitting
+  that root. Merely declaring the unused builder does not trigger this
+  diagnostic. For a fixed width, write the explicit sequence of insertions.
 - Operation parameters can require separate materialization before that
   suspension. One supported project case is a unitary `Q<Bit> -> Q<Bit>`
   function with a decreasing `Nat` and one `Op<Bit>`. For example, it can

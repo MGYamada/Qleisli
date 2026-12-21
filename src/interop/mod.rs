@@ -183,6 +183,7 @@ fn export_diagnostic(
         failed_steps
             .and_then(|steps| program.circuit_specialization_origin(operation, steps))
             .or_else(|| program.specialization_origin(operation))
+            .or_else(|| program.ordinary_export_origin(operation))
     });
     TerminalExportDiagnostic {
         error,

@@ -241,6 +241,7 @@ impl Lowerer<'_, '_> {
                 OperationSource {
                     site,
                     circuit: Some(Box::new(circuit)),
+                    recursive_put: None,
                 },
             );
         }

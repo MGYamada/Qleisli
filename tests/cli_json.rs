@@ -1452,3 +1452,68 @@ fn reported_projects_preserve_checking_and_locate_refusals() {
         .unwrap();
     assert!((amplitude - 1.0).abs() < 1e-12, "{report}");
 }
+
+#[cfg_attr(
+    not(qleisli_native_tests),
+    ignore = "native-kernel gate: requires QLEISLI_KERNEL"
+)]
+#[test]
+fn called_recursive_builder_and_computed_scope_identify_both_sites() {
+    let source = r#"use std::structure::{empty, consume_empty};
+
+isometry fn zeros[const n: Nat]() -> Q<Bits<n>> {
+    if static n == 0 { empty() } else { put_bit[n, n - 1](h(init0()), zeros[n - 1]()) }
+}
+
+classical fn f(x: Bits<2>) -> Bit { x[0] xor x[1] }
+
+unitary fn oracle(q: Q<Bits<2>>) -> Q<Bits<2>> {
+    with_computed(q, f) { |flag| phase[1, 1](flag) }
+}
+
+observe fn main() -> (Bit, Bit) {
+    let reg = oracle(zeros[2]());
+    let (b0, reg) = take_bit[2, 0](reg);
+    let (b1, rest) = take_bit[1, 0](reg);
+    consume_empty(rest);
+    (measure_z(h(b0)), measure_z(h(b1)))
+}
+
+"#;
+    let root = SourceRoot::new(source);
+    let output = cli(&[
+        "check".as_ref(),
+        root.0.as_os_str(),
+        "--format=json".as_ref(),
+    ]);
+    let report = String::from_utf8(output.stdout).unwrap();
+    assert_eq!(output.status.code(), Some(1), "{report}");
+    for part in [
+        r#""code":"unsupported""#,
+        r#""line":14,"column":22"#,
+        "recursive call to main::zeros[2]",
+        "with_computed at main:10:5",
+        "put_bit",
+    ] {
+        assert!(report.contains(part), "{report}");
+    }
+    for translation in [
+        source.replace("oracle(zeros[2]())", "zeros[2]()"),
+        source.replace(
+            "zeros[2]()",
+            "put_bit[2,1](h(init0()),put_bit[1,0](h(init0()),empty()))",
+        ),
+    ] {
+        root.write("main.qli", &translation);
+        let output = cli(&[
+            "check".as_ref(),
+            root.0.as_os_str(),
+            "--format=json".as_ref(),
+        ]);
+        assert!(
+            output.status.success(),
+            "{}",
+            String::from_utf8_lossy(&output.stdout)
+        );
+    }
+}

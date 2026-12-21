@@ -922,6 +922,7 @@ type SpecializationOrigin = (String, crate::frontend::ast::Span, Arc<str>);
 #[derive(Debug)]
 pub(crate) struct SpecializationSource {
     pub(crate) operation: Option<SpecializationOrigin>,
+    pub(crate) ordinary: Option<(String, crate::frontend::ast::Span)>,
     pub(crate) steps: std::collections::BTreeMap<usize, SpecializationOrigin>,
 }
 
@@ -947,6 +948,20 @@ impl AcceptedProgram {
             .operation
             .as_ref()?;
         Some((module.as_str(), *span, label.as_ref()))
+    }
+
+    // Keep ordinary expression locations separate from generic provenance.
+    // Only project main::main retains this map. Imported artifacts have none.
+    pub(crate) fn ordinary_export_origin(
+        &self,
+        operation: usize,
+    ) -> Option<(&str, crate::frontend::ast::Span, &str)> {
+        let (module, span) = self
+            .specialization_origins
+            .get(&operation)?
+            .ordinary
+            .as_ref()?;
+        Some((module.as_str(), *span, "main::main"))
     }
 
     pub(crate) fn circuit_specialization_origin(
