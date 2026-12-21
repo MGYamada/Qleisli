@@ -203,13 +203,13 @@ fn project_commands_warn_for_nested_and_qrate_selecting_manifests() {
                 );
                 let text =
                     String::from_utf8(if json { output.stdout } else { output.stderr }).unwrap();
-                for key in ["dependencies", "unused"] {
-                    assert_eq!(
-                        text.matches(&format!("unused manifest key `{key}`"))
-                            .count(),
-                        1,
-                        "{text}"
-                    );
+                for message in [
+                    "Qleisli does not resolve qrate dependencies",
+                    "qlirgo check",
+                    "unused manifest key `unused`",
+                    "check the schema-2 spelling",
+                ] {
+                    assert_eq!(text.matches(message).count(), 1, "{text}");
                 }
                 if json {
                     assert_eq!(text.matches(r#""severity":"warning""#).count(), 2, "{text}");
@@ -219,11 +219,7 @@ fn project_commands_warn_for_nested_and_qrate_selecting_manifests() {
                         "{text}"
                     );
                 } else {
-                    assert_eq!(
-                        text.matches("warning: unused manifest key").count(),
-                        2,
-                        "{text}"
-                    );
+                    assert_eq!(text.matches("warning: ").count(), 2, "{text}");
                 }
             }
         }
