@@ -111,6 +111,14 @@ impl<'a> Parser<'a> {
         Ok(name)
     }
 
+    fn import_name(&mut self) -> Result<&'a str, Failure> {
+        self.skip();
+        if self.rest.starts_with('{') {
+            return Err(self.error("QLT requires one import per `use` statement"));
+        }
+        self.ident()
+    }
+
     fn numbers<T: std::str::FromStr>(&mut self) -> Result<Vec<T>, Failure> {
         self.need("[")?;
         let mut values = Vec::new();
@@ -181,10 +189,10 @@ impl<'a> Parser<'a> {
         while self.eat("use") {
             let origin = self.ident()?;
             self.need("::")?;
-            let mut name = self.ident()?;
+            let mut name = self.import_name()?;
             let mut path = name.to_owned();
             while self.eat("::") {
-                name = self.ident()?;
+                name = self.import_name()?;
                 path.push_str("::");
                 path.push_str(name);
             }

@@ -186,23 +186,32 @@ ships one package for each supported host. Choose the Intel or Apple Silicon
 installer for macOS 15 or later, or the x86-64 archive for Ubuntu 24.04
 with glibc 2.39. Each includes the CLI, native checker and standard library.
 
-1. Verify the [signed tag](https://github.com/MGYamada/Qleisli/blob/v0.3.4/CONTRIBUTING.md#tags-and-releases)
-   with the independently authorized Qleisli signing key. Tag object
-   `e924210f75e83e827b84a623ed1e61131c95f93f` points directly to
-   [commit `fb62005f`](https://github.com/MGYamada/Qleisli/commit/fb62005f5dc2adac4e0027a49aeb7d62f7073aa5).
-   The signature authenticates the source revision. It does not cover the
-   separately uploaded packages.
-2. Before installing or extracting, follow
-   [`INSTALL.md`](https://github.com/MGYamada/Qleisli/releases/download/v0.3.4/INSTALL.md).
-   Obtain the signed package record and verification key independently.
-   Check the signature, validity period and revocation status. Compare the
-   package size and digest with the record and the digest with
-   [`SHA256SUMS`](https://github.com/MGYamada/Qleisli/releases/download/v0.3.4/SHA256SUMS).
-   On macOS, also check the Developer ID identities, team and notarization.
-   **Stop if any required evidence is missing or a check fails.**
-3. Check the installed files against the authenticated inventory. Run the
-   Bell example in `INSTALL.md` through `qleisli check` and `qleisli run`.
-   The simulator gives `00` and `11` equal probability up to rounding.
+The [published instructions](https://github.com/MGYamada/Qleisli/releases/download/v0.3.4/INSTALL.md)
+refer to an independent record. The immutable release cannot supply all
+the evidence those instructions require.
+
+The published `SHA256SUMS` lets you check the downloaded bytes. A
+checksum from the same page cannot authenticate the publisher. The
+macOS packages also carry Developer ID Installer signatures. These
+signatures cover neither the Ubuntu archive nor an installed-file
+inventory. The downloads include no independently authenticated package
+record, approved signing-key fingerprint or installed-file inventory.
+If your installation requires that evidence, stop until you obtain it
+from a source you already trust.
+
+Compare the download digest with
+[`SHA256SUMS`](https://github.com/MGYamada/Qleisli/releases/download/v0.3.4/SHA256SUMS).
+On macOS check the package signer, team and Gatekeeper assessment against
+your independently approved policy. Stop on a failed check. The
+[signed tag](https://github.com/MGYamada/Qleisli/blob/v0.3.4/CONTRIBUTING.md#tags-and-releases)
+object `e924210f75e83e827b84a623ed1e61131c95f93f` identifies
+[commit `fb62005f`](https://github.com/MGYamada/Qleisli/commit/fb62005f5dc2adac4e0027a49aeb7d62f7073aa5).
+Verifying the signature against an independently approved key authenticates
+the source revision only. It does not cover the uploaded packages.
+
+After verification and installation, run the Bell example in `INSTALL.md`
+through `qleisli check` and `qleisli run`. Expect equal probabilities for
+`00` and `11` up to rounding.
 
 **Upgrading QLT tests from v0.3.3 or earlier?** The first returned bit
 has weight one in [probability arrays](../reference/type-model.md#bit-order-and-basis-indices).

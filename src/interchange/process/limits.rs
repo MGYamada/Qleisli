@@ -35,6 +35,7 @@ impl TransportLimits {
         }
     }
 
+    #[cfg(test)]
     pub(crate) fn invoke<T>(
         self,
         executable: &std::path::Path,

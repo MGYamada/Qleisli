@@ -359,9 +359,11 @@ cross-framework differential run or a formal translation-correctness proof.
 Upstream decomposition/T-count and QLI resource overhead were not compared;
 replacing a general Bloq with a finite basis map does not inherit its complexity.
 
-The primary Rust CI job runs the exhaustive runner; both Rust jobs run the
-[project and rejection smoke tests](../tests/input_corpus.rs). The docs job
-checks provenance and the Python harness regressions.
+Local Rust, full and release checks run the [representative corpus
+profile](../.github/ci/README.md#corpus-runtime-visibility) with `--quick`.
+It checks every shipped entry and a subset of the semantic probes and faults.
+The hosted smoke profile skips corpus execution. Run `--exhaustive` explicitly
+to check all matrix entries, including the returned-wire translations.
 
 ## Authoring evidence and next language work
 

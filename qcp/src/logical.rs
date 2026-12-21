@@ -189,11 +189,6 @@ fn measure(
                 };
                 state.compute(index, *source, *source_out, scope, &mut budget)?;
             }
-            RawOp::ClassicalBranch { .. } | RawOp::QuantumIf { .. } => {
-                return Err(Error::Unsupported(
-                    "branch-dependent scheduling is unavailable",
-                ));
-            }
             _ => state.visit(operation)?,
         }
     }
@@ -405,6 +400,11 @@ impl LogicalLayers {
             RawOp::UnpackUnit { input } => {
                 self.take(input);
             }
+            RawOp::ClassicalBranch { .. } | RawOp::QuantumIf { .. } => {
+                return Err(Error::Unsupported(
+                    "branch-dependent scheduling is unavailable",
+                ));
+            }
             _ => return Err(Error::Unsupported("operation has no prototype depth rule")),
         }
         Ok(())
@@ -414,6 +414,33 @@ impl LogicalLayers {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn raw_quantum_if_refuses_branch_dependent_scheduling() {
+        let mut state = LogicalLayers {
+            width: 2,
+            registers: BTreeMap::from([(TokenId(0), vec![0]), (TokenId(1), vec![1])]),
+            last_layer: vec![0, 0],
+            gates: 0,
+            lifetimes: vec![],
+        };
+        let branch = RawOp::QuantumIf {
+            control: TokenId(0),
+            target: TokenId(1),
+            control_out: TokenId(2),
+            target_out: TokenId(3),
+            zero_ops: vec![],
+            one_ops: vec![],
+        };
+        assert!(matches!(
+            state.visit(&branch),
+            Err(Error::Unsupported(
+                "branch-dependent scheduling is unavailable"
+            ))
+        ));
+        assert_eq!(state.gates, 0);
+        assert_eq!(state.last_layer, [0, 0]);
+    }
 
     #[test]
     fn structural_depth_tracks_remapped_controls_and_prior_scratch_use() {

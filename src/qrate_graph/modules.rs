@@ -105,11 +105,13 @@ impl Original<'_> {
             .map(|u| u.path[0].span.start)
             .collect::<std::collections::BTreeSet<_>>();
         let mut external = BTreeMap::new();
-        for pair in tokens.windows(2) {
+        for (i, pair) in tokens.windows(2).enumerate() {
             let marker = pair[0].span;
             if pair[0].kind == TokenKind::Hash && self.text.as_bytes()[marker.start] == b'@' {
-                if self.text[..marker.start]
-                    .ends_with(|c: char| c.is_ascii_alphanumeric() || c == '_')
+                if i > 0
+                    && tokens[i - 1].kind != TokenKind::Use
+                    && self.text[..marker.start]
+                        .ends_with(|c: char| c.is_ascii_alphanumeric() || c == '_')
                 {
                     return Err(self.failure("parse", marker, "Expected a separate external path"));
                 }
@@ -212,7 +214,8 @@ impl Original<'_> {
             if external
                 && i > 0
                 && (tokens[i - 1].kind == TokenKind::DoubleColon
-                    || (tokens[i - 1].span.end == start
+                    || (tokens[i - 1].kind != TokenKind::Use
+                        && tokens[i - 1].span.end == start
                         && self.text[..start]
                             .ends_with(|c: char| c.is_ascii_alphanumeric() || c == '_')))
             {
@@ -299,6 +302,10 @@ impl Original<'_> {
             let original = Span::new(start, path[count - 1].1.end);
             source.push_str(&self.text[copied..start]);
             let here = source.len();
+            // Replacing the marker in use@alias must not join two words.
+            if external && self.text[..start].ends_with("use") {
+                source.push(' ');
+            }
             source.push_str(symbol);
             self.edits.push((Span::new(here, source.len()), original));
             copied = original.end;
@@ -426,13 +433,68 @@ impl<'a> Collection<'a> {
                 span = r.span;
             }
         }
-        let mut message = d.message;
-        for (symbol, module) in &self.symbols.names {
-            if symbol != "main" {
-                message = message.replace(symbol, &module.label());
+        original.failure(class, span, self.original_message(&d.message))
+    }
+
+    // Compiler messages can include additional sites in the rewritten module.
+    // Scan once so that labels inserted here are never interpreted as symbols.
+    fn original_message(&self, mut rest: &str) -> String {
+        let word = |ch: char| ch.is_alphanumeric() || ch == '_';
+        let mut output = String::with_capacity(rest.len());
+        while let Some(start) = rest.find(word) {
+            output.push_str(&rest[..start]);
+            rest = &rest[start..];
+            let end = rest.find(|c| !word(c)).unwrap_or(rest.len());
+            let key = &rest[..end];
+            rest = &rest[end..];
+            let Some(original) = self.originals.get(key) else {
+                output.push_str(key);
+                continue;
+            };
+            if key == "main" {
+                output.push_str(key);
+            } else {
+                output.push_str(&original.id.label());
+            }
+            if let Some((location, consumed)) = self.original_site(key, original, rest) {
+                output.push_str(&format!(":{}:{}", location.line, location.column));
+                rest = &rest[consumed..];
             }
         }
-        original.failure(class, span, message)
+        output.push_str(rest);
+        output
+    }
+
+    fn original_site(
+        &self,
+        key: &str,
+        original: &Original<'_>,
+        text: &str,
+    ) -> Option<(SourceLocation, usize)> {
+        let (line, tail) = text.strip_prefix(':')?.split_once(':')?;
+        let digits = tail.bytes().take_while(u8::is_ascii_digit).count();
+        let target = (
+            line.parse::<usize>().ok()?,
+            tail[..digits].parse::<usize>().ok()?,
+        );
+        let source = &self.project.modules.get(key)?.source;
+        let mut position = (1, 1);
+        let mut chars = source.char_indices().peekable();
+        while position != target {
+            match chars.next()?.1 {
+                ch @ ('\r' | '\n') => {
+                    if ch == '\r' {
+                        chars.next_if(|c| c.1 == '\n');
+                    }
+                    position = (position.0 + 1, 1);
+                }
+                _ => position.1 += 1,
+            }
+        }
+        let byte = chars.next().map_or(source.len(), |c| c.0);
+        let span = original.original_span(Span::new(byte, byte));
+        let location = SourceLocation::from_span(Path::new(original.path), original.text, span)?;
+        Some((location, text.len() - tail.len() + digits))
     }
 
     // Observe only after the ordinary resolver accepted the entire project.
@@ -467,7 +529,7 @@ impl<'a> Collection<'a> {
     }
 
     pub(super) fn origins(&self) -> Result<BTreeMap<String, String>, Failure> {
-        let mut result = BTreeMap::new();
+        let mut entries = BTreeMap::new();
         for (key, o) in &self.originals {
             let prefix = o.id.label();
             for u in &self.project.modules[key].ast.uses {
@@ -484,14 +546,30 @@ impl<'a> Collection<'a> {
                 let origin = self
                     .origin(&target, item)
                     .ok_or_else(|| Failure::graph("Missing checked declaration origin"))?;
-                result.insert(format!("{prefix}::{item}"), origin);
+                entries.insert((prefix.clone(), "import", item.as_str()), origin);
             }
             for r in &o.refs {
                 if let Some(origin) = self.origin(&r.target, &r.item) {
-                    result.insert(format!("{prefix}::{}", r.spelling), origin);
+                    entries.insert((prefix.clone(), "reference", r.spelling.as_str()), origin);
                 }
             }
         }
-        Ok(result)
+        // Preserve existing unambiguous display keys. A qualified reference
+        // in a parent module can spell the same key as a nested import.
+        let mut counts = BTreeMap::new();
+        for (prefix, _, name) in entries.keys() {
+            *counts.entry(format!("{prefix}::{name}")).or_insert(0) += 1;
+        }
+        Ok(entries
+            .into_iter()
+            .map(|((prefix, kind, name), origin)| {
+                let key = format!("{prefix}::{name}");
+                if counts[&key] > 1 {
+                    (format!("{prefix}#{kind}:{name}"), origin)
+                } else {
+                    (key, origin)
+                }
+            })
+            .collect())
     }
 }

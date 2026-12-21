@@ -64,6 +64,10 @@ fn check_refusal(root: &SourceRoot, json: bool) -> String {
     String::from_utf8(if json { output.stdout } else { output.stderr }).unwrap()
 }
 
+#[cfg_attr(
+    not(qleisli_native_tests),
+    ignore = "native-kernel gate: requires QLEISLI_KERNEL"
+)]
 #[test]
 fn authoring_reports_point_to_the_rejected_construct_on_both_routes() {
     for (case, token, code, guidance) in [
@@ -138,6 +142,7 @@ fn semicolon_help_needs_an_implicit_result_and_matching_type() {
         );
     }
     for source in [
+        "fn f()->Bit { for static i in 0..2 carry b = 0 { not b; yield } }",
         "fn f()->Bit { 1; () }",
         "fn f()->Bit { let b=1; }",
         "fn f()->Bit { 1; (1, 0); }",
@@ -145,24 +150,57 @@ fn semicolon_help_needs_an_implicit_result_and_matching_type() {
         "fn f()->Bit { missing(); }",
         "fn f()->Unit { init0(); }",
     ] {
-        let text = check_refusal(&SourceRoot::new(source), false);
+        let error = ParsedProgram::parse(
+            qleisli::edition::Edition::E2026,
+            BTreeMap::from([("main".into(), source.into())]),
+        )
+        .unwrap_err();
+        let text = error.message();
         assert!(!text.contains("Remove this semicolon"), "{text}");
     }
 }
 
 #[test]
 fn rust_hints_do_not_override_resolved_names_or_specific_diagnostics() {
-    for name in ["i32", "u128"] {
+    for (source, token, code, hint) in [
+        (
+            "classical fn f(a: Bit) -> Bit { !a }",
+            "!",
+            "parse",
+            "not a",
+        ),
+        (
+            "fn f()->Unit { let v = vec![init0()]; () }",
+            "!",
+            "parse",
+            "no macros",
+        ),
+        (
+            "fn f()->Unit { join(init0()) }",
+            "join(init0())",
+            "arity",
+            "takes two owners",
+        ),
+    ] {
+        let start = source.find(token).unwrap();
+        refusal(source, code, Span::new(start, start + token.len()), hint);
+    }
+    for name in ["i32", "u128", "usize", "isize"] {
         let source = format!("fn f(b:{name})->Bit{{0}}");
         let start = source.find(name).unwrap();
         refusal(
             &source,
             "type_mismatch",
             Span::new(start, start + name.len()),
-            "fixed-width integer",
+            if name.ends_with("size") {
+                "pointer-sized integer"
+            } else {
+                "fixed-width integer"
+            },
         );
     }
     for source in [
+        "enum usize { A, B } fn id(a:usize)->usize{a}",
         "enum u8 { A, B } fn id(a:u8)->u8{a}",
         "unitary fn id[const i32:Basis](q:Q<i32>)->Q<i32>{q}",
         "fn f()->Bit { if 1 { 0 } else { if 0 { 1 } else { 0 } } }",
@@ -202,6 +240,10 @@ fn non_endomorphic_adjoint_names_the_effect_obligation_without_guessing_body_eff
     }
 }
 
+#[cfg_attr(
+    not(qleisli_native_tests),
+    ignore = "native-kernel gate: requires QLEISLI_KERNEL"
+)]
 #[test]
 fn mismatched_provider_types_explain_the_required_shape_without_blame_for_measurement() {
     let prep = "isometry fn prep(q: Q<Bit>) -> (Q<Bit>, Q<Bit>) { (q, init0()) }";
@@ -448,6 +490,10 @@ fn live_quantum_rebinding_quotes_the_owner_and_keeps_the_ownership_refusal() {
     );
 }
 
+#[cfg_attr(
+    not(qleisli_native_tests),
+    ignore = "native-kernel gate: requires QLEISLI_KERNEL"
+)]
 #[test]
 fn source_refusals_use_one_category_in_cli_text_and_json() {
     for (source, code) in [

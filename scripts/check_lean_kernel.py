@@ -34,7 +34,8 @@ FORBIDDEN = {
     "builtin_initialize", "run_elab", "run_meta", "by_elab", "run_tac",
     "syntax", "command_elab", "term_elab", "tactic", "builtin_command_elab",
     "builtin_term_elab", "builtin_tactic", "sorryAx", "ofReduceBool", "trustCompiler",
-    "addDecl", "skipKernelTC",
+    "addDecl", "skipKernelTC", "ParserDescr", "TrailingParserDescr",
+    "leading_parser", "trailing_parser", "declare_syntax_cat", "register_parser_alias",
 }
 FORBIDDEN.update(
     prefix + name
@@ -155,7 +156,9 @@ def _mask_lean(text: str, *, diagnostic_plain: bool) -> str:
             end = text.find("\n", index)
             index = len(text) if end < 0 else end
         elif text.startswith("/-", index):
-            index += 2
+            # As in Lean 4.35, consume the doc marker or the first
+            # ordinary character before counting nested comment openers.
+            index += 3
             depth = 1
             while index < len(text) and depth:
                 if text.startswith("/-", index):
@@ -192,12 +195,13 @@ def _mask_lean(text: str, *, diagnostic_plain: bool) -> str:
         elif text[index] == "«":
             raise ValueError("unterminated identifier escape")
         elif text[index] == '"' and (
-            tokens[-1] == "s!" or (not diagnostic_plain and (groups[-1] or contextual_string(tokens)))
+            (tokens[-1] == "s!" and (len(tokens) < 2 or tokens[-2] != "."))
+            or (not diagnostic_plain and (groups[-1] or contextual_string(tokens)))
         ):
             # Follow the unconditional s! grammar through nested quotations.
             # For contextual syntax, never consume a later declaration on
             # the assumption that the ordinary closing quote starts a term.
-            if tokens[-1] != "s!":
+            if tokens[-1] != "s!" or (len(tokens) >= 2 and tokens[-2] == "."):
                 expected_end = plain_end(text, index)
             groups[-1] = False
             interpolations.append(0)
@@ -245,8 +249,12 @@ def source_errors(text: str) -> list[str]:
         errors.append(f"line {line}: forbidden executable-source command {match[0]}")
     # Match attributes in lists without rejecting ordinary named arguments such as init :=.
     for attributes in re.finditer(r"@\[([^\]]*)\]|\battribute\s*\[([^\]]*)\]", code):
-        if re.search(r"\b(?:builtin_)?delab\b", attributes[0]):
+        if re.search(r"\b(?:builtin_)?(?:app_)?delab\b", attributes[0]):
             errors.append(f"line {code.count(chr(10), 0, attributes.start()) + 1}: forbidden delab attribute")
+        if re.search(r"\b(?:\w+_parser|(?:builtin_)?(?:combinator_)?(?:formatter|parenthesizer))\b",
+                     attributes[0]):
+            line = code.count("\n", 0, attributes.start()) + 1
+            errors.append(f"line {line}: forbidden parser or printer attribute")
         if re.search(r"\b(?:builtin_)?init\b", attributes[0]):
             errors.append(f"line {code.count(chr(10), 0, attributes.start()) + 1}: forbidden initializer attribute")
         if re.search(r"\bexport\b", attributes[0]):
@@ -261,7 +269,7 @@ def source_errors(text: str) -> list[str]:
             start = code.rfind("\n", 0, match.start()) + 1
             if code[start:match.start()].strip() == "|" and re.match(r"[ \t]*(?:\n|$)", code[match.end():]):
                 continue
-        if token.rsplit(".", 1)[-1] in FORBIDDEN or token.startswith("debug."):
+        if token.rsplit(".", 1)[-1] in FORBIDDEN or token.startswith("debug.") or token == "doc.verso":
             line = code.count("\n", 0, match.start()) + 1
             errors.append(f"line {line}: forbidden executable-source token {token}")
     # Native evaluation can also be requested without the native_decide alias.

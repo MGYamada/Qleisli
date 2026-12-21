@@ -11,7 +11,7 @@ use crate::interchange::engineering_openqasm_gate::{MAX_GATES, MAX_TARGET_BYTES,
 use crate::interchange::native::CoefficientParadigm;
 use crate::interchange::native_context::{self, Mode, Reply};
 use crate::interchange::native_packet::{self, View};
-use crate::interchange::process::TransportLimits;
+use crate::interchange::process::{Rejection, TransportLimits};
 use crate::interchange::{Error, Result};
 
 /// The original pure hierarchy and one exact target artifact under a checked
@@ -111,16 +111,16 @@ impl Kernel {
             Error::new("io", format!("cannot start Lean native checker: {error}"))
         })?;
         let mode = Mode::HierarchyOpenQasm;
-        let (exact_work, wires, counts) = TransportLimits::HIERARCHY_REQUEST.invoke(
+        let (exact_work, wires, counts) = TransportLimits::HIERARCHY_REQUEST.invoke_decision(
             &checker,
             packet,
             mode.argument(),
             |reply| match native_context::parse(reply, self.edition, mode, scope)? {
-                Reply::Rejected(code) => Err(Error::new(
+                Reply::Rejected(code) => Ok(Err(Rejection::unlocated(Error::new(
                     if code == "version" { "kernel" } else { code },
                     "Lean rejected the exact OpenQASM gate realization",
-                )),
-                Reply::Checked { payload, .. } => parse_counts(&payload, paradigm, limits),
+                )))),
+                Reply::Checked { payload, .. } => parse_counts(&payload, paradigm, limits).map(Ok),
             },
         )?;
         Ok(CheckedOpenQasmGateRealization {

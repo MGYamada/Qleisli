@@ -315,6 +315,23 @@ fn grouped_imports_use_expanded_modules_and_original_leaf_spans() {
         .get_mut("app")
         .unwrap()
         .insert("src/main.qli".into(), main.as_bytes().to_vec());
+    for short in [
+        main.replace("use @", "use@"),
+        main.replace(
+            "pub use @gates::{api::{run, State}, extras::math::identity};",
+            "use@gates::api::run; use@gates::api::State;",
+        ),
+    ] {
+        input
+            .get_mut("app")
+            .unwrap()
+            .insert("src/main.qli".into(), short.into_bytes());
+        check_graph(&graph(&input, &std_id, &digest), Some(&path)).unwrap();
+    }
+    input
+        .get_mut("app")
+        .unwrap()
+        .insert("src/main.qli".into(), main.as_bytes().to_vec());
     let report = check_graph(&graph(&input, &std_id, &digest), Some(&path)).unwrap();
     assert_eq!(report.origins()["app::main::State"], "algebra::api::State");
     assert_eq!(
@@ -344,4 +361,97 @@ fn grouped_imports_use_expanded_modules_and_original_leaf_spans() {
         let span = e.primary.unwrap().source.span;
         assert_eq!(&changed[span.start..span.end], item);
     }
+}
+
+#[test]
+fn validate_nested_inputs_and_prefer_current_dependency_manifest() {
+    let id = linked_std_id().unwrap();
+    let checker = "a".repeat(64);
+    for root in ["tests", "docs"] {
+        let mut input = inputs();
+        input
+            .get_mut("app")
+            .unwrap()
+            .insert(format!("{root}/a/Qlirgo.toml"), b"malformed".to_vec());
+        let request = graph(&input, &id, &checker);
+        assert!(request.bind().is_err());
+    }
+    let mut input = inputs();
+    let gates = input.get_mut("gates").unwrap();
+    gates.insert("Qargo.toml".into(), gates["Qlirgo.toml"].clone());
+    let mut request = graph(&input, &id, &checker);
+    request.bind().unwrap();
+    request.instances.get_mut("gates").unwrap().manifest_label = "Qargo.toml";
+    assert!(request.bind().is_err());
+}
+
+#[test]
+#[cfg_attr(
+    not(qleisli_native_tests),
+    ignore = "native-kernel gate: requires QLEISLI_KERNEL"
+)]
+fn grouped_import_preserves_embedded_work_limit_site() {
+    let path = std::fs::canonicalize(std::env::var_os("QLEISLI_KERNEL").unwrap()).unwrap();
+    let digest = digest::sha256(&std::fs::read(&path).unwrap());
+    let std_id = linked_std_id().unwrap();
+    let mut input = inputs();
+    input.retain(|name, _| *name == "app");
+    let app = input.get_mut("app").unwrap();
+    app.remove("src/gates.qli");
+    let manifest = std::str::from_utf8(&app["Qlirgo.toml"])
+        .unwrap()
+        .split("[dependencies]")
+        .next()
+        .unwrap()
+        .to_owned();
+    app.insert("Qlirgo.toml".into(), manifest.into_bytes());
+    let mut source =
+        "use std::{\n    gate::s,\n};\n\nunitary fn layer0(q: Q<Bit>) -> Q<Bit> { h(h(q)) }\n"
+            .to_owned();
+    for n in 1..=15 {
+        let prev = n - 1;
+        source.push_str(&format!(
+            "unitary fn layer{n}(q: Q<Bit>) -> Q<Bit> {{ layer{prev}(layer{prev}(q)) }}\n"
+        ));
+    }
+    source.push_str("pub observe fn main() -> Bit { measure_z(s(layer15(init0()))) }\n");
+    app.insert("src/main.qli".into(), source.into_bytes());
+    let mut request = graph(&input, &std_id, &digest);
+    request.instances.get_mut("app").unwrap().direct.clear();
+    let error = check_graph(&request, Some(&path)).unwrap_err();
+    assert!(
+        error.message.contains("requested at main:6:42"),
+        "{error:?}"
+    );
+}
+
+#[test]
+#[cfg_attr(
+    not(qleisli_native_tests),
+    ignore = "native-kernel gate: requires QLEISLI_KERNEL"
+)]
+fn distinct_origins_and_user_identifiers_survive_interning() {
+    let path = std::fs::canonicalize(std::env::var_os("QLEISLI_KERNEL").unwrap()).unwrap();
+    let digest = digest::sha256(&std::fs::read(&path).unwrap());
+    let std_id = linked_std_id().unwrap();
+    let mut input = inputs();
+    let app = input.get_mut("app").unwrap();
+    app.insert("src/main/gates.qli".into(), b"use gates::local;\n".to_vec());
+    app.insert(
+        "src/main.qli".into(),
+        b"pub unitary fn f(q: Q<Bit>) -> Q<Bit> { gates::local(q) }\n".to_vec(),
+    );
+    let report = check_graph(&graph(&input, &std_id, &digest), Some(&path)).unwrap();
+    for key in [
+        "app::main#reference:gates::local",
+        "app::main::gates#import:local",
+    ] {
+        assert_eq!(report.origins()[key], "app::gates::local");
+    }
+    input.get_mut("app").unwrap().insert(
+        "src/main.qli".into(),
+        b"pub unitary fn f(q: Q<Bit>) -> Q<Bit> { prefix__qg0_suffix(q) }\n".to_vec(),
+    );
+    let error = check_graph(&graph(&input, &std_id, &digest), Some(&path)).unwrap_err();
+    assert!(error.message.contains("prefix__qg0_suffix"), "{error:?}");
 }

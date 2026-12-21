@@ -413,7 +413,7 @@ one. Peak workspace is the maximum simultaneous scratch count. Peak live
 adds data width. The limit is 16 live wires. Each scope additionally
 charges one work unit per ancilla, target, protected use and individual
 control against the same 8,192 units. Each structural XOR step adds one
-unit for the step and one for its scratch target. Arithmetic overflow fails
+unit for the step, one for its scratch target and one per control. Arithmetic overflow fails
 the request.
 
 Unsupported operations, wireless scalar actions, measurement, classical

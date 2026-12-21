@@ -126,6 +126,22 @@ These diagnostic codes describe the failure shown to the caller. The typed
 admission outcome identifies whether the checker issued a refusal for the
 exact request or whether setup or transport failed.
 
+## Local qrate graph inputs
+
+The frozen graph API requires schema 2 and edition 2026. Each selected
+manifest has exactly `name`, `version` and `edition` in `[qrate]`. Each of
+`[source]`, `[tests]` and `[docs]` contains only a string `root`. All three
+roots participate in capture, even when only source modules are compiled.
+Nested manifests in these roots must declare no dependencies. Directory
+dependencies select `Qlirgo.toml` ahead of an identical `Qargo.toml`.
+An explicit root selection preserves the caller's manifest label in the
+request ID. Selecting an identical copy leaves the checked subject unchanged.
+
+Graph diagnostics map primary spans and embedded call sites back to the
+original modules. When two origin keys would have the same display path,
+`origins()` distinguishes `owner::module#import:item` and
+`owner::module#reference:path`. Unambiguous keys retain their original form.
+
 ## Locations
 
 A location names the original source bytes of the failure. Its fields depend on

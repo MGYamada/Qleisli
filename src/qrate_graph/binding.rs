@@ -116,15 +116,29 @@ impl Instance<'_> {
             selected(self.files, "")?;
         }
         let t = parse(self.files.get(label).ok_or_else(bad)?)?;
+        if t["qrate"]
+            .as_table()
+            .is_none_or(|q| q.len() != 3 || !q.contains_key("name") || !q.contains_key("version"))
+        {
+            return Err(Failure::graph(format!(
+                "{name}: [qrate] must contain exactly name, version and edition"
+            )));
+        }
+        for section in ["source", "tests", "docs"] {
+            if t.get(section)
+                .and_then(toml::Value::as_table)
+                .is_none_or(|table| {
+                    table.len() != 1 || table.get("root").and_then(toml::Value::as_str).is_none()
+                })
+            {
+                return Err(Failure::graph(format!(
+                    "{name}: [{section}] must contain exactly one string root"
+                )));
+            }
+        }
         if name == "std"
             || !name.as_bytes().first().is_some_and(u8::is_ascii_alphabetic)
             || !exact_version(self.version)
-            || t["qrate"].as_table().is_none_or(|q| q.len() != 3)
-            || ["source", "tests", "docs"].iter().any(|k| {
-                t.get(*k)
-                    .and_then(toml::Value::as_table)
-                    .is_none_or(|r| r.len() != 1)
-            })
             || !name
                 .bytes()
                 .all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'-')
@@ -204,9 +218,6 @@ impl Instance<'_> {
             if !relative(label) || !roots.iter().any(|r| Path::new(label).starts_with(r)) {
                 return Err(bad());
             }
-            let Some(local) = label.strip_prefix(&prefix) else {
-                continue;
-            };
             if let Some(dir) = label
                 .strip_suffix("Qlirgo.toml")
                 .or_else(|| label.strip_suffix("Qargo.toml"))
@@ -215,10 +226,13 @@ impl Instance<'_> {
                 let nested = parse(selected(self.files, dir)?)?;
                 if nested.contains_key("dependencies") || nested.contains_key("dev-dependencies") {
                     return Err(Failure::graph(
-                        "Nested source manifests cannot select dependencies",
+                        "Nested manifests cannot select dependencies",
                     ));
                 }
             }
+            let Some(local) = label.strip_prefix(&prefix) else {
+                continue;
+            };
             let Some(stem) = local.strip_suffix(".qli") else {
                 continue;
             };
@@ -335,6 +349,14 @@ impl FrozenGraph<'_> {
             return Err(Failure::graph(
                 "A directory dependency needs a conventional manifest",
             ));
+        }
+        if name != self.root
+            && node.manifest_label == "Qargo.toml"
+            && node.files.contains_key("Qlirgo.toml")
+        {
+            return Err(Failure::graph(format!(
+                "{name}: select Qlirgo.toml when both dependency manifests exist"
+            )));
         }
         let modules = node.validate(name)?;
         let mut semantic = BTreeMap::<String, String>::new();

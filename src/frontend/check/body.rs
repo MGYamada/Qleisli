@@ -14,6 +14,10 @@ use crate::ir::Effect;
 const RUST_AFFINE_OWNERSHIP: &str =
     "Rust's ordinary ownership is affine. An owned value may be left unused.";
 
+fn can_return_statement(implicit: bool, fold: bool, index: usize, count: usize) -> bool {
+    implicit && !fold && count != 0 && index == count - 1
+}
+
 fn disposal_error(
     span: Span,
     message: impl std::fmt::Display,
@@ -834,6 +838,16 @@ impl Checker<'_, '_> {
     }
 
     fn block(&mut self, block: &Block, scope: &mut Scope, expected: Option<&Ty>) -> Result<Ty> {
+        self.block_with_tail(block, scope, expected, false)
+    }
+
+    fn block_with_tail(
+        &mut self,
+        block: &Block,
+        scope: &mut Scope,
+        expected: Option<&Ty>,
+        fold: bool,
+    ) -> Result<Ty> {
         self.tick(block.span)?;
         self.program.budget.charge(block.span, scope.values.len())?;
         let initial = self.program.budget.values(block.span, &scope.values)?;
@@ -946,8 +960,14 @@ impl Checker<'_, '_> {
                 }
                 StmtKind::Expr(expr) => {
                     let ty = self.expr(expr, scope, None)?;
-                    let tail = expected
-                        .filter(|_| block.implicit_result && ordinal + 1 == block.statements.len());
+                    let tail = expected.filter(|_| {
+                        can_return_statement(
+                            block.implicit_result,
+                            fold,
+                            ordinal,
+                            block.statements.len(),
+                        )
+                    });
                     self.statement_result(&ty, expr.span, statement.span, scope, tail)?;
                 }
             }
@@ -1647,7 +1667,7 @@ impl Checker<'_, '_> {
             start: original_start,
             end: original_end,
         });
-        let checked_body = self.block(body, &mut inner, Some(&carry_ty));
+        let checked_body = self.block_with_tail(body, &mut inner, Some(&carry_ty), true);
         self.plan_regions.pop();
         checked_body?;
         if inner.values.values().any(|b| b.ty.linear()) {

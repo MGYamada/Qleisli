@@ -318,14 +318,19 @@ pub(super) fn ty(
                         ResolvedUse::Unresolved
                             if matches!(
                                 name.text.strip_prefix(['u', 'i']),
-                                Some("8" | "16" | "32" | "64" | "128")
+                                Some("8" | "16" | "32" | "64" | "128" | "size")
                             ) =>
                         {
                             return Err(SourceError::new(
                                 "type",
                                 name.span,
                                 format!(
-                                    "Qleisli has no built-in fixed-width integer `{}`. Use `Bit`, a tuple, or `Bits<N>` for data and `Nat` for static constants. `U<N>` and `I<N>` are planned for v0.4.",
+                                    "Qleisli has no built-in {} integer `{}`. Use `Bit`, a tuple, or `Bits<N>` for data and `Nat` for static constants. `U<N>` and `I<N>` are planned for v0.4.",
+                                    if name.text.ends_with("size") {
+                                        "pointer-sized"
+                                    } else {
+                                        "fixed-width"
+                                    },
                                     name.text
                                 ),
                             ));

@@ -137,6 +137,44 @@ fn probabilities_checks_an_imported_transform_on_a_uniform_pair() {
     assert!(suite(&root.0, 0).contains("\"outcome\":\"passed\""));
 }
 
+#[test]
+#[cfg_attr(
+    not(qleisli_native_tests),
+    ignore = "native-kernel gate: requires QLEISLI_KERNEL"
+)]
+fn probabilities_distinguishes_adjoint_from_forward_and_transpose() {
+    // For G = SH, G†G gives |0>, GG is balanced and GᵀG = HZH gives |1>.
+    let root = project("");
+    root.write(
+        "tests/roundtrip.qlt",
+        "use qli::main::main;
+         use qlt::sim::distribution;
+         #[test] fn roundtrip() {
+             assert_close!(probabilities(main), distribution([1, 0], 1));
+         }",
+    );
+    for (operation, status, outcome) in [
+        ("adjoint(g)", 0, "passed"),
+        ("g", 1, "mismatch"),
+        ("transpose_g", 1, "mismatch"),
+    ] {
+        root.write(
+            "main.qli",
+            &format!(
+                "use std::gate::s;
+                 unitary fn g(q: Q<Bit>) -> Q<Bit> {{ s(h(q)) }}
+                 unitary fn transpose_g(q: Q<Bit>) -> Q<Bit> {{ h(s(q)) }}
+                 pub observe fn main() -> Bit {{ measure_z({operation}(g(init0()))) }}"
+            ),
+        );
+        let output = suite(&root.0, status);
+        assert!(
+            output.contains(&format!("\"outcome\":\"{outcome}\"")),
+            "{output}"
+        );
+    }
+}
+
 fn qrate_project(tests: &str) -> SourceRoot {
     let root = SourceRoot::new("outside the selected roots");
     fs::create_dir_all(root.0.join("pkg/src")).unwrap();
@@ -846,6 +884,19 @@ fn workspace_schedule_matches_hand_traces() {
             }
         }
     }
+    // Source qif lowers to a controlled circuit, not RawOp::QuantumIf.
+    let coherent = project(
+        "unitary fn keep(q: Q<Bit>) -> Q<Bit> { q }
+         pub unitary fn choose(c: Q<Bit>, q: Q<Bit>) -> (Q<Bit>, Q<Bit>) {
+             qif(c, q) { 0 => keep, 1 => h }
+         }",
+    );
+    let output = profile(&coherent.0, "choose", &["--lifetimes"], 1);
+    assert!(output.contains("\"code\":\"unsupported\""), "{output}");
+    assert!(
+        output.contains("operation has no prototype depth rule"),
+        "{output}"
+    );
     for (entry, flags) in [
         ("branch", vec!["--lifetimes"]),
         ("work", vec!["--lifetimes", "--paradigm=R_infty"]),
@@ -941,4 +992,16 @@ fn workspace_study_preserves_the_original_request_and_refusal_stages() {
         include_str!("fixtures/authoring_sessions/analysis-v034/attempt-01/Qlirgo.toml"),
         include_str!("fixtures/authoring_sessions/analysis-v034/attempt-02/Qlirgo.toml"),
     );
+}
+
+#[test]
+#[cfg_attr(
+    not(qleisli_native_tests),
+    ignore = "native-kernel gate: requires QLEISLI_KERNEL"
+)]
+fn grouped_qlt_imports_explain_the_supported_form() {
+    let root = project(SOURCE);
+    root.write("tests/group.qlt", "use qli::main::{a, b};");
+    let report = suite(&root.0, 1);
+    assert!(report.contains("one import per `use`"), "{report}");
 }

@@ -142,7 +142,10 @@ python3 replay.py --commit "$REV" --replay "$RECEIPT"
 Use the same platform and Lean build. The compatibility record binds the
 pinned Lean toolchain, actual Lean version and build, locked Mathlib revision,
 manifest digest, source commit, proof sources and compiled module digests.
-It assumes a clean trusted build and dependency cache. The tool checks the
+Both modes run `lake build QPTL` before hashing the compiled modules.
+Each reconstructed theorem must report only `propext`, `Classical.choice`
+or `Quot.sound` as axioms. This still assumes trusted tools and dependency
+caches. The tool checks the
 dependency revisions, compares the canonical record byte for byte and tests
 eleven substitutions. A mismatch refuses replay even for a provable
 alternative. Only locally reconstructed goals and proofs go to Lean.

@@ -724,6 +724,8 @@ impl Checker<'_, '_> {
                         span,
                         if primitive == primitive::Primitive::Join && runtime.len() > 2 {
                             "`join` takes two owners. Nest pairs, for example `join(join(a, b), c)`."
+                        } else if primitive == primitive::Primitive::Join {
+                            "`join` takes two owners. Supply both, for example `join(a, b)`."
                         } else {
                             "runtime argument arity mismatch"
                         },

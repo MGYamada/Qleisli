@@ -368,11 +368,11 @@ fn scan(
                                 )
                             }
                             Some(TokenKind::Ident(_))
-                                if source[token.span.end..].trim_start().starts_with('(') =>
+                                if source[token.span.end..].trim_start().starts_with(['(', '[']) =>
                             {
                                 "Qleisli has no macros. Return the result from `main` to see it with `qleisli run` or `qleisli sample`, or check it in a QLT test.".into()
                             }
-                            _ => format!("unexpected character `{ch}`"),
+                            _ => "unexpected character `!`. For Boolean negation use `not a`.".into(),
                         }
                     } else {
                         format!("unexpected character `{ch}`")
