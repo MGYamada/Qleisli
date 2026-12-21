@@ -38,7 +38,7 @@
             const path_to_root = "../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../searchindex-4351d0a7.js";
+            window.path_to_searchindex_js = "../searchindex-272e5cbc.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../toc-184f35fc.js"></script>
@@ -343,9 +343,11 @@ cannot select a release after v0.3.1.</p>
 ships one package for each supported host. Choose the Intel or Apple Silicon
 installer for macOS 15 or later, or the x86-64 archive for Ubuntu 24.04
 with glibc 2.39. Each includes the CLI, native checker and standard library.</p>
-<p>The <a href="https://github.com/MGYamada/Qleisli/releases/download/v0.3.4/INSTALL.md">published instructions</a>
-refer to an independent record. The immutable release cannot supply all
-the evidence those instructions require.</p>
+<p>Use the <a href="https://github.com/MGYamada/Qleisli/blob/main/release/v0.3.4/INSTALL.md">corrected v0.3.4 installation guide</a>
+for package sizes, checksums and host instructions. The
+<a href="https://github.com/MGYamada/Qleisli/releases/download/v0.3.4/INSTALL.md">original attachment</a>
+on the immutable release asks for an independent record and an installed-file
+inventory that the release does not provide.</p>
 <p>The published <code>SHA256SUMS</code> lets you check the downloaded bytes. A
 checksum from the same page cannot authenticate the publisher. The
 macOS packages also carry Developer ID Installer signatures. These
@@ -363,7 +365,7 @@ object <code>e924210f75e83e827b84a623ed1e61131c95f93f</code> identifies
 <a href="https://github.com/MGYamada/Qleisli/commit/fb62005f5dc2adac4e0027a49aeb7d62f7073aa5">commit <code>fb62005f</code></a>.
 Verifying the signature against an independently approved key authenticates
 the source revision only. It does not cover the uploaded packages.</p>
-<p>After verification and installation, run the Bell example in <code>INSTALL.md</code>
+<p>After verification and installation, run the <a href="https://github.com/MGYamada/Qleisli/blob/main/release/v0.3.4/INSTALL.md#first-use">Bell example</a>
 through <code>qleisli check</code> and <code>qleisli run</code>. Expect equal probabilities for
 <code>00</code> and <code>11</code> up to rounding.</p>
 <p><strong>Upgrading QLT tests from v0.3.3 or earlier?</strong> The first returned bit

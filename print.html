@@ -39,7 +39,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-4351d0a7.js";
+            window.path_to_searchindex_js = "searchindex-272e5cbc.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-184f35fc.js"></script>
@@ -483,9 +483,11 @@ cannot select a release after v0.3.1.</p>
 ships one package for each supported host. Choose the Intel or Apple Silicon
 installer for macOS 15 or later, or the x86-64 archive for Ubuntu 24.04
 with glibc 2.39. Each includes the CLI, native checker and standard library.</p>
-<p>The <a href="https://github.com/MGYamada/Qleisli/releases/download/v0.3.4/INSTALL.md">published instructions</a>
-refer to an independent record. The immutable release cannot supply all
-the evidence those instructions require.</p>
+<p>Use the <a href="https://github.com/MGYamada/Qleisli/blob/main/release/v0.3.4/INSTALL.md">corrected v0.3.4 installation guide</a>
+for package sizes, checksums and host instructions. The
+<a href="https://github.com/MGYamada/Qleisli/releases/download/v0.3.4/INSTALL.md">original attachment</a>
+on the immutable release asks for an independent record and an installed-file
+inventory that the release does not provide.</p>
 <p>The published <code>SHA256SUMS</code> lets you check the downloaded bytes. A
 checksum from the same page cannot authenticate the publisher. The
 macOS packages also carry Developer ID Installer signatures. These
@@ -503,7 +505,7 @@ object <code>e924210f75e83e827b84a623ed1e61131c95f93f</code> identifies
 <a href="https://github.com/MGYamada/Qleisli/commit/fb62005f5dc2adac4e0027a49aeb7d62f7073aa5">commit <code>fb62005f</code></a>.
 Verifying the signature against an independently approved key authenticates
 the source revision only. It does not cover the uploaded packages.</p>
-<p>After verification and installation, run the Bell example in <code>INSTALL.md</code>
+<p>After verification and installation, run the <a href="https://github.com/MGYamada/Qleisli/blob/main/release/v0.3.4/INSTALL.md#first-use">Bell example</a>
 through <code>qleisli check</code> and <code>qleisli run</code>. Expect equal probabilities for
 <code>00</code> and <code>11</code> up to rounding.</p>
 <p><strong>Upgrading QLT tests from v0.3.3 or earlier?</strong> The first returned bit
@@ -10245,6 +10247,15 @@ the checker that accepted the program. A sequence of four alternating phases
 costs four request steps. Eight fresh shots cost 32 request steps against
 the shared <code>SamplingLimits</code> work budget. The step count bounds the number
 of requests. It does not predict their wall-clock cost.</p>
+<p>On Unix, a native hierarchy run or a complete sample batch shares one
+transport session for phase checks. For <code>N &gt; 0</code> requests, the bundled
+checker needs one empty capability probe and <code>ceil(N / 256)</code> worker
+launches, separate from the program check. No phase request means no
+probe or worker. Each worker handles at most 256 independent requests.
+The host checks each reply and requires a clean worker exit before it
+returns a result. Each shot starts with an empty rotation cache.
+A legacy checker that explicitly reports no stream support needs one
+launch per request after the probe. The same step limit applies.</p>
 <p>The number of shots that can complete depends on the program and the executed
 branches. For example, the README Bell program uses 19 steps per shot and
 fits 526,315 shots in one request. A request that exhausts the shared budget
@@ -10270,7 +10281,13 @@ inverse access. See the <a href="https://github.com/MGYamada/Qleisli/blob/main/t
 allocated. Retained type bindings and cache data count against the
 100000-cell preparation budget.</li>
 <li>Finite project has its own aggregate, type and snapshot limits. The limits
-of this table are separate from them and from native and evidence work.</li>
+of this table are separate from them and from native and evidence work.
+When the shared exact-work budget refuses a native ordinary or runtime
+root charge, the diagnostic compares the requested units with the
+available budget. The spent total excludes the refused charge.
+For local roots the diagnostic also shows up to three of the largest
+<code>with_computed</code> lowering charges. These include nested work and can
+overlap. The separate whole-root check has no per-expression breakdown.</li>
 <li>A closed type records its width before the producer allocates storage. The
 finite project charges for explicit wires and classical cells before allocating
 them. Raw acceptance checks the order, width and exclusive ownership of the
