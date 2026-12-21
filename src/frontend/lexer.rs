@@ -5,6 +5,7 @@ use super::documentation::DocComment;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum TokenKind {
+    /// An identifier, including the leading `@` for a direct qrate alias.
     Ident(String),
     Use,
     Hash,
@@ -149,6 +150,13 @@ pub(crate) fn keyword_kind(name: &str) -> Option<TokenKind> {
 }
 
 impl TokenKind {
+    pub(crate) fn external_alias(&self) -> Option<&str> {
+        match self {
+            Self::Ident(name) => name.strip_prefix('@'),
+            _ => None,
+        }
+    }
+
     pub fn description(&self) -> &'static str {
         match self {
             Self::Ident(_) => "identifier",
@@ -286,6 +294,7 @@ fn scan(
     use super::scanner::{ErrorKind, Kind, Scanner};
     let mut scanner = Scanner::new(source, max_comment_depth, retain_docs);
     let mut tokens: Vec<Token> = Vec::new();
+    let mut marker: Option<Span> = None;
     loop {
         let mut token = scanner.next().map_err(|error| LexError {
             message: match error.kind {
@@ -305,6 +314,30 @@ fn scan(
             span: error.span,
         })?;
         let text = &source[token.span.start..token.span.end];
+        if let Some(at) = marker {
+            if token.kind != Kind::Word || text == "_" || keyword_kind(text).is_some() {
+                return Err(LexError {
+                    message: "unexpected character `@` without a direct dependency alias".into(),
+                    span: at,
+                });
+            }
+        } else if token.kind == Kind::Punctuation('@') {
+            // Keep `use@a`, but never split a word or restart a qualified path.
+            if tokens.last().is_some_and(|previous| {
+                previous.kind == TokenKind::DoubleColon
+                    || (previous.kind != TokenKind::Use
+                        && previous.span.end == token.span.start
+                        && source[..token.span.start]
+                            .ends_with(|c: char| c.is_ascii_alphanumeric() || c == '_'))
+            }) {
+                return Err(LexError {
+                    message: "expected a separate external path".into(),
+                    span: token.span,
+                });
+            }
+            marker = Some(token.span);
+            continue;
+        }
         let mut kind = match token.kind {
             Kind::Word => keyword_kind(text).unwrap_or_else(|| TokenKind::Ident(String::new())),
             Kind::Numeral => match text {
@@ -414,7 +447,12 @@ fn scan(
                 span: token.span,
             });
         }
-        if let TokenKind::Ident(value) | TokenKind::Natural(value) = &mut kind {
+        if let Some(at) = marker.take() {
+            // As in the graph grammar, trivia may separate the marker and
+            // alias. Preserve those bytes in the span, not in the lookup key.
+            kind = TokenKind::Ident(format!("@{text}"));
+            token.span = at.cover(token.span);
+        } else if let TokenKind::Ident(value) | TokenKind::Natural(value) = &mut kind {
             *value = text.to_owned();
         }
         let eof = kind == TokenKind::Eof;

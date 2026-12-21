@@ -225,6 +225,24 @@ Rules:
   parse together. [Status and limits](#status-and-limits) gives the scanner
   and parser limits.
 
+### External paths
+
+Use `@alias::module::item` for a reference through a direct dependency.
+For example, `use @a::m::x;` imports one item, and
+`pub use @a::{m::x, m::Y};` re-exports two. A type such as `Q<@a::m::Y>`
+and a call such as `@a::m::f(q)` use the same prefix.
+
+The marker belongs at the start of a path. The alias must be an identifier.
+The lexer retains `@a` as one marked identifier, including any intervening
+trivia in its source span. The marker is part of the first segment of
+every expanded import and of the full name in a type or call. A declaration,
+a binding or a later path segment cannot be an alias.
+
+The syntax parser needs no dependency table. Only a
+[local qrate graph](packages-and-artifacts.md) can resolve these paths.
+Without the graph, checking reports a `module` diagnostic on the alias,
+even when a local module has the same name.
+
 ## Reserved words and contextual words
 
 A **reserved word** has a fixed role in the grammar, so a program cannot use

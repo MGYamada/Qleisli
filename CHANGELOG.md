@@ -6,6 +6,10 @@ development milestones from the scope of their evidence.
 
 ## Unreleased
 
+- Preserve direct dependency aliases in parsed imports, re-exports, types
+  and calls. Syntax tools can read the original source. Checking without
+  a qrate graph points to the alias that needs it (#1369).
+
 - Trace amplitudes and probabilities alongside the Beginner and Intermediate
   examples, from a first measurement to reading a phase estimate.
 

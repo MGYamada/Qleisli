@@ -24,6 +24,8 @@ impl Span {
 pub struct Ident {
     /// One identifier, or a root-qualified declaration reference. Declaration
     /// and binder positions are parsed as unqualified identifiers only.
+    /// An external path retains its leading `@`, including on the first
+    /// segment of every expanded import. Its span starts at that marker.
     pub text: String,
     pub span: Span,
 }

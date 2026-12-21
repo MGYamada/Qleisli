@@ -1130,6 +1130,7 @@ fn valid_ident(name: &str) -> bool {
 fn collection_error(failure: source::Failure) -> LoadFailure {
     let span = failure.span();
     let (code, message) = match failure.kind {
+        source::FailureKind::ExternalAlias(_, message) => ("module", message),
         source::FailureKind::ReservedModule => {
             ("project", "local modules cannot occupy `std`".into())
         }

@@ -878,9 +878,11 @@ pub unitary fn run(q: Q<State>) -> Q<State> { @algebra::api::keep(q) }
 An application with only the `gates` edge can use
 `@gates::api::State` and `@gates::api::run`. It must declare its own
 edge to use `@algebra::api::keep`. A bare `gates::local` names an item
-in the application's local `gates` module. The ordinary single-project
-parser has no external aliases. An external path cannot fall back to
-a local module or the dependencies of a sibling.
+in the application's local `gates` module. Syntax tools retain the
+external marker and the original byte offsets. Single-project and
+selected-entry checks report the alias that needs a qrate graph.
+An external path cannot fall back to a local module or the dependencies
+of a sibling.
 
 Grouped imports resolve each expanded path separately. For example,
 `use @gates::{api::run, api::State};` selects two items in the direct

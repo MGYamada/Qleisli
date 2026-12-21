@@ -34,7 +34,7 @@ pub fn linked_std_id() -> Result<String, Failure> {
 }
 
 fn identifier(s: &str) -> bool {
-    matches!(lex(s).as_deref(), Ok([Token{kind: TokenKind::Ident(name),..}, Token{kind: TokenKind::Eof,..}]) if name == s && s != "_")
+    matches!(lex(s).as_deref(), Ok([Token{kind: TokenKind::Ident(name),..}, Token{kind: TokenKind::Eof,..}]) if name == s && s != "_" && !s.starts_with('@'))
 }
 
 fn sha_label(text: &str) -> bool {

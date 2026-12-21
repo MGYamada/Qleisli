@@ -472,6 +472,7 @@ impl ParsedProgram {
     fn collection_error(failure: source::Failure) -> Error {
         let span = failure.span();
         let (code, message) = match failure.kind {
+            source::FailureKind::ExternalAlias(_, message) => ("module", message),
             source::FailureKind::ReservedModule => ("module", "invalid module path".into()),
             source::FailureKind::Parse(error) => {
                 let code = if error.message.contains("limit")

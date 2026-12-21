@@ -317,6 +317,7 @@ fn grouped_imports_use_expanded_modules_and_original_leaf_spans() {
         .insert("src/main.qli".into(), main.as_bytes().to_vec());
     for short in [
         main.replace("use @", "use@"),
+        main.replace("@gates", "@ /* alias @ ignored */ gates"),
         main.replace(
             "pub use @gates::{api::{run, State}, extras::math::identity};",
             "use@gates::api::run; use@gates::api::State;",

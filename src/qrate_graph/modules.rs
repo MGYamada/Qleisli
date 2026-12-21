@@ -63,8 +63,8 @@ impl Symbols<'_> {
             if id.owner != owner {
                 continue;
             }
-            let source = self.texts[key].replace('@', " ");
-            let Ok(ast) = parse_module_with_import_budget(&source, None, budget) else {
+            let Ok((ast, _)) = parse_module_with_import_budget(self.texts[key], None, budget)
+            else {
                 continue;
             };
             if ast.decls.iter().any(|d| d.public && d.name.text == item)
@@ -172,46 +172,20 @@ impl Original<'_> {
     fn group(
         &mut self,
         leaves: &[UseDecl],
-        tokens: &[Token],
         symbols: &Symbols<'_>,
         budget: &mut ImportPrefixBudget,
         node: &Instance<'_>,
         source: &mut String,
     ) -> Result<(), Failure> {
-        let starts = leaves
-            .iter()
-            .map(|u| u.path[0].span.start)
-            .collect::<std::collections::BTreeSet<_>>();
-        let mut external = BTreeMap::new();
-        for (i, pair) in tokens.windows(2).enumerate() {
-            let marker = pair[0].span;
-            if pair[0].kind == TokenKind::Hash && self.text.as_bytes()[marker.start] == b'@' {
-                if i > 0
-                    && tokens[i - 1].kind != TokenKind::Use
-                    && self.text[..marker.start]
-                        .ends_with(|c: char| c.is_ascii_alphanumeric() || c == '_')
-                {
-                    return Err(self.failure("parse", marker, "Expected a separate external path"));
-                }
-                if !starts.contains(&pair[1].span.start) {
-                    return Err(self.failure(
-                        "parse",
-                        marker,
-                        "An external alias must start its import path",
-                    ));
-                }
-                external.insert(pair[1].span.start, marker);
-            }
-        }
         for u in leaves {
             let (item, prefix) = u
                 .path
                 .split_last()
                 .ok_or_else(|| Failure::graph("Missing import"))?;
             let first = &u.path[0];
-            let marker = external.get(&first.span.start);
-            let (owner, modules) = if let Some(marker) = marker {
-                let owner = self.dependency(node, &first.text, marker.cover(first.span))?;
+            let alias = first.text.strip_prefix('@');
+            let (owner, modules) = if let Some(alias) = alias {
+                let owner = self.dependency(node, alias, first.span)?;
                 (owner, &prefix[1..])
             } else {
                 (&self.id.owner, prefix)
@@ -220,8 +194,8 @@ impl Original<'_> {
                 return Err(self.failure(
                     "unresolved_item",
                     item.span,
-                    if marker.is_some() {
-                        symbols.short_path(owner, &first.text, &item.text, budget)
+                    if let Some(alias) = alias {
+                        symbols.short_path(owner, alias, &item.text, budget)
                     } else {
                         "An import needs a module and item".into()
                     },
@@ -232,7 +206,7 @@ impl Original<'_> {
                 .map(|p| p.text.as_str())
                 .collect::<Vec<_>>()
                 .join("::");
-            let key = if marker.is_none() && first.text == "std" {
+            let key = if alias.is_none() && first.text == "std" {
                 name
             } else {
                 symbols
@@ -244,7 +218,7 @@ impl Original<'_> {
                     .cloned()
                     .ok_or_else(|| {
                         let mut message = format!("No such module in {owner}");
-                        if marker.is_none() {
+                        if alias.is_none() {
                             let path = u
                                 .path
                                 .iter()
@@ -279,13 +253,9 @@ impl Original<'_> {
         node: &Instance<'_>,
         budget: &mut ImportPrefixBudget,
     ) -> Result<String, Failure> {
-        // A same-width marker lets the existing lexer handle UTF-8 offsets,
-        // documentation and nested comments. No rewritten comment is retained.
-        let tokens = lex(&self.text.replace('@', "#"))
-            .map_err(|e| self.failure("parse", e.span, e.message))?;
-        // Preserve byte offsets when removing the external marker. The
-        // ordinary syntax determines whether a path ends in a variant.
-        let parsed = parse_module_with_import_budget(&self.text.replace('@', " "), None, budget)
+        // Parse original bytes once. The same tokens locate the module
+        // prefixes that the ordinary resolver needs to see as internal keys.
+        let (parsed, tokens) = parse_module_with_import_budget(self.text, None, budget)
             .map_err(|e| self.parse_failure(e, false))?;
         let variants = super::variants::starts(&parsed);
         let mut imports = parsed.uses.chunk_by(|a, b| a.span == b.span).peekable();
@@ -300,28 +270,14 @@ impl Original<'_> {
                 let statement = &tokens[i..after];
                 if statement.iter().any(|t| t.kind == TokenKind::LBrace) {
                     source.push_str(&self.text[copied..start]);
-                    self.group(leaves, statement, symbols, budget, node, &mut source)?;
+                    self.group(leaves, symbols, budget, node, &mut source)?;
                     copied = end;
                     i = after;
                     continue;
                 }
             }
-            let external = tokens[i].kind == TokenKind::Hash && self.text.as_bytes()[start] == b'@';
-            if external
-                && i > 0
-                && (tokens[i - 1].kind == TokenKind::DoubleColon
-                    || (tokens[i - 1].kind != TokenKind::Use
-                        && tokens[i - 1].span.end == start
-                        && self.text[..start]
-                            .ends_with(|c: char| c.is_ascii_alphanumeric() || c == '_')))
-            {
-                return Err(self.failure(
-                    "parse",
-                    tokens[i].span,
-                    "Expected a separate external path",
-                ));
-            }
-            let mut j = i + usize::from(external);
+            let alias = tokens[i].kind.external_alias();
+            let mut j = i;
             let mut parts = Vec::new();
             while let Some(Token {
                 kind: TokenKind::Ident(name),
@@ -343,19 +299,13 @@ impl Original<'_> {
                 j += 1;
             }
             if parts.is_empty() {
-                if external {
-                    return Err(self.failure(
-                        "parse",
-                        tokens[i].span,
-                        "Expected a direct alias after @",
-                    ));
-                }
                 i += 1;
                 continue;
             }
             i = j;
             let span = Span::new(start, parts.last().unwrap().1.end);
-            let first = parts[0].0;
+            let first = alias.unwrap_or(parts[0].0);
+            let external = alias.is_some();
             let owner = if external {
                 self.dependency(node, first, span)?
             } else {
@@ -416,10 +366,7 @@ impl Original<'_> {
             self.edits.push((Span::new(here, source.len()), original));
             copied = original.end;
             if let Some((item, _)) = path.get(count) {
-                let mut spelling = parts.iter().map(|p| p.0).collect::<Vec<_>>().join("::");
-                if external {
-                    spelling.insert(0, '@');
-                }
+                let spelling = parts.iter().map(|p| p.0).collect::<Vec<_>>().join("::");
                 self.refs.push(Reference {
                     spelling,
                     target: symbol.clone(),
@@ -480,7 +427,7 @@ impl<'a> Collection<'a> {
                 &graph.instances[original.id.owner.as_str()],
                 &mut budget,
             )?;
-            let ast = parse_module_with_import_budget(&source, None, &mut budget)
+            let (ast, _) = parse_module_with_import_budget(&source, None, &mut budget)
                 .map_err(|e| original.parse_failure(e, true))?;
             modules.insert(
                 key.clone(),

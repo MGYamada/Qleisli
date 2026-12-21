@@ -1471,3 +1471,76 @@ fn single_owner_applications_point_to_the_extra_comma() {
     }
     parse_module("fn f() -> Unit { controlled(u)(a, b) }").unwrap();
 }
+
+#[test]
+fn external_paths_retain_aliases_comment_targets_and_original_bytes() {
+    use qleisli::frontend::documentation::render_markdown;
+    use qleisli::frontend::parser::parse_documented_module;
+
+    let source = "// λ @ignored\r\n/// Direct.\nuse @a::m::x;\n\
+        /// Exports.\npub use@a::{m::f, nested::m::Y};\n\
+        pub unitary fn run(q: Q<@a::m::Y>) -> Q<@a::m::Y> { @a /* λ */ ::m::f(q) }";
+    let doc = parse_documented_module(source).unwrap();
+    assert_eq!(doc.syntax, parse_module(source).unwrap());
+    let slice = |span: qleisli::frontend::ast::Span| &source[span.start..span.end];
+    let uses = &doc.syntax.uses;
+    assert_eq!(uses.len(), 3);
+    for (leaf, expected) in uses
+        .iter()
+        .zip(["@a::m::x", "@a::m::f", "@a::nested::m::Y"])
+    {
+        assert_eq!(slice(leaf.path[0].span), "@a");
+        assert_eq!(
+            leaf.path
+                .iter()
+                .map(|p| p.text.as_str())
+                .collect::<Vec<_>>()
+                .join("::"),
+            expected
+        );
+    }
+    assert_eq!(slice(uses[0].span), "use @a::m::x;");
+    assert!(uses[1].public && uses[2].public);
+    assert_eq!(uses[1].span, uses[2].span);
+    assert_eq!(doc.import_docs[0][0].text.trim(), "Direct.");
+    assert_eq!(doc.import_docs[1][0].text.trim(), "Exports.");
+    let f = &doc.syntax.decls[0];
+    for ty in [&f.params[0].ty, &f.return_type] {
+        let TypeKind::Q(inner) = &ty.kind else {
+            panic!()
+        };
+        let TypeKind::Named(name) = &inner.kind else {
+            panic!()
+        };
+        assert_eq!(name.text, "@a::m::Y");
+        assert_eq!(slice(name.span), name.text);
+    }
+    let FnBody::Quantum(body) = &f.body else {
+        panic!()
+    };
+    let ExprKind::Call { callee, .. } = &body.result.kind else {
+        panic!()
+    };
+    assert_eq!(callee.text, "@a::m::f");
+    assert_eq!(slice(callee.span), "@a /* λ */ ::m::f");
+    assert!(render_markdown(source).unwrap().contains("Q<@a::m::Y>"));
+}
+
+#[test]
+fn external_markers_are_only_valid_at_the_start_of_paths() {
+    use qleisli::frontend::parser::parse_documented_module;
+
+    for source in [
+        "fn @a() -> Bit { 1 }",
+        "fn f(@a: Bit) -> Bit { 0 }",
+        "fn f() -> Bit { @a }",
+        "fn f() -> Bit { @fn::m::x() }",
+        "fn f() -> Bit { local::@a::m::x() }",
+        "use @a::{@b::m::x};",
+        "use @a::m::@b;",
+        "use @@a::m::x;",
+        "use @_::m::x;",
+    ] {
+        assert!(parse_documented_module(source).is_err(), "{source}");
+    }
+}
