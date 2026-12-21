@@ -32,6 +32,11 @@
 - [Quantum counting](learn/counting.md)
 - [Quantum amplitude estimation](learn/amplitude-estimation.md)
 
+# Advanced
+
+- [Sifting bits in BB84](learn/bb84.md)
+- [Diffie–Hellman key exchange](learn/diffie-hellman.md)
+
 # Reference
 
 - [System architecture](architecture/system.md)

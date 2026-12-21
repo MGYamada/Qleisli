@@ -76,6 +76,14 @@ match a rule, or how often a circuit will succeed?
 | [Quantum counting](learn/counting.md) | Estimate how many pairs open a lock and spot a misleading reading |
 | [Quantum amplitude estimation](learn/amplitude-estimation.md) | Estimate the probability of 1 and check it with a direct measurement |
 
+**Advanced** has two lessons. In each one, you play both Alice and Bob
+and check which values they share.
+
+| Lesson | What you learn |
+| --- | --- |
+| [Sifting bits in BB84](learn/bb84.md) | Choose preparation and measurement bases and decide which bits to keep |
+| [Diffie–Hellman key exchange](learn/diffie-hellman.md) | Exchange two public values and check that both sides compute the same result |
+
 Use **Reference** whenever you need a language rule, an API, or an
 explanation of the implementation.
 [System architecture](architecture/system.md) names the parts.
