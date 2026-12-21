@@ -71,6 +71,8 @@ pub(super) type CircuitSources = BTreeMap<usize, OperationSite>;
 pub(super) struct OperationSource {
     pub(super) site: OperationSite,
     pub(super) circuit: Option<Box<CircuitSources>>,
+    // Original caller of a recursive builder with a selected static put_bit.
+    recursive_put: Option<Box<OperationSite>>,
 }
 
 #[derive(Clone)]
@@ -657,9 +659,21 @@ impl Lowerer<'_, '_> {
             .0
             .clone();
         let result = match &decl.body {
-            FnBody::Quantum(body) if self.compiler.has_direct_recursion(*key) => {
-                self.recursive_block(*key, &module, body, &mut env)
-            }
+            FnBody::Quantum(body) if self.compiler.has_direct_recursion(*key) => self
+                .recursive_block(*key, &module, body, &mut env)
+                .map(|(value, insertion)| {
+                    if let (Some(site), Some(index)) = (site, insertion) {
+                        let instance = self.specialization_record();
+                        if let Some(origin) = self.operation_sources.get_mut(&vec![index]) {
+                            origin.recursive_put = Some(Box::new(OperationSite {
+                                module: site.module.to_owned(),
+                                span: site.span,
+                                instance,
+                            }));
+                        }
+                    }
+                    value
+                }),
             FnBody::Quantum(body) => self.block(&module, body, &mut env),
             FnBody::Basis(body) if decl.kind == FnKind::Classical => {
                 self.classical_expr(&module, body, &mut env)
@@ -1690,6 +1704,40 @@ impl Lowerer<'_, '_> {
         Ok(value)
     }
 
+    // RuntimeStaticPrimitive.readEventEligibility has no registerPrimitive
+    // continuation. Only diagnose live source-backed operations in this root.
+    fn check_recursive_compute_profile(&self, raw: &RawProgram) -> Result<(), CompileError> {
+        let Some(call) = self
+            .operation_sources
+            .values()
+            .find_map(|s| s.recursive_put.as_deref())
+        else {
+            return Ok(());
+        };
+        let Some(scope) = raw.operations.iter().enumerate().find_map(|(index, op)| {
+            if !matches!(op, RawOp::StructuralCompute { .. }) {
+                return None;
+            }
+            self.operation_sources.get(&vec![index]).map(|s| &s.site)
+        }) else {
+            return Ok(());
+        };
+        let label = call
+            .instance
+            .map(|record| self.compiler.specialization_label(record))
+            .unwrap_or_else(|| Arc::from("register builder"));
+        let original = self
+            .compiler
+            .originals
+            .module(&scope.module)
+            .expect("computed source");
+        let (line, column) = coordinates(original.source, scope.span).expect("computed expression");
+        Err(self.error(&call.module, call.span, ErrorCode::Unsupported, format!(
+            "recursive call to {label} uses put_bit in an if static arm. The original-body check required by with_computed at {}:{line}:{column} does not support this register operation",
+            scope.module
+        )))
+    }
+
     fn specialization_record(&self) -> Option<usize> {
         self.compiler
             .concrete_context
@@ -1712,6 +1760,7 @@ impl Lowerer<'_, '_> {
                         instance,
                     },
                     circuit: None,
+                    recursive_put: None,
                 });
         }
     }
@@ -2828,6 +2877,9 @@ fn lower_function_in_context(
     if lower.compiler.force_typed_root {
         super::selected::check_raw_capacity(lower.compiler, &key_name.0, decl.span, &raw)?;
     }
+    if qmatch.is_some() {
+        lower.check_recursive_compute_profile(&raw)?;
+    }
     let accepted = if needs_typed_root {
         if let Some(inputs) = runtime_inputs.filter(|_| runtime_interface || qmatch.is_some()) {
             runtime::accept(
@@ -2894,16 +2946,24 @@ fn lower_function_in_context(
                 let [index] = path.as_slice() else {
                     return None;
                 };
-                let operation = resolve(source.site);
+                let (operation, ordinary) = if source.site.instance.is_some() {
+                    (resolve(source.site), None)
+                } else {
+                    (None, Some((source.site.module, source.site.span)))
+                };
                 let steps: BTreeMap<_, _> = source.circuit.map_or_else(BTreeMap::new, |circuit| {
                     circuit
                         .into_iter()
                         .filter_map(|(index, site)| Some((index, resolve(site)?)))
                         .collect()
                 });
-                (operation.is_some() || !steps.is_empty()).then_some((
+                Some((
                     *index,
-                    crate::interchange::native::SpecializationSource { operation, steps },
+                    crate::interchange::native::SpecializationSource {
+                        operation,
+                        ordinary,
+                        steps,
+                    },
                 ))
             })
             .collect()

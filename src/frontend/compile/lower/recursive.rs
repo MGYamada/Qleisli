@@ -62,7 +62,7 @@ impl Lowerer<'_, '_> {
         module: &str,
         body: &Block,
         env: &mut Env,
-    ) -> Result<Value, CompileError> {
+    ) -> Result<(Value, Option<usize>), CompileError> {
         let depth = self.depth;
         let mut pending = vec![Step::Block(body)];
         let parent = self.compiler.concrete_context.iterating.replace(key);
@@ -127,7 +127,10 @@ impl Lowerer<'_, '_> {
         body: &'a Block,
         env: &mut Env,
         pending: &mut Vec<Step<'a>>,
-    ) -> Result<Value, CompileError> {
+    ) -> Result<(Value, Option<usize>), CompileError> {
+        // Track the first register insertion in a selected static arm.
+        // A suspended caller's static region does not enclose its callee.
+        let mut static_put = None;
         let mut result: Option<Value> = None;
         while !pending.is_empty() {
             // A failed charge must leave a pending Resume available to unwind.
@@ -312,10 +315,23 @@ impl Lowerer<'_, '_> {
                         result = Some(self.finish_operands(module, expr, values, env)?);
                         continue;
                     };
-                    if static_args.is_empty()
-                        || self.bound_operation(callee).is_some()
-                        || !matches!(self.compiler.resolve(module, callee)?, Callee::User(target) if target == key)
+                    let target = if static_args.is_empty() || self.bound_operation(callee).is_some()
                     {
+                        None
+                    } else {
+                        Some(self.compiler.resolve(module, callee)?)
+                    };
+                    if !matches!(target, Some(Callee::User(target)) if target == key) {
+                        if static_put.is_none()
+                            && matches!(target, Some(Callee::Primitive(PrimitiveId::PutBit)))
+                            && pending
+                                .iter()
+                                .rev()
+                                .take_while(|step| !matches!(step, Step::Resume(_)))
+                                .any(|step| matches!(step, Step::FinishStatic(..)))
+                        {
+                            static_put = Some(self.raw.operations.len());
+                        }
                         result = Some(self.runtime_call(
                             module,
                             callee,
@@ -422,7 +438,7 @@ impl Lowerer<'_, '_> {
                 }
             }
         }
-        Ok(result.expect("recursive block result"))
+        Ok((result.expect("recursive block result"), static_put))
     }
 }
 
@@ -439,6 +455,7 @@ mod tests {
                 instance: None,
             },
             circuit: None,
+            recursive_put: None,
         };
         let sources = OperationSources::from([
             (vec![1], source(10)),

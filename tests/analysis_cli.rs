@@ -937,7 +937,9 @@ fn structural_compute_profiles_the_literal_words_and_keeps_source_errors() {
     ] {
         let output = profile(&study.join(case), entry, &["--lifetimes"], 0);
         for field in [
-            format!("\"first_layer\":1,\"last_layer\":{depth},\"operation\":0,\"slot\":0"),
+            format!(
+                "\"first_layer\":1,\"last_layer\":{depth},\"operation\":0,\"scope_form\":\"structural_xor\",\"slot\":0"
+            ),
             format!("\"dependency_depth\":{depth},"),
             format!("\"logical_actions\":{depth},"),
             format!("\"peak_live\":{live},\"peak_workspace\":1,"),
@@ -1018,4 +1020,93 @@ fn grouped_qlt_imports_explain_the_supported_form() {
     root.write("tests/group.qlt", "use qli::main::{a, b};");
     let report = suite(&root.0, 1);
     assert!(report.contains("one import per `use`"), "{report}");
+}
+
+#[test]
+#[cfg_attr(
+    not(qleisli_native_tests),
+    ignore = "native-kernel gate: requires QLEISLI_KERNEL"
+)]
+fn lifetime_profile_keeps_the_raw_refusal_location() {
+    let root = project("pub unitary fn fine(q: Q<Bit>) -> Q<Bit> {\n    phase[1,4](q)\n}");
+    let report = profile(&root.0, "fine", &["--lifetimes"], 1);
+    for text in [
+        "\"code\":\"unsupported\"",
+        "main.qli:2:5:",
+        "finite Raw phase",
+    ] {
+        assert!(report.contains(text), "{report}");
+    }
+    assert!(!report.contains("dependency_depth"));
+}
+
+#[test]
+#[cfg_attr(
+    not(qleisli_native_tests),
+    ignore = "native-kernel gate: requires QLEISLI_KERNEL"
+)]
+fn workspace_reports_the_actual_computed_form_in_both_entry_shapes() {
+    let root = project(
+        "use std::gate::z;
+classical fn marked(((a, b), c): ((Bit, Bit), Bit)) -> Bit { a and not b and c }
+pub unitary fn oracle(q: Q<((Bit, Bit), Bit)>) -> Q<((Bit, Bit), Bit)> {
+    with_computed(q, marked) { |flag| z(flag) }
+}
+pub unitary fn wrapped(q: Q<((Bit, Bit), Bit)>) -> Q<((Bit, Bit), Bit)> { oracle(q) }",
+    );
+    for (entry, form, depth) in [("oracle", "structural_xor", 5), ("wrapped", "xor_table", 3)] {
+        let refused = profile(&root.0, entry, &[], 1);
+        assert!(
+            refused.contains("main.qli:4:5:") && refused.contains("with_computed"),
+            "{refused}"
+        );
+        let workspace = profile(&root.0, entry, &["--lifetimes"], 0);
+        assert!(
+            workspace.contains(&format!("\"scope_form\":\"{form}\"")),
+            "{workspace}"
+        );
+        assert!(
+            workspace.contains(&format!("\"dependency_depth\":{depth},")),
+            "{workspace}"
+        );
+        let text = run_cli_report(
+            Command::new(env!("CARGO_BIN_EXE_qleisli"))
+                .arg("profile")
+                .arg(&root.0)
+                .arg(format!("--entry=main::{entry}"))
+                .arg("--lifetimes"),
+            0,
+        );
+        assert!(text.contains(form), "{text}");
+    }
+}
+
+#[test]
+#[cfg_attr(
+    not(qleisli_native_tests),
+    ignore = "native-kernel gate: requires QLEISLI_KERNEL"
+)]
+fn hierarchy_refusals_explain_supported_entries_without_invalid_flags() {
+    let root = project(
+        "classical fn add_low((a,b): (Bit,Bit)) -> (Bit,Bit) { (a, a xor b) }
+pub unitary fn table(q: Q<(Bit,Bit)>) -> Q<(Bit,Bit)> {
+    basis q as z { add_low(z) }
+}
+pub observe fn drop_work() -> Bit { discard(init0()); measure_z(init0()) }
+pub observe fn read() -> Bit { measure_z(init0()) }",
+    );
+    let table = profile(&root.0, "table", &[], 1);
+    assert!(
+        table.contains("basis table")
+            && table.contains("main.qli:3:5:")
+            && !table.contains("select the Raw"),
+        "{table}"
+    );
+    for entry in ["drop_work", "read"] {
+        let result = profile(&root.0, entry, &[], 1);
+        assert!(
+            result.contains("pure unitary") && result.contains("\"code\":\"unsupported\""),
+            "{result}"
+        );
+    }
 }

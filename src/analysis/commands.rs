@@ -277,13 +277,21 @@ fn execute(args: &[OsString], tool: Tool) -> Result<Report, Failure> {
                 }
                 let kernel = Kernel::new(&path, program.edition())
                     .with_coefficient_paradigm(CoefficientParadigm::R3);
-                let selection = program.instantiate_runtime_with_types(
-                    entry,
-                    BTreeMap::new(),
-                    naturals,
-                    BTreeMap::new(),
-                )?;
-                let compiled = selection.compile_runtime_with_kernel(&kernel)?;
+                let selection = program
+                    .instantiate_runtime_with_types(
+                        entry,
+                        BTreeMap::new(),
+                        naturals,
+                        BTreeMap::new(),
+                    )
+                    .map_err(|e| Failure::source(e, &program, &project.root))?;
+                let compiled =
+                    selection
+                        .compile_runtime_with_kernel(&kernel)
+                        .map_err(|mut diagnostic| {
+                            let primary = diagnostic.primary.take();
+                            Failure::from(diagnostic).located(&project.root, primary.as_ref())
+                        })?;
                 let checked = compiled.program();
                 let identity = super::identify(
                     &selection,
@@ -298,13 +306,35 @@ fn execute(args: &[OsString], tool: Tool) -> Result<Report, Failure> {
                 };
                 return workspace_report(&subject);
             }
-            let selection = program.instantiate(entry, naturals, BTreeMap::new())?;
-            hierarchy::profile(
-                &selection,
-                &path,
-                &project.root,
-                paradigm.unwrap_or(CoefficientParadigm::R3),
-            )
+            program
+                .instantiate(entry, naturals, BTreeMap::new())
+                .map_err(|e| Failure::source(e, &program, &project.root))
+                .and_then(|selection| {
+                    hierarchy::profile(
+                        &selection,
+                        &path,
+                        &project.root,
+                        paradigm.unwrap_or(CoefficientParadigm::R3),
+                    )
+                })
+                .map_err(|mut failure| {
+                    if failure.0 == "unsupported" {
+                        // The transport hint belongs to commands with an IR selector.
+                        if let Some(message) = failure.1.strip_suffix("; select the Raw profile") {
+                            failure.1 = message.to_owned();
+                        }
+                        if program
+                            .public_function_effect(entry)
+                            .is_some_and(|effect| effect != crate::ir::Effect::Unitary)
+                            && !failure.1.contains("pure unitary")
+                        {
+                            failure
+                                .1
+                                .push_str(". The default profile requires a pure unitary entry.");
+                        }
+                    }
+                    failure
+                })
         }
     }
 }
@@ -330,12 +360,18 @@ fn qrate_test_hint(project: &Project) -> Option<String> {
 fn workspace_report(subject: &CheckedSubject) -> Result<Report, Failure> {
     let result = qcp::lifetimes(subject, subject.identity(), qcp::MAX_WORK)?;
     let m = result.result;
+    let scope_form = |index: usize| match &subject.program.raw().operations[index] {
+        crate::ir::RawOp::StructuralCompute { .. } => "structural_xor",
+        crate::ir::RawOp::ComputeUseUncompute { .. } => "xor_table",
+        _ => unreachable!("workspace lifetimes originate at compute operations"),
+    };
     let intervals = m
         .lifetimes
         .iter()
         .map(|life| {
             Value::object([
                 ("operation", Value::Number(life.operation as u64)),
+                ("scope_form", string(scope_form(life.operation))),
                 ("wire", Value::Number(life.wire.0 as u64)),
                 ("slot", Value::Number(life.slot as u64)),
                 ("first_layer", Value::Number(life.first_layer)),
@@ -355,8 +391,13 @@ fn workspace_report(subject: &CheckedSubject) -> Result<Report, Failure> {
         use std::fmt::Write as _;
         writeln!(
             &mut summary,
-            "wire {} in slot {} at layers {}..={} (operation {})",
-            life.wire.0, life.slot, life.first_layer, life.last_layer, life.operation
+            "wire {} in slot {} at layers {}..={} (operation {}, {})",
+            life.wire.0,
+            life.slot,
+            life.first_layer,
+            life.last_layer,
+            life.operation,
+            scope_form(life.operation)
         )
         .expect("string formatting");
     }

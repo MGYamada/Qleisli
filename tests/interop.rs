@@ -2457,3 +2457,82 @@ fn final_target_window_does_not_cross_fresh_preparation() {
         assert_eq!(literal_target(&text).0, 2);
     }
 }
+
+#[test]
+#[cfg_attr(
+    not(qleisli_native_tests),
+    ignore = "native-kernel gate: requires QLEISLI_KERNEL"
+)]
+fn terminal_exports_identify_the_branch_instead_of_its_literal_condition() {
+    let root = common::SourceRoot::new(
+        "use std::gate::x;
+         unitary fn encode(b: Bit, q: Q<Bit>) -> Q<Bit> { if b { x(q) } else { q } }
+         observe fn main() -> Bit { measure_z(encode(1,init0())) }",
+    );
+    let program = qleisli::frontend::compile::compile_project(&root.0).unwrap();
+    let ops = &program.raw().operations;
+    let branch = ops
+        .iter()
+        .position(|op| matches!(op, RawOp::ClassicalBranch { .. }))
+        .unwrap();
+    assert!(
+        ops[..branch]
+            .iter()
+            .any(|op| matches!(op, RawOp::ClassicalConst { .. }))
+    );
+    for error in [
+        export_llq(&program).unwrap_err(),
+        export_qir_base(&program).unwrap_err(),
+        export_openqasm3(&program).unwrap_err(),
+    ] {
+        assert_eq!(error.kind, InteropErrorKind::Unsupported);
+        assert_eq!(error.operation, Some(branch));
+        assert!(error.message.contains("classical branch"), "{error}");
+    }
+    assert!(program.specialization_origin(branch).is_none());
+    for action in ["emit-qasm", "emit-qir"] {
+        let report = common::run_cli_report(
+            std::process::Command::new(env!("CARGO_BIN_EXE_qleisli"))
+                .args(["interop", action])
+                .arg(&root.0)
+                .arg("--input=qli"),
+            1,
+        );
+        assert!(
+            report.contains("classical branch")
+                && report.contains(r#""path":"main.qli""#)
+                && report.contains(r#""line":2,"column":"#),
+            "{report}"
+        );
+    }
+}
+
+#[test]
+#[cfg_attr(
+    not(qleisli_native_tests),
+    ignore = "native-kernel gate: requires QLEISLI_KERNEL"
+)]
+fn terminal_export_distinguishes_feedback_from_classical_readout() {
+    for (body, message) in [
+        (
+            "let a = init0(); let b = measure_z(init0()); measure_z(if b { h(a) } else { a })",
+            "classical branch",
+        ),
+        ("not measure_z(init0())", "classical post-processing"),
+        (
+            "let b = measure_z(init0()); measure_z(init0())",
+            "after terminal observation",
+        ),
+    ] {
+        let root = common::SourceRoot::new(&format!("observe fn main() -> Bit {{ {body} }}"));
+        let program = qleisli::frontend::compile::compile_project(&root.0).unwrap();
+        let error = export_llq(&program).unwrap_err();
+        assert!(error.message.contains(message), "{error}");
+        if message == "classical branch" {
+            assert!(matches!(
+                program.raw().operations[error.operation.unwrap()],
+                RawOp::ClassicalBranch { .. }
+            ));
+        }
+    }
+}

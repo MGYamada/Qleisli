@@ -346,7 +346,12 @@ requires its own checked interval. A declaration outside the selected
 calls can lack a retained instance. In that case the profile stops and
 names the declaration, the selected entry and the source location.
 
-The CLI uses `hierarchy-logical-v1` on the checked pure implementation.
+The default CLI profile, `hierarchy-logical-v1`, requires a pure unitary
+entry. It cannot count coherent `basis` tables or `with_computed` scopes.
+For supported computed scopes, use `--lifetimes` to examine workspace and
+depth. The profiler has no `--ir-profile` option.
+
+The hierarchy counts the checked implementation.
 It summarizes each stored definition once in dependency order. Every child
 reference contributes one definition call per invocation. A repeat scales
 its entire child summary, including nested iterations. At count zero it
@@ -402,6 +407,14 @@ the straight-line wire rules above and supports two kinds of scope.
   circuits is one action on its listed source controls and the single
   scratch wire. Both circuits must be nonempty. The first forward step
   starts the lifetime and the last inverse step ends it.
+
+Each interval identifies its `scope_form` as `xor_table` or
+`structural_xor` in both text and JSON. The selected entry and bodies
+that require original source checking can use structural predicate steps
+when the predicate can be synthesized. Other eligible scopes use a table.
+For example, selecting a wrapper that calls the same oracle can yield a
+table in place of several XOR steps. Compare schedules using the reported
+form and the selected entry. The cost counts the checked operations.
 
 Each protected use takes one layer on its controls and target, or its
 protected bit. The model charges no layer for allocation or clean release.
