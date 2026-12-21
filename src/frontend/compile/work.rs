@@ -5,12 +5,33 @@ use super::*;
 use crate::frontend::project::ModuleOrigin;
 use std::fmt::Write;
 
-#[derive(Clone, Copy, Default)]
-pub(super) struct BodyWork {
+#[derive(Default)]
+pub(super) struct SourceWork {
     pub(super) active: Option<(Key, usize)>,
+    // One row per visited project declaration. Its charge includes nested calls.
+    finished: Vec<(Key, usize)>,
+    computed: [Option<ComputedCharge>; 3],
+}
+
+impl SourceWork {
+    pub(super) fn finish(&mut self, used: usize) {
+        if let Some((key, start)) = self.active.take() {
+            self.finished.push((key, used.saturating_sub(start)));
+        }
+    }
+
+    fn charges(&self, used: usize) -> impl Iterator<Item = (Key, usize)> + '_ {
+        self.finished.iter().copied().chain(
+            self.active
+                .map(|(key, start)| (key, used.saturating_sub(start))),
+        )
+    }
+}
+
+#[derive(Default)]
+pub(super) struct BodyWork {
     largest: [Option<(usize, Key)>; 3],
     bundled: usize,
-    computed: [Option<ComputedCharge>; 3],
 }
 
 #[derive(Clone, Copy)]
@@ -22,19 +43,6 @@ struct ComputedCharge {
 }
 
 impl BodyWork {
-    pub(super) fn finish(
-        &mut self,
-        source: &check::CheckedProgram,
-        originals: Originals<'_>,
-        used: usize,
-    ) {
-        let (Some((key, start)), Originals::Project(project)) = (self.active.take(), originals)
-        else {
-            return;
-        };
-        self.record(source, project, key, used.saturating_sub(start));
-    }
-
     pub(super) fn record_exact(&mut self, compiler: &Compiler<'_>, key: Key, before: usize) {
         if let Originals::Project(project) = compiler.originals {
             let units = before.saturating_sub(compiler.exact_work.remaining());
@@ -201,13 +209,11 @@ impl Compiler<'_> {
 
     // Traverse the existing bounded lexical tables only after refusal. Include
     // inactive regions. A source dependency need not be executed at runtime.
-    fn referenced_modules(&self) -> Option<BTreeSet<super::super::resolve::ModuleId>> {
+    fn referenced_declarations(&self) -> Option<BTreeSet<Key>> {
         let entry = self.source.resolution.qualified("main::main").ok()?;
         let mut pending = vec![entry];
         let mut seen = BTreeSet::from([entry]);
-        let mut modules = BTreeSet::new();
         while let Some(key) = pending.pop() {
-            modules.insert(self.source.resolution.declaration(key).module);
             for usage in self.source.lexical.get(&key)?.resolved_uses() {
                 if let ResolvedUse::Global(Target::Declaration(callee)) = usage.target {
                     if seen.insert(callee) {
@@ -216,49 +222,107 @@ impl Compiler<'_> {
                 }
             }
         }
-        Some(modules)
+        Some(seen)
     }
 
-    pub(super) fn work_diagnostic(&self, used: usize, root: Option<Key>) -> (Option<Key>, String) {
+    pub(super) fn work_diagnostic(
+        &self,
+        used: usize,
+        root: Option<Key>,
+        module: &str,
+    ) -> (Option<Key>, String, bool) {
         let Originals::Project(project) = self.originals else {
-            return (root, String::new());
-        };
-        let mut work = self.concrete_context.body_work;
-        work.finish(&self.source, self.originals, used);
-        let Some((_, largest)) = work.largest[0] else {
-            return (root, String::new());
+            return (root, String::new(), true);
         };
         let resolution = &self.source.resolution;
+        let reachable = self.referenced_declarations();
+        let reached_modules = reachable.as_ref().map(|keys| {
+            keys.iter()
+                .map(|&key| resolution.declaration(key).module)
+                .collect::<BTreeSet<_>>()
+        });
+        let is_reached = |key| reachable.as_ref().is_none_or(|set| set.contains(&key));
+        let is_reached_module = |id| reached_modules.as_ref().is_none_or(|set| set.contains(&id));
+        let show_site = match self.checking.or(root) {
+            Some(key) => is_reached(key),
+            None => resolution.module(module).is_none_or(is_reached_module),
+        } && root.is_none_or(is_reached);
+
+        let mut totals = BodyWork::default();
+        let mut body_units = 0;
+        let mut unused_bundled = 0;
+        let mut unused_local = BTreeMap::new();
+        for (key, units) in self.concrete_context.body_work.charges(used) {
+            totals.record(&self.source, project, key, units);
+            body_units += units;
+            if units != 0 && !is_reached(key) {
+                let declaration = resolution.declaration(key);
+                if project.modules[&declaration.name.0].origin == ModuleOrigin::Bundled {
+                    unused_bundled += units;
+                } else {
+                    *unused_local.entry(declaration.module).or_insert(0) += units;
+                }
+            }
+        }
         let primary = root
             .filter(|&key| {
                 let module = &resolution.declaration(key).name.0;
                 project.modules[module].origin == ModuleOrigin::Local
             })
-            .unwrap_or(largest);
-        let modules = self.referenced_modules();
-        let mut details = String::from(". The largest local checks, including nested calls, used");
-        let mut outside = false;
-        for (units, key) in work.largest.into_iter().flatten() {
-            let declaration = resolution.declaration(key);
-            write!(details, " {units} while checking {}", resolution.path(key)).unwrap();
-            if modules
-                .as_ref()
-                .is_some_and(|m| !m.contains(&declaration.module))
-            {
-                details.push_str(" (module outside main::main's function dependencies)");
-                outside = true;
+            .or_else(|| totals.largest[0].map(|(_, key)| key))
+            .or(root);
+
+        let mut details = String::new();
+        if totals.largest[0].is_some() {
+            details.push_str(". The largest local checks, including nested calls, used");
+            for (units, key) in totals.largest.into_iter().flatten() {
+                let declaration = resolution.declaration(key);
+                write!(details, " {units} while checking {}", resolution.path(key)).unwrap();
+                if !is_reached_module(declaration.module) {
+                    details.push_str(" (module outside main::main's function dependencies)");
+                } else if !is_reached(key) {
+                    details.push_str(" (declaration outside main::main's function dependencies)");
+                }
+                details.push(';');
             }
-            details.push(';');
+            details.push(' ');
+        } else {
+            details.push_str(". ");
         }
         write!(
             details,
-            " bundled declaration bodies used {} units",
-            work.bundled
+            "local declaration bodies used {} units; bundled declaration bodies used {} units; work outside declaration bodies used {} units",
+            body_units.saturating_sub(totals.bundled),
+            totals.bundled,
+            used.saturating_sub(body_units)
         )
         .unwrap();
-        if outside {
-            details.push_str("; move unused modules to a separate qrate to exclude their work");
+
+        if reachable.is_some() {
+            let unused_local_total: usize = unused_local.values().sum();
+            write!(
+                details,
+                ". Declarations outside main::main's source dependencies used {unused_local_total} local and {unused_bundled} bundled units"
+            )
+            .unwrap();
+            if !unused_local.is_empty() {
+                let wholly_unused = unused_local.keys().any(|&id| !is_reached_module(id));
+                let mut modules = unused_local.into_iter().collect::<Vec<_>>();
+                modules.sort_unstable_by_key(|&(id, units)| (std::cmp::Reverse(units), id));
+                details.push_str("; largest local module charges:");
+                for (i, (id, units)) in modules.into_iter().take(3).enumerate() {
+                    if i > 0 {
+                        details.push(',');
+                    }
+                    write!(details, " {} ({units})", resolution.module_name(id)).unwrap();
+                }
+                if wholly_unused {
+                    details.push_str(
+                        "; move unused modules to a separate qrate to exclude their work",
+                    );
+                }
+            }
         }
-        (Some(primary), details)
+        (primary, details, show_site)
     }
 }
