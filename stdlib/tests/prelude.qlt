@@ -1,0 +1,7 @@
+use qli::prelude::x;
+use qlt::math::permutation;
+
+#[test]
+fn reexported_x_flips_both_basis_states() {
+    assert_eq!(denote(x), permutation([1, 0]));
+}

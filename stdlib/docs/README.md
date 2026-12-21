@@ -1,14 +1,12 @@
 # The standard-library qrate
 
-`stdlib` is a qrate now. Its [Qargo.toml](../Qlirgo.toml) follows qargo manifest
-schema 2: name `std`, product version `0.3.0-beta`, Qleisli edition `"2026"`,
-and separate `src`, `tests` and `docs` roots. All three directories are included
-in the qrate. The language import namespace remains `std::`.
+[Qlirgo.toml](../Qlirgo.toml) declares the `std` qrate with manifest schema 2,
+Qleisli edition `"2026"` and separate `src`, `tests` and `docs` roots.
+The language import namespace is `std::`.
 
 The [qrate and artifact Reference](../../docs/src/reference/packages-and-artifacts.md)
-fixes the canonical toolchain/std version pair and artifact-authority boundary;
-matching versions grant no semantic privilege or proof. The embedded-manifest
-gate is implemented; complete qargo/resolved-pair binding remains unfinished.
+defines how the toolchain and `std` versions must match. The compiler checks
+the embedded manifest. Binding the resolved pair in qlirgo remains unfinished.
 
 The canonical bundled `std` has the same complete product version as its
 official Qleisli distribution, including prerelease and build suffixes. Normal
@@ -20,15 +18,15 @@ The compiler checks the embedded manifest's `std` name and exact product version
 alongside schema and edition in one parse, caching only that immutable packaging
 result. Ordinary external-manifest and source/evidence checks remain fresh.
 The [canonical-version Reference](../../docs/src/reference/stdlib.md#canonical-distribution-version)
-explains the remaining qargo pairing/record, stale-content identity and
-[#255](https://github.com/MGYamada/Qleisli/issues/255) edition-binding gaps.
+explains the remaining work on pairing records, stale content and
+[edition binding](https://github.com/MGYamada/Qleisli/issues/255).
 
 The compiler embeds eight ordinary [source modules](../src). They comprise
 `std::transform`, `std::reflection`, `std::measurement`, `std::gate`,
 `std::structure`, `std::state`, `std::classical` and `std::prelude`, with
-twenty-nine public definitions. Their edition manifest is
-embedded in the distribution too. It reads no installed qargo executable to use
-them. Their mathematical admission rules, exact contracts and path migration
+twenty-nine public definitions. The compiler embeds their edition manifest
+and can load them without an installed `qlirgo` executable.
+Their mathematical admission rules, exact contracts and path migration
 are specified by the [stdlib Reference](../../docs/src/reference/stdlib.md);
 contribution and evidence requirements remain in [STDLIB.md](../../STDLIB.md).
 Bare language primitives require no import; lexical bindings and ordinary
@@ -56,23 +54,24 @@ cargo run --bin qleisli -- check examples/bell
 This checks every bundled library declaration, including private/unused bodies,
 as well as the Bell client. Ordinary source judgment, concrete eligibility and
 fresh native acceptance remain separate; namespace placement grants no trust.
-The in-progress schema-2 qargo implementation accepts the manifest and captures
-the ordinary sources with:
+To check the qrate sources with qlirgo, run the following command.
 
 ```sh
 qlirgo check --manifest-path=stdlib/Qlirgo.toml
 ```
 
-Qargo chooses its linked checker; record that tool identity separately from
-this qrate's version and edition. A successful qlirgo check is ordinary source/IR
-validation, not an algorithm proof or certification of all intended contracts.
+Record the identity of the checker linked into qlirgo separately from the
+qrate's version and edition. A successful `qlirgo check` validates the source
+and IR. The mathematical contracts require separate evidence.
 The v0.3.1 [operator migration](../../docs/src/reference/stdlib.md#std-basis-migration)
 removes the former `std::basis` module. The removal also clears the reserved
 `basis.qli` path that blocked the standalone maintained-source lint. The
 candidate companion qualification checks the resulting stdlib inventory.
 [#324](https://github.com/MGYamada/Qleisli/issues/324)
-QLT execution is still deferred. The [test-root note](../tests/README.md)
-identifies the current regression checks.
+
+Run `qleisli test stdlib --qrate` from the repository root to check the
+[QLT suite](../tests/README.md) against independent permutation and
+Fourier references.
 
 Other Qleisli source trees currently use edition-only manifests and are not
 qrates. The adopted direction is to migrate **all of them to qrate management**;

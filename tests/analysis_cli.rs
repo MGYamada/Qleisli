@@ -92,6 +92,21 @@ fn qrate_suite(root: &Path, expected: i32) -> String {
     not(qleisli_native_tests),
     ignore = "native-kernel gate: requires QLEISLI_KERNEL"
 )]
+fn standard_library_qlt_suite() {
+    let report = qrate_suite(Path::new("stdlib"), 0);
+    for module in ["gate", "prelude", "structure", "transform"] {
+        assert!(
+            report.contains(&format!(r#""file":"tests/{module}.qlt""#)),
+            "{report}"
+        );
+    }
+}
+
+#[test]
+#[cfg_attr(
+    not(qleisli_native_tests),
+    ignore = "native-kernel gate: requires QLEISLI_KERNEL"
+)]
 fn selected_recursion_limits_point_to_the_original_call_in_both_profiles() {
     let demo = Path::new("tests/fixtures/authoring_sessions/qlt-depth-v033/attempt-01/recursive");
     let report = run_cli_report(
