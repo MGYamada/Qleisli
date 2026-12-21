@@ -1,12 +1,17 @@
 # Qleisli v0.4 specification
 
-**Design target for v0.4.0 · Edition 2026 · 18 December 2026**
+**Design target for v0.4.0 · Edition 2026 · 21 December 2026**
 
 Qleisli v0.4 lets an author write a size-dependent quantum algorithm once,
 state its expected behavior independently and check the resulting family
 or a particular instance. A single language serves ordinary computation,
 static generation and quantum programming. One typed, first-order Core
 connects those uses to the independent verifier.
+
+**Classical = Affine. Quantum = Linear.** On each execution path an
+owned classical value may be moved at most once from its binding.
+Every live quantum owner must be accounted for exactly once. These
+[ownership rules](#classical-and-quantum-ownership) apply at every width.
 
 This chapter specifies the target for the breaking v0.4.0 transition.
 It consolidates the [0.4.0 TODO issues](https://github.com/MGYamada/Qleisli/issues?q=is%3Aissue%20label%3A%220.4.0%20TODO)
@@ -53,7 +58,8 @@ pub channel fn sample_uniform<const n: Nat>() -> Bit<n> {
    inverse. For `n ≥ 2` this differs from the cyclic Fourier transform
    `qft::<n>`.
 3. `measure_z::<n>` consumes the register. The full computational-basis
-   outcome has bit `i` at position `i`. The enclosing function declares
+   outcome is a fresh affine `Bit<n>` with bit `i` at position `i`.
+   The enclosing function returns that value by move and declares
    `channel` because it measures.
 
 At width four, every bit string has probability 1/16. At width zero,
@@ -61,7 +67,8 @@ preparation creates one owner, the transform has scalar +1, and
 readout consumes the owner and returns the unique `Bit<0>`. Check an
 asymmetric input to detect reversal and an entangled input to detect a
 change to the surviving reference. Reject reuse after measurement and
-wrong explicit widths.
+wrong explicit widths. Check the same transfer structurally at width
+2048. Neither the empty result nor the wide result can be moved twice.
 
 ## Source language and migration
 
@@ -81,14 +88,21 @@ fn parity(a: Bit<1>, b: Bit<1>) -> Bit<1> {
 }
 ```
 
-Resolve one typed body and its dependencies. Every operation has one
-typing and evaluation rule, with separate eligibility checks at each use.
+Resolve one typed body and its dependencies. Check transfers, loans and
+cleanup before folding constants, inlining calls or erasing terms. Every
+operation has one typing and evaluation rule, with separate eligibility
+checks at each use.
 
 | Use | Required evidence | Parity example |
 | --- | --- | --- |
 | Type computation or generation | Static arguments, permitted reductions, constructive totality and purity including cleanup, bounded deterministic work | Evaluate at known bits. Reject a runtime dependency at the caller. |
 | Ordinary runtime | Executable representation, declared effects, legal uses and loans, cleanup on every exit | Return the XOR of the two inputs. Termination requires a separate argument. |
 | Finite basis synthesis | Total pure map on ordered finite inputs, checked synthesis of that map, plus the enclosing operation's exact obligations | Reject the lossy two-to-one-bit map as an isometry. Check `(a,b,y) ↦ (a,b,y XOR parity(a,b))` as a reversible embedding. |
+
+All three uses share the same [translation of classical borrowing](#borrowing-mutation-and-release)
+to pure functions. A checked write through `&mut` alone adds no observable
+effect. Check the surrounding computation for effects, cleanup and
+termination under the rules of the requested use.
 
 An ordinary call performs no implicit lift or measurement. A failure in
 one use need not invalidate another. Direct recursion requires checked
@@ -124,6 +138,7 @@ localized replacement hint in v0.4.
 | `classical fn`, `static fn` | Use `fn` and check each use. Preserve exported synthesis obligations. |
 | `observe fn`, `Observe`, `ObserveFn` | Use `channel fn`, `Channel`, `ChannelFn`. |
 | `Bit`, `Bits<N>` | Use `Bit<1>`, `Bit<N>`. Recheck callers where the old `Bit` and `Bits<1>` distinction mattered. |
+| v0.3.5 `Copy` exceptions for built-ins, tuples and fields | Move once, borrow for repeated reads, return the owner or explicitly compute fresh results. Recheck uses independently of the type rename. |
 | `A: Basis` | Write `A: Finite`. Keep `basis q as pattern { expr }` for explicit coherent lifting. |
 | Bracket parameter lists and specialization with `f[N]` | Declare `<const N: Nat>` and call `f::<N>(x)`. Supply all arguments in declaration order. |
 | `qfor const` | Write `qfor static`. Use `carry mut` for an exclusive update of the carry. |
@@ -143,8 +158,10 @@ specialization independently of program execution cost.
 - `Q<T>` is the only quantum ownership constructor. `QuBit<N>`, `QuI<N>`
   and `QuU<N>` expand to `Q<Bit<N>>`, `Q<I<N>>` and `Q<U<N>>` before
   Core. Keep the source spelling for errors.
-- `Bit<N>` represents a bit string for every natural width. `U<N>` and
-  `I<N>` are distinct fixed-width integer families. Require a
+- `Bit<N>` represents a bit string for every natural width. Use the same
+  indexed family in the frontend, Core and Lean, including at width one.
+  Retire the separate singular and plural representations.
+- `U<N>` and `I<N>` are distinct fixed-width integer families. Require a
   proof of `N > 0` at formation, including through aliases and substitution.
   An unconstrained `N` fails, while `K+1` suffices. At width one the domains
   are `{0,1}` and `{−1,0}`. Reserve `I` and `U` as keywords.
@@ -200,7 +217,8 @@ Each form below elaborates through the common operation rules.
 | Form | Elaboration and restrictions |
 | --- | --- |
 | `let x: T = e;` and value blocks | Check the exact ordinary type, preserve evaluation order and take the tail expression as the result. A block used as an expression cannot contain an early `return`. |
-| `match` | Check disjoint, exhaustive arms for ordinary `Bit<1>` literals `0` and `1` or finite nominal enums. Bind visible fields in declared order within the matching arm. Keep variant identity, measurement history and equal continuing owner interfaces. |
+| `if b { e } else { f }` | Check a `Bit<1>` decision and equal result types. Evaluate only the selected arm. Use the same conditional for static computation, runtime and finite basis synthesis. Check ownership before folding the guard. |
+| `match` | Check disjoint, exhaustive arms for ordinary `Bit<1>` literals `0` and `1` or finite nominal enums. A by-value match consumes the scrutinee once. Bind the selected payload in declared order. Preserve variant identity and measurement history. |
 | `if let PAT = e { ... } else { ... }` | Evaluate `e` once and lower to an ordinary enum match with an explicit fallback. No coherent pattern extensions or implicit readout. |
 | `!a`, `a & b`, `a ^ b`, `==`, `!=` | On ordinary `Bit<1>`, use Boolean negation, eager AND, XOR and bit comparisons. Use Rust precedence in the order shown, equality and inequality at the same level. Evaluate operands left to right. Preserve the word operators. Prefix `&` borrows. No short-circuit extension. |
 | `T { field }` | Resolve as `T { field: field }` in lexical scope. Check visibility, exact nominal type and missing or repeated fields even when mixed with explicit fields. |
@@ -231,7 +249,8 @@ pub unitary fn twice<A: Finite>(
 ```
 
 A named unitary function used as a value already has its checked
-refinement. The second call consumes the owner returned by the first.
+refinement. Invoking the resolved provider leaves it available for the
+second call, which consumes the quantum owner returned by the first.
 An isometry satisfies `V†V = I`. A unitary also satisfies `VV† = I`. A checked
 value can be used at a weaker requirement in the order
 `Unitary ≤ Isometry ≤ Channel` with identical ports and ownership.
@@ -266,15 +285,76 @@ and `X ⊗ Z` against `Z ⊗ X` on ordered and entangled inputs. A
 tensor of operators performs neither a joint measurement nor time
 evolution. The library namespace and admission require review.
 
+Each occurrence of a declaration name can supply a fresh closed
+callable. For a named gate `x`, the two inner expressions in
+`tensor(tensor::<x, x>, tensor::<x, x>)` supply distinct values.
+Passing a local callable by value moves it. Reject `tensor(xx, xx)`
+after `let xx = tensor::<x, x>;`, even if specialization would share
+one implementation. Check this distinction before erasing callables.
+
 ## Ownership and control flow
+
+### Classical and quantum ownership
+
+The v0.3.5 migration makes classical `struct` and `enum` values move
+by default. The v0.4.0 rule covers **all** owned classical values in
+user programs, libraries and generated source. There is no implicit
+`Copy` class or opt-in syntax, attribute, trait or implementation.
+The rule governs source uses independently of storage layout and
+physical memory traffic.
+
+| Value | Obligation on each execution path |
+| --- | --- |
+| `Unit`, `Bit<N>`, `I<N>`, `U<N>` and measurement results | At most one consuming use of the current binding. This includes `Bit<0>`, `Bit<1>` and `Bit<2048>`. |
+| Classical tuple, record, newtype, enum, vector or matrix | Affine even with no fields or a single possible value. A pending cleanup duty follows the value through every move. |
+| Generic parameter | Check the body under its declared constraints. Specialization preserves the obligations of every component. |
+| `Q<T>` | Transfer, return or explicitly consume the owner exactly once, including `Q<Unit>` and `QuBit<0>`. Carry every survivor forward on a continuing edge. |
+| Mixed product such as `(Bit<1>, Q<Unit>)` | The ordinary bit may go unused. Account for the quantum component exactly once. |
+
+A move transfers ownership to the recipient and invalidates the old
+binding. Track by-value arguments, operands, bindings, construction,
+destructuring, field projections and returns. Moving a field prevents
+both a second extraction and use of the old record as a whole. Full
+support for partial moves is outside this requirement. Reject the
+v0.3.5 expression `(t.valid, t.valid, t)` even for a one-bit field.
+
+Check the following functions separately in all three classical uses.
+
+```qli
+// Reject the second move of b.
+fn duplicate(b: Bit<1>) -> (Bit<1>, Bit<1>) {
+    (b, b)
+}
+
+// Accept one decision and two fresh results.
+fn fanout(b: Bit<1>) -> (Bit<1>, Bit<1>) {
+    if b { (1, 1) } else { (0, 0) }
+}
+```
+
+Each literal constructs a fresh value. Repeated references to a static
+index such as `N` consume no term. Reject `b ^ b` and `b xor b` even
+when simplification would give zero. Likewise, `(x / 4, x % 4)` uses
+one `U<8>` dividend twice. The repeated static divisor is legal.
+Check the finite map of `fanout` under the usual synthesis conditions.
+It gives no permission to duplicate an arbitrary owner or a quantum state.
+
+Check mutually exclusive arms separately. In `if b { x } else { x }`
+with distinct inputs, only the selected arm moves `x`. A later use
+requires availability on **every continuing path**. Even a move in
+just one continuing arm prevents reuse after the join. A returning
+arm contributes no edge to the join.
+Apply this rule to `match` and `if let` as well. Check compatible
+cleanup duties and the full linear quantum interface at each join.
 
 ### Shape, order and phase
 
-A quantum owner must be consumed exactly once along each path. The
-unconsumed frame survives intact. Record fresh logical identities even
-when a port has zero wires. Measurement consumes the measured owner,
-discard explicitly traces it out and separate owners can be
-entangled. Check the complete live frame in both arms and at every join.
+The unconsumed quantum frame survives intact. Record fresh logical
+identities even when a port has zero wires. Measurement consumes the
+measured owner. Leaving its classical result unused preserves the
+measurement history and channel effect. Discard explicitly traces out
+a quantum owner. Separate owners can be entangled. Check the complete
+live frame in both arms and at every join.
 
 | Operation | Effect on the interface |
 | --- | --- |
@@ -299,41 +379,110 @@ alone cannot establish this distinction.
 
 ### Borrowing, mutation and release
 
-Classical loans (`&T`, `&mut T`, `&x`, `&mut x` and `*r`) are checked
-state passing. Shared loans permit overlapping reads and exclude writes
-and moves. An exclusive loan prevents conflicting access until last use.
-Pass shared data unchanged and return each updated exclusive value with
-the ordinary result. For a unit-returning helper, `f(&mut x);` has
-the data flow of `let x = f(x);`. No update may disappear. Reject
-classical borrowing of any value containing a live quantum owner.
+**All classical borrowing is syntactic sugar for pure functions.**
+This includes local loans, parameters, dereferences, reborrows and
+returned references. Check access on the source, then pass ordinary
+values through pure functions. Evaluate each argument once in source
+order. The following equations show the caller's data flow. The names
+ending in `_core` are illustrative. Here `x0` and `x1` are successive
+bindings of one owner.
 
-Derive each supported returned reference from exactly one eligible
-input in the signature before checking the body. Verify every path,
-including reborrows. A shared result projects from that input. An
-exclusive result reads the selected part and writes it back exactly
-once at last use. Reject ambiguity even when the body always returns
-its first argument. Locals, temporaries and named lifetimes cannot
-supply the origin. Export and validate the derived mapping.
+| Source | Pure data flow | After the loan |
+| --- | --- | --- |
+| `let n = inspect(&x);` | `(x1, n) = inspect_core(x0)` | Recover the unchanged owner with `x1 = x0`. |
+| `let y = update(&mut x);` | `(x1, y) = update_core(x0)` | Keep both the updated state and the ordinary result. |
+| `increment(&mut x);` | `x1 = increment_core(x0)` | Omit the unit result and install the update once. |
+
+Shared loans permit overlapping reads and exclude writes and moves.
+For `compare(&x, &x)`, pass one owner through both reads. Lowering this
+to two by-value arguments `compare_core(x0, x0)` would duplicate the
+owner. An exclusive loan prevents conflicting access until last use.
+Reject classical borrowing of any value containing a live quantum owner.
+
+For a helper that only inspects its input, two calls to `inspect(&x)`
+may precede one move of `x` after the loans end. A reference returned
+by `view(&x)` keeps the loan active through its last use. Neither kind
+of loan permits moving the referent out through `*r`. Reject
+`fn steal(r: &Bit<1>) -> Bit<1> { *r }` and its exclusive counterpart.
+
+#### Returned references
+
+Derive exactly one eligible input from the signature before checking
+the body. Reject ambiguity even when the body always returns its first
+argument. Locals, temporaries and named lifetimes cannot supply the
+origin. Verify every return path, including reborrows. Export and
+validate the result position, input position and access mode for the
+resolved provider. Keep the originating loan live through the last use
+of the result.
+
+For an input state `S` and a selected part `T`, use the following pure
+functions to describe access.
+
+- A shared result `&T` uses a projection `get : S → T` for reads. The
+  projection grants no permission to move the part out of its owner.
+- An exclusive result `&mut T` uses a lens, a pair of functions
+  `get : S → T` and `put : (S, T) → S`. At last use, write the final
+  value back exactly once and preserve the rest of the input. A nested
+  reborrow returns its update to the enclosing loan first.
+
+```qli
+fn slot(x: &mut Bit<1>) -> &mut Bit<1> { x }
+
+fn set_one(input: Bit<1>) -> Bit<1> {
+    let mut b: Bit<1> = input;
+    let r = slot(&mut b);
+    *r = 1;
+    b
+}
+```
+
+Here `slot` selects the whole bit. The assignment is the last use of
+`r`, so the tail expression moves the updated `b`. Moving `b` before
+the assignment would conflict with the live loan.
+
+**Preserve affine ownership when lowering a lens.** The equation
+`s1 = put(s, update(get(s)))` describes the mathematical result.
+If `get` consumes `s` by value, passing `s` by value to `put` would
+use a moved binding. One valid lowering decomposes the owner once.
+The following pseudocode illustrates the internal data flow.
+
+```text
+(part, rest) = decompose(s)
+updated = update(part)
+s1 = rebuild(rest, updated)
+```
+
+The original `s` is unavailable after decomposition. Keep the untouched
+remainder in `rest` without retaining a second owner of `part`. At last
+use, rebuild once from `rest` and `updated`. For `slot` the remainder
+is empty. Equivalent lowerings must preserve the same ownership and
+cleanup obligations. This translation grants no partial moves in source.
+
+#### Mutation and release
 
 Allow initialized classical `let mut` locals, whole-local assignment
-and writes through eligible exclusive references. Type-check the right
-side exactly. Reject field or compound updates in this profile and
-overwrites that would lose a cleanup obligation. A classical statement
+and writes through eligible exclusive references. In `x = step(x)`,
+evaluate the right side once, move the old value into `step` and store
+its result in `x`. Type-check the result exactly. Reject field
+or compound updates and replacement of a live cleanup-bearing value,
+including through `*r`. A classical statement
 `return e;` evaluates the result before cleanup. It cannot escape a
 quantum function or value block.
 
 Distinguish four operations.
 
-- `std::classical::drop` forgets an ordinary value only when no contained
-  resource owes cleanup and no quantum owner is present.
+- `std::classical::drop` consumes its argument. It may forget an ordinary
+  value only when no contained resource owes cleanup and no quantum
+  owner is present. Such a value may also leave scope unused.
 - Classical RAII requires explicit opt-in to a statically identified,
   total, non-failing resource-local release. Declare its effects. Move
   obligations with whole values, require compatible continuing branches
   and release all other initialized resources once in reverse initialization
   order on each exit. Last use of a loan does not advance cleanup.
   Reject arbitrary callbacks, hidden effects and general `Drop`.
-  Exercise the contract with a non-copyable resource model. Identify
-  unsupported integrations separately from a successful model test.
+  Compare an unused bit with an unused resource wrapper. Only the
+  wrapper requires release. Identify unsupported integrations separately
+  from a successful model test.
 - Coherent cleanup restores a clean ancilla to its specified pure state
   for every input and reference. Dirty workspace must recover its
   unknown state and correlations. Ending access proves neither property.
@@ -374,6 +523,10 @@ Test horizontal and vertical bonds on a nonsquare lattice, including
 empty and out-of-range cases. No automatic parallelization follows
 from disjointness.
 
+Static coordinates may occur in several bounds. Check transfers of
+owned inputs across all iterations before unrolling. A later iteration
+needs an available input, a returned owner or a fresh replacement.
+
 Inline applied operations on views, `let static`, nested range extensions
 and tuple carry for `qfor static` are proposals. The degree-three
 QSVT and two-dimensional Hamiltonian examples exercise design choices
@@ -401,6 +554,12 @@ Whether to extend `carry mut` and its implicit trailing `yield` to
 `qloop` and `qwhile` is
 [undecided](#runtime-loop-carry).
 
+Check every back edge, including `continue`, and every exit. A move
+in one iteration invalidates the old binding in the next. In the
+following sketch `!done` denotes a scoped test on `&done` that produces
+a fresh decision. End the loan before either edge. An ordinary by-value
+negation would consume the flag and prevent returning the carry.
+
 ```qli
 let (done, q) = qwhile !done carry (done, reg) = (false, q) {
     let (next_done, next_reg) = attempt(reg);
@@ -408,10 +567,13 @@ let (done, q) = qwhile !done carry (done, reg) = (false, q) {
 };
 ```
 
-Here `attempt` must lawfully produce a classical decision and a
-surviving or restored owner. A false first guard returns the initial
-product unchanged. A `qbreak` targets the innermost quantum runtime
-loop, consumes the complete ordered carry once and has no fallthrough.
+Here `attempt` must lawfully produce a fresh classical decision and a
+surviving or restored owner. The old flag may go unused. A false guard
+returns the current product unchanged, including the initial product
+if the first test fails. A `qbreak` targets the innermost quantum runtime
+loop and transfers the complete ordered result of the carry type once.
+Check that each replacement accounts for the original owner. A taken
+exit has no fallthrough and cannot also execute `yield`.
 Check all branch exits for missing or duplicated owners, mismatched
 shape, outstanding loans and restoration duties. Reject `qbreak` from
 static iteration, across coherent arms or with a live quantum guard.
@@ -469,9 +631,11 @@ specialization.
 | `bit_oracle(f, x, y)` | `(x,y) ↦ (x, y XOR f(x))` on basis states | The entire output encoding supports the required XOR. |
 | `phase_oracle(f, x)` | Multiply basis state `x` by `(−1)^f(x)`. | The elaborated result is exactly `Bit<1>`. |
 
-A shared parameter contributes its data to the input. An exclusive
-parameter also contributes the update to the output. A bit plus that
-update fails the phase-lift condition. Never discard the update.
+A shared parameter contributes its data to the input. Restoring the
+caller's access to unchanged data adds no output port to the finite
+map. An exclusive parameter also contributes its update to the output.
+A bit plus that update fails the phase-lift condition. Never discard
+the update.
 
 Compute the following counts **before specialization or inlining can
 erase the source boundary**. Bind the checked result to the source
@@ -506,6 +670,12 @@ returning or composing query-bearing values, as well as `controlled`,
 rules cannot supply a zero count. Source counts survive optimization
 even if the realized circuit cost changes.
 
+Check query counts and ownership independently. Two direct calls to
+`marked` on separate inputs incur two queries. A declaration of two
+queries cannot justify moving one classical input into both calls.
+The input register preserved by a coherent lift follows the checked
+linear map.
+
 ## Specifications and evidence
 
 ### What is being checked
@@ -518,6 +688,10 @@ even if the realized circuit cost changes.
 | Access to a provider | An actual executable witness and its laws for the selected implementation, specialization and use. |
 
 Keep these judgments separate.
+Check ownership in the program and the executable `spec` body before
+evaluating either. A mathematical statement may refer to a denotation
+repeatedly. Even a correct equality cannot excuse an invalid source move.
+
 `Applicable`, `Adjointable` and `Controllable` describe checked
 access. For a unitary adjoint, identify the reverse implementation
 and prove both composition identities. Control needs its own
@@ -586,11 +760,14 @@ Keep programs in `src/*.qli` and external evidence in `proofs/*.lean`.
 Reconstruct the proposition from the original subject, provider,
 dependencies, ordered interface, specialization, reference and evidence
 context. The Official route rechecks with pinned Lean 4.35.0. Fast uses
-a matching qualified `nanoda_bin` only on its supported exports. Check
+a pinned Lean 4.35.0-compatible `nanoda_bin` only on its supported
+exports. Verify its provenance and integrity and qualify its results
+against Official in CI. Reject route disagreement. Check
 the same obligation and transitive statement, proof and executable
 witness dependencies on both routes. A missing checker, unsupported
 export, changed statement or incompatible dependency cannot yield
-success by fallback.
+success by fallback. These proof checks confer no execution handle
+and impose no general runtime dependency on the prebuilt CLI.
 
 Allow approved proof-only classical reasoning including transitive
 `Classical.choice`. Reject unauthorized axioms, `sorryAx`, unchecked
@@ -630,6 +807,8 @@ F : (n : Nat) → C(n) → QIRF(A(n), B(n))
 
 The proof of `C(n)` restricts the index. Replacing it with another
 proof of the same condition cannot change the generated program.
+At every index preserve affine classical uses and linear quantum
+obligations, including when specialization leaves a singleton type.
 
 Check each binder in order. Keep the index rigid in the family, verify
 the base case, scoped successor and bounded fold, then substitute a
@@ -720,15 +899,17 @@ source and dependency snapshot
 ```
 
 1. Freeze the callable and access judgments before changing lowering.
-   Maintain one source-to-Core producer for projects and selected entries.
-   Compare their overlapping constructs, profiles, evidence, diagnostic
-   codes and spans before retiring redundant routes. Keep a matrix of
-   supported, refused and unsupported cases. Raw and earlier QIRF encodings
-   enter through checked compatibility adapters.
+   Use [one source-to-Core producer](#source-to-core-convergence) for
+   all consumers. Raw and earlier QIRF encodings enter through checked
+   compatibility adapters.
 2. Core records exact typed bindings, fresh identities, full owner and
    scope frames, control, effects, phase, workspace and source provenance.
-   Independently validate unused definitions and all mandatory source
-   evidence. A well-formed Core cannot cure a failed source check.
+   Preserve evidence of places, transfers, reads, loan origins and ends,
+   write-backs and cleanup on every edge. Require independent Lean
+   validation of source uses and their translation before erasure can
+   hide a violation. Executable first-order Core carries no classical
+   reference, pointer, runtime lifetime or lens closure. Check unused
+   definitions too. A well-formed Core cannot cure a failed source check.
 3. Circuit IR represents ordered wires, permutations, layout, exact
    gates, sequential and tensor composition, bounded repetition, shared
    calls, authorized control and adjoint, and compute/apply/uncompute
@@ -809,8 +990,10 @@ Use one ordinary nominal definition each of `Option<T>` and
 `Result<T,E>` in `std::classical`, with `Some`, `None`, `Ok` and
 `Err`. Use explicit types, ordinary finite payloads and exhaustive
 matching. Verify cross-module identity, each variant and a recoverable
-error path. No panic-based unwrapping, `?` conversion or implicit
-quantum encoding is added.
+error path. Constructing `None` twice is legal. Moving one bound
+`None` twice fails. An owned match transfers the active payload
+and its cleanup duties once. No panic-based unwrapping, `?` conversion
+or implicit quantum encoding is added.
 
 ### Versioned interfaces
 
@@ -852,7 +1035,10 @@ visibility. Record the following promises separately.
    reductions over the promised domain. An importer cannot use a helper
    statically without that guarantee.
 
-Derive returned-reference origins from signatures. Carry the quantum
+Preserve each port's by-value, shared or exclusive access mode across
+imports, inlining and specialization. Reject stale evidence that changes
+a move into a loan or omits a linear output. A pure call can move its
+input. Derive returned-reference origins from signatures. Carry the quantum
 keyword and checked query counts from source. Public visibility alone
 guarantees neither synthesis nor static eligibility. Bind exact laws
 and executable access witnesses independently to the resolved provider,
@@ -1007,6 +1193,16 @@ test. Each listed string has equal probability in its row.
 | GHZ feedback, helper measured in X, then decoded bit | `00`, `10` | `00`, `11` |
 | Teleport one half of a Bell pair, emit both syndrome bits and two decoded bits | `0000`, `0100`, `1000`, `1100` | `0000`, `0100`, `1010`, `1110` |
 
+For GHZ measure the helper once. Use
+`let (control, m_out) = fanout(m);` with the
+[classical helper](#classical-and-quantum-ownership). Apply the
+correction using `control` and return `(m_out, decoded)`. Keep the
+split when omitting the correction. The unused control is legal.
+For teleportation apply the same rule separately to phase and parity,
+or borrow them for feedback and move them after the loans end.
+Preserve both original measurements and the syndrome order. Reject
+`(m, m)` during source checking, before QLT compares probabilities.
+
 **QDB** links a QLT failure to its original requirement, source, Core
 and evidence. Distinguish a proved mismatch, a missing witness, an
 invalid subject and an undecided obligation. Replay at least one
@@ -1022,6 +1218,8 @@ candidate. Keep the requirement identity fixed while recording distinct
 implementation identities. Present a checked proposal only after all
 applicable checks succeed.
 
+- An ownership error alone never triggers repair. Reject any candidate
+  that moves a classical input twice or loses a quantum owner.
 - Demonstrate a distribution mismatch, an exact phase defect hidden
   by matching marginals, and a broken or absent required executable
   adjoint or control implementation.
@@ -1057,11 +1255,17 @@ cleanup, calls the model or emits a modified artifact.
   to the documented cap. Charge the work and suppress cascades from
   poisoned bindings. In `qleisli.result` v1 any error yields
   `outcome = "error"`, `result = null` and no executable output.
-- Name each affected binding, including both uses of a duplicate
-  argument, and give primary and related locations in text and JSON.
-  Name conflicting owners at branch joins. For leaked scratch suggest
-  checked cleanup in a unitary or returning the owner in an isometry.
-  Never recommend discard in either.
+- Report `ownership` at the offending reuse. Name the binding or field
+  and show each relevant earlier move on continuing paths as a related
+  location in text and JSON. Preserve the original spans through
+  specialization. Distinguish measuring a register twice from moving
+  its result twice. An unused ordinary value needs no repair.
+- Report each independent quantum leak and outstanding cleanup duty.
+  Name conflicting owners at branch joins and identify both arms.
+  For leaked scratch suggest checked cleanup in a unitary or returning
+  the owner in an isometry. Never recommend discard in either. Avoid
+  suggestions to opt into `Copy`, clone a quantum owner or insert
+  implicit measurement.
 - Suggest a visible canonical near match or the exact import for a
   unique visible candidate. Bound and sort candidates. No automatic
   correction, private name disclosure or fallback lookup.
@@ -1083,7 +1287,7 @@ additional constitutional interpretation.
 
 | Obligation | Subject and required relation |
 | --- | --- |
-| QS-2026-01, Soundness | The actual accepted program satisfies its independently defined typing, ownership, effect and meaning obligations. A requested functional property needs its own binding. |
+| QS-2026-01, Soundness | The actual accepted program satisfies its independently defined typing, affine classical and linear quantum ownership, effect and meaning obligations. A requested functional property needs its own binding. |
 | PR-2026-01, Physical Realizability | Each admitted realization implements the identical accepted meaning under the declared target and workspace premises. An emitted artifact claim also binds the actual bytes. |
 | RS-2026-01, Resource Safety | Account for every permitted path with finite, statically computable bounds in the stated model. Preserve or independently replace the bounds through each transformation. Families need justified bound functions. |
 
@@ -1102,6 +1306,8 @@ original bytes, root bindings, independent meanings and live evidence
 under the same admission authority. Keep scoped compatibility until a
 reviewed successor has checked transport or direct proofs. A different
 Core representation cannot inherit those guarantees by name.
+The v0.4 checks for affine classical use require their own evidence.
+The existing classical scope guarantee alone does not establish them.
 
 Prepare an isolated `lean-constitutional/` environment with pinned Lean
 and Mathlib, one-way access to the actual production verifier and
@@ -1121,17 +1327,67 @@ example, a valuation-based measure must be invariant under free operations,
 have proved increments per charged gate and account for the actual
 ancillas and any restored catalyst. No such general bound is assumed.
 
+### Source-to-Core convergence
+
+The source-to-Core milestone (M3) requires **one producer and zero
+route-dependent lowering gaps** across the admitted overlap.
+
+1. Trace project commands, `--entry`, QLT, both default and `--lifetimes`
+   profiling in QCP and executable documentation tests to the same
+   producer or its checked output, bound to the requested program.
+   Exercise automatic and explicit profiles. Check dependencies in CI
+   for alternate emitters, including ones behind a common wrapper.
+2. Fix the resolved entry, specialization, inputs, dependencies and
+   coefficient domain. Compare the typed Core subject and obligations
+   before consumer projections. Mutate source and provider identity,
+   ports, axes, transfers, effects, control access, phase, outcomes and
+   evidence separately. Require rejection of altered source-use evidence
+   even when the lowered result is unchanged.
+3. Carry forward the versioned v0.3.5 matrix.
+   Map migrated fixtures to their predecessors. Set expectations and
+   applicability by construct, route, profile and stage before running.
+   Cover `basis`, `with_computed`, runtime `if`, reachable and unrelated
+   `ctrl`, eighth and sixteenth turns, and the ownership cases below.
+   Fail CI on any regressed cell. Lower the committed mismatch ceiling
+   with each improvement. Review changes to coverage separately.
+4. Require every applicable positive case to reach its expected Core
+   meaning with all evidence. A skipped test, a common refusal or an
+   incorrect result fails even at zero mismatches. Compare each profiler
+   metric at its declared stage. Record genuine downstream capability
+   refusals separately after checking common lowering.
+5. Use one versioned capacity table. Compare per-entry charges and
+   decisions below, at and above shared limits, including with unused
+   imports and unreachable declarations. Keep project, suite and tool
+   budgets separate. Require the same failure class, code and original
+   source span in text and JSON wherever supported.
+
+Agreement across routes supplies regression evidence. Each claimed
+source-to-Core correspondence requires independent Lean validation.
+
 ### Required checks
 
 | Area | Evidence to collect |
 | --- | --- |
 | Source | Check positive and negative cases independently of the implementation. Include classical and quantum higher-order calls, erasure, capture refusal, zero-width interfaces, wrong effects, conflicting loans and exhausted limits. |
+| Borrowing | Compare the [borrowed calls](#borrowing-mutation-and-release) with explicit pure functions. Check both inputs to [`set_one`](#returned-references) in all three uses. Reject a changed shared value, a false origin, an early loan end or a missing or duplicated write-back even when the ordinary result agrees. |
+| Lens lowering | Check `(a, b) ↦ (1 − a, b)` on all four bit pairs in an internal test. Require one transfer of the pair and one reconstruction. Reject passing the original pair by value to both `get` and `put` even if the output bits agree. |
 | Generation | Compare one pure helper across all three uses. For `qfor static`, check explicit and implicit `yield` with `carry mut` and reject a plain exclusive carry. Exercise both quantum runtime loops with tuple and single-owner cases. |
 | Families | Replay the base, step and fold rules. Compare small exact instances and record large structural costs. Mutate a child, substitution, phase and ordered port separately. |
 | Cross-qrate | Check imported static use, synthesis, hidden private effects and derived reference origins. Repeat a locked workflow twice offline with unchanged lock bytes. Refuse altered captured inputs, incompatible tools and forged replies. |
 | Pipeline | Compare independent exact semantics across stages, including unnormalized outcome maps and joint reference states. Report the first divergent stage and retain both artifacts. |
 | REPL startup | Capture two independent launches of bare `qleisli`. Check the ASCII banner, column alignment and blank line before the first prompt. Check that subsequent prompts, subcommands and JSON output omit the banner. |
 | Analysis | Run the QLT protocol fixtures, QDB-5 offline qualification, QCP target and capacity checks, and interactive versus batch replay on the selected toolchain. |
+
+**Ownership fixtures.** Keep the v0.3.5 expectations versioned. Check
+the following cases on every applicable v0.4 route.
+
+| Case | Accept | Reject |
+| --- | --- | --- |
+| Classical transfer | An unused ordinary binding, a chain of moves and two shared reads followed by a move | A second move of `Unit`, an integer, a tuple, a nominal value, a field or a measured bit. Moving out of a loan also fails. |
+| Generic register | One transfer of `Bit<N>` for symbolic `N` and at 0, 1 and 2048. Use structural checks at 2048. | Two by-value identity calls on the same input, even if the calls disappear during specialization |
+| Paths and cleanup | One move per mutually exclusive arm, a replaced carry and one release of a moved resource | Use after a conditional move, a stale value on a back edge or a lost release duty |
+| Mixed product | Leave a bit unused and return the accompanying `Q<Unit>` | Lose the zero-width quantum owner or transfer it twice |
+| Explicit fanout | Check both inputs in all three uses. Fanout of one fair measurement yields `00` and `11` with probability 1/2 each and zero mass elsewhere. | Reject a double move at the source. Check the single measurement in the history and detect independent resampling in the joint law. |
 
 Two cross-qrate regressions isolate different failures. Replace an
 identity provider by −I. Both have the same ordinary channel. Reject
@@ -1155,6 +1411,10 @@ probability is `a = (1 + 15(1−2p)^8)/16`. After `N` attempts the unfinished
 mass is `(1−a)^N`. At zero attempts the dummy owner is no successful
 output. Compare the complete terminating instruments, keeping the
 conditional error probability distinct from the joint error mass.
+
+Test the syndrome once. End the loan on a carried success flag before
+each edge. On retry explicitly discard the rejected quantum candidate
+even when the old flag goes unused.
 
 ### Ecosystem and release evidence
 
@@ -1222,12 +1482,13 @@ the `carry mut` rule for `qfor static`.
 
 ### Issue coverage by stage
 
-The 18 December 2026 review covered all 126 issues carrying the
-`0.4.0 TODO` label. The titles of the 120 issues open at the time record
-the stage by which the listed work should reach its stated scope.
-Earlier work carries forward.
-An experiment is due as an experiment. A stage conveys neither completion
-nor a separate release gate.
+The 21 December 2026 review covered all 129 issues carrying the
+`0.4.0 TODO` label. Of the 122 open issues, 120 have stage markers in
+their titles. The tables group these by the stage at which the work
+should reach its stated scope. Two open issues have no stage marker.
+The review includes [seven closed records](#closed-design-records).
+Earlier work carries forward. An experiment is due as an experiment.
+A stage conveys neither completion nor a separate release gate.
 
 - **[alpha]** defines the language, the independent obligations and the
   interfaces that consumers need. Freeze these rules before integrating
@@ -1241,7 +1502,7 @@ nor a separate release gate.
 
 The maintainer settled the named-call view forms, the two oracle lift
 spellings, the `spec` signature, ordinary surface extensions and binary
-callable combinators during this review. Both classical loops return
+callable combinators in the 18 December review. Both classical loops return
 `Unit`. Division and remainder take only a static positive divisor and
 round Euclidean, and runtime divisors move to v0.5.0
 ([#1303](https://github.com/MGYamada/Qleisli/issues/1303)). The selected CLI starts the REPL with bare `qleisli`
@@ -1249,10 +1510,31 @@ and displays the ASCII banner before the first prompt. It keeps counts text-only
 `qlirgo check-interface` for the online check. These decisions take
 precedence over conflicting examples in the linked discussions.
 
+The 21 December [ownership decision](#classical-and-quantum-ownership)
+in [#1374](https://github.com/MGYamada/Qleisli/issues/1374) ends the
+temporary copy exceptions in [#1373](https://github.com/MGYamada/Qleisli/issues/1373).
+The [source-to-Core checks](#source-to-core-convergence) in
+[#382](https://github.com/MGYamada/Qleisli/issues/382) M3 and
+[#625](https://github.com/MGYamada/Qleisli/issues/625) extend the
+v0.3.5 matrix from [#1366](https://github.com/MGYamada/Qleisli/issues/1366).
+
+### Open issues without a stage marker
+
+- [#664](https://github.com/MGYamada/Qleisli/issues/664) covers
+  [ordinary conditionals](#ordinary-expressions-and-modules) in all three uses.
+- [#470](https://github.com/MGYamada/Qleisli/issues/470) covers the
+  [qualified Fast checker](#proof-checking-and-the-analytic-boundary).
+
+Outside the labelled set, [#739](https://github.com/MGYamada/Qleisli/issues/739)
+proposes named module-level `Nat` constants. If adopted, repeated index
+references would leave the ownership rules for registers unchanged.
+This proposal carries no release gate.
+
 ### Alpha
 
-| 55 issues · language and verification foundations | Design records |
+| 56 issues · language and verification foundations | Design records |
 | --- | --- |
+| [Classical and quantum ownership](#classical-and-quantum-ownership) | [#1374](https://github.com/MGYamada/Qleisli/issues/1374) |
 | [Static generation and the shared frontend](#one-definition-three-uses) | [#60](https://github.com/MGYamada/Qleisli/issues/60), [#61](https://github.com/MGYamada/Qleisli/issues/61), [#66](https://github.com/MGYamada/Qleisli/issues/66), [#669](https://github.com/MGYamada/Qleisli/issues/669), [#671](https://github.com/MGYamada/Qleisli/issues/671), [#1125](https://github.com/MGYamada/Qleisli/issues/1125) |
 | [Generic functions and type migration](#breaking-changes) | [#251](https://github.com/MGYamada/Qleisli/issues/251), [#325](https://github.com/MGYamada/Qleisli/issues/325), [#326](https://github.com/MGYamada/Qleisli/issues/326), [#327](https://github.com/MGYamada/Qleisli/issues/327), [#396](https://github.com/MGYamada/Qleisli/issues/396), [#402](https://github.com/MGYamada/Qleisli/issues/402), [#425](https://github.com/MGYamada/Qleisli/issues/425) |
 | [Integer families and exact phases](#finite-types-and-notation) | [#604](https://github.com/MGYamada/Qleisli/issues/604), [#836](https://github.com/MGYamada/Qleisli/issues/836) |
@@ -1296,14 +1578,14 @@ precedence over conflicting examples in the linked discussions.
 
 ### Release
 
-| 24 issues · qualification, distribution and documentation | Design records |
+| 23 issues · qualification, distribution and documentation | Design records |
 | --- | --- |
 | [Source diagnostics, call frames and check scope](#diagnostics) | [#112](https://github.com/MGYamada/Qleisli/issues/112) |
 | [Independent repair qualification](#qlt-qdb-and-qcp) | [#51](https://github.com/MGYamada/Qleisli/issues/51) |
 | [Conformance, differential checks and cross-qrate regressions](#required-checks) | [#177](https://github.com/MGYamada/Qleisli/issues/177), [#178](https://github.com/MGYamada/Qleisli/issues/178), [#334](https://github.com/MGYamada/Qleisli/issues/334), [#728](https://github.com/MGYamada/Qleisli/issues/728), [#745](https://github.com/MGYamada/Qleisli/issues/745) |
 | [Theorem scope and arithmetic illustration](#proof-scope) | [#345](https://github.com/MGYamada/Qleisli/issues/345) |
 | [Corpus, library quality and experimental code namespace](#ecosystem-and-release-evidence) | [#175](https://github.com/MGYamada/Qleisli/issues/175), [#176](https://github.com/MGYamada/Qleisli/issues/176), [#410](https://github.com/MGYamada/Qleisli/issues/410) |
-| [First use, learning path, examples, playground and identity](#ecosystem-and-release-evidence) | [#108](https://github.com/MGYamada/Qleisli/issues/108), [#110](https://github.com/MGYamada/Qleisli/issues/110), [#111](https://github.com/MGYamada/Qleisli/issues/111), [#113](https://github.com/MGYamada/Qleisli/issues/113), [#114](https://github.com/MGYamada/Qleisli/issues/114) |
+| [First use, learning path, examples and playground](#ecosystem-and-release-evidence) | [#110](https://github.com/MGYamada/Qleisli/issues/110), [#111](https://github.com/MGYamada/Qleisli/issues/111), [#113](https://github.com/MGYamada/Qleisli/issues/113), [#114](https://github.com/MGYamada/Qleisli/issues/114) |
 | [Authoring guidance and convergence benchmarks](#ecosystem-and-release-evidence) | [#227](https://github.com/MGYamada/Qleisli/issues/227), [#228](https://github.com/MGYamada/Qleisli/issues/228), [#229](https://github.com/MGYamada/Qleisli/issues/229) |
 | [Ecosystem guidance and official and community names](#ecosystem-and-release-evidence) | [#233](https://github.com/MGYamada/Qleisli/issues/233), [#399](https://github.com/MGYamada/Qleisli/issues/399), [#414](https://github.com/MGYamada/Qleisli/issues/414) |
 | [Change budget and paired distribution](#ecosystem-and-release-evidence) | [#417](https://github.com/MGYamada/Qleisli/issues/417), [#700](https://github.com/MGYamada/Qleisli/issues/700) |
@@ -1323,7 +1605,9 @@ control optics photonics material gravity
 
 ### Closed design records
 
-The six issues closed before the review keep their historical titles and carry no stage.
+The release-stage [#108](https://github.com/MGYamada/Qleisli/issues/108)
+records the [visual identity](#ecosystem-and-release-evidence) work.
+The other six closed issues keep their historical titles and carry no stage.
 [#42](https://github.com/MGYamada/Qleisli/issues/42) records the punctuation decision tracked under [#730](https://github.com/MGYamada/Qleisli/issues/730).
 [#49](https://github.com/MGYamada/Qleisli/issues/49) gave way to [#61](https://github.com/MGYamada/Qleisli/issues/61) while QLT and QDB continued under [#50](https://github.com/MGYamada/Qleisli/issues/50) and [#51](https://github.com/MGYamada/Qleisli/issues/51).
 [#744](https://github.com/MGYamada/Qleisli/issues/744) and [#838](https://github.com/MGYamada/Qleisli/issues/838)
