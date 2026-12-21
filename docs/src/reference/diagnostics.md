@@ -273,6 +273,28 @@ project-route code first, and the selected-entry code where it differs.
 An outer construct may add guidance to a diagnostic. It keeps the original
 cause and location.
 
+### Locating exact work limits
+
+When a native response reports only `limit`, the diagnostic names the
+checker mode and the exact work allowance sent with the request. The
+allowance tells you how much work was available. The response does not
+identify the resource that ran out or how much work the checker performed.
+
+When the checker or the frontend specifically reports exhaustion of the
+shared exact work budget, project checking can also show the units already
+charged and up to three local declarations with the largest charges.
+A declaration's charge includes nested calls. A failed request without a
+returned work count contributes no additional units to this breakdown.
+Other stages can also spend work, so the displayed charges need not add up
+to the project total.
+
+Use the module, line and column next to each name to inspect a helper, even
+when the last check was in `main`. If the limit surfaced in bundled code,
+the message retains that location and the primary span points to the
+largest charged local declaration when available. A large charge identifies
+a contributor to the shared budget. It does not establish that the declaration
+is invalid.
+
 See [parser and control guidance](source-text.md#parser-guidance-for-surface-syntax),
 [effect assertions](source-text.md#ordinary-function-effects-and-assertions),
 [ownership and workspace examples](rust-boundary.md#conditional-teaching-diagnostics)

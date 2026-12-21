@@ -6,6 +6,10 @@ development milestones from the scope of their evidence.
 
 ## Unreleased
 
+- Name the native check and its allowance when a limit reply has no
+  further detail. Show the largest local charges and their source locations
+  on project exact-work exhaustion (#661, #660, #1335).
+
 - Check the exact archive size and SHA-256 in the pinned GMP build receipt
   before compiling the native shim, including in plain Cargo builds (#1185).
 

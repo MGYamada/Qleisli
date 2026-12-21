@@ -1335,19 +1335,22 @@ fn process_loaded_project_recording(
     // All original classical bodies have been checked. Only finite-table
     // consumers need to enumerate their domains.
     let requests = compiler.kernel.project_requests();
-    let main = check_project_bodies(&mut compiler, entry).map_err(|mut failure| {
-        if let Some(error) = requests
-            .transport_error()
-            .filter(|_| failure.code != ErrorCode::Project)
-        {
-            failure.code = ErrorCode::Project;
-            failure.message = error.to_string();
-        }
-        if failure.code == ErrorCode::Limit {
-            *related = compiler.concrete_context.expansion_site.take();
-        }
-        failure
-    })?;
+    let mut exact_checks = work::BodyWork::default();
+    let main =
+        check_project_bodies(&mut compiler, entry, &mut exact_checks).map_err(|mut failure| {
+            if let Some(error) = requests
+                .transport_error()
+                .filter(|_| failure.code != ErrorCode::Project)
+            {
+                failure.code = ErrorCode::Project;
+                failure.message = error.to_string();
+            }
+            if failure.code == ErrorCode::Limit {
+                *related = compiler.concrete_context.expansion_site.take();
+                exact_checks.describe_exact_limit(&compiler, &mut failure);
+            }
+            failure
+        })?;
     let effects = compiler
         .source
         .effects
@@ -1390,6 +1393,7 @@ fn process_loaded_project_recording(
 fn check_project_bodies(
     compiler: &mut Compiler<'_>,
     entry: Option<Key>,
+    exact_checks: &mut work::BodyWork,
 ) -> Result<Option<AcceptedProgram>, CompileError> {
     compiler.classify_classical_definitions(None)?;
     compiler.plan_original_tables(None)?;
@@ -1398,7 +1402,10 @@ fn check_project_bodies(
         let key = compiler.source.dependency_order[ordinal];
         compiler.checking = Some(key);
         if compiler.declarations[&key].kind == FnKind::Meaning {
-            compiler.compile_meaning(&key)?;
+            let before = compiler.exact_work.remaining();
+            let result = compiler.compile_meaning(&key);
+            exact_checks.record_exact(compiler, key, before);
+            result?;
             continue;
         }
         if compiler.declarations[&key].static_params.is_empty()
@@ -1408,7 +1415,9 @@ fn check_project_bodies(
             )
         {
             compiler.concrete_context.body_work.active = Some((key, compiler.work));
+            let before = compiler.exact_work.remaining();
             let result = lower::lower_function(compiler, &key);
+            exact_checks.record_exact(compiler, key, before);
             compiler.concrete_context.body_work.finish(
                 &compiler.source,
                 compiler.originals,
