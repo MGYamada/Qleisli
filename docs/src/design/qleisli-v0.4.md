@@ -491,19 +491,98 @@ Distinguish four operations.
 
 ### Scoped views and finite iteration
 
+**Every `excl` and `ctrl` access is syntactic sugar for explicit
+linear owner flow and a checked coherent operation.** Eliminate both
+forms during elaboration. They introduce no executable reference,
+independent owner, Core primitive or trusted acceptance rule.
+
 For a statically resolved named call use `excl q[i]` or `excl q[i..j]`
 for an exclusive target and `ctrl q[i]` for a coherent control.
-Indices are static and zero-based. Ranges are half-open and nonempty.
-Check bounds, ordered port widths and simultaneous disjointness.
+Indices are static and zero-based. Evaluate arguments once in source
+order and resolve every view against the original axes. Ranges are
+half-open and nonempty. Check bounds, ordered port widths and
+simultaneous disjointness before lowering.
+
 An exclusive root must be `let mut`, a `mut` parameter or a `carry mut`
 binding. A control-only root needs no mutation permission.
 
-A view is a call argument. It cannot escape or become an independent
-owner. For a width-preserving update, gather the selected ordered axes,
-apply the checked operation with identity on the rest, then undo the
-permutation. Rethread the root exactly once. `ctrl` routes an authorized
-control port. It cannot turn a gate into a controlled operation. Reject
-overlap, implicit broadcasting and assignment to a quantum place.
+A view lasts for one call. Reject stored or returned views, overlap,
+unproved disjointness, implicit broadcasting and assignment to a
+quantum place. A statement can return `()` while Core passes each
+root owner through the complete call exactly once. Ending access
+restores permission to use the updated owner. It proves no restoration
+of the input state or workspace and releases no qubits.
+
+Retain the source span, root, ordered axes, port role and provider
+evidence for each view. Lean must independently check their correspondence
+to the explicit Core operations. A valid operation on the wrong axis
+would otherwise pass a check of the output alone.
+
+#### Classical and quantum access
+
+Compare [classical state passing](#borrowing-mutation-and-release)
+with a width-preserving unitary call. Classical values combine by
+Cartesian product. Quantum state spaces combine by tensor product,
+which also accommodates entangled states.
+
+| Classical access | Quantum access | What the call preserves |
+| --- | --- | --- |
+| `&mut` updates a selected part of a value | `excl` lets the checked operation act on selected target axes | The enclosing owner and the untouched part. On the quantum side every observable supported outside the operation's footprint is fixed. |
+| `&` can supply a label for `(c, x) ↦ (c, f_c(x))` | `ctrl` routes a coherent control to an authorized port | The classical label or the corresponding quantum basis sectors. Relative phases and correlations can change. |
+
+#### Exclusive targets
+
+Let `P` gather the selected axes in the provider's port order followed
+by the untouched axes `R`. Apply the checked unitary `U` and undo the
+permutation. The complete operator on the register is
+
+```text
+W = P† (U ⊗ I_R) P
+```
+
+For `qft1(excl q[i]);`, take `U = H` and gather axis `i` first.
+Applying `P†` restores the axis order while retaining the effect of `H`.
+This is the quantum counterpart of decomposing a value, updating the
+selected part and rebuilding it. The permutation rearranges tensor
+factors without extracting independent states. For every external
+reference `E`, require the exact joint action `W ⊗ I_E`. Logical
+routing gives no bound on physical routing cost.
+
+#### Coherent controls
+
+For a call with a control and a target, gather both in port order.
+Write `Π_c = |c⟩⟨c|` for the computational-basis projectors on the
+control. For unitary blocks `U_c`, use the following operator `V` in
+place of `U` in the preceding formula.
+
+```text
+V = Σ_c Π_c ⊗ U_c
+V† (Π_c ⊗ I) V = Π_c ⊗ I    for every c
+```
+
+For one positive control, `V = Π_0 ⊗ I + Π_1 ⊗ U` with exact +1
+identity in the zero sector. In particular, `V† (Z ⊗ I) V = Z ⊗ I`.
+The general sum describes the sector law. It grants no additional
+control ports. The selected provider must supply the exact operation
+and [access evidence](#what-is-being-checked). Writing `ctrl` cannot
+turn an ordinary gate into a controlled gate or establish
+`Controllable` from unitarity.
+
+For example, suppose `q` is a mutable two-axis register and the named
+provider `flip_if` implements a checked controlled-X. For the call
+`flip_if(ctrl q[0], excl q[1]);`, write the control factor first.
+
+```text
+CNOT (|+⟩ ⊗ |−⟩) = |−⟩ ⊗ |−⟩
+CNOT (|+⟩ ⊗ |0⟩) = (|00⟩ + |11⟩) / √2
+```
+
+The first input shows phase kickback. The second produces entanglement.
+The control's basis probabilities stay fixed in both examples while
+its reduced state changes. Replacing coherent control with measurement
+and a classical branch would destroy the interference.
+
+#### Finite iteration
 
 ```qli
 unitary fn across<const n: Nat>(q: QuBit<n>) -> QuBit<n> {
@@ -1371,6 +1450,7 @@ source-to-Core correspondence requires independent Lean validation.
 | Source | Check positive and negative cases independently of the implementation. Include classical and quantum higher-order calls, erasure, capture refusal, zero-width interfaces, wrong effects, conflicting loans and exhausted limits. |
 | Borrowing | Compare the [borrowed calls](#borrowing-mutation-and-release) with explicit pure functions. Check both inputs to [`set_one`](#returned-references) in all three uses. Reject a changed shared value, a false origin, an early loan end or a missing or duplicated write-back even when the ordinary result agrees. |
 | Lens lowering | Check `(a, b) ↦ (1 − a, b)` on all four bit pairs in an internal test. Require one transfer of the pair and one reconstruction. Reject passing the original pair by value to both `get` and `put` even if the output bits agree. |
+| Quantum views | Compare [exclusive targets](#exclusive-targets) and [coherent controls](#coherent-controls) with explicit owner flow in Lean. Check ordered axes, exact phase, entangled references and both CNOT examples. Reject an in-range misrouting, an altered branch sign, overlapping views, missing control evidence and a lost or duplicated root. |
 | Generation | Compare one pure helper across all three uses. For `qfor static`, check explicit and implicit `yield` with `carry mut` and reject a plain exclusive carry. Exercise both quantum runtime loops with tuple and single-owner cases. |
 | Families | Replay the base, step and fold rules. Compare small exact instances and record large structural costs. Mutate a child, substitution, phase and ordered port separately. |
 | Cross-qrate | Check imported static use, synthesis, hidden private effects and derived reference origins. Repeat a locked workflow twice offline with unchanged lock bytes. Refuse altered captured inputs, incompatible tools and forged replies. |
@@ -1517,6 +1597,13 @@ The [source-to-Core checks](#source-to-core-convergence) in
 [#382](https://github.com/MGYamada/Qleisli/issues/382) M3 and
 [#625](https://github.com/MGYamada/Qleisli/issues/625) extend the
 v0.3.5 matrix from [#1366](https://github.com/MGYamada/Qleisli/issues/1366).
+
+The [quantum access rules](#scoped-views-and-finite-iteration) carry
+the exclusive and coherent roles from
+[#29](https://github.com/MGYamada/Qleisli/issues/29) and
+[#69](https://github.com/MGYamada/Qleisli/issues/69) into the scoped
+views of [#863](https://github.com/MGYamada/Qleisli/issues/863).
+The v0.4.0 `mut` requirement applies to exclusive roots.
 
 ### Open issues without a stage marker
 
