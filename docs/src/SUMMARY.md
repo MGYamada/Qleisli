@@ -32,6 +32,11 @@
 - [Quantum counting](learn/counting.md)
 - [Quantum amplitude estimation](learn/amplitude-estimation.md)
 
+# Advanced
+
+- [Measurement instruments in BB84](learn/bb84.md)
+- [Encrypting a qubit with a quantum one-time pad](learn/quantum-one-time-pad.md)
+
 # Reference
 
 - [System architecture](architecture/system.md)

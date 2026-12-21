@@ -76,6 +76,15 @@ match a rule, or how often a circuit will succeed?
 | [Quantum counting](learn/counting.md) | Estimate how many pairs open a lock and spot a misleading reading |
 | [Quantum amplitude estimation](learn/amplitude-estimation.md) | Estimate the probability of 1 and check it with a direct measurement |
 
+**Advanced** explores quantum cryptography in two lessons. Follow a
+quantum state through a protocol and decide which classical results
+to keep. How does that choice change the quantum channel you see?
+
+| Lesson | What you learn |
+| --- | --- |
+| [Measurement instruments in BB84](learn/bb84.md) | Derive the probabilities of sifted bits and reproduce them with a Bell pair |
+| [Encrypting a qubit with a quantum one-time pad](learn/quantum-one-time-pad.md) | Average over a private key and check that decryption restores entanglement |
+
 Use **Reference** whenever you need a language rule, an API, or an
 explanation of the implementation.
 [System architecture](architecture/system.md) names the parts.
