@@ -5,7 +5,7 @@
   "lean_toolchain": "leanprover/lean4:v4.35.0",
   "source_revision": {
     "algorithm": "sha256-sorted-path-and-content-map-v1",
-    "sha256": "1e256a186b81bf5f6a791cb82661962516835e37b41b1df4312606af6f0d4933",
+    "sha256": "bebb835934a05abf6925fc4b90f9c0318a823106d53dad9e8ed17252eeda97a0",
     "files": {
       "lean/Audit.lean": "769d64e8aa64d7e00217c3ca69857c07e86955cabc606b95621c8d068b7de87a",
       "lean/Qleisli/CallLowering.lean": "8c32e9499e5f66f6a214bec53c091dcdaafb881e57dcaaeadfaf912b03b0f95f",
@@ -1144,7 +1144,7 @@
       "lean-kernel/lake-manifest.json": "5eb05929ae45cf44747aceac9fd93aaa01ea3e7e12ac19c159d280fc5abe8e28",
       "lean-kernel/lakefile.toml": "19bee9af7d108c8e1009fed82a3bac5f0fdd707eaccd039e1bfa8fb98536ef71",
       "lean-kernel/lean-toolchain": "ca5f1f601d34c49079e38d7e7041eb0f2a9c227fbc1df0f404820069a052330c",
-      "scripts/check_lean_kernel.py": "2a917abf6d364b98e8fea16e973a550b829b1be463475befbd0ae1774c7031f5",
+      "scripts/check_lean_kernel.py": "01a7e3a6b2a7b1edf2c0e5a7bf5f15af72aef9691099bdd640dbc56af95dd9d4",
       "scripts/check_schema_registry.py": "ff9089e817b9e2b01890eab67b27f6733cf77ae9989827ebcf43a006391ef90b"
     }
   },
