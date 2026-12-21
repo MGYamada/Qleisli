@@ -1,6 +1,5 @@
 // Copyright 2026 Qleisli Project Contributors. SPDX-License-Identifier: Apache-2.0.
 use std::env;
-use std::fs;
 use std::path::PathBuf;
 use std::process::Command;
 
@@ -31,8 +30,8 @@ fn main() {
         env::var_os("TARGET"),
         "build the GMP backend on its target host"
     );
-    // Only the pinned build from scripts/build_pinned_gmp.py: its receipt names the
-    // archive's size. scripts/build_paired_native.py binds the receipt's digests.
+    // Use the source build's Python standard library. Keep this crate free of
+    // Rust dependencies and pass paths as arguments, never as program text.
     let prefix = required_path("QLEISLI_GMP_PREFIX");
     let receipt = required_path("QLEISLI_GMP_RECEIPT");
     let header = prefix.join("include/gmp.h");
@@ -41,11 +40,14 @@ fn main() {
         header.is_file() && library.is_file(),
         "expected gmp.h and libgmp.a in the pinned GMP 6.3.0 prefix"
     );
-    let size = fs::metadata(&library).expect("read libgmp.a").len();
-    let text = fs::read_to_string(&receipt).expect("read the pinned GMP receipt");
+    let verified = Command::new("python3")
+        .args(["-I", "-S", "-c", VERIFY_LIBRARY])
+        .arg(&receipt)
+        .arg(&library)
+        .status()
+        .expect("start Python 3 to verify the pinned GMP receipt");
     assert!(
-        text.contains("\"format\": \"qleisli.gmp-build\"")
-            && text.contains(&format!("\"size\": {size}")),
+        verified.success(),
         "the GMP receipt does not describe this prefix's libgmp.a"
     );
     for input in [&header, &library, &receipt] {
@@ -86,3 +88,26 @@ fn main() {
     // pinned archive, and its link map can name it.
     println!("cargo:rustc-link-lib=static:-bundle=gmp");
 }
+
+// The receipt is a local consistency check. Authenticating the source and
+// checking the header, target and final link remain separate build steps.
+const VERIFY_LIBRARY: &str = r#"
+import hashlib, json, os, sys
+
+def unique(pairs):
+    obj = dict(pairs)
+    if len(obj) != len(pairs):
+        raise ValueError("duplicate GMP receipt key")
+    return obj
+
+with open(sys.argv[1], encoding="utf-8") as stream:
+    receipt = json.load(stream, object_pairs_hook=unique)
+library = receipt["library"]
+with open(sys.argv[2], "rb") as stream:
+    valid = (receipt["format"] == "qleisli.gmp-build"
+             and type(receipt["version"]) is int and receipt["version"] == 1
+             and type(library["size"]) is int
+             and library["size"] == os.fstat(stream.fileno()).st_size
+             and library["sha256"] == hashlib.file_digest(stream, "sha256").hexdigest())
+sys.exit(0 if valid else 1)
+"#;

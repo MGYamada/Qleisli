@@ -46,8 +46,13 @@ recheck is the evidence for results. Memory safety is a review and test duty.
 Build against the pinned GMP from
 [`build_pinned_gmp.py`](../scripts/build_pinned_gmp.py): set
 `QLEISLI_GMP_PREFIX` to its install prefix and `QLEISLI_GMP_RECEIPT` to its
-`gmp-build.json`. The build script refuses a prefix whose receipt does not
-describe its `libgmp.a`, and on macOS it requires `MACOSX_DEPLOYMENT_TARGET`.
+`gmp-build.json`. Before compiling the shim, the build script uses `python3`
+(3.11 or later, standard library only) to parse the version 1 receipt. It
+checks the exact byte length and SHA-256 of `libgmp.a` against `library.size`
+and `library.sha256`. Keep the receipt from the trusted build. This local
+comparison cannot authenticate a replacement of both files. The paired
+build also checks the header, target and final link. On macOS set
+`MACOSX_DEPLOYMENT_TARGET`.
 GMP stays out of the crate's rlib (`static:-bundle`), so the final link reads
 the pinned archive and its link map can name it.
 
