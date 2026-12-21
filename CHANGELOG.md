@@ -6,6 +6,9 @@ development milestones from the scope of their evidence.
 
 ## Unreleased
 
+- Document how the compiler translates [v0.4 quantum views](docs/src/design/qleisli-v0.4.md#scoped-views-and-finite-iteration)
+  into explicit linear operations. Explain how `excl` updates a target
+  and why `ctrl` permits phase kickback.
 - Update the [v0.4 design target](docs/src/design/qleisli-v0.4.md) for
   affine classical values and linear quantum owners at every width.
   Specify how all classical borrows, including returned references,
