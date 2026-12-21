@@ -217,7 +217,7 @@ Each form below elaborates through the common operation rules.
 | Form | Elaboration and restrictions |
 | --- | --- |
 | `let x: T = e;` and value blocks | Check the exact ordinary type, preserve evaluation order and take the tail expression as the result. A block used as an expression cannot contain an early `return`. |
-| `if b { e } else { f }` | Check a `Bit<1>` decision and equal result types. Evaluate only the selected arm. Use the same conditional for static computation, runtime and finite basis synthesis. Check ownership before folding the guard. |
+| `if b { e } else { f }` | Check a `Bit<1>` decision and equal result types. Evaluate only the selected arm. Use the same conditional and [guard rules](#reading-a-guard) for static computation, runtime and finite basis synthesis. Check ownership before folding the guard. |
 | `match` | Check disjoint, exhaustive arms for ordinary `Bit<1>` literals `0` and `1` or finite nominal enums. A by-value match consumes the scrutinee once. Bind the selected payload in declared order. Preserve variant identity and measurement history. |
 | `if let PAT = e { ... } else { ... }` | Evaluate `e` once and lower to an ordinary enum match with an explicit fallback. No coherent pattern extensions or implicit readout. |
 | `!a`, `a & b`, `a ^ b`, `==`, `!=` | On ordinary `Bit<1>`, use Boolean negation, eager AND, XOR and bit comparisons. Use Rust precedence in the order shown, equality and inequality at the same level. Evaluate operands left to right. Preserve the word operators. Prefix `&` borrows. No short-circuit extension. |
@@ -291,6 +291,11 @@ callable. For a named gate `x`, the two inner expressions in
 Passing a local callable by value moves it. Reject `tensor(xx, xx)`
 after `let xx = tensor::<x, x>;`, even if specialization would share
 one implementation. Check this distinction before erasing callables.
+
+Two restrictions apply even to statically known providers.
+[Returned references](#returned-references) require a direct named call.
+Control with an identity arm and repeated application by `power` require
+an [endomorphism](#control-and-repetition) on the target interface.
 
 ## Ownership and control flow
 
@@ -405,7 +410,35 @@ by `view(&x)` keeps the loan active through its last use. Neither kind
 of loan permits moving the referent out through `*r`. Reject
 `fn steal(r: &Bit<1>) -> Bit<1> { *r }` and its exclusive counterpart.
 
+#### Reading a guard
+
+Use the same decision rule in `if`, `while` and `qwhile`. An owned
+`Bit<1>` used as the condition moves once. Ordinary `!b` consumes `b`
+and produces a fresh decision. To keep the input, borrow it explicitly.
+In guard position `*r` tests the bit through a live `&Bit<1>` or a
+shared reborrow of `&mut Bit<1>`. Evaluate the place once and leave
+the referent in place. This permission applies only to the test.
+
+```qli
+fn pending(r: &Bit<1>) -> Bit<1> {
+    if *r { 0 } else { 1 }
+}
+```
+
+Both arms construct fresh results. In `pending(&b)` the temporary
+loan ends before dispatch on the result. Other live loans keep their
+own last uses. Check calls and eager operands by their usual modes
+even inside a guard. Reject `*r` as a by-value result and `b ^ b` as
+a condition. A loop must supply an available value at every retest.
+
 #### Returned references
+
+In v0.4 a call returning a reference must directly name its resolved
+function. Given `fn view(x: &Bit<1>) -> &Bit<1> { x }`, accept
+`view(&b)`. An import alias for that declaration also names it
+directly. Reject `let f = view; let r = f(&b);` at the call even
+if specialization can recover `view`. Check this before erasing
+callables, including for loans nested in result types.
 
 Derive exactly one eligible input from the signature before checking
 the body. Reject ambiguity even when the body always returns its first
@@ -634,13 +667,13 @@ Whether to extend `carry mut` and its implicit trailing `yield` to
 [undecided](#runtime-loop-carry).
 
 Check every back edge, including `continue`, and every exit. A move
-in one iteration invalidates the old binding in the next. In the
-following sketch `!done` denotes a scoped test on `&done` that produces
-a fresh decision. End the loan before either edge. An ordinary by-value
-negation would consume the flag and prevent returning the carry.
+in one iteration invalidates the old binding in the next. Use
+[`pending`](#reading-a-guard) to test the carried bit. Its loan ends
+before entering the body or returning the carry. Writing `!done` here
+would consume the flag needed on the false edge.
 
 ```qli
-let (done, q) = qwhile !done carry (done, reg) = (false, q) {
+let (done, q) = qwhile pending(&done) carry (done, reg) = (0, q) {
     let (next_done, next_reg) = attempt(reg);
     yield (next_done, next_reg);
 };
@@ -675,6 +708,11 @@ Wₖ₊₁ = E + Wₖ ∘ T
 W = supₖ Wₖ
 ```
 
+One opportunity starts at the header. In `qwhile` a false test exits
+immediately. A body that yields a success flag needs the next
+header to observe it. A `qbreak` exits in the current opportunity.
+The [distillation fixture](#required-checks) counts attempts separately.
+
 The model must establish lawful branch accounting, initialization and
 preservation of the live frame, monotonicity, boundedness, continuity
 and the least fixed point in the applicable order. Track unfinished
@@ -686,8 +724,8 @@ termination alone gives no finite worst-case cost.
 
 `oracle fn` marks a visible, checked classical definition. Reserve
 `oracle` in every identifier position, including module and qrate names.
-A named first-order function declares its exact per-oracle count after
-the result type. An omitted clause declares zero.
+A named first-order function declares its per-oracle counts after the
+result type. An omitted clause declares zero.
 
 ```qli
 oracle fn marked(x: Bit<1>) -> Bit<1> {
@@ -710,25 +748,75 @@ specialization.
 | `bit_oracle(f, x, y)` | `(x,y) ↦ (x, y XOR f(x))` on basis states | The entire output encoding supports the required XOR. |
 | `phase_oracle(f, x)` | Multiply basis state `x` by `(−1)^f(x)`. | The elaborated result is exactly `Bit<1>`. |
 
-A shared parameter contributes its data to the input. Restoring the
-caller's access to unchanged data adds no output port to the finite
-map. An exclusive parameter also contributes its update to the output.
-A bit plus that update fails the phase-lift condition. Never discard
-the update.
+### Ordered result of a lift
+
+Take the input data in parameter order. A shared argument contributes
+only to the input. For each exclusive argument include its final value,
+even when unchanged. List those values `u₁, …, uₖ` in parameter order,
+regardless of write order. Let `r` be the ordinary result of type `R`.
+The finite map and its exported synthesis contract use this output tree
+after normalizing transparent type aliases.
+
+| Exclusive arguments | Ordinary result | Output |
+| --- | --- | --- |
+| None | Any `R` | `r` |
+| One | `Unit` | `u₁` |
+| Two or more | `Unit` | `(u₁, …, uₖ)` |
+| One or more | Any other `R` | `(u₁, …, uₖ, r)` |
+
+Only the ordinary `Unit` result is omitted when updates are present.
+Keep a tuple result as one final field. Preserve `Bit<0>` and all
+update slots, including `Unit`. Use the explicit unit map when
+lowering. This convention leaves the source return type unchanged.
+
+```qli
+oracle fn update(a: &mut Bit<1>, b: &mut Bit<1>) -> Bit<1> {
+    *b = 1;
+    *a = 0;
+    0
+}
+```
+
+On an all-zero target, the bit lift writes `(0, 1, 0)` in that order.
+Reversing the two assignments gives the same result. Reject the phase
+lift. A single `&mut Bit<1>` and an ordinary `Unit` result instead give
+one bit, eligible for the phase lift subject to the other checks. Use
+that updated bit for the sign while preserving the input register.
+
+### Counts on returns and prefixes
+
+Fix the static arguments and let `G` be the declared vector. Every
+normal return, including an early return, must have source count `G`.
+Every finite execution prefix must have count at most `G` in each
+coordinate, including on a divergent path. Charge a direct oracle call
+on entry after argument evaluation, and a lift at its application.
+Nested calls accrue their own charges as they occur. Count a callee's
+charges once. For a sequence with grades `G₁` and `G₂`, a prefix either
+uses at most `G₁` in the first part or uses `G₁` and at most `G₂` more.
+A cutoff supplies no normal return.
+
+For example, let `wait(b)` be a query-free call that may diverge.
+In `let _ = wait(b); marked(x)` the declared count for `marked` is
+one. A run stuck in `wait` has used zero. Moving the query before
+`wait` gives a prefix with one query even if the call never returns.
+Neither case proves termination or a bound on total execution time.
 
 Compute the following counts **before specialization or inlining can
 erase the source boundary**. Bind the checked result to the source
 through all later transformations.
 
 1. Use one coordinate per resolved oracle across imports and aliases.
-   A direct call to oracle `g` costs one query to `g` plus its declared
-   body counts. A named ordinary call contributes the callee's counts.
+   For a direct call to oracle `g`, add one query to `g` on top of
+   its declared body counts. A named ordinary call contributes
+   the callee's grade. Count each argument's evaluation separately.
    Each eligible lift costs one query to its operand. One direct call
    and one lift of a query-free oracle therefore cost two.
 2. Add counts along a sequence. Sum static iteration counts, multiplying
    by the trip count only for a uniform body. A statically selected
-   branch counts only its selected arm. Require identical counts on
-   every reachable runtime branch and early return.
+   branch counts only its selected arm. Check equal grades at runtime
+   branch joins and compare complete paths through early returns.
+   Retain the static checks even if a call may diverge. Derive the
+   grade from the body even for a function with no normal return.
 3. Compare the declared and computed expressions as commutative
    polynomials over natural literals, const parameters and admitted
    static constants with `+` and `*`. For example `N*K + K` equals
@@ -783,6 +871,20 @@ Identical probabilities on basis inputs do not distinguish I from Z.
 Replacing two coherent `qft1` applications by two independent stochastic
 kernels loses interference. Even equal channels for Z and −Z cannot
 justify exchanging them under control.
+
+#### Control and repetition
+
+For `controlled(f)` with an identity arm and `power` of `f`, require
+`f` to map the same ordered target interface to itself. Check the
+normalized type tree, port order and ownership modes before expansion,
+including at power zero. Check the required provider evidence separately.
+The identity arm has phase +1 on that exact interface.
+
+For example, the explicit bijection from `Q<Unit>` to `QuBit<0>`
+can be applied directly. Reject its use as the operand of either
+constructor, even though both ports have zero wires. Composing with
+its checked inverse restores the interface. Test controlled +1 and
+−1 endomorphisms on each type with the corresponding evidence.
 
 ### The distribution contract
 
@@ -889,16 +991,18 @@ proof of the same condition cannot change the generated program.
 At every index preserve affine classical uses and linear quantum
 obligations, including when specialization leaves a singleton type.
 
-Check each binder in order. Keep the index rigid in the family, verify
-the base case, scoped successor and bounded fold, then substitute a
-closed natural throughout the types, body, constraints and evidence.
+Check each binder in order. Keep the index rigid in the family and
+verify the applicable bases, steps and bounded folds on the admitted
+domain. Substitute a closed admissible natural throughout the types,
+body, constraints and evidence.
 Reject an out-of-scope index, unproved decrease or width cast. A
 concrete artifact needs checked correspondence to that exact `F(n)`.
 An induction proof about another implementation cannot transfer by
 name or by matching widths.
 
-For an independently requested property `s(n)`, check the following
-rule against the actual generator equations.
+For an unconstrained Nat family and an independently requested property
+`s(n)`, check induction against the actual generator equations.
+Only the justified recursive child may use the induction hypothesis.
 
 ```text
 P(n) = Verify(Γ(n), F(n), s(n))
@@ -907,7 +1011,24 @@ step          for every n, P(n) implies P(n+1)
 conclusion    for every n, P(n)
 ```
 
-Only the justified recursive child may use the induction hypothesis.
+For a constrained family state the goal with the admissibility proof.
+
+```text
+P(n, h) = Verify(Γ(n), F(n, h), s(n))    for h : C(n)
+goal      ∀ n, ∀ h : C(n), P(n, h)
+```
+
+When `C(n)` is `n > 0`, induct on `k` with `n = k+1`. Check width one
+as the base and the step from `k+1` to `k+2`. Every positive width
+has this form. Never form `U<0>` or `I<0>` as a base case.
+
+For a general domain require evidence that the cases cover it.
+Each use of an induction hypothesis must identify the actual recursive
+child `m`, prove its decrease and supply `C(m)`. For example, a family
+on even widths can start at zero and advance by two. An even successor
+does not establish admissibility of its predecessor. Reject a skipped
+base case or a hypothesis about an inadmissible child.
+
 For a fold, prove the invariant at the initial carry and preserve it
 through the ordered step, including the final interface. Bind the
 proof to actual dependency and provider identities. The verifier's
@@ -1450,9 +1571,12 @@ source-to-Core correspondence requires independent Lean validation.
 | Source | Check positive and negative cases independently of the implementation. Include classical and quantum higher-order calls, erasure, capture refusal, zero-width interfaces, wrong effects, conflicting loans and exhausted limits. |
 | Borrowing | Compare the [borrowed calls](#borrowing-mutation-and-release) with explicit pure functions. Check both inputs to [`set_one`](#returned-references) in all three uses. Reject a changed shared value, a false origin, an early loan end or a missing or duplicated write-back even when the ordinary result agrees. |
 | Lens lowering | Check `(a, b) ↦ (1 − a, b)` on all four bit pairs in an internal test. Require one transfer of the pair and one reconstruction. Reject passing the original pair by value to both `get` and `put` even if the output bits agree. |
+| Guards and references | Test [`pending`](#reading-a-guard) on both bits. Check an initial and a later false guard. Reject a consumed carry flag and a reference returned through a local callable before erasure. |
+| Oracles | Compare the [ordered result](#ordered-result-of-a-lift) across a qrate boundary. Reject swapped updates and an omitted zero-width field. Check [prefix bounds](#counts-on-returns-and-prefixes) before and after a query, a normal return and an unequal early return. |
+| Control and repetition | Test [same-interface checks](#control-and-repetition) at zero width. Reject unequal ports even at power zero and refuse missing control evidence on matching ports. |
 | Quantum views | Compare [exclusive targets](#exclusive-targets) and [coherent controls](#coherent-controls) with explicit owner flow in Lean. Check ordered axes, exact phase, entangled references and both CNOT examples. Reject an in-range misrouting, an altered branch sign, overlapping views, missing control evidence and a lost or duplicated root. |
 | Generation | Compare one pure helper across all three uses. For `qfor static`, check explicit and implicit `yield` with `carry mut` and reject a plain exclusive carry. Exercise both quantum runtime loops with tuple and single-owner cases. |
-| Families | Replay the base, step and fold rules. Compare small exact instances and record large structural costs. Mutate a child, substitution, phase and ordered port separately. |
+| Families | Replay the base, step and fold rules. Include a positive-width base and a domain with gaps. Compare small exact instances and record large structural costs. Mutate a child, substitution, phase and ordered port separately. |
 | Cross-qrate | Check imported static use, synthesis, hidden private effects and derived reference origins. Repeat a locked workflow twice offline with unchanged lock bytes. Refuse altered captured inputs, incompatible tools and forged replies. |
 | Pipeline | Compare independent exact semantics across stages, including unnormalized outcome maps and joint reference states. Report the first divergent stage and retain both artifacts. |
 | REPL startup | Capture two independent launches of bare `qleisli`. Check the ASCII banner, column alignment and blank line before the first prompt. Check that subsequent prompts, subcommands and JSON output omit the banner. |
@@ -1491,6 +1615,22 @@ probability is `a = (1 + 15(1−2p)^8)/16`. After `N` attempts the unfinished
 mass is `(1−a)^N`. At zero attempts the dummy owner is no successful
 output. Compare the complete terminating instruments, keeping the
 conditional error probability distinct from the joint error mass.
+
+Here `N` counts attempts, each a complete call to `distill15_once`.
+In the [header recurrence](#runtime-loops), compare `W_N` for `qloop`
+with `W_{N+1}` for `qwhile` on their initial states, projecting
+away the classical flag on exit. After the last allowed attempt
+evaluate the `qwhile` guard once more. On retry keep the unfinished
+owner and stop before the next body. Charge no extra attempt.
+
+| Attempt budget | `qloop` exit mass | `qwhile` exit mass after the final test |
+| --- | --- | --- |
+| 0 | 0 | 0 |
+| 1 | `a` | `a` |
+| 2 | `a + (1−a)a` | `a + (1−a)a` |
+
+At `p = 1/2` the one-attempt exit mass is `1/16`. Stopping `qwhile`
+before the final guard would report zero.
 
 Test the syndrome once. End the loan on a carried success flag before
 each edge. On retry explicitly discard the rejected quantum candidate
