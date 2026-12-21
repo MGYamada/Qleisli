@@ -29,16 +29,16 @@
 
         <!-- Custom theme stylesheets -->
         <link rel="stylesheet" href="theme/logo-ca0e9603.css">
+        <link rel="stylesheet" href="theme/katex-41df24f0.min.css">
+        <link rel="stylesheet" href="theme/math-ee22939c.css">
 
-        <!-- MathJax -->
-        <script async src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/2.7.1/MathJax.js?config=TeX-AMS-MML_HTMLorMML"></script>
 
         <!-- Provide site root and default themes to javascript -->
         <script>
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-6a924650.js";
+            window.path_to_searchindex_js = "searchindex-40963879.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-184f35fc.js"></script>
@@ -188,15 +188,18 @@ must record how they preserve that architecture before implementation.</p>
 starting point. <a href="https://github.com/MGYamada/Qleisli/blob/main/docs/book.toml">book.toml</a> configures its source, metadata and HTML
 output; <a href="https://github.com/MGYamada/Qleisli/blob/main/docs/src/SUMMARY.md">src/SUMMARY.md</a> defines the chapter order.</p>
 <h2 id="pinned-mdbook"><a class="header" href="#pinned-mdbook">Pinned mdBook</a></h2>
-<p>The authoritative tool pin is <code>MDBOOK_VERSION: '0.5.4'</code> in the <code>check-docs</code> job
-of <a href="https://github.com/MGYamada/Qleisli/blob/main/.github/workflows/ci.yml">the CI workflow</a>. CI downloads the corresponding
-official Linux binary, verifies its pinned SHA-256 and checks <code>mdbook --version</code>
-before building. The HTML is retained as a CI artifact for review.</p>
+<p>The <a href="https://github.com/MGYamada/Qleisli/blob/main/.github/actions/install-mdbook/action.yml">installation action</a>
+pins mdBook 0.5.4 and mdbook-katex 0.10.0. CI verifies the SHA-256 of the
+official Linux mdBook binary and installs the preprocessor with its locked
+dependencies. The shared book checks verify both versions before the build.
+CI retains the HTML for review.</p>
 <p>For a local source installation, run:</p>
 <pre><code class="language-sh">cargo install mdbook --locked --version 0.5.4
+cargo install --locked --version '=0.10.0' mdbook-katex
 test "$(mdbook --version)" = "mdbook v0.5.4"
 mdbook build docs
 python3 scripts/check_book.py
+python3 scripts/check_book_math.py target/mdbook
 </code></pre>
 <p>Run the commands from the repository root and open <code>target/mdbook/index.html</code>.
 <code>mdbook serve docs</code> provides a local preview. These generated files are already
@@ -235,16 +238,27 @@ resolution or API introspection.</p>
 offers <code>qleisli doc</code> for source documentation; this setup does not introduce a
 standalone <code>qlidoc</code> command. API extraction and semantic checks stay with the
 Qleisli ecosystem. mdBook may render their resulting documentation as content.</p>
-<p>No external mdBook plugins are enabled. If a preprocessor or renderer such as
-KaTeX or a link checker is added, pin its version and installation alongside
-mdBook in the documentation CI, record the local setup here, and review their
-compatibility together. Such tools belong to this documentation environment.
-Use <code>qli</code> fences for Qleisli examples; mdBook’s Rust playground is disabled,
+<p>Use <code>qli</code> fences for Qleisli examples; mdBook’s Rust playground is disabled,
 and an HTML build does not execute or verify Qleisli programs.</p>
 <p>The <a href="imaginary-v1/index.html">v1 algorithm goals</a> describe planned capabilities
 and link to their design issues. Specification chapters derive from adopted
 decisions, the code and its proofs. Book links to repository material outside
 its chapters use repository URLs so they also work in the rendered HTML.</p>
+<h2 id="writing-equations"><a class="header" href="#writing-equations">Writing equations</a></h2>
+<p>mdbook-katex renders equations as HTML and MathML during the build.
+Use <code>\\(\ket{0}\\)</code> for inline math. Put <code>\\[</code> and <code>\\]</code> on separate
+lines around display math. Inside the delimiters, use ordinary TeX.
+Separate rows with <code>\\</code> in <code>aligned</code> and <code>pmatrix</code>. Split long derivations
+at the equals sign so readers can follow them on a narrow screen.</p>
+<p>Use the <a href="https://github.com/MGYamada/Qleisli/blob/main/docs/theme/macros.txt">shared notation</a>
+for states (<code>\ket{x}</code>, <code>\bra{x}</code>), inner products (<code>\braket{x}{y}</code>),
+projectors (<code>\proj{x}</code>), adjoints (<code>\adj{U}</code>) and traces (<code>\Tr</code>).
+Keep program text inside code spans or fences.</p>
+<p>The book ships the CSS and WOFF2 fonts for the preprocessor’s embedded
+KaTeX version. Refresh both when that version changes and keep the
+<a href="katex/LICENSE.txt">source and license notices</a> with the fonts.
+The math check looks for unrendered equations and verifies the local
+assets and both output formats.</p>
 <h2 id="style-guide"><a class="header" href="#style-guide">Style guide</a></h2>
 <p>The Language Reference follows the shape of <em>The Rust Reference</em>: each chapter
 states the rules of one subject, and a reader can skip how the compiler
@@ -373,8 +387,7 @@ that keeps the rules, and on a list entry that <code>SUMMARY.md</code> does not 
 <h2 id="maintaining-the-book"><a class="header" href="#maintaining-the-book">Maintaining the book</a></h2>
 <p>The chapters of the book live directly in <code>docs/src/</code>. They are the only
 maintained copies. Edit the chapter files directly.
-The book builds with mdBook’s default preprocessors, without include wrappers
-or custom build steps.</p>
+The book uses mdBook’s default preprocessors and mdbook-katex.</p>
 <p>The architecture chapters display SVGs rendered from the Mermaid sources in
 <code>docs/src/architecture/diagrams/</code>. If a diagram changes, regenerate its SVG
 with <a href="https://github.com/mermaid-js/mermaid-cli/releases/tag/12.2.0">Mermaid CLI 12.2.0</a>
