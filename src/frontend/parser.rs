@@ -73,9 +73,9 @@ pub(crate) fn parse_module_with_import_budget(
     source: &str,
     limits: Option<(usize, usize)>,
     import_prefix: &mut ImportPrefixBudget,
-) -> Result<Module, ParseError> {
+) -> Result<(Module, Vec<Token>), ParseError> {
     parse_documented_with_import_budget(source, limits, import_prefix)
-        .map(|(documented, _)| documented.syntax)
+        .map(|(documented, tokens)| (documented.syntax, tokens))
 }
 
 /// Parse a complete host-supplied ordinary type description with the source
@@ -402,6 +402,8 @@ impl Parser<'_> {
                     .into(),
                     span: token.span,
                 }
+            } else if path.is_empty() {
+                self.path_head()?
             } else {
                 self.ident()?
             };
@@ -1010,6 +1012,9 @@ impl Parser<'_> {
                 };
                 parser.bump();
                 let (kind, name_span) = if let NatKind::Name(name) = kind {
+                    if name.starts_with('@') && !parser.at(&TokenKind::DoubleColon) {
+                        return Err(parser.error("an external alias must start a qualified path"));
+                    }
                     let reference = parser.reference_tail(Ident {
                         text: name,
                         span: token.span,
@@ -1488,6 +1493,9 @@ impl Parser<'_> {
 
     fn pattern_inner(&mut self) -> Result<Pattern, ParseError> {
         if let TokenKind::Ident(name) = self.current().kind.clone() {
+            if name.starts_with('@') {
+                return Err(self.error("a binding cannot be an external alias"));
+            }
             let token = self.bump();
             if name == "_" {
                 return Ok(Pattern {
@@ -3000,7 +3008,7 @@ impl Parser<'_> {
 
     fn natural_ident(&mut self) -> Result<Ident, ParseError> {
         match Self::natural_name(&self.current().kind) {
-            Some(name) if name != "_" => {
+            Some(name) if name != "_" && !name.starts_with('@') => {
                 let text = name.to_owned();
                 let span = self.bump().span;
                 Ok(Ident { text, span })
@@ -3009,8 +3017,19 @@ impl Parser<'_> {
         }
     }
 
+    fn path_head(&mut self) -> Result<Ident, ParseError> {
+        let name = self.read_ident()?;
+        if name.text.starts_with('@') && !self.at(&TokenKind::DoubleColon) {
+            return Err(ParseError {
+                message: "an external alias must start a qualified path".into(),
+                span: name.span,
+            });
+        }
+        Ok(name)
+    }
+
     fn reference_name(&mut self) -> Result<Ident, ParseError> {
-        let name = self.ident()?;
+        let name = self.path_head()?;
         self.reference_tail(name)
     }
 
@@ -3055,6 +3074,17 @@ impl Parser<'_> {
     }
 
     fn ident(&mut self) -> Result<Ident, ParseError> {
+        if self.current().kind.external_alias().is_some() {
+            let start = self.current().span.start;
+            return Err(ParseError {
+                message: "an external alias must start its path".into(),
+                span: Span::new(start, start + 1),
+            });
+        }
+        self.read_ident()
+    }
+
+    fn read_ident(&mut self) -> Result<Ident, ParseError> {
         match &self.current().kind {
             TokenKind::Ident(name) if name != "_" => {
                 let text = name.clone();

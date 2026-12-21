@@ -5,6 +5,9 @@ Copyright 2026 Qleisli Project Contributors. SPDX-License-Identifier: Apache-2.0
 """
 import copy
 import hashlib
+import json
+import os
+import subprocess
 from pathlib import Path
 import re
 import tempfile
@@ -213,6 +216,51 @@ class Receipt(unittest.TestCase):
                 verify_source(tarball, other)
         with self.assertRaisesRegex(BuildError, "not the pinned GMP"):
             verify_source(tarball, self.baselines["gmp"])
+
+
+class CargoReceipt(unittest.TestCase):
+    def test_build_script_binds_the_exact_library_before_invoking_cc(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp).resolve()
+            script = root / "build-script"
+            subprocess.run(["rustc", "--edition=2024", ROOT / "rinf-gmp/backend/build.rs",
+                            "-o", script], check=True)
+            receipt = root / "gmp-build.json"
+            library = root / "lib/libgmp.a"
+            library.parent.mkdir()
+            header = root / "include/gmp.h"
+            header.parent.mkdir()
+            header.write_bytes(b"header")
+            data = b"A" * 123
+            record = dict(format="qleisli.gmp-build", version=1, source=dict(size=42),
+                          library=dict(size=len(data), sha256=hashlib.sha256(data).hexdigest()))
+            env = dict(os.environ, QLEISLI_GMP_PREFIX=str(root), QLEISLI_GMP_RECEIPT=str(receipt),
+                       OUT_DIR=str(root), HOST=LINUX, TARGET=LINUX, CARGO_CFG_TARGET_OS="linux",
+                       CC="true", AR="true")
+
+            def check(body, archive, valid=False):
+                receipt.write_text(body)
+                library.write_bytes(archive)
+                result = subprocess.run([script], env=env, capture_output=True, text=True)
+                if valid:
+                    self.assertEqual(result.returncode, 0, result.stderr)
+                    self.assertIn("cargo:rustc-link-lib=static:-bundle=gmp", result.stdout)
+                else:
+                    self.assertNotEqual(result.returncode, 0, body)
+                    self.assertIn("the GMP receipt does not describe", result.stderr)
+
+            text = json.dumps(record, indent=2)
+            check(text, data, valid=True)
+            for bad in (data[:42], data[:12], b"B" * len(data)):
+                with self.subTest(length=len(bad)):
+                    check(text, bad)
+            check(json.dumps(record, separators=(",", ":")), data, valid=True)
+            for bad in (text.replace('"size": 123', '"size": 1230'),
+                        text.replace('"size": 123', '"size": 42, "size": 123'),
+                        text.replace('"size": 123', '"size": 123.0'),
+                        text.replace('"library"', '"other"'), text[:-1]):
+                with self.subTest(receipt=bad):
+                    check(bad, data)
 
 
 if __name__ == "__main__":

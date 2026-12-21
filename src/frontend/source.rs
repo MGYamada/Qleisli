@@ -104,6 +104,7 @@ pub(super) struct Source {
 
 pub(super) enum FailureKind {
     ReservedModule,
+    ExternalAlias(Span, String),
     Parse(ParseError),
 }
 
@@ -118,6 +119,7 @@ impl Failure {
     pub fn span(&self) -> Span {
         match &self.kind {
             FailureKind::ReservedModule => Span::default(),
+            FailureKind::ExternalAlias(span, _) => *span,
             FailureKind::Parse(error) => error.span,
         }
     }
@@ -136,7 +138,7 @@ impl Source {
             ParsePolicy::Project => None,
             ParsePolicy::ExplicitModules => Some(BOUNDED_MODULE_LEX_LIMITS),
         };
-        let syntax = match parse_module_with_import_budget(&text, limits, import_prefix) {
+        let (syntax, tokens) = match parse_module_with_import_budget(&text, limits, import_prefix) {
             Ok(syntax) => syntax,
             Err(error) => {
                 return Err(Failure {
@@ -147,6 +149,21 @@ impl Source {
                 });
             }
         };
+        // Syntax tools and graph loading share the grammar. Ordinary
+        // checking has no dependency bindings, even for unused imports.
+        for token in tokens {
+            if let Some(alias) = token.kind.external_alias() {
+                return Err(Failure {
+                    name,
+                    path,
+                    text,
+                    kind: FailureKind::ExternalAlias(
+                        token.span,
+                        format!("external reference `@{alias}` needs a qrate graph"),
+                    ),
+                });
+            }
+        }
         Ok(Self {
             name,
             path,

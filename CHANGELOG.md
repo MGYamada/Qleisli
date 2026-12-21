@@ -6,6 +6,13 @@ development milestones from the scope of their evidence.
 
 ## Unreleased
 
+- Check the exact archive size and SHA-256 in the pinned GMP build receipt
+  before compiling the native shim, including in plain Cargo builds (#1185).
+
+- Preserve direct dependency aliases in parsed imports, re-exports, types
+  and calls. Syntax tools can read the original source. Checking without
+  a qrate graph points to the alias that needs it (#1369).
+
 - Trace amplitudes and probabilities alongside the Beginner and Intermediate
   examples, from a first measurement to reading a phase estimate.
 

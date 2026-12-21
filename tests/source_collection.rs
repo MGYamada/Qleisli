@@ -259,3 +259,32 @@ fn filesystem_modules_keep_a_duplicate_before_a_later_parse_failure() {
     let start = source.rfind("item").unwrap();
     assert_eq!((location.span.start, location.span.end), (start, start + 4));
 }
+
+#[test]
+fn external_names_require_a_graph_even_with_a_local_namesake() {
+    for source in [
+        "use @a::m::x;",
+        "pub use @a::{m::x, m::Y};",
+        "fn f(x: @a::m::Y) -> Bit { 1 }",
+        "fn main() -> Bit { @a::m::x() }",
+    ] {
+        let source = format!("// λ @ignored\r\n{source}");
+        let root = common::SourceRoot::new(&source);
+        let local = "pub fn x() -> Bit { 1 }";
+        std::fs::create_dir(root.0.join("a")).unwrap();
+        root.write("a/m.qli", local);
+        let error = Project::load_with_policy(&root.0, SourcePolicy::default()).unwrap_err();
+        assert_eq!(error.code, "module");
+        assert_eq!(error.message, "external reference `@a` needs a qrate graph");
+        let span = error.primary.unwrap().span;
+        assert_eq!(&source[span.start..span.end], "@a");
+        let selected = ParsedProgram::parse(
+            qleisli::edition::Edition::E2026,
+            BTreeMap::from([("main".into(), source), ("a::m".into(), local.into())]),
+        )
+        .unwrap_err();
+        assert_eq!(selected.code(), "module");
+        assert_eq!(selected.span(), span);
+        assert_eq!(selected.message(), error.message);
+    }
+}
