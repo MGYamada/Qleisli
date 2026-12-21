@@ -35,6 +35,7 @@ fn suite(root: &Path, expected: i32) -> String {
     not(qleisli_native_tests),
     ignore = "native-kernel gate: requires QLEISLI_KERNEL"
 )]
+#[doc = include_str!("fixtures/qlt-transport-v034/README.md")]
 fn repeated_gate_transport_preserves_distribution_phase_and_charge() {
     const STD: &str = include_str!("fixtures/qlt-transport-v034/std/main.qli");
     const COMPACT: &str = include_str!("fixtures/qlt-transport-v034/compact/main.qli");

@@ -1462,7 +1462,7 @@ Limits that apply to these capacities:
 - Within one selected compilation the producer can retain the most recent
   closed, nongeneric unitary gate on a single `Q<Bit>` for each of the
   ordinary and finite transform representations. A matching call must name
-  the same declaration with the same effect and exact ports. It still pays
+  the same declaration with the same effect and exact ports. Each use pays
   for validation, graph transport and fresh native checking of the retained
   artifact, typed runtime request and execution view. This reuse excludes
   original-body checks and operation arguments. It cannot confer control or
