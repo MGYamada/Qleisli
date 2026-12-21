@@ -1,0 +1,23 @@
+use std::state::init0;
+use std::gate::{x,t,s,sdg,cnot};
+
+unitary fn parity(q: Q<(Bit,Bit)>) -> Q<(Bit,Bit)> {
+    basis q as (a,b) { (a, b xor a) }
+}
+unitary fn zz(q: Q<(Bit,Bit)>) -> Q<(Bit,Bit)> {
+    let (a,b) = split(parity(q));
+    parity(join(a,phase[1,3](b)))
+}
+pub unitary fn exchange(q: Q<(Bit,Bit)>) -> Q<(Bit,Bit)> {
+    let (a,b) = split(q);
+    let (a,b) = split(zz(join(h(a),h(b))));
+    let (a,b) = (h(a), h(b));
+    let (a,b) = split(zz(join(h(phase[3,2](a)),h(phase[3,2](b)))));
+    join(phase[1,2](h(a)),phase[1,2](h(b)))
+}
+pub observe fn forward() -> ((Bit,Bit),Bit) {
+    let (a,b) = split(exchange(join(h(phase[1,1](h(init0()))),init0())));
+    let (b,c) = split(exchange(join(b,init0())));
+    ((measure_z(a),measure_z(b)),measure_z(c))
+}
+observe fn main() -> ((Bit,Bit),Bit) { forward() }

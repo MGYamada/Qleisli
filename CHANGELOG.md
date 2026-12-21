@@ -6,6 +6,10 @@ development milestones from the scope of their evidence.
 
 ## Unreleased
 
+- Reuse the last matching closed single-qubit gate body in each selected
+  representation. Check its complete runtime request and execution view
+  again at every use. The two-bond QLT example fits the existing budget.
+
 - Preserve source coordinates in QCP refusals, explain hierarchy limits
   and label each workspace interval with its checked compute form.
 - Locate recursive register preparation incompatible with structural

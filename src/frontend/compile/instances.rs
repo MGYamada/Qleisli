@@ -96,6 +96,9 @@ pub(super) struct Context {
     project_calls: Vec<(usize, crate::frontend::resolve::ModuleId, Span)>,
     natural_records: BTreeMap<(Key, Effect, u32), usize>,
     ordinary_count: usize,
+    // One recent closed single-qubit body per selected representation.
+    // This state never crosses a compilation or a kernel selection.
+    selected_gates: [Option<(Key, Box<AcceptedProgram>)>; 2],
     pub iterating: Option<Key>,
     pub draining: bool,
     pub pending_calls: BTreeMap<usize, (Arc<ClosedInstance>, String, Span)>,

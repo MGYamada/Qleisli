@@ -646,3 +646,87 @@ fn external_reuse_of_a_recursive_identity_still_needs_an_ordinary_slot() {
     assert_eq!(compiler.concrete_context.ordinary_count, 256);
     assert_eq!(compiler.instances.len(), 257);
 }
+
+#[cfg_attr(
+    not(qleisli_native_tests),
+    ignore = "native-kernel gate: requires QLEISLI_KERNEL"
+)]
+#[test]
+fn selected_gate_rechecks_each_request_and_separates_declarations_and_modes() {
+    let project = project(
+        "pub unitary fn turn(q: Q<Bit>) -> Q<Bit> { h(q) }
+        pub unitary fn phase_gate(q: Q<Bit>) -> Q<Bit> { phase[1,1](q) }",
+    );
+    let mut compiler = super::super::snapshot_tests::compiler(&project);
+    let (kernel, decisions) = compiler.kernel.recording();
+    compiler.kernel = kernel;
+    let key = compiler.source.resolution.qualified("main::turn").unwrap();
+    let other = compiler
+        .source
+        .resolution
+        .qualified("main::phase_gate")
+        .unwrap();
+    let span = compiler.declarations[&key].span;
+    compiler.force_typed_root = true;
+    compiler.selected_entry = Some(other);
+    let make = |compiler: &mut Compiler<'_>, id| {
+        compiler
+            .prepare_instance(
+                id,
+                BTreeMap::new(),
+                BTreeMap::new(),
+                BTreeMap::new(),
+                "main",
+                span,
+            )
+            .unwrap()
+    };
+    let turn = make(&mut compiler, key);
+    let phase = make(&mut compiler, other);
+    let original = compiler
+        .materialize_instance(Arc::clone(&turn), "main", span)
+        .unwrap();
+    assert!(original.runtime_result().is_some());
+    let transform = compiler
+        .materialize_finite_transform(Arc::clone(&turn), "main", span)
+        .unwrap();
+    assert!(!std::ptr::eq(original.raw(), transform.raw()));
+    for finite in [false, true] {
+        let before = decisions.summary().decisions();
+        let remaining = compiler.exact_work.remaining();
+        let source = compiler.work;
+        let (retained, rechecked) = if finite {
+            (
+                &transform,
+                compiler
+                    .materialize_finite_transform(Arc::clone(&turn), "main", span)
+                    .unwrap(),
+            )
+        } else {
+            (
+                &original,
+                compiler
+                    .materialize_instance(Arc::clone(&turn), "main", span)
+                    .unwrap(),
+            )
+        };
+        assert!(std::ptr::eq(rechecked.raw(), retained.raw()));
+        assert_eq!(rechecked.artifact(), retained.artifact());
+        assert_eq!(rechecked.request(), retained.request());
+        assert_eq!(decisions.summary().decisions(), before + 1);
+        assert_eq!(
+            remaining - compiler.exact_work.remaining(),
+            rechecked.native_exact_work()
+        );
+        assert!(compiler.work > source);
+    }
+    let changed = compiler
+        .materialize_instance(Arc::clone(&phase), "main", span)
+        .unwrap();
+    assert_ne!(changed.artifact(), original.artifact());
+    compiler.exact_work = crate::contract::exact::Budget::new(0);
+    let error = compiler
+        .materialize_instance(phase, "main", span)
+        .unwrap_err();
+    assert_eq!(error.code, ErrorCode::Limit);
+}

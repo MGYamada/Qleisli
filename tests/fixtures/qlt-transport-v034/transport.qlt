@@ -1,0 +1,6 @@
+use qli::main::forward;
+use qlt::sim::distribution;
+#[test]
+fn directed() {
+    assert_close!(probabilities(forward),distribution([0,2,1,0,1,0,0,0],4));
+}

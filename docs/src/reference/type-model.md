@@ -1459,6 +1459,14 @@ Limits that apply to these capacities:
   once incurs both charges. Moving the same body into a helper can therefore
   take a selected entry over the ceiling. Source, metadata and native checks
   have separate limits.
+- Within one selected compilation the producer can retain the most recent
+  closed, nongeneric unitary gate on a single `Q<Bit>` for each of the
+  ordinary and finite transform representations. A matching call must name
+  the same declaration with the same effect and exact ports. It still pays
+  for validation, graph transport and fresh native checking of the retained
+  artifact, typed runtime request and execution view. This reuse excludes
+  original-body checks and operation arguments. It cannot confer control or
+  inverse access. See the [two-bond replay](https://github.com/MGYamada/Qleisli/blob/main/tests/fixtures/qlt-transport-v034/README.md).
 - The expansion of a substitution is checked before copied trees are
   allocated. Retained type bindings and cache data count against the
   100000-cell preparation budget.
