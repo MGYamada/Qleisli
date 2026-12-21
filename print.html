@@ -39,10 +39,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-c0101108.js";
+            window.path_to_searchindex_js = "searchindex-a61ff8ff.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-9a09d6fc.js"></script>
+        <script src="toc-184f35fc.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -271,6 +271,20 @@ match a rule, or how often a circuit will succeed?</p>
 <tr><td><a href="#amplitude-amplification">Amplitude amplification</a></td><td>See why a second Grover step can undo the gain from the first</td></tr>
 <tr><td><a href="#quantum-counting">Quantum counting</a></td><td>Estimate how many pairs open a lock and spot a misleading reading</td></tr>
 <tr><td><a href="#quantum-amplitude-estimation">Quantum amplitude estimation</a></td><td>Estimate the probability of 1 and check it with a direct measurement</td></tr>
+</tbody>
+</table>
+</div>
+<p><strong>Advanced</strong> explores quantum cryptography in two lessons. Follow a
+quantum state through a protocol and decide which classical results
+to keep. How does that choice change the quantum channel you see?</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Lesson</th><th>What you learn</th></tr>
+</thead>
+<tbody>
+<tr><td><a href="#measurement-instruments-in-bb84">Measurement instruments in BB84</a></td><td>Derive the probabilities of sifted bits and reproduce them with a Bell pair</td></tr>
+<tr><td><a href="#encrypting-a-qubit-with-a-quantum-one-time-pad">Encrypting a qubit with a quantum one-time pad</a></td><td>Average over a private key and check that decryption restores entanglement</td></tr>
 </tbody>
 </table>
 </div>
@@ -3041,6 +3055,383 @@ changed what you could learn from the same three bits.</p>
 <a href="#choose-the-size-of-the-turn">table of turns</a>.
 Build both readouts yourself. Predict the phase readings first,
 then compare your estimate with the direct probability of 1.</p>
+<div style="break-before: page; page-break-before: always;"></div>
+<h1 id="measurement-instruments-in-bb84"><a class="header" href="#measurement-instruments-in-bb84">Measurement instruments in BB84</a></h1>
+<p><strong>BB84</strong> is a quantum key distribution protocol. Alice sends Bob
+one qubit for each bit she chooses. Bob measures it before Alice
+announces her basis. Sometimes their bits agree by chance. How can
+they decide which positions to keep without announcing the bits?</p>
+<p>You’ll simulate <a href="https://edu.itp.phys.ethz.ch/hs11/qit/exercises/exercise12.pdf#page=2">BB84 preparation and measurement</a>
+on a noiseless link. One local program lets you see both sides of the
+exchange. You’ll derive the distribution, then reproduce it with a
+<a href="#building-a-bell-pair">Bell pair</a>. The exercise stops at sifting. Keep the
+simulated bits out of real keys.</p>
+<h2 id="choose-how-to-prepare-and-measure"><a class="header" href="#choose-how-to-prepare-and-measure">Choose how to prepare and measure</a></h2>
+<p>Alice flips one fair coin for her data bit and another for her basis.
+A basis bit of <code>0</code> selects Z, the computational basis. A <code>1</code> selects
+the X basis. Alice uses <code>x</code> to encode a data bit of one. She uses
+<code>h</code> to switch from the Z basis to the X basis.</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Alice’s data bit</th><th>Z basis (<code>0</code>)</th><th>X basis (<code>1</code>)</th></tr>
+</thead>
+<tbody>
+<tr><td><code>0</code></td><td><code>init0()</code> gives zero</td><td><code>h(init0())</code> gives plus</td></tr>
+<tr><td><code>1</code></td><td><code>x(init0())</code> gives one</td><td><code>h(x(init0()))</code> gives minus</td></tr>
+</tbody>
+</table>
+</div>
+<p>Bob flips his own fair coin. For Z he calls <code>measure_z</code> directly. For X
+he applies <code>h</code> before <code>measure_z</code>. Suppose Alice sends minus.
+What does Bob read if he chooses X? What if he chooses Z?</p>
+<h2 id="follow-one-qubit"><a class="header" href="#follow-one-qubit">Follow one qubit</a></h2>
+<p>Copy the manifest from the <a href="#prepare-and-measure">first lesson</a>.</p>
+<pre><code class="language-sh">cd "$HOME/qleisli-lessons"
+mkdir -p bb84-lab
+cp bit-lab/Qlirgo.toml bb84-lab/
+</code></pre>
+<p>Save this program in <code>bb84-lab/main.qli</code>.</p>
+<pre><code class="language-qli">observe fn coin() -&gt; Bit {
+    measure_z(h(init0()))
+}
+
+isometry fn prepare(data: Bit, in_x: Bit) -&gt; Q&lt;Bit&gt; {
+    let q = init0();
+    let q = if data { x(q) } else { q };
+    if in_x { h(q) } else { q }
+}
+
+observe fn read(q: Q&lt;Bit&gt;, in_x: Bit) -&gt; Bit {
+    let q = if in_x { h(q) } else { q };
+    measure_z(q)
+}
+
+observe fn main() -&gt; ((Bit, Bit), (Bit, Bit)) {
+    let data = coin();
+    let alice_x = coin();
+    let signal = prepare(data, alice_x);
+    let bob_x = coin();
+    let result = read(signal, bob_x);
+    ((alice_x, bob_x), (data, result))
+}
+</code></pre>
+<p>Each call to <code>coin</code> measures a fresh qubit. Alice’s <code>prepare</code>
+returns the owner of the signal. Passing it to <code>read</code> models
+delivery to Bob. His measurement consumes that owner.</p>
+<h2 id="derive-the-distribution"><a class="header" href="#derive-the-distribution">Derive the distribution</a></h2>
+<p>Write <code>a</code> and <code>b</code> for the two basis bits, <code>d</code> for Alice’s data bit
+and <code>r</code> for Bob’s result. The vector \(\lvert d\rangle\) represents
+the Z basis state for <code>d</code>. Read \(H^0\) as the identity and \(H^1\)
+as one Hadamard. Alice’s <code>prepare</code> sends the state</p>
+<p>\[
+\lvert\psi_{a,d}\rangle = H^a\lvert d\rangle.
+\]</p>
+<p>The noiseless link passes the state unchanged. Bob’s <code>read</code> applies
+\(H^b\) and measures in Z. The row vector \(\langle r\rvert\)
+picks out the amplitude for <code>r</code>. Combining these steps gives one
+branch operator per result. Squaring the magnitude of the amplitude
+gives the probability of that result.</p>
+<p>\[
+K_{r\mid b} = \langle r\rvert H^b.
+\]</p>
+<p>\[
+P(r\mid a,b,d) =
+\left|\langle r\rvert H^b H^a \lvert d\rangle\right|^2.
+\]</p>
+<p>If <code>a = b</code>, the two basis changes compose to the identity. Bob
+reads <code>d</code> with certainty. If <code>a</code> and <code>b</code> differ, one Hadamard acts
+on <code>d</code> and Bob reads either bit with probability 1/2.</p>
+<p>Each of the three independent coins contributes a factor of 1/2.
+Multiply Bob’s conditional probability by 1/8 to get the probability
+of a line in <code>run</code>.</p>
+<p>Read the four output bits in pairs. The first pair gives Alice’s
+and Bob’s bases. The second gives Alice’s data bit and Bob’s result.
+Which lines can start with <code>11</code>?</p>
+<pre><code class="language-sh">qleisli check bb84-lab
+qleisli run bb84-lab
+</code></pre>
+<p>The checker accepts the program. Group the lines from <code>run</code> by
+their first two bits.</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Bases</th><th>Outcomes</th><th>Probability of each line</th></tr>
+</thead>
+<tbody>
+<tr><td><code>00</code></td><td><code>0000</code>, <code>0011</code></td><td>1/8</td></tr>
+<tr><td><code>01</code></td><td><code>0100</code>, <code>0101</code>, <code>0110</code>, <code>0111</code></td><td>1/16</td></tr>
+<tr><td><code>10</code></td><td><code>1000</code>, <code>1001</code>, <code>1010</code>, <code>1011</code></td><td>1/16</td></tr>
+<tr><td><code>11</code></td><td><code>1100</code>, <code>1111</code></td><td>1/8</td></tr>
+</tbody>
+</table>
+</div>
+<p>Take the minus state. If Bob chooses X, the only possible line is
+<code>1111</code>, with weight 1/8. If he chooses Z, the weight splits equally
+between <code>1010</code> and <code>1011</code>. To recover the conditional probability
+of reading one in the second case, divide the weight of <code>1011</code> by
+the sum for the prefix <code>101</code>. That gives (1/16) / (1/8) = 1/2.</p>
+<h2 id="sift-eight-shots"><a class="header" href="#sift-eight-shots">Sift eight shots</a></h2>
+<p>After measurement, Alice and Bob compare their basis choices over
+an authenticated public channel. They keep the positions where the
+bases match. This step is called <strong>sifting</strong>.</p>
+<pre><code class="language-sh">qleisli sample bb84-lab --shots=8 --seed=1
+</code></pre>
+<p>Cover the last two columns of the output. Mark the rows to keep
+using only the first two columns. Then read the third column down
+those rows for Alice and the fourth for Bob.</p>
+<pre><code class="language-text">1111
+1100
+1001
+1000
+1111
+0000
+0101
+1100
+</code></pre>
+<details>
+<summary>Which rows survive sifting?</summary>
+<p>Rows 1, 2, 5, 6 and 8 give both Alice and Bob <code>10100</code>. Look at row 4.
+The last two bits agree by chance, but the bases differ, so both
+parties drop that row.</p>
+<p>The four lines with equal bases each have probability 1/8. That gives
+a keep probability of 1/2 per shot. Try another seed. How many bits
+do you keep this time?</p>
+</details>
+<h2 id="return-the-sifting-decision"><a class="header" href="#return-the-sifting-decision">Return the sifting decision</a></h2>
+<p>How often do Alice and Bob agree if you include the shots they
+discard? Predict the answer by grouping the twelve lines above.</p>
+<p>In <code>bb84-lab/main.qli</code>, change the result type of <code>main</code> to
+<code>(Bit, Bit)</code> and replace its final expression with these two lines.</p>
+<pre><code class="language-qli">    let keep = not (alice_x xor bob_x);
+    (keep, data xor result)
+</code></pre>
+<p>The first bit says whether the bases match. The second flags a
+disagreement between the data bits. Only the simulator sees both
+bits of data here. Alice and Bob need just the bases for sifting.</p>
+<pre><code class="language-sh">qleisli check bb84-lab
+qleisli run bb84-lab
+</code></pre>
+<pre><code class="language-text">00: 2.500000000000e-1
+01: 2.500000000000e-1
+10: 5.000000000000e-1
+</code></pre>
+<p>Line <code>00</code> means they drop a matching pair of bits. Line <code>10</code>
+means they keep one. Together these lines give an agreement
+probability of 3/4. Given that they keep the pair, the probability
+of agreement is (1/2) / (1/2) = 1. No kept pair disagrees on
+this ideal link.</p>
+<p>Each output line combines several histories. Add their original
+probabilities first. Divide by the probability of an event only
+when you ask a question conditioned on that event.</p>
+<h2 id="see-what-a-measurement-leaves-behind"><a class="header" href="#see-what-a-measurement-leaves-behind">See what a measurement leaves behind</a></h2>
+<p>Bob’s <code>read</code> consumes its only qubit. What if the qubit belongs to
+a Bell pair? How do we describe the other half after a measurement?</p>
+<p>A <a href="#the-instrument-contract">quantum <strong>instrument</strong></a>
+assigns a map to each classical result. Each map gives the quantum
+output of its branch, weighted by the probability of that result.
+Write ρ for the <strong>density matrix</strong> that describes the input state.
+For a pure state \(\lvert\psi\rangle\), this matrix is
+\(\rho=\lvert\psi\rangle\langle\psi\rvert\).
+The two maps for <code>read</code> satisfy</p>
+<p>\[
+\mathcal I_{r\mid b}(\rho)=K_{r\mid b}\rho K_{r\mid b}^{\dagger},
+\qquad \sum_{r=0}^{1}K_{r\mid b}^{\dagger}K_{r\mid b}=I.
+\]</p>
+<p>The dagger denotes the conjugate transpose. The second equation says
+the two branches account for all the input probability. With just the
+signal, each output is a number. With a second qubit, apply the branch
+operator to the measured qubit and the identity to its partner.
+The output is a matrix on that partner. Its <strong>trace</strong>, the sum of
+its diagonal entries, gives the branch probability.</p>
+<p>Try using this effect to prepare Alice’s signal. Replace only <code>main</code>
+in <code>bb84-lab/main.qli</code>. Keep <code>coin</code> and <code>read</code>. You can leave
+<code>prepare</code> in the file.</p>
+<pre><code class="language-qli">observe fn main() -&gt; ((Bit, Bit), (Bit, Bit)) {
+    let alice_x = coin();
+    let bob_x = coin();
+    let (local, signal) = cnot(h(init0()), init0());
+    let data = read(local, alice_x);
+    let result = read(signal, bob_x);
+    ((alice_x, bob_x), (data, result))
+}
+</code></pre>
+<p>Alice measures <code>local</code> to get <code>data</code>. Bob receives <code>signal</code>.
+Before running the program, predict which of the original twelve
+lines change. In particular, how often should you see <code>1111</code>?</p>
+<pre><code class="language-sh">qleisli check bb84-lab
+qleisli run bb84-lab
+</code></pre>
+<details>
+<summary>Why do both programs give the same distribution?</summary>
+<p>Write the Bell state in the basis Alice chooses.</p>
+<p>\[
+\lvert\Phi^+\rangle =
+\frac{\lvert 00\rangle+\lvert 11\rangle}{\sqrt{2}} =
+\frac{\lvert {+}{+}\rangle+\lvert {-}{-}\rangle}{\sqrt{2}}.
+\]</p>
+<p>In either basis, Alice gets each result with probability 1/2.
+For example, when she chooses X and gets one, the branch on
+<code>signal</code> is</p>
+<p>\[
+\tfrac12\lvert -\rangle\langle -\rvert.
+\]</p>
+<p>Its trace is 1/2. Dividing by that weight gives precisely the minus
+state from <code>prepare(1, 1)</code>. Bob reads one with certainty in X.
+Including the two basis choices gives <code>1111</code> weight 1/8.</p>
+<p>The same reasoning works for all four preparations. Alice’s
+measurement supplies the random bit and prepares the corresponding
+state in one step. Both programs produce the <a href="#derive-the-distribution">same twelve lines</a>.</p>
+</details>
+<p>What happens when the program uses a random classical result to
+transform a qubit and then omits that result? Try it with the
+<a href="#encrypting-a-qubit-with-a-quantum-one-time-pad">quantum one-time pad</a>.</p>
+<div style="break-before: page; page-break-before: always;"></div>
+<h1 id="encrypting-a-qubit-with-a-quantum-one-time-pad"><a class="header" href="#encrypting-a-qubit-with-a-quantum-one-time-pad">Encrypting a qubit with a quantum one-time pad</a></h1>
+<p>In <a href="#measurement-instruments-in-bb84">BB84</a>, Alice and Bob use qubits to obtain matching
+classical bits. Here they already share two private bits. Alice uses
+them to encrypt a qubit. Can Bob recover its state even when the
+qubit belongs to a Bell pair?</p>
+<p>A <a href="https://arxiv.org/abs/quant-ph/0003101"><strong>quantum one-time pad</strong></a>
+encrypts one qubit using two fresh, independent, uniformly random
+bits. The key is independent of the message. This exercise models
+that assumption locally. It uses no bits from the BB84 simulation.</p>
+<h2 id="encrypt-a-minus-state"><a class="header" href="#encrypt-a-minus-state">Encrypt a minus state</a></h2>
+<p>Call the key bits <code>flip</code> and <code>sign</code>. Alice applies X when <code>flip</code>
+is one, then Z when <code>sign</code> is one. She sends only the encrypted
+qubit, the <strong>ciphertext</strong>. Bob uses his copy of the key to undo
+the gates in reverse order.</p>
+<p>Start with the minus state. An X measurement on this input gives
+one with certainty. Predict the X measurement of the ciphertext
+when the readout has no access to the key.</p>
+<p>Copy the manifest from the <a href="#prepare-and-measure">first lesson</a>.</p>
+<pre><code class="language-sh">cd "$HOME/qleisli-lessons"
+mkdir -p pad-lab
+cp bit-lab/Qlirgo.toml pad-lab/
+</code></pre>
+<p>Save this program in <code>pad-lab/main.qli</code>.</p>
+<pre><code class="language-qli">unitary fn encrypt(q: Q&lt;Bit&gt;, (flip, sign): (Bit, Bit)) -&gt; Q&lt;Bit&gt; {
+    let q = if flip { x(q) } else { q };
+    if sign { z(q) } else { q }
+}
+
+unitary fn decrypt(q: Q&lt;Bit&gt;, (flip, sign): (Bit, Bit)) -&gt; Q&lt;Bit&gt; {
+    let q = if sign { z(q) } else { q };
+    if flip { x(q) } else { q }
+}
+
+observe fn pad(q: Q&lt;Bit&gt;) -&gt; ((Bit, Bit), Q&lt;Bit&gt;) {
+    let key = (measure_z(h(init0())), measure_z(h(init0())));
+    (key, encrypt(q, key))
+}
+
+observe fn main() -&gt; Bit {
+    let message = h(x(init0()));
+    let (_, cipher) = pad(message);
+    measure_z(h(cipher))
+}
+</code></pre>
+<p>For each fixed key, <code>encrypt</code> and <code>decrypt</code> are unitary. The local
+helper <code>pad</code> uses <code>observe</code> because it measures two fresh qubits
+to simulate the shared bits. Its return value lets you choose what
+the rest of the simulation sees. The <code>_</code> pattern in <code>main</code> leaves
+the key out of the readout.</p>
+<pre><code class="language-sh">qleisli check pad-lab
+qleisli run pad-lab
+</code></pre>
+<p>The checker accepts the program. The simulator prints two lines.</p>
+<pre><code class="language-text">0: 5.000000000000e-1
+1: 5.000000000000e-1
+</code></pre>
+<p>X multiplies the minus state by −1. Z exchanges the
+plus and minus states. Two of the four keys therefore give each
+X outcome. Can you show that the ciphertext has the same state
+for <em>every</em> input?</p>
+<h2 id="sum-the-four-branches"><a class="header" href="#sum-the-four-branches">Sum the four branches</a></h2>
+<p>Let <code>f</code> and <code>s</code> stand for <code>flip</code> and <code>sign</code>. Matrix products act
+from right to left, so Alice applies \(U_{fs}=Z^s X^f\).
+Each key labels one branch of the <a href="#see-what-a-measurement-leaves-behind">instrument</a>
+for <code>pad</code>. The branch includes the key’s probability.</p>
+<p>\[
+\mathcal E_{fs}(\rho)=\tfrac14 U_{fs}\rho U_{fs}^{\dagger}.
+\]</p>
+<p>When <code>main</code> leaves out the key, all four branches contribute to
+the same quantum output. Their sum is a <strong>quantum channel</strong>, a
+completely positive, trace-preserving map. It takes a valid state
+to a valid state even when it acts on one part of an entangled pair.</p>
+<p>Write the input density matrix in the Z basis. Its diagonal entries
+are the probabilities of zero and one. The off-diagonal entries
+describe coherence. For any input qubit, the two diagonal entries
+sum to one.</p>
+<p>\[
+\rho = \begin{pmatrix} p &amp; c \\ \bar c &amp; 1-p \end{pmatrix}.
+\]</p>
+<p>Average over <code>sign</code> first. For either choice of <code>flip</code>, conjugating
+by Z reverses the signs of both off-diagonal entries. They cancel
+in the average. The two choices of <code>flip</code> give opposite orders
+of the diagonal entries, each with weight 1/2.</p>
+<p>\[
+\sum_{f,s}\mathcal E_{fs}(\rho)
+=\tfrac12\begin{pmatrix}p&amp;0\\0&amp;1-p\end{pmatrix}
++\tfrac12\begin{pmatrix}1-p&amp;0\\0&amp;p\end{pmatrix}
+=\tfrac{I}{2}.
+\]</p>
+<p>This is the <strong>maximally mixed state</strong>. The calculation explains
+why every input gives the same ciphertext state after averaging
+over the key. The first run checks just one input in one basis.</p>
+<h2 id="let-bob-use-the-key"><a class="header" href="#let-bob-use-the-key">Let Bob use the key</a></h2>
+<p>Replace only <code>main</code> in <code>pad-lab/main.qli</code>. Predict which line
+disappears when Bob decrypts before measuring.</p>
+<pre><code class="language-qli">observe fn main() -&gt; Bit {
+    let message = h(x(init0()));
+    let (key, cipher) = pad(message);
+    let restored = decrypt(cipher, key);
+    measure_z(h(restored))
+}
+</code></pre>
+<pre><code class="language-sh">qleisli check pad-lab
+qleisli run pad-lab
+</code></pre>
+<pre><code class="language-text">1: 1.000000000000e0
+</code></pre>
+<p>Bob uses the same two bits that Alice used. In each branch,
+the two Z gates cancel first, then the two X gates cancel.</p>
+<p>\[
+U_{fs}^{\dagger} U_{fs} = X^f Z^s Z^s X^f = I.
+\]</p>
+<p>The order of operations matters. In the first run, the readout
+averages the encrypted states. Here Bob applies the matching
+inverse inside each branch. Averaging the four restored states
+gives back the input.</p>
+<h2 id="check-the-joint-state"><a class="header" href="#check-the-joint-state">Check the joint state</a></h2>
+<p>Encrypt one half of a <a href="#building-a-bell-pair">Bell pair</a>. Keep the other
+half as a reference. Either half alone already has state \(I/2\).
+How can you check that decryption restores the correlations too?</p>
+<p>Replace <code>main</code> once more. The last two lines undo the Bell
+preparation and measure both qubits. Predict the two output bits.</p>
+<pre><code class="language-qli">observe fn main() -&gt; (Bit, Bit) {
+    let (reference, message) = cnot(h(init0()), init0());
+    let (key, cipher) = pad(message);
+    let restored = decrypt(cipher, key);
+    let (reference, restored) = cnot(reference, restored);
+    (measure_z(h(reference)), measure_z(restored))
+}
+</code></pre>
+<pre><code class="language-sh">qleisli check pad-lab
+qleisli run pad-lab
+</code></pre>
+<details>
+<summary>Check the two-bit result</summary>
+<pre><code class="language-text">00: 1.000000000000e0
+</code></pre>
+<p>The reference never enters <code>pad</code> or <code>decrypt</code>. In each branch
+the joint operation is \(I\otimes(U_{fs}^{\dagger}U_{fs})\),
+the identity on the pair. The final CNOT and Hadamard therefore
+take the original Bell state back to two zeros.</p>
+<p>If you test individual keys by hand, the simulator can print a tiny
+second line for <code>10</code> from floating-point roundoff. The identity
+above gives that outcome probability zero for every key.</p>
+</details>
 <div style="break-before: page; page-break-before: always;"></div>
 <h1 id="system-architecture"><a class="header" href="#system-architecture">System architecture</a></h1>
 <p>In <a href="#working-with-the-tools">Working with the tools</a> every report named a separate
