@@ -103,8 +103,39 @@ impl Compiler<'_> {
         Ok(())
     }
 
+    // A selected compilation fixes the originals, entry, kernel and coefficient
+    // choice. Only closed Q<Bit> -> Q<Bit> unitary declarations can share a
+    // runtime body, and finite transforms have a separate representation.
+    fn selected_gate_slot(&self, instance: &ClosedInstance) -> Option<usize> {
+        let [input] = instance.interface.parameters.as_slice() else {
+            return None;
+        };
+        (self.force_typed_root
+            && self.selected_entry.is_some()
+            && instance.record.is_none()
+            && instance.source_effect == Effect::Unitary
+            && self.source.interfaces[&instance.definition]
+                .statics
+                .is_empty()
+            && instance.interface.bases.is_empty()
+            && instance.interface.naturals.is_empty()
+            && instance.interface.operations.is_empty()
+            && instance.operations.is_empty()
+            && input.quantum_basis() == Some(&Ty::bit())
+            && instance.interface.result.quantum_basis() == Some(&Ty::bit()))
+        .then_some(usize::from(self.concrete_context.finite_transform))
+    }
+
     fn retained_instance_body(&self, instance: &ClosedInstance) -> &AcceptedProgram {
         match instance.record {
+            None if self.force_typed_root => {
+                let (key, body) = self.concrete_context.selected_gates
+                    [usize::from(self.concrete_context.finite_transform)]
+                .as_ref()
+                .expect("retained selected gate");
+                debug_assert_eq!(*key, instance.definition);
+                body
+            }
             None => &self.checked[&instance.definition],
             Some(record) => {
                 let BodyState::Ready(body) =
@@ -167,6 +198,19 @@ impl Compiler<'_> {
         let profile = self.instance_body_profile();
         self.validate_body_instance(&instance, module, span)?;
         self.check_dormant_instance(Arc::clone(&instance), module, span)?;
+        let selected_slot = self.selected_gate_slot(&instance);
+        if selected_slot.is_some_and(|slot| {
+            self.concrete_context.selected_gates[slot]
+                .as_ref()
+                .is_some_and(|(key, _)| *key == instance.definition)
+        }) {
+            // Preserve actual call-depth and active-instance checks. Recheck
+            // the entire retained runtime request and execution view with Lean.
+            let frame = self.enter_instance(Arc::clone(&instance), module, span)?;
+            let result = self.recheck_instance_body(&instance, module, span);
+            self.leave_instance(frame);
+            return result;
+        }
         // Dependency order can supply a nongeneric project body. Only the
         // empty substitution in its original effect and Raw profile can use
         // that graph. Every access site keeps its own control check.
@@ -240,6 +284,14 @@ impl Compiler<'_> {
             false,
             Some((module, span)),
         );
+        if let (Some(slot), Ok(body)) = (selected_slot, &result) {
+            // Qmatch requires its own original-body replay and call context.
+            if body.runtime_result().is_some() && body.source_body_scope().is_none() {
+                self.charge(module, span, Self::accepted_copy_work(&instance, body))?;
+                self.concrete_context.selected_gates[slot] =
+                    Some((instance.definition, Box::new(body.clone())));
+            }
+        }
         if let Some(record) = instance.record {
             match &result {
                 Ok(body) => {

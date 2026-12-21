@@ -1,0 +1,5 @@
+use qli::main::echo;
+use qli::main::conserved;
+use qlt::math::permutation;
+#[test] fn phase() { assert_eq!(denote(echo),permutation([0,1,2,3])); }
+#[test] fn conservation() { assert_eq!(denote(conserved),permutation([0,1,2,3])); }

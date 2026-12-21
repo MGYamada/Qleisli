@@ -30,6 +30,53 @@ fn suite(root: &Path, expected: i32) -> String {
     )
 }
 
+#[test]
+#[cfg_attr(
+    not(qleisli_native_tests),
+    ignore = "native-kernel gate: requires QLEISLI_KERNEL"
+)]
+#[doc = include_str!("fixtures/qlt-transport-v034/README.md")]
+fn repeated_gate_transport_preserves_distribution_phase_and_charge() {
+    const STD: &str = include_str!("fixtures/qlt-transport-v034/std/main.qli");
+    const COMPACT: &str = include_str!("fixtures/qlt-transport-v034/compact/main.qli");
+    const CHECKS: &str = include_str!("fixtures/qlt-transport-v034/checks.qli");
+    const TEST: &str = include_str!("fixtures/qlt-transport-v034/transport.qlt");
+    const EXACT: &str = include_str!("fixtures/qlt-transport-v034/exact.qlt");
+    for source in [STD, COMPACT] {
+        let root = project(source);
+        root.write("tests/transport.qlt", TEST);
+        let report = suite(&root.0, 0);
+        assert!(report.contains(r#""passed":1"#), "{report}");
+        root.write(
+            "tests/transport.qlt",
+            &TEST.replace("[0,2,1,0,1,0,0,0]", "[0,1,1,0,2,0,0,0]"),
+        );
+        let reversed = suite(&root.0, 1);
+        assert!(
+            reversed.contains("mismatch")
+                && reversed.contains(r#""bits":"100","expected":"0.25","index":1"#),
+            "{reversed}"
+        );
+
+        root.write("main.qli", &format!("{source}\n{CHECKS}"));
+        root.write("tests/transport.qlt", EXACT);
+        let exact = suite(&root.0, 0);
+        assert!(exact.contains(r#""passed":2"#), "{exact}");
+    }
+    // An additional bit flip retains unitarity and the echo but changes charge.
+    let broken = STD.replace("join(s(h(a)),s(h(b)))", "join(x(s(h(a))),s(h(b)))");
+    let root = project(&format!("{broken}\n{CHECKS}"));
+    root.write("tests/conservation.qlt", EXACT);
+    let mismatch = suite(&root.0, 1);
+    for detail in [
+        r#""passed":1"#,
+        r#""test":"conservation""#,
+        r#""actual":"i","expected":"1""#,
+    ] {
+        assert!(mismatch.contains(detail), "{mismatch}");
+    }
+}
+
 fn qrate_suite(root: &Path, expected: i32) -> String {
     run_cli_report(
         Command::new(env!("CARGO_BIN_EXE_qleisli"))

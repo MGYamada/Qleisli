@@ -1,0 +1,10 @@
+unitary fn charge(q: Q<(Bit,Bit)>) -> Q<(Bit,Bit)> {
+    let (a,b) = split(q);
+    join(phase[1,2](a), phase[1,2](b))
+}
+pub unitary fn echo(q: Q<(Bit,Bit)>) -> Q<(Bit,Bit)> {
+    adjoint(exchange)(exchange(q))
+}
+pub unitary fn conserved(q: Q<(Bit,Bit)>) -> Q<(Bit,Bit)> {
+    adjoint(charge)(adjoint(exchange)(charge(exchange(q))))
+}
