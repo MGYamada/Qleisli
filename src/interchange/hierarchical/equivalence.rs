@@ -7,7 +7,7 @@ use super::{Kernel, NativeChecked, bridge};
 use crate::interchange::native::CoefficientParadigm;
 use crate::interchange::native_context::{self, Mode, Reply};
 use crate::interchange::native_packet::{self, Scope, View};
-use crate::interchange::process::TransportLimits;
+use crate::interchange::process::{Rejection, TransportLimits};
 use crate::interchange::{Error, Result};
 
 /// Exact operator equality on the checked hierarchy interface. Comparing two
@@ -105,15 +105,15 @@ impl Kernel {
         let checker = std::fs::canonicalize(&self.executable).map_err(|error| {
             Error::new("io", format!("cannot start Lean native checker: {error}"))
         })?;
-        let exact_work = TransportLimits::HIERARCHY_REQUEST.invoke(
+        let exact_work = TransportLimits::HIERARCHY_REQUEST.invoke_decision(
             &checker,
             packet,
             mode.argument(),
             |reply| match native_context::parse(reply, self.edition, mode, scope)? {
-                Reply::Rejected(code) => Err(Error::new(
+                Reply::Rejected(code) => Ok(Err(Rejection::unlocated(Error::new(
                     if code == "version" { "kernel" } else { code },
                     "Lean rejected the exact hierarchy comparison",
-                )),
+                )))),
                 Reply::Checked { payload, .. } => {
                     let [domain, work] = payload.as_slice() else {
                         return Err(Error::format("invalid hierarchy equivalence response"));
@@ -130,6 +130,7 @@ impl Kernel {
                                 && used.to_string() == *work
                         })
                         .ok_or_else(|| Error::format("invalid hierarchy equivalence work count"))
+                        .map(Ok)
                 }
             },
         )?;

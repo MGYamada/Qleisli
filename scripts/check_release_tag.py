@@ -9,6 +9,7 @@ from pathlib import Path
 import re
 import subprocess
 import tempfile
+import tomllib
 
 
 def git(command, *args, config=()):
@@ -48,9 +49,28 @@ def verify_openpgp(oid, fingerprint):
         raise ValueError("OpenPGP signature does not match the authorized signing key")
 
 
-def verify(tag, commit, ssh_key, openpgp_fingerprint, remote_object):
-    if not tag.startswith("v") or not re.fullmatch(r"[a-f0-9]{40}(?:[a-f0-9]{24})?", commit):
-        raise ValueError("expected a release tag starting with v and a full reviewed commit ID")
+def verify_release_files(tag, commit):
+    manifest = tomllib.loads(git("show", f"{commit}:Cargo.toml").stdout.decode())
+    if manifest.get("package", {}).get("version") != tag[1:]:
+        raise ValueError("release tag differs from Cargo.toml version")
+    changes = git("show", f"{commit}:CHANGELOG.md").stdout.decode()
+    if not re.search(rf"^## {re.escape(tag[1:])} — [0-9]{{4}}-[0-9]{{2}}-[0-9]{{2}}$", changes, re.M):
+        raise ValueError("missing version heading in tagged CHANGELOG.md")
+
+
+def authorized_signer(tag, commit, criteria_commit):
+    # The release operator supplies a reviewed, earlier revision out of band.
+    if criteria_commit == commit or not re.fullmatch(r"[a-f0-9]{40}(?:[a-f0-9]{24})?", criteria_commit):
+        raise ValueError("expected a separate full release criteria commit")
+    git("merge-base", "--is-ancestor", criteria_commit, commit)
+    return git("show", f"{criteria_commit}:release/{tag}-signer.txt").stdout.strip()
+
+
+def read_tag(tag, commit):
+    """Read an annotated tag and bind its exact name and direct commit."""
+    number = r"(?:0|[1-9][0-9]*)"
+    if not re.fullmatch(rf"v{number}\.{number}\.{number}(?:-(?:alpha|beta|rc)(?:\.[1-9][0-9]*)?)?", tag) or not re.fullmatch(r"[a-f0-9]{40}(?:[a-f0-9]{24})?", commit):
+        raise ValueError("expected a versioned release tag and a full reviewed commit ID")
     ref = "refs/tags/" + tag
     git("check-ref-format", ref)
     oid = git("show-ref", "--verify", "--hash", ref).stdout.decode("ascii").strip()
@@ -61,16 +81,35 @@ def verify(tag, commit, ssh_key, openpgp_fingerprint, remote_object):
     if not data.startswith(header) or git("cat-file", "-t", commit).stdout != b"commit\n":
         raise ValueError("tag name or direct target differs from the reviewed release")
     signatures = re.findall(rb"^-----BEGIN (.*SIGNATURE|PGP MESSAGE)-----$", data, re.MULTILINE)
-    if ssh_key is not None:
+    return oid, signatures
+
+
+def verify(tag, commit, ssh_key, openpgp_fingerprint, remote_object, criteria_commit):
+    oid, signatures = read_tag(tag, commit)
+    verify_release_files(tag, commit)
+    signer = authorized_signer(tag, commit, criteria_commit)
+    if openpgp_fingerprint is None:
         if signatures != [b"SSH SIGNATURE"]:
             raise ValueError("expected a single SSH signature")
-        verify_ssh(oid, ssh_key)
+        if ssh_key is not None:
+            supplied = ssh_key.read_bytes().strip()
+            if b"\n" in supplied or b"\r" in supplied:
+                raise ValueError("supply one OpenSSH public key")
+            if supplied.split()[:2] != signer.split()[:2]:
+                raise ValueError("SSH key differs from the reviewed release signer")
+        with tempfile.TemporaryDirectory() as directory:
+            key = Path(directory) / "signer.pub"
+            key.write_bytes(signer)
+            verify_ssh(oid, key)
     else:
         if signatures != [b"PGP SIGNATURE"]:
             raise ValueError("expected a single OpenPGP signature")
+        if signer != openpgp_fingerprint.upper().encode():
+            raise ValueError("OpenPGP key differs from the reviewed release signer")
         verify_openpgp(oid, openpgp_fingerprint)
 
     if remote_object is not None:
+        ref = "refs/tags/" + tag
         if remote_object != oid:
             raise ValueError("local tag differs from the object verified before push")
         advertised = git("ls-remote", "--exit-code", "--refs", "origin", ref).stdout
@@ -83,7 +122,9 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("tag")
     parser.add_argument("commit", help="full reviewed release commit ID")
-    signer = parser.add_mutually_exclusive_group(required=True)
+    parser.add_argument("--criteria-commit", required=True,
+                        help="reviewed ancestor containing release/TAG-signer.txt")
+    signer = parser.add_mutually_exclusive_group()
     signer.add_argument("--ssh-key", type=Path, help="one authorized signing public key")
     signer.add_argument("--openpgp-fingerprint", help="authorized signing key or subkey fingerprint")
     parser.add_argument("--remote-object", help="require origin to match this pre-push tag object ID")

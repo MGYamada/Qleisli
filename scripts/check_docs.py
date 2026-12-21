@@ -249,8 +249,10 @@ def lean_imports(text: str) -> list[str]:
             elif text.startswith(("/--", "/-!"), position):
                 return None  # Documentation comments are commands, not whitespace.
             elif text.startswith("/-", position):
+                # Lean.Parser.whitespace consumes the first character after
+                # the outer opener before entering finishCommentBlock.
                 depth = 1
-                position += 2
+                position += 3
                 while position < len(text) and depth:
                     if text.startswith("/-", position):
                         depth += 1

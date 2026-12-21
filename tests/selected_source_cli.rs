@@ -290,6 +290,30 @@ fn selected_openqasm_target_checks_exact_action_and_the_actual_target_costs() {
         output
     };
     std::fs::write(&target, one).unwrap();
+    #[cfg(all(unix, not(feature = "packaged-kernel")))]
+    for (case, code) in [
+        ("truncated-realization", "io"),
+        ("wrong-status", "io"),
+        ("refusal", "format"),
+    ] {
+        let checker = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("tests/fixtures/verification_v030/native-edition-context/request-failure.py");
+        let fixtures = SourceRoot::new("");
+        std::os::unix::fs::symlink(kernel(), fixtures.0.join("real-checker")).unwrap();
+        let executable = fixtures.0.join(case);
+        std::fs::copy(checker, &executable).unwrap();
+        let output = selected("check", &source, "main::turn")
+            .arg(format!("--lean-kernel={}", executable.display()))
+            .arg(format!("--target-openqasm={}", target.display()))
+            .args(["--max-gates=1", "--max-t-gates=0"])
+            .output()
+            .unwrap();
+        let report = result(output, "check", false);
+        assert!(
+            report.contains(&format!("\"code\":\"{code}\"")),
+            "{case}: {report}"
+        );
+    }
     let report = result(invoke(1, 0, None), "check", true);
     for field in [
         "\"coefficient_paradigm\":\"R_infty\"",

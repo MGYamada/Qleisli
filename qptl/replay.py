@@ -50,6 +50,7 @@ def environment(commit):
         if (run("git", "rev-parse", "HEAD", cwd=directory) != rev or
                 run("git", "status", "--porcelain", "--untracked-files=no", cwd=directory)):
             raise ValueError(f"dependency checkout differs from lock: {name}")
+    run("lake", "build", "QPTL")
     lean = run("lake", "env", "lean", "--version")
     pin = (ROOT / "lean-toolchain").read_text().strip()
     if not lean.startswith(f"Lean (version {pin.split(':v')[-1]},"):
@@ -94,6 +95,21 @@ def regression(request):
         raise RuntimeError(f"accepted changed {field}")
 
 
+def check_axioms(output, names):
+    allowed = {"propext", "Classical.choice", "Quot.sound"}
+    for name in names:
+        prefix = f"'{name}' "
+        reports = [line.removeprefix(prefix) for line in output.splitlines()
+                   if line.startswith(prefix)]
+        if reports == ["does not depend on any axioms"]:
+            continue
+        start = "depends on axioms: ["
+        if (len(reports) != 1 or not reports[0].startswith(start)
+                or not reports[0].endswith("]")
+                or not set(reports[0][len(start):-1].split(", ")) <= allowed):
+            raise ValueError(f"missing or unexpected axioms for {name}: {reports}")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--commit", required=True)
@@ -106,11 +122,16 @@ def main():
         verify(request, args.replay.read_bytes())
     regression(request)
     source = ["import QPTL.UnitaryEquiv", "open QPTL.OrderedCircuit"]
-    for case in request["examples"]:
+    names = []
+    for index, case in enumerate(request["examples"]):
+        name = f"qptlReplay{index}"
+        names.append(name)
         context = " ".join(f"({a})" for a in case["assumptions"])
-        source.append(f"example {context} : {case['goal']} := by {case['tactic']}")
-    subprocess.run(["lake", "env", "lean", "-DwarningAsError=true", "--stdin"],
-                   cwd=ROOT, input="\n".join(source) + "\n", text=True, check=True)
+        source.append(f"theorem {name} {context} : {case['goal']} := by {case['tactic']}")
+        source.append(f"#print axioms {name}")
+    output = run("lake", "env", "lean", "-DwarningAsError=true", "--stdin",
+                 source="\n".join(source) + "\n")
+    check_axioms(output, names)
     if args.record:
         with args.record.open("xb") as output:
             output.write(encoded(request).encode())

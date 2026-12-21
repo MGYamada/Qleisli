@@ -31,6 +31,16 @@ version = request[16:16 + version_len].decode()
 mode_end = 16 + version_len + mode_len
 mode = request[16 + version_len:mode_end].decode()
 body = request[mode_end:]
+if case in {"truncated-realization", "wrong-status", "refusal"}:
+    if mode != "--hierarchy-openqasm-check":
+        import subprocess
+        child = subprocess.run([str(Path(sys.argv[0]).with_name("real-checker")), *sys.argv[1:]], input=request)
+        sys.exit(child.returncode)
+    print("qleisli.native-result 4")
+    print(hashlib.sha256(request).hexdigest())
+    if case != "truncated-realization":
+        print("error\nformat")
+    sys.exit(0 if case == "wrong-status" else 1)
 print("qleisli.native-result 4")
 print(hashlib.sha256(request).hexdigest())
 if case == "failed-acceptance":

@@ -48,7 +48,7 @@
       "evidence": ["tests/interchange.rs","src/interchange/native/recheck_tests.rs"],
       "proof_gates": ["S05-C1","S05-C2","S05-C3","S05-C4","S05-C5"],
       "cutover_gates": ["MIG-1","MIG-2","MIG-3","MIG-4","MIG-5"],
-      "surface_sha256": "66654997a97410a7328149907392af9f8334b0cd9bdd3e51994266ff65d3eaa0"
+      "surface_sha256": "19bfd27b41785bb744a782f6091af09743356c70d78d9d70eca9e86fbef79d04"
     },
     {
       "id": "finite-leaf",
@@ -109,7 +109,7 @@
       ],
       "proof_gates": ["S05-C1","S05-C2","S05-C3","S05-C4","S05-C5"],
       "cutover_gates": ["MIG-1","MIG-2","MIG-3","MIG-4","MIG-5"],
-      "surface_sha256": "564d1a488d881b1c37d4b0a21236cf45bda6e557e2581d4285cdb1d4592b4eb7"
+      "surface_sha256": "037cd4ed70ec0f7d92f3dd7ab23e1f693146d6f960888448dbce1bca738e60c3"
     },
     {"id":"foreign","status":"mixed-boundary","blocker":"Full-profile Soundness, source/native/decoder/runtime correspondence and independent specification review remain open; release checks are separate from implementation authority.","evidence":["tests/interop.rs"],"proof_gates":["S05-C1","S05-C2","S05-C3","S05-C4","S05-C5"],"cutover_gates":["MIG-1","MIG-2","MIG-3","MIG-4","MIG-5"],"surface_sha256":"f8b0b79fb3685a18c110cef27150fd9490330575ad82f7c2d77fe6f98deb789a"},
     {"id":"hierarchy","status":"mixed-boundary","blocker":"Full-profile Soundness, source/native/decoder/runtime correspondence and independent specification review remain open; release checks are separate from implementation authority.","evidence":["tests/hierarchical_host.rs"],"proof_gates":["S05-C1","S05-C2","S05-C3","S05-C4","S05-C5"],"cutover_gates":["MIG-1","MIG-2","MIG-3","MIG-4","MIG-5"],"surface_sha256":"4c329499be9b465139b6e6bac2d3ca770d78538a814600380adfa240863975e1"},
@@ -552,7 +552,7 @@
       "evidence": ["tests/analysis_prototypes.rs","tests/fixtures/authoring_sessions/analysis-v032/README.md","tests/analysis_cli.rs","tests/fixtures/authoring_sessions/analysis-v033/README.md"],
       "proof_gates": ["S05-C1","S05-C2","S05-C3","S05-C4","S05-C5"],
       "cutover_gates": ["MIG-1","MIG-2","MIG-3","MIG-4","MIG-5"],
-      "surface_sha256": "9cfb25d4372f429ec684f2de14816db8015421fb0a144e30cc7b7727546219e3"
+      "surface_sha256": "96f5560b11a3be021fd4bb185e0ce87e19283f81799b59c8f5203f7dfe99d156"
     }
   ],
   "boundaries": [

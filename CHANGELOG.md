@@ -6,6 +6,16 @@ development milestones from the scope of their evidence.
 
 ## Unreleased
 
+- Preserve source coordinates and distinct declaration origins in local
+  qrate graphs. Check nested manifests across all input roots. Allow
+  adjacent `use@` spellings and clarify graph manifest selection.
+- Improve Rust and QLT diagnostics, handle a final semicolon consistently
+  in fold bodies and distinguish checker transport failures from refusals.
+  Exercise adjoint probabilities and both logical depth refusal paths.
+- Extend the Lean source audit and its regression cases. Check the tagged
+  version, release heading and signer record before publication. Rebuild
+  QPTL and check the axioms of both ordered examples during replay.
+
 - Document how the compiler translates [v0.4 quantum views](docs/src/design/qleisli-v0.4.md#scoped-views-and-finite-iteration)
   into explicit linear operations. Explain how `excl` updates a target
   and why `ctrl` permits phase kickback.
@@ -15,12 +25,6 @@ development milestones from the scope of their evidence.
   translate to pure functions. Document migration from v0.3.5, measurement
   feedback and the shared source-to-Core checks. Current compiler
   behavior is unchanged.
-- Prepare the 0.3.4 compiler, native checker and tooling library with the
-  source-linked qlirgo companion. Check the versioned diagnostic replay and
-  require separate review of the candidate tree and all four original locks.
-- Check both unsigned Mac packages against version-specific criteria.
-  Bind the offline package, GMP relinking and acquisition trials to the
-  selected release. Rehearse the Book and native reference before promotion.
 - Verify the source-linked pair on clean Linux, Apple Silicon and Intel Mac
   hosts. Separate temporary encrypted installer transfer from owner retention
   and check the measured tools before each candidate trial.
@@ -28,6 +32,15 @@ development milestones from the scope of their evidence.
   approved assets. Bind clean first use to the prior candidate replay.
 - Check the separately acquired registry and prebuilt pairs, including
   fresh installation, their native dependencies and activated first use.
+
+## 0.3.4 — 2026-12-20
+
+- Prepare the 0.3.4 compiler, native checker and tooling library with the
+  source-linked qlirgo companion. Check the versioned diagnostic replay and
+  require separate review of the candidate tree and all four original locks.
+- Check both unsigned Mac package inputs against version-specific criteria.
+  Bind the offline package, GMP relinking and acquisition trials to the
+  selected release. Rehearse the Book and native reference before promotion.
 
 - Check an immutable graph of local qrates through the linked Rust
   `qrate_graph` API. Resolve explicit direct aliases and preserve per-module
@@ -161,6 +174,8 @@ development milestones from the scope of their evidence.
   `examples/bell`. Regenerate files from the earlier line-based prototype
   before using the new LLVQM. Target lowering and verification of the
   emitted bytes remain separate (#1116).
+
+## 0.3.3 — 2026-12-16
 
 - Check both v0.3.3 unsigned macOS packages against the reviewed release
   criteria before distribution signing. Verify the selected version through
@@ -379,6 +394,8 @@ development milestones from the scope of their evidence.
 
 - Bind the v0.3.2 review to the candidate with the corrected primitive
   catalog check. Keep retained rehearsal installers out of public assets.
+
+## 0.3.2 — 2026-12-13
 
 - Check that the primitive catalog test compiles the original library
   with the CLI build script and both in-tree GMP crates before testing
@@ -855,6 +872,8 @@ development milestones from the scope of their evidence.
   still record the compressed package size.
 - Retain four historical VM-25 validation records through pinned Git
   references and recover space under the existing fixture budget (#879).
+
+## 0.3.1 — 2026-12-06
 
 - Pin Rust 1.99.1 for primary build and CI lanes. Keep Rust 1.85.0 as the
   separately tested Cargo compatibility floor (#469).

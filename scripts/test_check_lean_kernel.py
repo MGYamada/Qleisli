@@ -245,6 +245,31 @@ def apostrophe' := true
                 self.assertTrue(any(f"missing or forbidden kernel import: {module}" in error
                                     for error in self.errors()))
 
+    def test_projection_strings_and_comment_openers_preserve_following_tokens(self):
+        for expr in ['e.s!', '("a").s!', 'e |>.s!', '.s!']:
+            with self.subTest(expr=expr):
+                self.assertIn("def marker", lean_code(f'def a := {expr} "{{x"\ndef marker := 1\n'))
+        for opener in ["/-/- -/", "/--/ -/", "/-!/ -/"]:
+            with self.subTest(opener=opener):
+                self.assertIn("def marker", lean_code(opener + "\ndef marker := 1"))
+        self.assertEqual(list(lean_imports("/-/- -/\nimport Init\n")), ["Init"])
+
+    def test_parser_extensions_and_documentation_options_are_outside_kernel_policy(self):
+        for token in ["ParserDescr", "Lean.TrailingParserDescr", "leading_parser",
+                      "trailing_parser", "register_parser_alias", "declare_syntax_cat",
+                      "set_option doc.verso true", "set_option «doc».verso true"]:
+            with self.subTest(token=token):
+                self.assertTrue(source_errors(token))
+                self.assertFalse(source_errors(f'-- {token}\ndef message := "{token}"'))
+        for prefix in ["", "builtin_"]:
+            for suffix in ["command_parser", "term_parser", "tactic_parser", "custom_parser",
+                           "app_delab", "formatter", "parenthesizer", "combinator_formatter",
+                           "combinator_parenthesizer"]:
+                for style in ["@[", "attribute ["]:
+                    attr = style + prefix + suffix + " exampleName]"
+                    with self.subTest(attr=attr):
+                        self.assertTrue(source_errors(attr + " exampleDecl"))
+
     def test_interpolation_does_not_hide_executable_tokens(self):
         self.assertTrue(source_errors('def text := s!"{by sorry}"'))
         self.assertEqual(source_errors('def text := s!"result {1 + 2}"'), [])

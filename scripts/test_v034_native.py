@@ -826,7 +826,7 @@ class PublicRelease(unittest.TestCase):
         for target in build.TARGETS:
             folder = self.folder / target
             folder.mkdir()
-            with patch.object(public, "verify_tag", return_value="1" * 40) as verify, \
+            with patch.object(public, "verify_tag", autospec=True, return_value="1" * 40) as verify, \
                     patch.object(public, "anonymous", side_effect=remote) as get:
                 public.acquire(self.selection, "a" * 40, target, folder)
             self.assertEqual(verify.call_args.args[:2], (public.TAG, "a" * 40))

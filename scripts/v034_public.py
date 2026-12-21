@@ -12,7 +12,7 @@ from tempfile import TemporaryDirectory
 
 from check_ratification_packet import json_object
 from check_release_ready import require
-from check_release_tag import verify as verify_tag
+from check_release_tag import read_tag, verify_ssh
 from v034_companion import GNU, TARGETS, encode, identity
 from v034_transfer import put, read
 
@@ -59,13 +59,22 @@ def decision(selection):
     require(assets["SHA256SUMS"]["bytes"] <= 8192, "oversized checksum list")
 
 
+def verify_tag(name, source, key):
+    """Read back only the historical SSH tag selected for public qualification."""
+    require(name == TAG, "unexpected public tag")
+    oid, signatures = read_tag(name, source)
+    require(signatures == [b"SSH SIGNATURE"], "expected a single SSH signature")
+    verify_ssh(oid, key)
+    return oid
+
+
 def tag(selection, source):
     decision(selection)
     # The dispatch pins both the key and tag object independently of the download.
     with TemporaryDirectory() as temp:
         key = Path(temp) / "release.pub"
         key.write_bytes((selection["tag_key"] + "\n").encode())
-        actual = verify_tag(TAG, source, key, None, None)
+        actual = verify_tag(TAG, source, key)
     require(actual == selection["tag_object"], "unexpected signed release tag")
 
 

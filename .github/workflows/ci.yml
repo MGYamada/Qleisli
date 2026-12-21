@@ -45,6 +45,14 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
+      - name: Check release tag against independently reviewed criteria
+        if: github.event_name == 'push' && github.ref_type == 'tag'
+        env:
+          CRITERIA_COMMIT: ${{ vars.QLEISLI_RELEASE_CRITERIA }}
+        run: |
+          set -eu
+          python3 scripts/check_release_tag.py "$GITHUB_REF_NAME" \
+            "$(git --no-replace-objects rev-parse HEAD)" --criteria-commit "$CRITERIA_COMMIT"
       - name: Reject oversized PRs
         run: python3 scripts/check_pr_size.py --report "$RUNNER_TEMP/pr-size.json"
       - name: Bound fixture totals and PR growth

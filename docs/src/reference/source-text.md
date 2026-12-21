@@ -1459,9 +1459,10 @@ Rules:
 - An `else` arm requires a block. Nest another conditional inside that
   block, including for `if static`. A `classical fn` instead has a
   [single expression](#the-body-of-a-classical-function) as its body.
-- A semicolon ends an expression statement. When the block needs a
+- A semicolon ends an expression statement. When an ordinary block needs a
   non-`Unit` result and the last statement has that type, removing its
-  semicolon makes the expression the block result. An expression
+  semicolon makes the expression the block result. In a static fold,
+  write `yield expr;` to supply the next carry. An expression
   statement cannot discard a live quantum owner.
 - Text diagnostics and structured diagnostics carry the same guidance and the
   same original source location.

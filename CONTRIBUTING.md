@@ -127,6 +127,22 @@ Set `TAG` to the reviewed version tag and `COMMIT` to the full reviewed
 commit ID. Obtain the authorized release signing key independently of
 the candidate and check its validity and revocation status.
 
+### Record the authorized signer
+
+Before preparing a new release, review `release/$TAG-signer.txt` separately.
+It must contain one OpenSSH public key or the full uppercase fingerprint
+of the OpenPGP signing key. Publish that record's immutable link and the
+approved fingerprint with the release notes. Set `CRITERIA_COMMIT` to
+the full reviewed ancestor ID obtained independently of the candidate.
+Set the repository variable `QLEISLI_RELEASE_CRITERIA` to that same ID
+for the SSH tag job. A missing record, an unapproved signer or a failed
+tag check blocks publication. An OpenPGP release also requires configuring
+the reviewed keyring and fingerprint in that job before switching formats.
+
+The new gate applies to future releases. The immutable v0.3.4 tag predates
+this record and the required changelog heading. Its signature alone cannot
+supply independent evidence of key authorization.
+
 ### Before pushing
 
 After signing approval, create the signed tag using the maintainer's
@@ -142,7 +158,7 @@ set -eu
 git tag -s "$TAG" -m "Qleisli $TAG" "$COMMIT"
 git tag -v "$TAG"
 set -- --ssh-key "$PUBLIC_KEY"
-TAG_OBJECT=$(python3 scripts/check_release_tag.py "$TAG" "$COMMIT" "$@")
+TAG_OBJECT=$(python3 scripts/check_release_tag.py "$TAG" "$COMMIT" --criteria-commit "$CRITERIA_COMMIT" "$@")
 printf '%s\n' "$TAG_OBJECT"
 ```
 
@@ -159,7 +175,18 @@ compares the exact tag object with the one advertised by `origin`. Two
 different tags can point to the same commit.
 
 ```sh
-python3 scripts/check_release_tag.py "$TAG" "$COMMIT" "$@" --remote-object "$TAG_OBJECT"
+python3 scripts/check_release_tag.py "$TAG" "$COMMIT" --criteria-commit "$CRITERIA_COMMIT" "$@" --remote-object "$TAG_OBJECT"
+```
+
+Require the successful tag run for the same object. For the three-host
+package layout, review [the guide template](release/INSTALL.md.in) against
+the actual publication policy. Update the Book and the template together
+if additional records become available. Generate the guide in a fresh
+staging directory containing the three final packages before computing
+`SHA256SUMS`.
+
+```sh
+python3 scripts/render_install.py "${TAG#v}" "$COMMIT" "$STAGING"
 ```
 
 Stop if the check fails. Create the approved draft for the existing tag
