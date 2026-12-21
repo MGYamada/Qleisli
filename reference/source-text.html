@@ -38,7 +38,7 @@
             const path_to_root = "../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../searchindex-ebf75c99.js";
+            window.path_to_searchindex_js = "../searchindex-99d6fb66.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../toc-184f35fc.js"></script>
@@ -409,6 +409,20 @@ a parameter.</li>
 parse together. <a href="#status-and-limits">Status and limits</a> gives the scanner
 and parser limits.</li>
 </ul>
+<h3 id="external-paths"><a class="header" href="#external-paths">External paths</a></h3>
+<p>Use <code>@alias::module::item</code> for a reference through a direct dependency.
+For example, <code>use @a::m::x;</code> imports one item, and
+<code>pub use @a::{m::x, m::Y};</code> re-exports two. A type such as <code>Q&lt;@a::m::Y&gt;</code>
+and a call such as <code>@a::m::f(q)</code> use the same prefix.</p>
+<p>The marker belongs at the start of a path. The alias must be an identifier.
+The lexer retains <code>@a</code> as one marked identifier, including any intervening
+trivia in its source span. The marker is part of the first segment of
+every expanded import and of the full name in a type or call. A declaration,
+a binding or a later path segment cannot be an alias.</p>
+<p>The syntax parser needs no dependency table. Only a
+<a href="packages-and-artifacts.html">local qrate graph</a> can resolve these paths.
+Without the graph, checking reports a <code>module</code> diagnostic on the alias,
+even when a local module has the same name.</p>
 <h2 id="reserved-words-and-contextual-words"><a class="header" href="#reserved-words-and-contextual-words">Reserved words and contextual words</a></h2>
 <p>A <strong>reserved word</strong> has a fixed role in the grammar, so a program cannot use
 it as a name.</p>
