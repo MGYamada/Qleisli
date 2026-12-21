@@ -214,6 +214,11 @@ fn rust_hints_do_not_override_resolved_names_or_specific_diagnostics() {
     }
     for (source, unwanted) in [
         ("fn f()->Unit{panic!()}", "no macros"),
+        ("classical fn f(a:Bit)->Bit{a!;a}", "Boolean negation"),
+        (
+            "classical fn f(a:Bit)->Bit{a} unitary fn g(q:Q<Bit>)->Q<Bit>{!q}",
+            "Boolean negation",
+        ),
         ("fn f(b:i7)->Bit{0}", "fixed-width"),
         ("fn f()->Unit{let (a,b,c)=(1,0);()}", "split(q)"),
         ("fn f()->Unit{let (a,b,c)=split(missing);()}", "split(q)"),

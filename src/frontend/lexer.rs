@@ -372,7 +372,15 @@ fn scan(
                             {
                                 "Qleisli has no macros. Return the result from `main` to see it with `qleisli run` or `qleisli sample`, or check it in a QLT test.".into()
                             }
-                            _ => "unexpected character `!`. For Boolean negation use `not a`.".into(),
+                            // Keep punctuation after a name and quantum operands
+                            // distinct from prefix negation in a classical body.
+                            previous if !matches!(previous, Some(TokenKind::Ident(_)))
+                                && tokens.windows(2).rev().find(|pair| pair[1].kind == TokenKind::Fn)
+                                    .is_some_and(|pair| pair[0].kind == TokenKind::Classical) =>
+                            {
+                                "unexpected character `!`. For Boolean negation use `not a`.".into()
+                            }
+                            _ => "unexpected character `!`".into(),
                         }
                     } else {
                         format!("unexpected character `{ch}`")
