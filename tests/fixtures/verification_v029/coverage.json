@@ -12,7 +12,7 @@
       "evidence": ["tests/finite_matrix.rs","lean/Qleisli/EngineeringInstrumentComposition.lean","lean/Qleisli/EngineeringInstrumentPureComparison.lean","lean/Qleisli/EngineeringInstrumentTensor.lean","lean/Qleisli/Semantics/EngineeringInstrumentComposition.lean"],
       "proof_gates": ["S05-C1","S05-C2","S05-C3","S05-C4","S05-C5"],
       "cutover_gates": ["MIG-1","MIG-2","MIG-3","MIG-4","MIG-5"],
-      "surface_sha256": "b25edf200b2d0fb167007f18c8edadfd23d4e0624ad511e282fe291633b408ea"
+      "surface_sha256": "89418354e032970cbdcbc09fb44be2106d8d845270504875482e6e9f9456b7d2"
     },
     {
       "id": "finite-contract",
@@ -109,7 +109,7 @@
       ],
       "proof_gates": ["S05-C1","S05-C2","S05-C3","S05-C4","S05-C5"],
       "cutover_gates": ["MIG-1","MIG-2","MIG-3","MIG-4","MIG-5"],
-      "surface_sha256": "2a9b71618854be1c957fd72a6ecae488ea49b60469175bcecaa7c1fdfc6c615b"
+      "surface_sha256": "b37a49c154043b3e6c630244105cb1032e90bf6a734773d039729179f8fa8591"
     },
     {"id":"foreign","status":"mixed-boundary","blocker":"Full-profile Soundness, source/native/decoder/runtime correspondence and independent specification review remain open; release checks are separate from implementation authority.","evidence":["tests/interop.rs"],"proof_gates":["S05-C1","S05-C2","S05-C3","S05-C4","S05-C5"],"cutover_gates":["MIG-1","MIG-2","MIG-3","MIG-4","MIG-5"],"surface_sha256":"56242004192cb9ae41b9b1d4d1ad199258e0d05b6f4d823d03c256da821b61b4"},
     {"id":"hierarchy","status":"mixed-boundary","blocker":"Full-profile Soundness, source/native/decoder/runtime correspondence and independent specification review remain open; release checks are separate from implementation authority.","evidence":["tests/hierarchical_host.rs"],"proof_gates":["S05-C1","S05-C2","S05-C3","S05-C4","S05-C5"],"cutover_gates":["MIG-1","MIG-2","MIG-3","MIG-4","MIG-5"],"surface_sha256":"4c329499be9b465139b6e6bac2d3ca770d78538a814600380adfa240863975e1"},
