@@ -1423,6 +1423,7 @@
       "tools": [
         "python",
         "mdbook",
+        "mdbook-katex",
         "git"
       ],
       "prerequisites": [],
@@ -1441,6 +1442,11 @@
         [
           "python3",
           "scripts/check_book.py"
+        ],
+        [
+          "python3",
+          "scripts/check_book_math.py",
+          "target/mdbook"
         ]
       ],
       "prepare": []
@@ -1542,6 +1548,13 @@
         "--version"
       ],
       "pattern": "Lean \\(version 4\\.35\\.0, [^,]+, commit eb6cafb7290e8bd5f2937522d8d804f58f02bafc, [^)]+\\)"
+    },
+    "mdbook-katex": {
+      "command": [
+        "mdbook-katex",
+        "--version"
+      ],
+      "pattern": "mdbook-katex 0\\.10\\.0"
     },
     "mdbook": {
       "command": [

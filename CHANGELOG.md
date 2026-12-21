@@ -6,6 +6,9 @@ development milestones from the scope of their evidence.
 
 ## Unreleased
 
+- Render book equations at build time with KaTeX, MathML and local fonts.
+  Split long derivations for narrow screens and print.
+
 - Reuse the last matching closed single-qubit gate body in each selected
   representation. Check its complete runtime request and execution view
   again at every use. The two-bond QLT example fits the existing budget.

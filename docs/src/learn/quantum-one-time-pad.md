@@ -85,7 +85,7 @@ Each key labels one branch of the [instrument](bb84.md#see-what-a-measurement-le
 for `pad`. The branch includes the key's probability.
 
 \\[
-  \mathcal E_{fs}(\rho)=\tfrac14 U_{fs}\rho U_{fs}^{\dagger}.
+  \mathcal E_{fs}(\rho)=\tfrac14 U_{fs}\rho \adj{U_{fs}}.
 \\]
 
 When `main` leaves out the key, all four branches contribute to
@@ -99,7 +99,7 @@ describe coherence. For any input qubit, the two diagonal entries
 sum to one.
 
 \\[
-  \rho = \begin{pmatrix} p & c \\\\ \bar c & 1-p \end{pmatrix}.
+  \rho = \begin{pmatrix} p & c \\ \bar c & 1-p \end{pmatrix}.
 \\]
 
 Average over `sign` first. For either choice of `flip`, conjugating
@@ -108,10 +108,12 @@ in the average. The two choices of `flip` give opposite orders
 of the diagonal entries, each with weight 1/2.
 
 \\[
-  \sum_{f,s}\mathcal E_{fs}(\rho)
-  =\tfrac12\begin{pmatrix}p&0\\\\0&1-p\end{pmatrix}
-  +\tfrac12\begin{pmatrix}1-p&0\\\\0&p\end{pmatrix}
-  =\tfrac{I}{2}.
+  \begin{aligned}
+    \sum_{f,s}\mathcal E_{fs}(\rho)
+      &= \tfrac12\begin{pmatrix}p&0\\0&1-p\end{pmatrix} \\
+      &\quad + \tfrac12\begin{pmatrix}1-p&0\\0&p\end{pmatrix} \\
+      &= \tfrac{I}{2}.
+  \end{aligned}
 \\]
 
 This is the **maximally mixed state**. The calculation explains
@@ -145,7 +147,7 @@ Bob uses the same two bits that Alice used. In each branch,
 the two Z gates cancel first, then the two X gates cancel.
 
 \\[
-  U_{fs}^{\dagger} U_{fs} = X^f Z^s Z^s X^f = I.
+  \adj{U_{fs}} U_{fs} = X^f Z^s Z^s X^f = I.
 \\]
 
 The order of operations matters. In the first run, the readout
@@ -185,7 +187,7 @@ qleisli run pad-lab
 ```
 
 The reference never enters `pad` or `decrypt`. In each branch
-the joint operation is \\(I\otimes(U_{fs}^{\dagger}U_{fs})\\),
+the joint operation is \\(I\otimes(\adj{U_{fs}}U_{fs})\\),
 the identity on the pair. The final CNOT and Hadamard therefore
 take the original Bell state back to two zeros.
 

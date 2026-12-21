@@ -23,8 +23,10 @@ Fix complex conjugation as the involution. Write D for the rationals with
 power-of-two denominators. Choose the positive orientation of every root.
 
 \\[
- D=\mathbb Z[1/2],\qquad \zeta_n=\exp(2\pi i/n),\qquad
- A_n=D[\zeta_n],\qquad R_k=A_{2^k}.
+ \begin{aligned}
+   D &= \mathbb Z[1/2], & \zeta_n &= \exp(2\pi i/n), \\
+   A_n &= D[\zeta_n], & R_k &= A_{2^k}.
+ \end{aligned}
 \\]
 
 For positive n dividing m, the inclusion from the n-th to the m-th stage
@@ -33,10 +35,11 @@ LLVQM takes the directed union over divisibility. Qleisli takes the
 subsystem indexed by powers of two.
 
 \\[
- R_3=A_8 \hookrightarrow
- R_\infty=\varinjlim_{k\geq 3} R_k
- \xrightarrow{\ \iota\ } A=\varinjlim_{(\mathbb{N}_{>0},\mid)} A_n
- \hookrightarrow \mathbb C .
+ \begin{aligned}
+   R_3=A_8 &\hookrightarrow R_\infty=\varinjlim_{k\geq 3} R_k \\
+   &\xrightarrow{\ \iota\ } A=\varinjlim_{(\mathbb{N}_{>0},\mid)} A_n
+     \hookrightarrow \mathbb C .
+ \end{aligned}
 \\]
 
 The inclusions of the dyadic stages into A agree on overlaps. The universal
@@ -91,8 +94,11 @@ Write [e] for the basis element at exponent e. For a rational q, the
 half-angle character u and the involution satisfy
 
 \\[
- u(q\pi+e)=\exp(2\pi i q/4)[e],\qquad
- (c[e])^\ast=\overline c[-e],\qquad u(a+b)=u(a)u(b).
+ \begin{aligned}
+   u(q\pi+e) &= \exp(2\pi i q/4)[e], \\
+   (c[e])^\ast &= \overline c[-e], \\
+   u(a+b) &= u(a)u(b).
+ \end{aligned}
 \\]
 
 The exponential here is a root of unity in A. The inclusion
@@ -133,8 +139,12 @@ chosen bases. Finite sums, products, zero, one and conjugation commute
 with `j_R`. It follows that
 
 \\[
- J(VU)=J(V)J(U),\quad J(U\otimes V)=J(U)\otimes J(V),\quad
- J(U^\dagger)=J(U)^\dagger,\quad J(I\oplus U)=I\oplus J(U).
+ \begin{aligned}
+   J(VU) &= J(V)J(U), \\
+   J(U\otimes V) &= J(U)\otimes J(V), \\
+   J(\adj{U}) &= \adj{J(U)}, \\
+   J(I\oplus U) &= I\oplus J(U).
+ \end{aligned}
 \\]
 
 The last identity preserves coherent control whenever the source has
@@ -278,8 +288,10 @@ the two one-qubit gates becomes a phase on the control under coherent
 control.
 
 \\[
- P(\alpha)=vR_z(\alpha),\qquad
- CR_z(\alpha)=(P(-\alpha/2)\otimes I)\cdot CP(\alpha).
+ \begin{aligned}
+   P(\alpha) &= vR_z(\alpha), \\
+   CR_z(\alpha) &= (P(-\alpha/2)\otimes I)\cdot CP(\alpha).
+ \end{aligned}
 \\]
 
 With the requisite access, the correction uses numerator −j modulo

@@ -23,3 +23,6 @@ runs:
         mkdir -p "$tool_dir"
         tar -xzf "$archive" -C "$tool_dir" mdbook
         echo "$tool_dir" >> "$GITHUB_PATH"
+    - name: Install the pinned math preprocessor
+      shell: bash
+      run: cargo install --locked --version '=0.10.0' mdbook-katex
