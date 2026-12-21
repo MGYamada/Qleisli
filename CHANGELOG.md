@@ -6,6 +6,9 @@ development milestones from the scope of their evidence.
 
 ## Unreleased
 
+- Run `qleisli test stdlib --qrate` to check X and its prelude re-export,
+  axis permutations and small Fourier transforms against exact references.
+
 - Name the native check and its allowance when a limit reply has no
   further detail. Show the largest local charges and their source locations
   on project exact-work exhaustion (#661, #660, #1335).

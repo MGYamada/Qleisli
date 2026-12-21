@@ -1,19 +1,29 @@
-# Standard-library test root
+# Standard-library QLT tests
 
-This is the QLT test root declared by [Qargo.toml](../Qlirgo.toml). There are
-currently no executable `.qlt` tests: QLT implementation remains deferred to
-v0.4.0 or later. Qargo must report its unavailable test backend explicitly.
+From the repository root, run either command with a matching Qleisli toolchain.
 
-Current library regressions remain in the compiler's Rust test suite, including
-[algorithms](../../tests/algorithms.rs), [static operations](../../tests/static_operations.rs),
-[order finding](../../tests/order_finding.rs) and
-[semantic contracts](../../tests/semantic_contracts.rs). Run them from the
-repository top-level directory with `cargo test --all-targets`. Their scopes
-and the separate proof obligations remain in the
-normative [stdlib Reference](../../docs/src/reference/stdlib.md). Order-finding
-tests retain the local A001–A003 circuits; they are no longer std exports.
-Namespace migration checks must distinguish ordinary bundled definitions from
-bare typed language primitives and retain exact type, phase, axis, owner and complete
-instrument contracts. Generic QFT availability/equivalence is outside v0.3.0
-and the current goal. Declaring this qrate test root does not move, duplicate or
-replace those checks, and this note reports no new test execution.
+```sh
+qleisli test stdlib --qrate
+qlt stdlib --qrate
+```
+
+For a source build, set `QLEISLI_KERNEL` to the matching native checker and
+run `cargo run --bin qleisli -- test stdlib --qrate`. The `--qrate` flag reads
+[Qlirgo.toml](../Qlirgo.toml), resolves `qli::` imports from [src](../src)
+and discovers `.qlt` files here. The `qlirgo test` command in qlirgo 0.3.4
+reports an unavailable QLT backend.
+
+- [gate](gate.qlt) and [prelude](prelude.qlt) check X through its definition
+  and its public re-export. Both basis states must flip with coefficient +1.
+- [structure](structure.qlt) checks pair reversal and each exchange of two
+  axes in a three-bit register. Axis zero has weight one.
+- [transform](transform.qlt) checks the full positive-phase Fourier matrix
+  for one to three bits and both fixed tuple adapters, including output order.
+
+These [exact comparisons](../../docs/src/reference/packages-and-artifacts.md#qlt-discovery-and-first-assertion)
+cover the listed finite instances. The [CLI integration test](../../tests/analysis_cli.rs)
+runs this suite when the native checker is enabled. The Rust tests for
+[static operations](../../tests/static_operations.rs) and [algorithms](../../tests/algorithms.rs)
+also exercise multi-input gates and measurements. See the
+[stdlib Reference](../../docs/src/reference/stdlib.md) for the contracts
+and separate proof obligations.

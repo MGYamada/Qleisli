@@ -1,0 +1,18 @@
+use qli::transform::qft;
+use qli::transform::qft2;
+use qli::transform::qft3;
+use qlt::math::dft;
+
+#[test]
+fn sized_fourier() {
+    // Compare the full positive-phase transform, including output order.
+    assert_eq!(denote(qft[1]), dft(2));
+    assert_eq!(denote(qft[2]), dft(4));
+    assert_eq!(denote(qft[3]), dft(8));
+}
+
+#[test]
+fn tuple_fourier() {
+    assert_eq!(denote(qft2), dft(4));
+    assert_eq!(denote(qft3), dft(8));
+}
