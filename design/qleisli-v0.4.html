@@ -38,7 +38,7 @@
             const path_to_root = "../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../searchindex-381c846b.js";
+            window.path_to_searchindex_js = "../searchindex-f54880ea.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../toc-9a09d6fc.js"></script>
@@ -651,18 +651,83 @@ unknown state and correlations. Ending access proves neither property.</li>
 rule inserts it or automatically uncomputes a live owner.</li>
 </ul>
 <h3 id="scoped-views-and-finite-iteration"><a class="header" href="#scoped-views-and-finite-iteration">Scoped views and finite iteration</a></h3>
+<p><strong>Every <code>excl</code> and <code>ctrl</code> access is syntactic sugar for explicit
+linear owner flow and a checked coherent operation.</strong> Eliminate both
+forms during elaboration. They introduce no executable reference,
+independent owner, Core primitive or trusted acceptance rule.</p>
 <p>For a statically resolved named call use <code>excl q[i]</code> or <code>excl q[i..j]</code>
 for an exclusive target and <code>ctrl q[i]</code> for a coherent control.
-Indices are static and zero-based. Ranges are half-open and nonempty.
-Check bounds, ordered port widths and simultaneous disjointness.
-An exclusive root must be <code>let mut</code>, a <code>mut</code> parameter or a <code>carry mut</code>
+Indices are static and zero-based. Evaluate arguments once in source
+order and resolve every view against the original axes. Ranges are
+half-open and nonempty. Check bounds, ordered port widths and
+simultaneous disjointness before lowering.</p>
+<p>An exclusive root must be <code>let mut</code>, a <code>mut</code> parameter or a <code>carry mut</code>
 binding. A control-only root needs no mutation permission.</p>
-<p>A view is a call argument. It cannot escape or become an independent
-owner. For a width-preserving update, gather the selected ordered axes,
-apply the checked operation with identity on the rest, then undo the
-permutation. Rethread the root exactly once. <code>ctrl</code> routes an authorized
-control port. It cannot turn a gate into a controlled operation. Reject
-overlap, implicit broadcasting and assignment to a quantum place.</p>
+<p>A view lasts for one call. Reject stored or returned views, overlap,
+unproved disjointness, implicit broadcasting and assignment to a
+quantum place. A statement can return <code>()</code> while Core passes each
+root owner through the complete call exactly once. Ending access
+restores permission to use the updated owner. It proves no restoration
+of the input state or workspace and releases no qubits.</p>
+<p>Retain the source span, root, ordered axes, port role and provider
+evidence for each view. Lean must independently check their correspondence
+to the explicit Core operations. A valid operation on the wrong axis
+would otherwise pass a check of the output alone.</p>
+<h4 id="classical-and-quantum-access"><a class="header" href="#classical-and-quantum-access">Classical and quantum access</a></h4>
+<p>Compare <a href="#borrowing-mutation-and-release">classical state passing</a>
+with a width-preserving unitary call. Classical values combine by
+Cartesian product. Quantum state spaces combine by tensor product,
+which also accommodates entangled states.</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Classical access</th><th>Quantum access</th><th>What the call preserves</th></tr>
+</thead>
+<tbody>
+<tr><td><code>&amp;mut</code> updates a selected part of a value</td><td><code>excl</code> lets the checked operation act on selected target axes</td><td>The enclosing owner and the untouched part. On the quantum side every observable supported outside the operation’s footprint is fixed.</td></tr>
+<tr><td><code>&amp;</code> can supply a label for <code>(c, x) ↦ (c, f_c(x))</code></td><td><code>ctrl</code> routes a coherent control to an authorized port</td><td>The classical label or the corresponding quantum basis sectors. Relative phases and correlations can change.</td></tr>
+</tbody>
+</table>
+</div>
+<h4 id="exclusive-targets"><a class="header" href="#exclusive-targets">Exclusive targets</a></h4>
+<p>Let <code>P</code> gather the selected axes in the provider’s port order followed
+by the untouched axes <code>R</code>. Apply the checked unitary <code>U</code> and undo the
+permutation. The complete operator on the register is</p>
+<pre><code class="language-text">W = P† (U ⊗ I_R) P
+</code></pre>
+<p>For <code>qft1(excl q[i]);</code>, take <code>U = H</code> and gather axis <code>i</code> first.
+Applying <code>P†</code> restores the axis order while retaining the effect of <code>H</code>.
+This is the quantum counterpart of decomposing a value, updating the
+selected part and rebuilding it. The permutation rearranges tensor
+factors without extracting independent states. For every external
+reference <code>E</code>, require the exact joint action <code>W ⊗ I_E</code>. Logical
+routing gives no bound on physical routing cost.</p>
+<h4 id="coherent-controls"><a class="header" href="#coherent-controls">Coherent controls</a></h4>
+<p>For a call with a control and a target, gather both in port order.
+Write <code>Π_c = |c⟩⟨c|</code> for the computational-basis projectors on the
+control. For unitary blocks <code>U_c</code>, use the following operator <code>V</code> in
+place of <code>U</code> in the preceding formula.</p>
+<pre><code class="language-text">V = Σ_c Π_c ⊗ U_c
+V† (Π_c ⊗ I) V = Π_c ⊗ I    for every c
+</code></pre>
+<p>For one positive control, <code>V = Π_0 ⊗ I + Π_1 ⊗ U</code> with exact +1
+identity in the zero sector. In particular, <code>V† (Z ⊗ I) V = Z ⊗ I</code>.
+The general sum describes the sector law. It grants no additional
+control ports. The selected provider must supply the exact operation
+and <a href="#what-is-being-checked">access evidence</a>. Writing <code>ctrl</code> cannot
+turn an ordinary gate into a controlled gate or establish
+<code>Controllable</code> from unitarity.</p>
+<p>For example, suppose <code>q</code> is a mutable two-axis register and the named
+provider <code>flip_if</code> implements a checked controlled-X. For the call
+<code>flip_if(ctrl q[0], excl q[1]);</code>, write the control factor first.</p>
+<pre><code class="language-text">CNOT (|+⟩ ⊗ |−⟩) = |−⟩ ⊗ |−⟩
+CNOT (|+⟩ ⊗ |0⟩) = (|00⟩ + |11⟩) / √2
+</code></pre>
+<p>The first input shows phase kickback. The second produces entanglement.
+The control’s basis probabilities stay fixed in both examples while
+its reduced state changes. Replacing coherent control with measurement
+and a classical branch would destroy the interference.</p>
+<h4 id="finite-iteration"><a class="header" href="#finite-iteration">Finite iteration</a></h4>
 <pre><code class="language-qli">unitary fn across&lt;const n: Nat&gt;(q: QuBit&lt;n&gt;) -&gt; QuBit&lt;n&gt; {
     qfor static i in 0..n carry mut reg = q {
         qft1(excl reg[i]);
@@ -1477,6 +1542,7 @@ source-to-Core correspondence requires independent Lean validation.</p>
 <tr><td>Source</td><td>Check positive and negative cases independently of the implementation. Include classical and quantum higher-order calls, erasure, capture refusal, zero-width interfaces, wrong effects, conflicting loans and exhausted limits.</td></tr>
 <tr><td>Borrowing</td><td>Compare the <a href="#borrowing-mutation-and-release">borrowed calls</a> with explicit pure functions. Check both inputs to <a href="#returned-references"><code>set_one</code></a> in all three uses. Reject a changed shared value, a false origin, an early loan end or a missing or duplicated write-back even when the ordinary result agrees.</td></tr>
 <tr><td>Lens lowering</td><td>Check <code>(a, b) ↦ (1 − a, b)</code> on all four bit pairs in an internal test. Require one transfer of the pair and one reconstruction. Reject passing the original pair by value to both <code>get</code> and <code>put</code> even if the output bits agree.</td></tr>
+<tr><td>Quantum views</td><td>Compare <a href="#exclusive-targets">exclusive targets</a> and <a href="#coherent-controls">coherent controls</a> with explicit owner flow in Lean. Check ordered axes, exact phase, entangled references and both CNOT examples. Reject an in-range misrouting, an altered branch sign, overlapping views, missing control evidence and a lost or duplicated root.</td></tr>
 <tr><td>Generation</td><td>Compare one pure helper across all three uses. For <code>qfor static</code>, check explicit and implicit <code>yield</code> with <code>carry mut</code> and reject a plain exclusive carry. Exercise both quantum runtime loops with tuple and single-owner cases.</td></tr>
 <tr><td>Families</td><td>Replay the base, step and fold rules. Compare small exact instances and record large structural costs. Mutate a child, substitution, phase and ordered port separately.</td></tr>
 <tr><td>Cross-qrate</td><td>Check imported static use, synthesis, hidden private effects and derived reference origins. Repeat a locked workflow twice offline with unchanged lock bytes. Refuse altered captured inputs, incompatible tools and forged replies.</td></tr>
@@ -1618,6 +1684,12 @@ The <a href="#source-to-core-convergence">source-to-Core checks</a> in
 <a href="https://github.com/MGYamada/Qleisli/issues/382">#382</a> M3 and
 <a href="https://github.com/MGYamada/Qleisli/issues/625">#625</a> extend the
 v0.3.5 matrix from <a href="https://github.com/MGYamada/Qleisli/issues/1366">#1366</a>.</p>
+<p>The <a href="#scoped-views-and-finite-iteration">quantum access rules</a> carry
+the exclusive and coherent roles from
+<a href="https://github.com/MGYamada/Qleisli/issues/29">#29</a> and
+<a href="https://github.com/MGYamada/Qleisli/issues/69">#69</a> into the scoped
+views of <a href="https://github.com/MGYamada/Qleisli/issues/863">#863</a>.
+The v0.4.0 <code>mut</code> requirement applies to exclusive roots.</p>
 <h3 id="open-issues-without-a-stage-marker"><a class="header" href="#open-issues-without-a-stage-marker">Open issues without a stage marker</a></h3>
 <ul>
 <li><a href="https://github.com/MGYamada/Qleisli/issues/664">#664</a> covers
