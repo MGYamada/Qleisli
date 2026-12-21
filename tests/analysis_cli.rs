@@ -204,7 +204,14 @@ fn qrate_discovers_only_the_declared_roots_and_keeps_relative_identities() {
         "{report}"
     );
     assert!(report.contains("1/1 assertions passed"));
-    assert!(suite(demo, 1).contains("unknown or private function lib::zero"));
+    let without_flag = suite(demo, 1);
+    assert!(without_flag.contains("unknown or private function lib::zero"));
+    assert!(
+        without_flag.contains("qleisli test . --qrate")
+            && without_flag.contains("src")
+            && without_flag.contains("tests"),
+        "{without_flag}"
+    );
     assert!(suite(&demo.join("src"), 1).contains("no_tests"));
 
     let run = || {
@@ -737,6 +744,13 @@ fn distribution_reference_and_suite_allowance_are_checked() {
         10
     );
     assert!(result.contains("\"outcome\":\"work_limit\""));
+    assert!(
+        result.contains("1000000")
+            && result.contains("10000000")
+            && result.contains("at most 10")
+            && result.contains("probabilities"),
+        "{result}"
+    );
 }
 
 #[test]

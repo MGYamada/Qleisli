@@ -228,6 +228,31 @@ fn qrate_source_selection(
     Ok((selected, captured))
 }
 
+pub(crate) fn qrate_root(s: &str) -> Result<PathBuf, &'static str> {
+    let mut result = PathBuf::new();
+    for component in Path::new(s).components() {
+        match component {
+            Component::CurDir => {}
+            Component::Normal(part) => {
+                if part.as_encoded_bytes().eq_ignore_ascii_case(b"target") {
+                    return Err("cannot select a target build directory");
+                }
+                result.push(part);
+            }
+            Component::ParentDir => {
+                return Err("cannot contain parent traversal");
+            }
+            Component::RootDir | Component::Prefix(_) => {
+                return Err("must be a relative directory path");
+            }
+        }
+    }
+    if result.as_os_str().is_empty() {
+        return Err("must select a nonempty relative directory path");
+    }
+    Ok(result)
+}
+
 fn selected_root(
     root: &Path,
     captured: &edition::CapturedManifest,
@@ -263,30 +288,10 @@ fn selected_root(
                 "--qrate requires an explicit string [{section}].root"
             ))
         })?;
+    let normalized = qrate_root(relative).map_err(|why| fail(format!("[{section}].root {why}")))?;
     let mut selected = root.to_path_buf();
-    let mut count = 0;
-    for component in Path::new(relative).components() {
-        let name = match component {
-            Component::CurDir => continue,
-            Component::Normal(name) => name,
-            Component::ParentDir => {
-                return Err(fail(format!(
-                    "[{section}].root cannot contain parent traversal"
-                )));
-            }
-            _ => {
-                return Err(fail(format!(
-                    "[{section}].root must be a relative directory path"
-                )));
-            }
-        };
-        if name.as_encoded_bytes().eq_ignore_ascii_case(b"target") {
-            return Err(fail(format!(
-                "[{section}].root cannot select a target build directory"
-            )));
-        }
+    for name in &normalized {
         selected.push(name);
-        count += 1;
         let metadata = fs::symlink_metadata(&selected)
             .map_err(|e| io_error(&selected, e).into_diagnostic())?;
         if !metadata.is_dir() || metadata.file_type().is_symlink() {
@@ -297,11 +302,6 @@ fn selected_root(
             )
             .into_diagnostic());
         }
-    }
-    if count == 0 {
-        return Err(fail(format!(
-            "[{section}].root must select a nonempty relative directory path",
-        )));
     }
     Ok(selected)
 }
@@ -356,7 +356,9 @@ pub(super) fn warnings_for(captured: &edition::CapturedManifest) -> Vec<Diagnost
     unused
         .into_iter()
         .map(|(key, top, nested, non_table)| {
-            let message = if non_table {
+            let message = if key == "dependencies" && captured.table[&key].is_table() {
+                "Qleisli does not resolve qrate dependencies. Use `qlirgo check` to check the graph. Running a qrate graph is not supported yet.".into()
+            } else if non_table {
                 format!(
                     "manifest key `{key}` must be a table; this Qleisli command ignores it; check the schema-2 spelling"
                 )

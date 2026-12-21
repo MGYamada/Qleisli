@@ -30,6 +30,8 @@ pub(super) const USAGE: &str = "usage:
   qleisli --help | qleisli help
   qleisli --version
   qleisli help ecosystem
+  qleisli test <source-root> [--qrate] [--format=json]
+  qleisli profile <source-root> --entry=MODULE::FUNCTION [--format=json]
   qleisli check <source-root> [--format=json] [source-options]
   qleisli run <source-root> [--format=json | --show-exact-zeros] [source-options]
   qleisli sample <source-root> --shots=N --seed=S [--format=json] [source-options]

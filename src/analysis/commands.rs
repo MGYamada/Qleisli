@@ -259,7 +259,14 @@ fn execute(args: &[OsString], tool: Tool) -> Result<Report, Failure> {
                 }
                 _ => &project.root,
             };
-            suite::run(&tests, &program, base, checker.as_deref())
+            suite::run(&tests, &program, base, checker.as_deref()).map_err(|mut failure| {
+                if !qrate && matches!(failure.0, "malformed_test" | "no_tests") {
+                    if let Some(hint) = qrate_test_hint(&project) {
+                        failure.1.push_str(&hint);
+                    }
+                }
+                failure
+            })
         }
         Tool::Profile => {
             let entry = entry.ok_or_else(usage)?;
@@ -300,6 +307,24 @@ fn execute(args: &[OsString], tool: Tool) -> Result<Report, Failure> {
             )
         }
     }
+}
+
+// Inspect only edition-validated, captured bytes. Do not discover a new manifest
+// or implicitly change the selected source and test roots on failure.
+fn qrate_test_hint(project: &Project) -> Option<String> {
+    let ProjectEdition::Files { selected, .. } = &project.edition_context else {
+        return None;
+    };
+    if selected.path().parent()? != project.root {
+        return None;
+    }
+    let table: toml::Table = selected.source().parse().ok()?;
+    let root = |name: &str| table.get(name)?.get("root")?.as_str();
+    Some(format!(
+        " This qrate declares source root {:?} and test root {:?}. From the qrate directory, run `qleisli test . --qrate`.",
+        root("source")?,
+        root("tests")?
+    ))
 }
 
 fn workspace_report(subject: &CheckedSubject) -> Result<Report, Failure> {

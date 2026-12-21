@@ -810,7 +810,11 @@ fn json_usage_is_atomic_and_keeps_the_usage_exit_code() {
     let usage = historical
         .replace(
             "  qleisli help ecosystem\n",
-            "  qleisli --version\n  qleisli help ecosystem\n",
+            concat!(
+                "  qleisli --version\n  qleisli help ecosystem\n",
+                "  qleisli test <source-root> [--qrate] [--format=json]\n",
+                "  qleisli profile <source-root> --entry=MODULE::FUNCTION [--format=json]\n",
+            ),
         )
         .replace(
             "  Help is text-only; invalid/extra flags, including --format=json, remain usage errors.",

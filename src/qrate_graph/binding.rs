@@ -2,6 +2,7 @@
 // Copyright 2026 Qleisli Project Contributors. SPDX-License-Identifier: Apache-2.0.
 
 use super::*;
+use crate::frontend::project::{MAX_MANIFEST_NESTING, excessive_nesting, qrate_root};
 use std::collections::BTreeSet;
 
 fn field(hash: &mut Sha256, bytes: &[u8]) {
@@ -74,6 +75,11 @@ fn parse(bytes: &[u8]) -> Result<toml::Table, Failure> {
     }
     let text =
         std::str::from_utf8(bytes).map_err(|_| Failure::graph("Invalid manifest encoding"))?;
+    if excessive_nesting(text).is_some() {
+        return Err(Failure::graph(format!(
+            "Graph manifest exceeds the manifest nesting limit of {MAX_MANIFEST_NESTING}"
+        )));
+    }
     let value: toml::Table = text
         .parse()
         .map_err(|_| Failure::graph("Invalid manifest"))?;
@@ -153,21 +159,31 @@ impl Instance<'_> {
         {
             return Err(bad());
         }
-        let roots = ["source", "tests", "docs"].map(|k| {
-            t.get(k)
-                .and_then(|v| v.get("root"))
-                .and_then(toml::Value::as_str)
-                .unwrap_or("")
-        });
-        if roots[0] != self.source_root
-            || roots.iter().enumerate().any(|(i, p)| {
-                !relative(p)
-                    || Path::new(p).starts_with("target")
-                    || roots
-                        .iter()
-                        .enumerate()
-                        .any(|(j, q)| i != j && Path::new(p).starts_with(q))
-            })
+        let mut roots = Vec::new();
+        for section in ["source", "tests", "docs"] {
+            let value = t[section]["root"].as_str().ok_or_else(bad)?;
+            let root = qrate_root(value)
+                .map_err(|why| Failure::graph(format!("{name}: [{section}].root {why}")))?;
+            let label = root.to_str().ok_or_else(bad)?;
+            if !relative(label) {
+                return Err(Failure::graph(format!(
+                    "{name}: [{section}].root needs portable path components"
+                )));
+            }
+            if roots
+                .iter()
+                .any(|other: &PathBuf| root.starts_with(other) || other.starts_with(&root))
+            {
+                return Err(Failure::graph(format!(
+                    "{name}: [{section}].root overlaps another input root"
+                )));
+            }
+            roots.push(root);
+        }
+        // The caller may pass the manifest spelling or the normalized label.
+        // Captured file keys always use the portable, normalized prefix.
+        let source_root = roots[0].to_str().ok_or_else(bad)?;
+        if self.source_root != source_root && Some(self.source_root) != t["source"]["root"].as_str()
         {
             return Err(bad());
         }
@@ -207,7 +223,7 @@ impl Instance<'_> {
         if direct != self.direct {
             return Err(bad());
         }
-        let prefix = format!("{}/", self.source_root);
+        let prefix = format!("{source_root}/");
         let mut modules = BTreeMap::new();
         for (label, bytes) in self.files {
             if label == self.manifest_label
