@@ -39,7 +39,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-a876c94f.js";
+            window.path_to_searchindex_js = "searchindex-cc11e60f.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-184f35fc.js"></script>
@@ -6495,7 +6495,11 @@ the whole loaded project. In particular, every original <code>ctrl</code> access
 requires its own checked interval. A declaration outside the selected
 calls can lack a retained instance. In that case the profile stops and
 names the declaration, the selected entry and the source location.</p>
-<p>The CLI uses <code>hierarchy-logical-v1</code> on the checked pure implementation.
+<p>The default CLI profile, <code>hierarchy-logical-v1</code>, requires a pure unitary
+entry. It cannot count coherent <code>basis</code> tables or <code>with_computed</code> scopes.
+For supported computed scopes, use <code>--lifetimes</code> to examine workspace and
+depth. The profiler has no <code>--ir-profile</code> option.</p>
+<p>The hierarchy counts the checked implementation.
 It summarizes each stored definition once in dependency order. Every child
 reference contributes one definition call per invocation. A repeat scales
 its entire child summary, including nested iterations. At count zero it
@@ -6546,6 +6550,13 @@ circuits is one action on its listed source controls and the single
 scratch wire. Both circuits must be nonempty. The first forward step
 starts the lifetime and the last inverse step ends it.</li>
 </ul>
+<p>Each interval identifies its <code>scope_form</code> as <code>xor_table</code> or
+<code>structural_xor</code> in both text and JSON. The selected entry and bodies
+that require original source checking can use structural predicate steps
+when the predicate can be synthesized. Other eligible scopes use a table.
+For example, selecting a wrapper that calls the same oracle can yield a
+table in place of several XOR steps. Compare schedules using the reported
+form and the selected entry. The cost counts the checked operations.</p>
 <p>Each protected use takes one layer on its controls and target, or its
 protected bit. The model charges no layer for allocation or clean release.</p>
 <p>Data wires are live throughout. The ith ancilla of every scope uses
@@ -12946,6 +12957,13 @@ separate recursion depth limit. It handles direct calls in statements,
 block results, selected <code>if static</code> arms, static fold initializers and
 iteration bodies, call arguments, Boolean operands, runtime conditions,
 tuple and record fields, and field receivers.</li>
+<li>A recursive register builder can execute <code>put_bit</code> in a selected
+<code>if static</code> arm. The original-body check required by a structural
+<code>with_computed</code> scope cannot replay that register insertion in a
+static arm. When the two occur in the same project root, the compiler
+can identify the builder call and the computed scope before submitting
+that root. Merely declaring the unused builder does not trigger this
+diagnostic. For a fixed width, write the explicit sequence of insertions.</li>
 <li>Operation parameters can require separate materialization before that
 suspension. One supported project case is a unitary <code>Q&lt;Bit&gt; -&gt; Q&lt;Bit&gt;</code>
 function with a decreasing <code>Nat</code> and one <code>Op&lt;Bit&gt;</code>. For example, it can
@@ -17287,6 +17305,11 @@ The <a href="#export-a-qirf-file-to-llvqm">CLI</a> accepts only
 <code>--input=qirf</code> for this action. It obtains a fresh native decision on the
 input, then assembles the terminal circuit in Rust. The library requires a
 portable handle. It refuses a separate typed result frame.</p>
+<p>Terminal export refusals identify the zero-based Raw operation when
+available. A classical branch points to the feed-forward step even when
+a literal bit supplies its condition. Portable QIRF has no source map.
+When exporting QLI directly to OpenQASM or QIR, the CLI can also report
+the original expression location from the compiled project.</p>
 <p>The output is UTF-8 <a href="https://github.com/llvqm/llvqm-project/blob/ff6697d79368da4124a6c801933013730a3b4b58/docs/Guide.md">LLQ 1 Lean source</a>
 with the header <code>llq 1</code>, a closed <code>circuit : Circuit (Vector Bool n)</code> for
 the visible width <code>n</code>, and <code>#run circuit</code>. Qleisli emits fixed declarations,

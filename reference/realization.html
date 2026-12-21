@@ -38,7 +38,7 @@
             const path_to_root = "../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../searchindex-a876c94f.js";
+            window.path_to_searchindex_js = "../searchindex-cc11e60f.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../toc-184f35fc.js"></script>
@@ -1757,6 +1757,11 @@ The <a href="../learn/tools.html#export-a-qirf-file-to-llvqm">CLI</a> accepts on
 <code>--input=qirf</code> for this action. It obtains a fresh native decision on the
 input, then assembles the terminal circuit in Rust. The library requires a
 portable handle. It refuses a separate typed result frame.</p>
+<p>Terminal export refusals identify the zero-based Raw operation when
+available. A classical branch points to the feed-forward step even when
+a literal bit supplies its condition. Portable QIRF has no source map.
+When exporting QLI directly to OpenQASM or QIR, the CLI can also report
+the original expression location from the compiled project.</p>
 <p>The output is UTF-8 <a href="https://github.com/llvqm/llvqm-project/blob/ff6697d79368da4124a6c801933013730a3b4b58/docs/Guide.md">LLQ 1 Lean source</a>
 with the header <code>llq 1</code>, a closed <code>circuit : Circuit (Vector Bool n)</code> for
 the visible width <code>n</code>, and <code>#run circuit</code>. Qleisli emits fixed declarations,

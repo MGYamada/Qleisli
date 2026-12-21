@@ -38,7 +38,7 @@
             const path_to_root = "../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../searchindex-a876c94f.js";
+            window.path_to_searchindex_js = "../searchindex-cc11e60f.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../toc-184f35fc.js"></script>
@@ -503,7 +503,11 @@ the whole loaded project. In particular, every original <code>ctrl</code> access
 requires its own checked interval. A declaration outside the selected
 calls can lack a retained instance. In that case the profile stops and
 names the declaration, the selected entry and the source location.</p>
-<p>The CLI uses <code>hierarchy-logical-v1</code> on the checked pure implementation.
+<p>The default CLI profile, <code>hierarchy-logical-v1</code>, requires a pure unitary
+entry. It cannot count coherent <code>basis</code> tables or <code>with_computed</code> scopes.
+For supported computed scopes, use <code>--lifetimes</code> to examine workspace and
+depth. The profiler has no <code>--ir-profile</code> option.</p>
+<p>The hierarchy counts the checked implementation.
 It summarizes each stored definition once in dependency order. Every child
 reference contributes one definition call per invocation. A repeat scales
 its entire child summary, including nested iterations. At count zero it
@@ -554,6 +558,13 @@ circuits is one action on its listed source controls and the single
 scratch wire. Both circuits must be nonempty. The first forward step
 starts the lifetime and the last inverse step ends it.</li>
 </ul>
+<p>Each interval identifies its <code>scope_form</code> as <code>xor_table</code> or
+<code>structural_xor</code> in both text and JSON. The selected entry and bodies
+that require original source checking can use structural predicate steps
+when the predicate can be synthesized. Other eligible scopes use a table.
+For example, selecting a wrapper that calls the same oracle can yield a
+table in place of several XOR steps. Compare schedules using the reported
+form and the selected entry. The cost counts the checked operations.</p>
 <p>Each protected use takes one layer on its controls and target, or its
 protected bit. The model charges no layer for allocation or clean release.</p>
 <p>Data wires are live throughout. The ith ancilla of every scope uses

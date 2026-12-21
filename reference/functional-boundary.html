@@ -38,7 +38,7 @@
             const path_to_root = "../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../searchindex-a876c94f.js";
+            window.path_to_searchindex_js = "../searchindex-cc11e60f.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../toc-184f35fc.js"></script>
@@ -815,6 +815,13 @@ separate recursion depth limit. It handles direct calls in statements,
 block results, selected <code>if static</code> arms, static fold initializers and
 iteration bodies, call arguments, Boolean operands, runtime conditions,
 tuple and record fields, and field receivers.</li>
+<li>A recursive register builder can execute <code>put_bit</code> in a selected
+<code>if static</code> arm. The original-body check required by a structural
+<code>with_computed</code> scope cannot replay that register insertion in a
+static arm. When the two occur in the same project root, the compiler
+can identify the builder call and the computed scope before submitting
+that root. Merely declaring the unused builder does not trigger this
+diagnostic. For a fixed width, write the explicit sequence of insertions.</li>
 <li>Operation parameters can require separate materialization before that
 suspension. One supported project case is a unitary <code>Q&lt;Bit&gt; -&gt; Q&lt;Bit&gt;</code>
 function with a decreasing <code>Nat</code> and one <code>Op&lt;Bit&gt;</code>. For example, it can
