@@ -120,8 +120,9 @@ fn source_limit_distinguishes_entry_work_from_an_unreferenced_module() {
     ignore = "native-kernel gate: requires QLEISLI_KERNEL"
 )]
 #[test]
+#[doc = include_str!("fixtures/authoring_sessions/unreferenced-body-charges-v034/README.md")]
 fn source_limit_counts_small_unreferenced_bodies_when_a_bundled_check_refuses() {
-    // Issue #1287 follow-up. Each unused body is smaller than the three
+    // Each unused body is smaller than the three
     // largest local checks, but the sum of their costs remains visible.
     let five_calls = "    let (a, b) = cnot(a, b);\n".repeat(4) + "    cnot(a, b)\n";
     let main_calls = "    let (a, b) = cnot(a, b);\n".repeat(680);
@@ -148,6 +149,9 @@ fn source_limit_counts_small_unreferenced_bodies_when_a_bundled_check_refuses() 
     assert_eq!(failure.code, ErrorCode::Limit, "{failure}");
     assert!(failure.path.ends_with("main.qli"), "{failure}");
     let message = &failure.message;
+    let before =
+        include_str!("fixtures/authoring_sessions/unreferenced-body-charges-v034/before.json");
+    assert!(before.contains("requested at std::transform:"));
     assert!(
         message.contains("requested during checks outside the entry's source dependencies"),
         "{failure}"
