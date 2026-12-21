@@ -38,7 +38,7 @@
             const path_to_root = "../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../searchindex-f54880ea.js";
+            window.path_to_searchindex_js = "../searchindex-c0101108.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../toc-9a09d6fc.js"></script>
@@ -396,7 +396,7 @@ Each form below elaborates through the common operation rules.</p>
 </thead>
 <tbody>
 <tr><td><code>let x: T = e;</code> and value blocks</td><td>Check the exact ordinary type, preserve evaluation order and take the tail expression as the result. A block used as an expression cannot contain an early <code>return</code>.</td></tr>
-<tr><td><code>if b { e } else { f }</code></td><td>Check a <code>Bit&lt;1&gt;</code> decision and equal result types. Evaluate only the selected arm. Use the same conditional for static computation, runtime and finite basis synthesis. Check ownership before folding the guard.</td></tr>
+<tr><td><code>if b { e } else { f }</code></td><td>Check a <code>Bit&lt;1&gt;</code> decision and equal result types. Evaluate only the selected arm. Use the same conditional and <a href="#reading-a-guard">guard rules</a> for static computation, runtime and finite basis synthesis. Check ownership before folding the guard.</td></tr>
 <tr><td><code>match</code></td><td>Check disjoint, exhaustive arms for ordinary <code>Bit&lt;1&gt;</code> literals <code>0</code> and <code>1</code> or finite nominal enums. A by-value match consumes the scrutinee once. Bind the selected payload in declared order. Preserve variant identity and measurement history.</td></tr>
 <tr><td><code>if let PAT = e { ... } else { ... }</code></td><td>Evaluate <code>e</code> once and lower to an ordinary enum match with an explicit fallback. No coherent pattern extensions or implicit readout.</td></tr>
 <tr><td><code>!a</code>, <code>a &amp; b</code>, <code>a ^ b</code>, <code>==</code>, <code>!=</code></td><td>On ordinary <code>Bit&lt;1&gt;</code>, use Boolean negation, eager AND, XOR and bit comparisons. Use Rust precedence in the order shown, equality and inequality at the same level. Evaluate operands left to right. Preserve the word operators. Prefix <code>&amp;</code> borrows. No short-circuit extension.</td></tr>
@@ -463,6 +463,10 @@ callable. For a named gate <code>x</code>, the two inner expressions in
 Passing a local callable by value moves it. Reject <code>tensor(xx, xx)</code>
 after <code>let xx = tensor::&lt;x, x&gt;;</code>, even if specialization would share
 one implementation. Check this distinction before erasing callables.</p>
+<p>Two restrictions apply even to statically known providers.
+<a href="#returned-references">Returned references</a> require a direct named call.
+Control with an identity arm and repeated application by <code>power</code> require
+an <a href="#control-and-repetition">endomorphism</a> on the target interface.</p>
 <h2 id="ownership-and-control-flow"><a class="header" href="#ownership-and-control-flow">Ownership and control flow</a></h2>
 <h3 id="classical-and-quantum-ownership"><a class="header" href="#classical-and-quantum-ownership">Classical and quantum ownership</a></h3>
 <p>The v0.3.5 migration makes classical <code>struct</code> and <code>enum</code> values move
@@ -577,7 +581,29 @@ may precede one move of <code>x</code> after the loans end. A reference returned
 by <code>view(&amp;x)</code> keeps the loan active through its last use. Neither kind
 of loan permits moving the referent out through <code>*r</code>. Reject
 <code>fn steal(r: &amp;Bit&lt;1&gt;) -&gt; Bit&lt;1&gt; { *r }</code> and its exclusive counterpart.</p>
+<h4 id="reading-a-guard"><a class="header" href="#reading-a-guard">Reading a guard</a></h4>
+<p>Use the same decision rule in <code>if</code>, <code>while</code> and <code>qwhile</code>. An owned
+<code>Bit&lt;1&gt;</code> used as the condition moves once. Ordinary <code>!b</code> consumes <code>b</code>
+and produces a fresh decision. To keep the input, borrow it explicitly.
+In guard position <code>*r</code> tests the bit through a live <code>&amp;Bit&lt;1&gt;</code> or a
+shared reborrow of <code>&amp;mut Bit&lt;1&gt;</code>. Evaluate the place once and leave
+the referent in place. This permission applies only to the test.</p>
+<pre><code class="language-qli">fn pending(r: &amp;Bit&lt;1&gt;) -&gt; Bit&lt;1&gt; {
+    if *r { 0 } else { 1 }
+}
+</code></pre>
+<p>Both arms construct fresh results. In <code>pending(&amp;b)</code> the temporary
+loan ends before dispatch on the result. Other live loans keep their
+own last uses. Check calls and eager operands by their usual modes
+even inside a guard. Reject <code>*r</code> as a by-value result and <code>b ^ b</code> as
+a condition. A loop must supply an available value at every retest.</p>
 <h4 id="returned-references"><a class="header" href="#returned-references">Returned references</a></h4>
+<p>In v0.4 a call returning a reference must directly name its resolved
+function. Given <code>fn view(x: &amp;Bit&lt;1&gt;) -&gt; &amp;Bit&lt;1&gt; { x }</code>, accept
+<code>view(&amp;b)</code>. An import alias for that declaration also names it
+directly. Reject <code>let f = view; let r = f(&amp;b);</code> at the call even
+if specialization can recover <code>view</code>. Check this before erasing
+callables, including for loans nested in result types.</p>
 <p>Derive exactly one eligible input from the signature before checking
 the body. Reject ambiguity even when the body always returns its first
 argument. Locals, temporaries and named lifetimes cannot supply the
@@ -776,11 +802,11 @@ Whether to extend <code>carry mut</code> and its implicit trailing <code>yield</
 <code>qloop</code> and <code>qwhile</code> is
 <a href="#runtime-loop-carry">undecided</a>.</p>
 <p>Check every back edge, including <code>continue</code>, and every exit. A move
-in one iteration invalidates the old binding in the next. In the
-following sketch <code>!done</code> denotes a scoped test on <code>&amp;done</code> that produces
-a fresh decision. End the loan before either edge. An ordinary by-value
-negation would consume the flag and prevent returning the carry.</p>
-<pre><code class="language-qli">let (done, q) = qwhile !done carry (done, reg) = (false, q) {
+in one iteration invalidates the old binding in the next. Use
+<a href="#reading-a-guard"><code>pending</code></a> to test the carried bit. Its loan ends
+before entering the body or returning the carry. Writing <code>!done</code> here
+would consume the flag needed on the false edge.</p>
+<pre><code class="language-qli">let (done, q) = qwhile pending(&amp;done) carry (done, reg) = (0, q) {
     let (next_done, next_reg) = attempt(reg);
     yield (next_done, next_reg);
 };
@@ -809,6 +835,10 @@ opportunities is</p>
 Wₖ₊₁ = E + Wₖ ∘ T
 W = supₖ Wₖ
 </code></pre>
+<p>One opportunity starts at the header. In <code>qwhile</code> a false test exits
+immediately. A body that yields a success flag needs the next
+header to observe it. A <code>qbreak</code> exits in the current opportunity.
+The <a href="#required-checks">distillation fixture</a> counts attempts separately.</p>
 <p>The model must establish lawful branch accounting, initialization and
 preservation of the live frame, monotonicity, boundedness, continuity
 and the least fixed point in the applicable order. Track unfinished
@@ -818,8 +848,8 @@ termination alone gives no finite worst-case cost.</p>
 <h2 id="oracle-calls-and-exact-query-counts"><a class="header" href="#oracle-calls-and-exact-query-counts">Oracle calls and exact query counts</a></h2>
 <p><code>oracle fn</code> marks a visible, checked classical definition. Reserve
 <code>oracle</code> in every identifier position, including module and qrate names.
-A named first-order function declares its exact per-oracle count after
-the result type. An omitted clause declares zero.</p>
+A named first-order function declares its per-oracle counts after the
+result type. An omitted clause declares zero.</p>
 <pre><code class="language-qli">oracle fn marked(x: Bit&lt;1&gt;) -&gt; Bit&lt;1&gt; {
     x
 }
@@ -844,24 +874,72 @@ specialization.</p>
 </tbody>
 </table>
 </div>
-<p>A shared parameter contributes its data to the input. Restoring the
-caller’s access to unchanged data adds no output port to the finite
-map. An exclusive parameter also contributes its update to the output.
-A bit plus that update fails the phase-lift condition. Never discard
-the update.</p>
+<h3 id="ordered-result-of-a-lift"><a class="header" href="#ordered-result-of-a-lift">Ordered result of a lift</a></h3>
+<p>Take the input data in parameter order. A shared argument contributes
+only to the input. For each exclusive argument include its final value,
+even when unchanged. List those values <code>u₁, …, uₖ</code> in parameter order,
+regardless of write order. Let <code>r</code> be the ordinary result of type <code>R</code>.
+The finite map and its exported synthesis contract use this output tree
+after normalizing transparent type aliases.</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Exclusive arguments</th><th>Ordinary result</th><th>Output</th></tr>
+</thead>
+<tbody>
+<tr><td>None</td><td>Any <code>R</code></td><td><code>r</code></td></tr>
+<tr><td>One</td><td><code>Unit</code></td><td><code>u₁</code></td></tr>
+<tr><td>Two or more</td><td><code>Unit</code></td><td><code>(u₁, …, uₖ)</code></td></tr>
+<tr><td>One or more</td><td>Any other <code>R</code></td><td><code>(u₁, …, uₖ, r)</code></td></tr>
+</tbody>
+</table>
+</div>
+<p>Only the ordinary <code>Unit</code> result is omitted when updates are present.
+Keep a tuple result as one final field. Preserve <code>Bit&lt;0&gt;</code> and all
+update slots, including <code>Unit</code>. Use the explicit unit map when
+lowering. This convention leaves the source return type unchanged.</p>
+<pre><code class="language-qli">oracle fn update(a: &amp;mut Bit&lt;1&gt;, b: &amp;mut Bit&lt;1&gt;) -&gt; Bit&lt;1&gt; {
+    *b = 1;
+    *a = 0;
+    0
+}
+</code></pre>
+<p>On an all-zero target, the bit lift writes <code>(0, 1, 0)</code> in that order.
+Reversing the two assignments gives the same result. Reject the phase
+lift. A single <code>&amp;mut Bit&lt;1&gt;</code> and an ordinary <code>Unit</code> result instead give
+one bit, eligible for the phase lift subject to the other checks. Use
+that updated bit for the sign while preserving the input register.</p>
+<h3 id="counts-on-returns-and-prefixes"><a class="header" href="#counts-on-returns-and-prefixes">Counts on returns and prefixes</a></h3>
+<p>Fix the static arguments and let <code>G</code> be the declared vector. Every
+normal return, including an early return, must have source count <code>G</code>.
+Every finite execution prefix must have count at most <code>G</code> in each
+coordinate, including on a divergent path. Charge a direct oracle call
+on entry after argument evaluation, and a lift at its application.
+Nested calls accrue their own charges as they occur. Count a callee’s
+charges once. For a sequence with grades <code>G₁</code> and <code>G₂</code>, a prefix either
+uses at most <code>G₁</code> in the first part or uses <code>G₁</code> and at most <code>G₂</code> more.
+A cutoff supplies no normal return.</p>
+<p>For example, let <code>wait(b)</code> be a query-free call that may diverge.
+In <code>let _ = wait(b); marked(x)</code> the declared count for <code>marked</code> is
+one. A run stuck in <code>wait</code> has used zero. Moving the query before
+<code>wait</code> gives a prefix with one query even if the call never returns.
+Neither case proves termination or a bound on total execution time.</p>
 <p>Compute the following counts <strong>before specialization or inlining can
 erase the source boundary</strong>. Bind the checked result to the source
 through all later transformations.</p>
 <ol>
 <li>Use one coordinate per resolved oracle across imports and aliases.
-A direct call to oracle <code>g</code> costs one query to <code>g</code> plus its declared
-body counts. A named ordinary call contributes the callee’s counts.
+For a direct call to oracle <code>g</code>, add one query to <code>g</code> on top of
+its declared body counts. A named ordinary call contributes
+the callee’s grade. Count each argument’s evaluation separately.
 Each eligible lift costs one query to its operand. One direct call
 and one lift of a query-free oracle therefore cost two.</li>
 <li>Add counts along a sequence. Sum static iteration counts, multiplying
 by the trip count only for a uniform body. A statically selected
-branch counts only its selected arm. Require identical counts on
-every reachable runtime branch and early return.</li>
+branch counts only its selected arm. Check equal grades at runtime
+branch joins and compare complete paths through early returns.
+Retain the static checks even if a call may diverge. Derive the
+grade from the body even for a function with no normal return.</li>
 <li>Compare the declared and computed expressions as commutative
 polynomials over natural literals, const parameters and admitted
 static constants with <code>+</code> and <code>*</code>. For example <code>N*K + K</code> equals
@@ -916,6 +994,17 @@ witnesses. There is no v0.4 trait implementation lookup or source
 Replacing two coherent <code>qft1</code> applications by two independent stochastic
 kernels loses interference. Even equal channels for Z and −Z cannot
 justify exchanging them under control.</p>
+<h4 id="control-and-repetition"><a class="header" href="#control-and-repetition">Control and repetition</a></h4>
+<p>For <code>controlled(f)</code> with an identity arm and <code>power</code> of <code>f</code>, require
+<code>f</code> to map the same ordered target interface to itself. Check the
+normalized type tree, port order and ownership modes before expansion,
+including at power zero. Check the required provider evidence separately.
+The identity arm has phase +1 on that exact interface.</p>
+<p>For example, the explicit bijection from <code>Q&lt;Unit&gt;</code> to <code>QuBit&lt;0&gt;</code>
+can be applied directly. Reject its use as the operand of either
+constructor, even though both ports have zero wires. Composing with
+its checked inverse restores the interface. Test controlled +1 and
+−1 endomorphisms on each type with the corresponding evidence.</p>
 <h3 id="the-distribution-contract"><a class="header" href="#the-distribution-contract">The distribution contract</a></h3>
 <p>Use <code>spec name&lt;const m: Nat&gt;(...) -&gt; Distribution&lt;m, B&gt;</code> for a fixed
 finite interface. A size-dependent declaration also binds the static
@@ -1005,22 +1094,36 @@ mathematical type is</p>
 proof of the same condition cannot change the generated program.
 At every index preserve affine classical uses and linear quantum
 obligations, including when specialization leaves a singleton type.</p>
-<p>Check each binder in order. Keep the index rigid in the family, verify
-the base case, scoped successor and bounded fold, then substitute a
-closed natural throughout the types, body, constraints and evidence.
+<p>Check each binder in order. Keep the index rigid in the family and
+verify the applicable bases, steps and bounded folds on the admitted
+domain. Substitute a closed admissible natural throughout the types,
+body, constraints and evidence.
 Reject an out-of-scope index, unproved decrease or width cast. A
 concrete artifact needs checked correspondence to that exact <code>F(n)</code>.
 An induction proof about another implementation cannot transfer by
 name or by matching widths.</p>
-<p>For an independently requested property <code>s(n)</code>, check the following
-rule against the actual generator equations.</p>
+<p>For an unconstrained Nat family and an independently requested property
+<code>s(n)</code>, check induction against the actual generator equations.
+Only the justified recursive child may use the induction hypothesis.</p>
 <pre><code class="language-text">P(n) = Verify(Γ(n), F(n), s(n))
 base          P(0)
 step          for every n, P(n) implies P(n+1)
 conclusion    for every n, P(n)
 </code></pre>
-<p>Only the justified recursive child may use the induction hypothesis.
-For a fold, prove the invariant at the initial carry and preserve it
+<p>For a constrained family state the goal with the admissibility proof.</p>
+<pre><code class="language-text">P(n, h) = Verify(Γ(n), F(n, h), s(n))    for h : C(n)
+goal      ∀ n, ∀ h : C(n), P(n, h)
+</code></pre>
+<p>When <code>C(n)</code> is <code>n &gt; 0</code>, induct on <code>k</code> with <code>n = k+1</code>. Check width one
+as the base and the step from <code>k+1</code> to <code>k+2</code>. Every positive width
+has this form. Never form <code>U&lt;0&gt;</code> or <code>I&lt;0&gt;</code> as a base case.</p>
+<p>For a general domain require evidence that the cases cover it.
+Each use of an induction hypothesis must identify the actual recursive
+child <code>m</code>, prove its decrease and supply <code>C(m)</code>. For example, a family
+on even widths can start at zero and advance by two. An even successor
+does not establish admissibility of its predecessor. Reject a skipped
+base case or a hypothesis about an inadmissible child.</p>
+<p>For a fold, prove the invariant at the initial carry and preserve it
 through the ordered step, including the final interface. Bind the
 proof to actual dependency and provider identities. The verifier’s
 local rules and their soundness implications need Lean proofs.</p>
@@ -1542,9 +1645,12 @@ source-to-Core correspondence requires independent Lean validation.</p>
 <tr><td>Source</td><td>Check positive and negative cases independently of the implementation. Include classical and quantum higher-order calls, erasure, capture refusal, zero-width interfaces, wrong effects, conflicting loans and exhausted limits.</td></tr>
 <tr><td>Borrowing</td><td>Compare the <a href="#borrowing-mutation-and-release">borrowed calls</a> with explicit pure functions. Check both inputs to <a href="#returned-references"><code>set_one</code></a> in all three uses. Reject a changed shared value, a false origin, an early loan end or a missing or duplicated write-back even when the ordinary result agrees.</td></tr>
 <tr><td>Lens lowering</td><td>Check <code>(a, b) ↦ (1 − a, b)</code> on all four bit pairs in an internal test. Require one transfer of the pair and one reconstruction. Reject passing the original pair by value to both <code>get</code> and <code>put</code> even if the output bits agree.</td></tr>
+<tr><td>Guards and references</td><td>Test <a href="#reading-a-guard"><code>pending</code></a> on both bits. Check an initial and a later false guard. Reject a consumed carry flag and a reference returned through a local callable before erasure.</td></tr>
+<tr><td>Oracles</td><td>Compare the <a href="#ordered-result-of-a-lift">ordered result</a> across a qrate boundary. Reject swapped updates and an omitted zero-width field. Check <a href="#counts-on-returns-and-prefixes">prefix bounds</a> before and after a query, a normal return and an unequal early return.</td></tr>
+<tr><td>Control and repetition</td><td>Test <a href="#control-and-repetition">same-interface checks</a> at zero width. Reject unequal ports even at power zero and refuse missing control evidence on matching ports.</td></tr>
 <tr><td>Quantum views</td><td>Compare <a href="#exclusive-targets">exclusive targets</a> and <a href="#coherent-controls">coherent controls</a> with explicit owner flow in Lean. Check ordered axes, exact phase, entangled references and both CNOT examples. Reject an in-range misrouting, an altered branch sign, overlapping views, missing control evidence and a lost or duplicated root.</td></tr>
 <tr><td>Generation</td><td>Compare one pure helper across all three uses. For <code>qfor static</code>, check explicit and implicit <code>yield</code> with <code>carry mut</code> and reject a plain exclusive carry. Exercise both quantum runtime loops with tuple and single-owner cases.</td></tr>
-<tr><td>Families</td><td>Replay the base, step and fold rules. Compare small exact instances and record large structural costs. Mutate a child, substitution, phase and ordered port separately.</td></tr>
+<tr><td>Families</td><td>Replay the base, step and fold rules. Include a positive-width base and a domain with gaps. Compare small exact instances and record large structural costs. Mutate a child, substitution, phase and ordered port separately.</td></tr>
 <tr><td>Cross-qrate</td><td>Check imported static use, synthesis, hidden private effects and derived reference origins. Repeat a locked workflow twice offline with unchanged lock bytes. Refuse altered captured inputs, incompatible tools and forged replies.</td></tr>
 <tr><td>Pipeline</td><td>Compare independent exact semantics across stages, including unnormalized outcome maps and joint reference states. Report the first divergent stage and retain both artifacts.</td></tr>
 <tr><td>REPL startup</td><td>Capture two independent launches of bare <code>qleisli</code>. Check the ASCII banner, column alignment and blank line before the first prompt. Check that subsequent prompts, subcommands and JSON output omit the banner.</td></tr>
@@ -1589,6 +1695,26 @@ probability is <code>a = (1 + 15(1−2p)^8)/16</code>. After <code>N</code> atte
 mass is <code>(1−a)^N</code>. At zero attempts the dummy owner is no successful
 output. Compare the complete terminating instruments, keeping the
 conditional error probability distinct from the joint error mass.</p>
+<p>Here <code>N</code> counts attempts, each a complete call to <code>distill15_once</code>.
+In the <a href="#runtime-loops">header recurrence</a>, compare <code>W_N</code> for <code>qloop</code>
+with <code>W_{N+1}</code> for <code>qwhile</code> on their initial states, projecting
+away the classical flag on exit. After the last allowed attempt
+evaluate the <code>qwhile</code> guard once more. On retry keep the unfinished
+owner and stop before the next body. Charge no extra attempt.</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Attempt budget</th><th><code>qloop</code> exit mass</th><th><code>qwhile</code> exit mass after the final test</th></tr>
+</thead>
+<tbody>
+<tr><td>0</td><td>0</td><td>0</td></tr>
+<tr><td>1</td><td><code>a</code></td><td><code>a</code></td></tr>
+<tr><td>2</td><td><code>a + (1−a)a</code></td><td><code>a + (1−a)a</code></td></tr>
+</tbody>
+</table>
+</div>
+<p>At <code>p = 1/2</code> the one-attempt exit mass is <code>1/16</code>. Stopping <code>qwhile</code>
+before the final guard would report zero.</p>
 <p>Test the syndrome once. End the loan on a carried success flag before
 each edge. On retry explicitly discard the rejected quantum candidate
 even when the old flag goes unused.</p>
