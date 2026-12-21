@@ -349,33 +349,40 @@ impl<'a> Compiler<'a> {
             ("project-wide", MAX_WORK)
         };
         if amount > ceiling.saturating_sub(*work) {
-            let request_site = coordinates(
-                self.originals
-                    .module(module)
-                    .expect("original module")
-                    .source,
-                span,
-            )
-            .map_or_else(
-                || module.to_owned(),
-                |(line, column)| format!("{module}:{line}:{column}"),
-            );
             let root = self
                 .concrete_context
                 .body_work
                 .active
                 .map(|(key, _)| key)
                 .or(self.checking);
-            let (primary, details) = self.work_diagnostic(*work, root);
-            let nested = self
-                .checking
-                .filter(|key| Some(*key) != root)
-                .map_or_else(String::new, |key| {
-                    format!(" expanding {};", self.source.resolution.path(key))
+            let (primary, details, show_site) = self.work_diagnostic(*work, root, module);
+            let (context, requested_at) = if show_site {
+                let request_site = coordinates(
+                    self.originals
+                        .module(module)
+                        .expect("original module")
+                        .source,
+                    span,
+                )
+                .map_or_else(
+                    || module.to_owned(),
+                    |(line, column)| format!("{module}:{line}:{column}"),
+                );
+                let mut context = root.map_or_else(String::new, |key| {
+                    format!(" while checking {}", self.source.resolution.path(key))
                 });
-            let context = root.map_or_else(String::new, |key| {
-                format!(" while checking {}", self.source.resolution.path(key))
-            });
+                context.push(';');
+                if let Some(key) = self.checking.filter(|key| Some(*key) != root) {
+                    use std::fmt::Write;
+                    write!(context, " expanding {};", self.source.resolution.path(key)).unwrap();
+                }
+                (context, format!(" at {request_site}"))
+            } else {
+                (
+                    ";".into(),
+                    " during checks outside the entry's source dependencies".into(),
+                )
+            };
             let (owner, location) = match &primary {
                 Some(key) => (
                     self.source.resolution.declaration(*key).name.0.as_str(),
@@ -388,8 +395,8 @@ impl<'a> Compiler<'a> {
                 location,
                 ErrorCode::Limit,
                 format!(
-                    "source expansion exceeds the {scope} work limit of {ceiling}{context};{nested} \
-                    {} units used, {amount} requested at {request_site}; \
+                    "source expansion exceeds the {scope} work limit of {ceiling}{context} \
+                    {} units used, {amount} requested{requested_at}; \
                     each declaration and call counts toward the limit{details}",
                     *work
                 ),
@@ -1402,9 +1409,11 @@ fn check_project_bodies(
         let key = compiler.source.dependency_order[ordinal];
         compiler.checking = Some(key);
         if compiler.declarations[&key].kind == FnKind::Meaning {
+            compiler.concrete_context.body_work.active = Some((key, compiler.work));
             let before = compiler.exact_work.remaining();
             let result = compiler.compile_meaning(&key);
             exact_checks.record_exact(compiler, key, before);
+            compiler.concrete_context.body_work.finish(compiler.work);
             result?;
             continue;
         }
@@ -1418,11 +1427,7 @@ fn check_project_bodies(
             let before = compiler.exact_work.remaining();
             let result = lower::lower_function(compiler, &key);
             exact_checks.record_exact(compiler, key, before);
-            compiler.concrete_context.body_work.finish(
-                &compiler.source,
-                compiler.originals,
-                compiler.work,
-            );
+            compiler.concrete_context.body_work.finish(compiler.work);
             let program = result?;
             if Some(key) == entry {
                 main = Some(program.clone());

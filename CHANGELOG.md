@@ -6,6 +6,9 @@ development milestones from the scope of their evidence.
 
 ## Unreleased
 
+- Break down project source work by local and bundled declaration checks,
+  including checks outside the entry's source dependencies (#1287).
+
 - Share bounded checker streams across exact phase requests in a native
   hierarchy run or sample batch on Unix (#1378).
 - Show the refused native root charge, remaining exact work and the

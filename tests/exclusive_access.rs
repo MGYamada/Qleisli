@@ -94,7 +94,7 @@ fn source_limit_distinguishes_entry_work_from_an_unreferenced_module() {
     assert!(unused.path.ends_with("spare.qli"), "{unused}");
     for detail in [
         "project-wide work limit of 1000000",
-        "requested at std::",
+        "requested during checks outside the entry's source dependencies",
         "while checking main::main",
         "while checking live::run",
         "while checking spare::run (module outside main::main's function dependencies)",
@@ -113,6 +113,79 @@ fn source_limit_distinguishes_entry_work_from_an_unreferenced_module() {
         "{entry}"
     );
     assert!(!entry.message.contains("module outside"), "{entry}");
+}
+
+#[cfg_attr(
+    not(qleisli_native_tests),
+    ignore = "native-kernel gate: requires QLEISLI_KERNEL"
+)]
+#[test]
+fn source_limit_counts_small_unreferenced_bodies_when_a_bundled_check_refuses() {
+    // Issue #1287 follow-up. Each unused body is smaller than the three
+    // largest local checks, but the sum of their costs remains visible.
+    let five_calls = "    let (a, b) = cnot(a, b);\n".repeat(4) + "    cnot(a, b)\n";
+    let main_calls = "    let (a, b) = cnot(a, b);\n".repeat(680);
+    let root = SourceRoot::new(&format!(
+        "use std::gate::cnot;\n\
+         \nunitary fn helper_a(a: Q<Bit>, b: Q<Bit>) -> (Q<Bit>, Q<Bit>) {{\n{five_calls}}}\n\
+         \nunitary fn helper_b(a: Q<Bit>, b: Q<Bit>) -> (Q<Bit>, Q<Bit>) {{\n{five_calls}}}\n\
+         \nfn main() -> (Bit, Bit) {{\n    let (a, b) = cnot(h(init0()), init0());\n\
+         {main_calls}    let (a, b) = helper_a(a, b);\n    let (a, b) = helper_b(a, b);\n\
+         \x20   (measure_z(a), measure_z(b))\n}}\n"
+    ));
+    let mut extra = "use std::gate::cnot;\n".to_owned();
+    for i in 0..23 {
+        use std::fmt::Write;
+        writeln!(
+            extra,
+            "\npub unitary fn unused_{i}(a: Q<Bit>, b: Q<Bit>) -> (Q<Bit>, Q<Bit>) {{\n    cnot(a, b)\n}}"
+        )
+        .unwrap();
+    }
+    root.write("extra.qli", &extra);
+
+    let failure = check_project(&root.0).unwrap_err();
+    assert_eq!(failure.code, ErrorCode::Limit, "{failure}");
+    assert!(failure.path.ends_with("main.qli"), "{failure}");
+    let message = &failure.message;
+    assert!(
+        message.contains("requested during checks outside the entry's source dependencies"),
+        "{failure}"
+    );
+    for hidden in [
+        "while checking std::transform",
+        "requested at std::transform",
+        "extra::unused_",
+    ] {
+        assert!(!message.contains(hidden), "{failure}");
+    }
+
+    let units_before = |prefix: &str, suffix: &str| {
+        message
+            .split_once(prefix)
+            .unwrap_or_else(|| panic!("{failure}"))
+            .1
+            .split_once(suffix)
+            .unwrap_or_else(|| panic!("{failure}"))
+            .0
+            .parse::<usize>()
+            .unwrap_or_else(|_| panic!("{failure}"))
+    };
+    let used = units_before("project-wide work limit of 1000000; ", " units used");
+    let local = units_before("local declaration bodies used ", " units");
+    let bundled = units_before("bundled declaration bodies used ", " units");
+    let other = units_before("work outside declaration bodies used ", " units");
+    let unused_local = units_before("source dependencies used ", " local and");
+    let unused_bundled = units_before(" local and ", " bundled units");
+    assert_eq!(used, local + bundled + other, "{failure}");
+    assert!(0 < unused_local && unused_local < local, "{failure}");
+    assert!(0 < unused_bundled && unused_bundled < bundled, "{failure}");
+    assert!(
+        message.contains(&format!(
+            "largest local module charges: extra ({unused_local})"
+        )),
+        "{failure}"
+    );
 }
 
 #[cfg_attr(
