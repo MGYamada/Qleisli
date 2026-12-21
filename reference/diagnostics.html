@@ -38,7 +38,7 @@
             const path_to_root = "../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../searchindex-99d6fb66.js";
+            window.path_to_searchindex_js = "../searchindex-4351d0a7.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../toc-184f35fc.js"></script>
@@ -476,6 +476,24 @@ project-route code first, and the selected-entry code where it differs.</p>
 </div>
 <p>An outer construct may add guidance to a diagnostic. It keeps the original
 cause and location.</p>
+<h3 id="locating-exact-work-limits"><a class="header" href="#locating-exact-work-limits">Locating exact work limits</a></h3>
+<p>When a native response reports only <code>limit</code>, the diagnostic names the
+checker mode and the exact work allowance sent with the request. The
+allowance tells you how much work was available. The response does not
+identify the resource that ran out or how much work the checker performed.</p>
+<p>When the checker or the frontend specifically reports exhaustion of the
+shared exact work budget, project checking can also show the units already
+charged and up to three local declarations with the largest charges.
+A declaration’s charge includes nested calls. A failed request without a
+returned work count contributes no additional units to this breakdown.
+Other stages can also spend work, so the displayed charges need not add up
+to the project total.</p>
+<p>Use the module, line and column next to each name to inspect a helper, even
+when the last check was in <code>main</code>. If the limit surfaced in bundled code,
+the message retains that location and the primary span points to the
+largest charged local declaration when available. A large charge identifies
+a contributor to the shared budget. It does not establish that the declaration
+is invalid.</p>
 <p>See <a href="source-text.html#parser-guidance-for-surface-syntax">parser and control guidance</a>,
 <a href="source-text.html#ordinary-function-effects-and-assertions">effect assertions</a>,
 <a href="rust-boundary.html#conditional-teaching-diagnostics">ownership and workspace examples</a>
