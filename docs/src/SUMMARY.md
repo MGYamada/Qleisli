@@ -34,8 +34,8 @@
 
 # Advanced
 
-- [Sifting bits in BB84](learn/bb84.md)
-- [Diffie–Hellman key exchange](learn/diffie-hellman.md)
+- [Measurement instruments in BB84](learn/bb84.md)
+- [Encrypting a qubit with a quantum one-time pad](learn/quantum-one-time-pad.md)
 
 # Reference
 
