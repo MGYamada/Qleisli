@@ -13,8 +13,15 @@ create-missing = false
 site-url = "/Qleisli/"
 git-repository-url = "https://github.com/MGYamada/Qleisli"
 input-404 = "404.md"
-mathjax-support = true
-additional-css = ["theme/logo.css"]
+additional-css = ["theme/logo.css", "theme/katex.min.css", "theme/math.css"]
 
 [output.html.playground]
 runnable = false
+
+[preprocessor.katex]
+output = "htmlAndMathml"
+throw-on-error = true
+no-css = true
+macros = "theme/macros.txt"
+block-delimiter = { left = '\\[', right = '\\]' }
+inline-delimiter = { left = '\\(', right = '\\)' }

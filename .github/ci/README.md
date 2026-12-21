@@ -19,7 +19,7 @@ the compatibility matrix against the pinned v0.3.1 checkers from
 | interop | Python host isolation and Julia 1.13.1 reference tests | 7 |
 | lean | QPTL proofs, tactic tests and declaration audit | 10 |
 | lean-kernel | Compile Lean library and Main, audit declarations, run scalar, wide scalar and diagnostic fixtures | 13 |
-| docs | Pinned mdBook build and link checks | 5 |
+| docs | Pinned mdBook and KaTeX build, link and math checks | 5 |
 | check-qleisli | Same-run native checker, Rust–Lean wide codec comparison, native R∞ scalar, selected-source and CLI phase checks, verified support crate and maintained-source audit | 20 |
 
 The Rust and maintained-source jobs build the same compiler against the
@@ -268,9 +268,9 @@ RELEASE_APPROVAL_COMMIT="$APPROVAL_SHA" \
 ```
 
 Install Python 3.11+, Git, rustup with Rust 1.99.1 and 1.85.0 including
-Clippy and rustfmt, elan with Lean 4.35.0, Julia 1.13.1, mdBook 0.5.4 and a
-C compiler. For external interop use LLVM 18 (`llvm-as-18`, `opt-18`) and a
-virtual environment. Install the third-party wheels with the required hashes
+Clippy and rustfmt, elan with Lean 4.35.0, Julia 1.13.1, mdBook 0.5.4,
+mdbook-katex 0.10.0 and a C compiler. For external interop use LLVM 18
+(`llvm-as-18`, `opt-18`) and a virtual environment. Install the third-party wheels with the required hashes
 and install the local Python package separately.
 
 ```sh

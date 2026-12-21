@@ -10,18 +10,21 @@ output; [src/SUMMARY.md](https://github.com/MGYamada/Qleisli/blob/main/docs/src/
 
 ## Pinned mdBook
 
-The authoritative tool pin is `MDBOOK_VERSION: '0.5.4'` in the `check-docs` job
-of [the CI workflow](https://github.com/MGYamada/Qleisli/blob/main/.github/workflows/ci.yml). CI downloads the corresponding
-official Linux binary, verifies its pinned SHA-256 and checks `mdbook --version`
-before building. The HTML is retained as a CI artifact for review.
+The [installation action](https://github.com/MGYamada/Qleisli/blob/main/.github/actions/install-mdbook/action.yml)
+pins mdBook 0.5.4 and mdbook-katex 0.10.0. CI verifies the SHA-256 of the
+official Linux mdBook binary and installs the preprocessor with its locked
+dependencies. The shared book checks verify both versions before the build.
+CI retains the HTML for review.
 
 For a local source installation, run:
 
 ```sh
 cargo install mdbook --locked --version 0.5.4
+cargo install --locked --version '=0.10.0' mdbook-katex
 test "$(mdbook --version)" = "mdbook v0.5.4"
 mdbook build docs
 python3 scripts/check_book.py
+python3 scripts/check_book_math.py target/mdbook
 ```
 
 Run the commands from the repository root and open `target/mdbook/index.html`.
@@ -71,10 +74,6 @@ offers `qleisli doc` for source documentation; this setup does not introduce a
 standalone `qlidoc` command. API extraction and semantic checks stay with the
 Qleisli ecosystem. mdBook may render their resulting documentation as content.
 
-No external mdBook plugins are enabled. If a preprocessor or renderer such as
-KaTeX or a link checker is added, pin its version and installation alongside
-mdBook in the documentation CI, record the local setup here, and review their
-compatibility together. Such tools belong to this documentation environment.
 Use `qli` fences for Qleisli examples; mdBook's Rust playground is disabled,
 and an HTML build does not execute or verify Qleisli programs.
 
@@ -82,6 +81,25 @@ The [v1 algorithm goals](imaginary-v1/index.md) describe planned capabilities
 and link to their design issues. Specification chapters derive from adopted
 decisions, the code and its proofs. Book links to repository material outside
 its chapters use repository URLs so they also work in the rendered HTML.
+
+## Writing equations
+
+mdbook-katex renders equations as HTML and MathML during the build.
+Use `\\(\ket{0}\\)` for inline math. Put `\\[` and `\\]` on separate
+lines around display math. Inside the delimiters, use ordinary TeX.
+Separate rows with `\\` in `aligned` and `pmatrix`. Split long derivations
+at the equals sign so readers can follow them on a narrow screen.
+
+Use the [shared notation](https://github.com/MGYamada/Qleisli/blob/main/docs/theme/macros.txt)
+for states (`\ket{x}`, `\bra{x}`), inner products (`\braket{x}{y}`),
+projectors (`\proj{x}`), adjoints (`\adj{U}`) and traces (`\Tr`).
+Keep program text inside code spans or fences.
+
+The book ships the CSS and WOFF2 fonts for the preprocessor's embedded
+KaTeX version. Refresh both when that version changes and keep the
+[source and license notices](katex/LICENSE.txt) with the fonts.
+The math check looks for unrendered equations and verifies the local
+assets and both output formats.
 
 ## Style guide
 
@@ -214,8 +232,7 @@ A chapter that joins `SUMMARY.md` is therefore checked from its first change.
 
 The chapters of the book live directly in `docs/src/`. They are the only
 maintained copies. Edit the chapter files directly.
-The book builds with mdBook's default preprocessors, without include wrappers
-or custom build steps.
+The book uses mdBook's default preprocessors and mdbook-katex.
 
 The architecture chapters display SVGs rendered from the Mermaid sources in
 `docs/src/architecture/diagrams/`. If a diagram changes, regenerate its SVG
