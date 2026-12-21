@@ -38,7 +38,7 @@
             const path_to_root = "../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../searchindex-46fec232.js";
+            window.path_to_searchindex_js = "../searchindex-ff5fee41.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../toc-9a09d6fc.js"></script>
@@ -339,18 +339,34 @@ on GitHub Releases. Each package holds the CLI together with its matching
 checker. Cargo does not install these packages, and <code>cargo install qleisli</code>
 cannot select a release after v0.3.1.</p>
 <h3 id="verifying-v034"><a class="header" href="#verifying-v034">Verifying v0.3.4</a></h3>
-<p>Use the <a href="https://github.com/MGYamada/Qleisli/releases">release list</a> to
-check availability. Until v0.3.4 is published, use the latest published
-pair or <a href="#build-from-source">build both tools from source</a>.</p>
-<p>For v0.3.4, verify the signed Git tag against the independently authorized
-Qleisli signing key. The <a href="https://github.com/MGYamada/Qleisli/blob/main/CONTRIBUTING.md#tags-and-releases">tag verification procedure</a>
-checks the exact tag object and commit. A tag signature authenticates
-the source revision. Verify the downloaded package, its contents and the
-installed pair separately using the instructions for that release.
-Stop if any identity or required evidence is missing.</p>
-<p>Keep the CLI, native checker, bundled std and qlirgo on the same version.
-Run a nonempty project through the matching checker to test the installation.
-Formatting alone does not exercise the native checker.</p>
+<p><a href="https://github.com/MGYamada/Qleisli/releases/tag/v0.3.4">Qleisli v0.3.4</a>
+ships one package for each supported host. Choose the Intel or Apple Silicon
+installer for macOS 15 or later, or the x86-64 archive for Ubuntu 24.04
+with glibc 2.39. Each includes the CLI, native checker and standard library.</p>
+<ol>
+<li>Verify the <a href="https://github.com/MGYamada/Qleisli/blob/v0.3.4/CONTRIBUTING.md#tags-and-releases">signed tag</a>
+with the independently authorized Qleisli signing key. Tag object
+<code>e924210f75e83e827b84a623ed1e61131c95f93f</code> points directly to
+<a href="https://github.com/MGYamada/Qleisli/commit/fb62005f5dc2adac4e0027a49aeb7d62f7073aa5">commit <code>fb62005f</code></a>.
+The signature authenticates the source revision. It does not cover the
+separately uploaded packages.</li>
+<li>Before installing or extracting, follow
+<a href="https://github.com/MGYamada/Qleisli/releases/download/v0.3.4/INSTALL.md"><code>INSTALL.md</code></a>.
+Obtain the signed package record and verification key independently.
+Check the signature, validity period and revocation status. Compare the
+package size and digest with the record and the digest with
+<a href="https://github.com/MGYamada/Qleisli/releases/download/v0.3.4/SHA256SUMS"><code>SHA256SUMS</code></a>.
+On macOS, also check the Developer ID identities, team and notarization.
+<strong>Stop if any required evidence is missing or a check fails.</strong></li>
+<li>Check the installed files against the authenticated inventory. Run the
+Bell example in <code>INSTALL.md</code> through <code>qleisli check</code> and <code>qleisli run</code>.
+The simulator gives <code>00</code> and <code>11</code> equal probability up to rounding.</li>
+</ol>
+<p><strong>Upgrading QLT tests from v0.3.3 or earlier?</strong> The first returned bit
+has weight one in <a href="../reference/type-model.html#bit-order-and-basis-indices">probability arrays</a>.
+The printed key <code>10</code> uses index 1. Before comparing saved results, follow
+“Upgrade QLT probability tables” in the
+<a href="https://github.com/MGYamada/Qleisli/releases/tag/v0.3.4">release notes</a>.</p>
 <h3 id="verifying-the-v033-packages"><a class="header" href="#verifying-the-v033-packages">Verifying the v0.3.3 packages</a></h3>
 <p><a href="https://github.com/MGYamada/Qleisli/releases/tag/v0.3.3">Qleisli v0.3.3</a>
 was published on December 16, 2026. The draft notice in the attached
@@ -384,8 +400,9 @@ checker and notices together. Use the Bell example to test the installation.</p>
 <p>The <a href="https://crates.io/crates/qleisli-tooling"><code>qleisli-tooling</code> Rust library</a>
 continues to be published on crates.io.</p>
 <p>qlirgo and qleisliup are separate products with their own routes. They
-publish their releases on crates.io. For the matching tools, follow the
-<a href="https://github.com/MGYamada/qlirgo/releases/tag/v0.3.3">qlirgo v0.3.3 instructions</a>.
+publish their releases on crates.io. Match qlirgo to the installed Qleisli
+version. Follow the <a href="https://github.com/MGYamada/qlirgo/releases/tag/v0.3.4">v0.3.4 instructions</a>
+or the <a href="https://github.com/MGYamada/qlirgo/releases/tag/v0.3.3">v0.3.3 instructions</a>.
 A tracked Cargo installation needs authenticated records for the exact
 pair before checking a qrate. For the standalone developer bundle, select
 the matching checker as described in those instructions.</p>
