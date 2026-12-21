@@ -25,18 +25,28 @@ observe fn main() -> Bit {
 ```
 
 H gives the components for 0 and 1 equal positive amplitudes. Think of
-each amplitude as an arrow. Its length determines the probability, and
-its angle is its **phase**. The gate `phase[1, 1]` turns just the arrow
-for 1 by half a turn. It points in the opposite direction. Which
-probability changes?
+each amplitude as an arrow. Its squared length gives the probability,
+and its angle is its **phase**. The gate `phase[1, 1]` turns just the
+arrow for 1 by half a turn. It points in the opposite direction.
+Which probability changes?
 
 ```sh
 qleisli check phase-lab
 qleisli run phase-lab
 ```
 
-Neither length changed. Both outcomes have probability ½. Remove the
-line containing `phase[1, 1]` and run again to check.
+Compare the states before and after the turn. The minus sign belongs
+to the second term alone.
+
+\\[
+  \begin{aligned}
+    \ket{+} &= \frac{\ket{0}+\ket{1}}{\sqrt{2}},\\
+    \ket{-} &= \frac{\ket{0}-\ket{1}}{\sqrt{2}}.
+  \end{aligned}
+\\]
+
+Neither arrow changed length. Both outcomes have probability one half.
+Remove the line containing `phase[1, 1]` and run again to check.
 
 ## Let the amplitudes interfere
 
@@ -48,22 +58,32 @@ run. You should get 0 every time.
 Put the half-turn line back between the two H gates. Run again.
 This time you get 1 every time. Why?
 
-The second H adds the two incoming amplitudes for its 0 output and
-subtracts them for its 1 output, with the same scale factor in both
-cases. Equal arrows cancel in the difference. Opposite arrows cancel in
-the sum. This is **interference**. It makes a relative phase visible in
-the probabilities.
+Write the incoming state as \\(a\ket{0}+b\ket{1}\\). The second H adds
+the two amplitudes for its 0 output and subtracts them for its 1 output.
+It scales both results by the same factor.
+
+\\[
+  \begin{aligned}
+    \text{Amplitude of }0 &= \frac{a+b}{\sqrt{2}},\\
+    \text{Amplitude of }1 &= \frac{a-b}{\sqrt{2}}.
+  \end{aligned}
+\\]
+
+Without the turn, \\(b=a\\) and the difference vanishes. With the
+half turn, \\(b=-a\\) and the sum vanishes. This is **interference**.
+The order matters. Add or subtract the amplitudes first, then square
+the magnitude to get the probability.
 
 ## Choose the size of the turn
 
-The rotation `R_k` adds 1/2ᵏ of a turn to the 1 component. Write it
-as `phase[1, k]`. The first number counts steps. The second tells us
-how many times to halve a full turn to get one step.
+The rotation \\(R_k\\) adds \\(1/2^k\\) of a turn to the 1 component.
+Write it as `phase[1, k]`. The first number counts steps. The second
+tells us how many times to halve a full turn to get one step.
 
 Change only the second number, check and run after each change, and
 compare your prediction with the last column. Keep both H gates.
 
-| Between the H gates | Turn | Probability of 1 |
+| Between the H gates | Turn | \\(P(1)\\) |
 | --- | --- | --- |
 | No gate | 0 | 0 |
 | `phase[1, 1]` | 1/2 | 1 |
@@ -73,6 +93,29 @@ compare your prediction with the last column. Keep both H gates.
 With a quarter turn the arrows are perpendicular. The sum and
 difference have the same length. With an eighth turn the arrows are
 closer together, so their difference is shorter.
+
+<details>
+<summary>Where does 0.1464 come from?</summary>
+
+Write \\(\phi\\) for the fraction of a turn in the table.
+After the first H each arrow has length \\(1/\sqrt{2}\\).
+The distance between their tips is the length of their difference.
+Bisect the angle between them to get two right triangles. Each has
+angle \\(\pi\phi\\) radians at the centre.
+
+\\[
+  \begin{aligned}
+    \lvert a-b\rvert &= \frac{2}{\sqrt{2}}\sin(\pi\phi),\\
+    P(1) &= \frac{\lvert a-b\rvert^2}{2}
+          = \sin^2(\pi\phi).
+  \end{aligned}
+\\]
+
+For `phase[1, 3]` the turn is \\(\phi=1/8\\).
+In degree mode, square the sine of \\(22.5^\circ\\) to get about
+\\(0.1464\\).
+
+</details>
 
 ## Use a qubit to choose whether to turn
 

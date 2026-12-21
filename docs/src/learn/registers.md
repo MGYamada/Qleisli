@@ -59,8 +59,16 @@ Read the middle line first. `h(excl reg[0]);` applies H to axis 0.
 The updated qubit stays in `reg`. Can the second measurement ever be 1?
 
 Run the same two commands. You should see `00` and `10`, each with
-probability ½. We return axis 0 first, so the **left** digit changes.
-Axis 1 always gives zero.
+probability one half. We return axis 0 first, so the **left** digit
+changes. Write the two digits in that same order inside a ket.
+
+\\[
+  \ket{00}\xrightarrow{H\text{ on axis }0}
+  \frac{\ket{00}+\ket{10}}{\sqrt{2}}.
+\\]
+
+Cover the first digit in each ket. The second digit is zero in both,
+so the second measurement is certain.
 
 Here is how the lines around the gate keep track of the register.
 

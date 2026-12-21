@@ -57,10 +57,20 @@ last digit? Check and run again.
 | `000` | 0 | `000` |
 | `110` | 1 | `111` |
 
-Both outcomes have probability ½. Before measurement, the superposition
-of these two components with equal positive amplitudes is a three-qubit
-**GHZ state**. The gates kept the components coherent. No intermediate
-measurement chose a row.
+Read each row of the table as one part of the same state. The two
+`cnot` calls act in sequence, with no measurement between them.
+
+\\[
+  \begin{aligned}
+    \text{After }H &\quad \frac{\ket{000}+\ket{100}}{\sqrt{2}},\\
+    0\to 1 &\quad \frac{\ket{000}+\ket{110}}{\sqrt{2}},\\
+    1\to 2 &\quad \frac{\ket{000}+\ket{111}}{\sqrt{2}}.
+  \end{aligned}
+\\]
+
+The arrows name the control and target axes. The last line is a
+three-qubit **GHZ state**. Its two amplitudes are equal and positive.
+Measuring gives `000` or `111`, each with probability one half.
 
 ## Replace the two calls with a loop
 

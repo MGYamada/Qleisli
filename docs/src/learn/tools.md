@@ -68,8 +68,9 @@ you have repaired. The native verifier decides acceptance, and the report's
 ```
 
 `run` computes these probabilities from a simulation of the whole program.
-`sample` draws individual results instead. It needs the number of shots and
-a seed, and the same seed gives the same shots.
+`sample` draws individual results. It needs the number of shots and
+a seed, and the same seed gives the same shots. How many ones do you
+expect in eight shots?
 
 ```sh
 qleisli sample bit-lab --shots=8 --seed=0
@@ -85,6 +86,19 @@ qleisli sample bit-lab --shots=8 --seed=0
 0
 1
 ```
+
+Count the ones in this sample. Compare their **frequency**, the share
+of shots that returned one, with the probability from `run`.
+
+\\[
+  \begin{aligned}
+    P(1) &= \tfrac12 = 0.5,\\
+    \text{Frequency of 1} &= \tfrac38 = 0.375.
+  \end{aligned}
+\\]
+
+You expect four ones on average over many such samples. A single
+sample of eight can give three.
 
 ## Give the result to another program
 

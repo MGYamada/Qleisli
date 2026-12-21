@@ -40,15 +40,23 @@ qleisli run angle-lab
 You get `11` every time. Follow the two components just before the
 last H. The first digit is the control.
 
-| Component | Action on the target | Amplitude relative to the first row |
+| Bits | Action on target | Sign relative to \\(\ket{01}\\) |
 | --- | --- | --- |
 | `01` | Skip Z | Same sign |
 | `11` | Apply Z to 1 | Opposite sign |
 
-Both components have the same target, 1. The sign distinguishes the
-two values of the control. H converts that sign difference to a 1
-on the control. This transfer of a phase to the control is called
-**phase kickback**.
+Both rows have the same target, \\(\ket{1}\\). Factor it out on the
+right. The symbol \\(\otimes\\) joins the control state on the left
+with the target state on the right.
+
+\\[
+  \frac{\ket{01}-\ket{11}}{\sqrt{2}}
+  = \ket{-}\otimes\ket{1}.
+\\]
+
+The control is in the minus state. The last H takes it to
+\\(\ket{1}\\), explaining the first digit of `11`. This transfer
+of a phase to the control is called **phase kickback**.
 
 Try `let target = init0();` instead. Z leaves 0 alone, so the signs
 agree and the answer is `00`. Check and run to confirm.
@@ -56,8 +64,14 @@ agree and the answer is `00`. Check and run to confirm.
 ## Make a quarter turn visible on two controls
 
 An **eigenstate** of a gate is a state the gate returns unchanged
-apart from an overall phase. For the S gate, the state 1 is an
+apart from an overall phase. For the S gate, \\(\ket{1}\\) is an
 eigenstate with a quarter turn. Applying S twice gives a half turn.
+
+\\[
+  S\ket{1}=i\ket{1},\qquad
+  S^2\ket{1}=-\ket{1}.
+\\]
+
 Let's find out how much one application contributes.
 
 Replace `angle-lab/main.qli` with this program. It prepares two
@@ -85,7 +99,7 @@ The first control, `a`, has weight 1. The second, `b`, has weight 2.
 `power(evolve, 2)` applies the same operation twice. Count how many
 applications act on the target in each component.
 
-| `(a, b)` | Applications | Phase in turns |
+| \\((a,b)\\) | Applications | Turns |
 | --- | --- | --- |
 | `(0, 0)` | 0 | 0 |
 | `(1, 0)` | 1 | 1/4 |
@@ -121,12 +135,22 @@ Expect `101` with probability one. Read the result in two groups.
 
 | Printed bits | Meaning |
 | --- | --- |
-| `10` | The two controls give 1 × 1 + 0 × 2 = 1 |
+| `10` | The controls have weights 1 and 2, in that order |
 | `1` | The target is 1 |
 
-Two controls distinguish four evenly spaced angles. Divide the integer
-from the controls by 4 to get the phase in turns. Here it is 1/4.
-Only the first two digits belong in this calculation.
+Two controls distinguish four evenly spaced angles. Write \\(\phi\\)
+for the phase in turns. Use only the first two digits, \\(a\\) and
+\\(b\\), to read the position \\(y\\) on that dial.
+
+\\[
+  \begin{aligned}
+    y &= a+2b = 1+2\cdot 0 = 1,\\
+    \phi &= \frac{y}{4} = \frac14.
+  \end{aligned}
+\\]
+
+The last digit tells you about the target. Cover it before decoding
+the next result.
 
 ## Try a different gate
 

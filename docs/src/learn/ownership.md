@@ -156,9 +156,21 @@ One repair changes the last line of `main` to this.
     if coin { measure_z(q) } else { discard(q); 0 }
 ```
 
-The simulator reports `0` with probability three quarters and `1` with
-probability one quarter. Half of the runs take the second block and return
-zero. The other half measure `q`, which gives zero half of the time.
+There is only one way to return `1`. The coin must be one, then
+measuring the independently prepared `q` must also give one. For `0`
+there are two ways. The `else` block always returns zero, and the first
+block returns zero half the time it runs.
+
+\\[
+  \begin{aligned}
+    P(1) &= \tfrac12 \times \tfrac12 = \tfrac14,\\
+    P(0) &= \tfrac12 + \tfrac12 \times \tfrac12 = \tfrac34.
+  \end{aligned}
+\\]
+
+Compare those numbers with `qleisli run bit-lab`. Here the program
+has measured the coin, so we add the probabilities of the two ways
+to return zero.
 
 ## What you have seen
 

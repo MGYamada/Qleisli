@@ -43,22 +43,27 @@ Either reading gives the same height when we halve the angle.
 
 ![Halving a quarter turn gives 45 degrees. Halving three quarters of a turn gives 135 degrees. The two arrows reach the same height.](diagrams/counting-height.svg)
 
-| Phase reading | Turn in degrees | Half the angle | Height squared |
+| Turns | Angle | Half | \\(\text{Height}^2\\) |
 | --- | --- | --- | --- |
 | 1/4 | 90° | 45° | 1/2 |
 | 3/4 | 270° | 135° | 1/2 |
 
-Here is the recipe for any reading. On a unit circle the height
-at an angle is its **sine**. For a reading of φ turns, the angle is
-360° × φ. Halve it, then square the sine to get the estimated
-success probability.
+Let \\(y\\) be the integer on the controls and \\(M\\) the number of
+marks on the dial. The phase reading \\(\phi=y/M\\) is a fraction of a
+turn. The height of a unit arrow is the **sine** of its angle. Halve
+the angle of the turn, then square the height.
 
-1. Read the controls as the integer y. Divide by the number of
-   marks to get φ.
-2. In degree mode, compute `sin(180° × φ)²`. In radians the same
-   calculation is `sin(π × φ)²`.
-3. Multiply the probability by 4, since we started with four
-   equally likely pairs.
+\\[
+  \begin{aligned}
+    \hat p &= \sin^2(\pi\phi),\\
+    \hat K &= 4\hat p.
+  \end{aligned}
+\\]
+
+The hats mark estimates. The first line estimates the probability
+of a match. The second estimates the number of answers because all
+four pairs start equally likely. If your calculator uses degrees,
+enter \\(180^\circ\phi\\) in place of \\(\pi\phi\\).
 
 ## Measure the controls
 
@@ -99,20 +104,32 @@ The checker accepts the project. The simulator prints
 ```
 
 Neither line is a pair that opens the lock! The controls `10` give
-y = 1 and `11` gives y = 3. The table above gives probability 1/2
-for either reading. Multiply by four to recover **two answers**.
+\\(y=1\\) and `11` gives \\(y=3\\). Both readings give the same answer.
+
+\\[
+  \begin{aligned}
+    \hat p &= \sin^2(\pi/4)=\sin^2(3\pi/4)=\tfrac12,\\
+    \hat K &= 4\times\tfrac12=2.
+  \end{aligned}
+\\]
 
 <details>
 <summary>Why does a single step give two possible phases?</summary>
 
-For this lock a step rotates the arrow through 90°. It sends a pair
-of components `(x, y)` to `(−y, x)`. Try it with the imaginary unit
-`i`, where `i² = −1`. We can leave out a common scale factor.
+For this lock a step rotates the arrow through \\(90^\circ\\).
+Call the step \\(G\\). It sends the horizontal and vertical components
+\\((u,v)\\) to \\((-v,u)\\). Try this with the imaginary unit
+\\(i\\), where \\(i^2=-1\\). We can omit a common scale factor.
 
-| Input direction | After one step | Phase factor |
-| --- | --- | --- |
-| `(1, −i)` | `(i, 1)` | `i`, a quarter turn |
-| `(1, i)` | `(−i, 1)` | `−i`, a negative quarter turn |
+\\[
+  \begin{aligned}
+    G(1,-i) &= (i,1) = i(1,-i),\\
+    G(1,i) &= (-i,1) = -i(1,i).
+  \end{aligned}
+\\]
+
+The factor \\(i\\) gives a quarter turn. The factor \\(-i\\) gives a
+negative quarter turn.
 
 Each output is its input times one factor. These are the two
 [eigenstates](qpe.md#make-a-quarter-turn-visible-on-two-controls)
@@ -128,19 +145,28 @@ survives? How far does one step turn the arrow?
 
 Only `01` survives. As in the last lesson, one marked pair means
 a 60° rotation. The two phases are 1/6 and 5/6. Check and run
-`count-lab` again. Read the output in order of y.
+`count-lab` again. Read the output in order of \\(y\\).
 
-| Controls | φ | Probability of this reading | Estimated count |
+| Bits | \\(\phi\\) | Chance of this line | \\(\hat K\\) |
 | --- | --- | --- | --- |
 | `00` | 0 | 18.75% | 0 |
 | `10` | 1/4 | 37.50% | 2 |
 | `01` | 2/4 | 6.25% | 4 |
 | `11` | 3/4 | 37.50% | 2 |
 
-For example, `10` occurs in 37.50% of trials. Its phase of 1/4
-gives an estimated success probability of 1/2, hence a count of 2.
-The chance of seeing a reading and the estimate you get from it
-are two different numbers.
+For example, `10` occurs in 37.50% of trials. Once you see that line,
+use its position on the dial to estimate the chance of a match.
+
+\\[
+  \begin{aligned}
+    P(\text{reading }10) &= 0.375,\\
+    \hat p &= \sin^2(\pi/4)=0.5,\\
+    \hat K &= 4\times0.5=2.
+  \end{aligned}
+\\]
+
+The first number tells you how often you see this line. The second
+is the estimate you infer from it.
 
 Look for 1 in the last column. With four marks, no single reading
 can give that count by this recipe. Taking more shots leaves the
@@ -181,9 +207,9 @@ The two largest lines are `100` and `111`. Try the first one by hand.
 
 | Step | Result |
 | --- | --- |
-| Read `100` with weights 1, 2 and 4 | y = 1 |
-| Divide by eight | φ = 1/8 |
-| Find the height squared | sin(22.5°)² ≈ 0.1464 |
+| Read `100` with weights 1, 2 and 4 | \\(y=1\\) |
+| Divide by eight | \\(\phi=1/8\\) |
+| Find the height squared | \\(\sin^2(22.5^\circ)\approx 0.1464\\) |
 | Multiply by four | About 0.586 |
 | Round to the nearest integer | 1 |
 
@@ -197,7 +223,7 @@ The probability estimate of 14.64% is quite far from the true
 Try `010`. Work out the count before reading the last column.
 The table groups readings that give the same estimate.
 
-| Controls | Probability per line | Estimated count before rounding |
+| Bits | Chance per line | \\(\hat K\\) before rounding |
 | --- | --- | --- |
 | `000` | 4.69% | 0 |
 | `100`, `111` | 35.32% | 0.586 |
@@ -205,7 +231,7 @@ The table groups readings that give the same estimate.
 | `110`, `101` | 2.18% | 3.414 |
 | `001` | 1.56% | 4 |
 
-The middle bit of `010` gives y = 2. A quarter turn gives a count
+The middle bit of `010` gives \\(y=2\\). A quarter turn gives a count
 of 2, so this trial misses. Only `100` and `111` round to 1.
 Add their probabilities before rounding the display values.
 Together they account for about 70.65% of trials.

@@ -118,8 +118,15 @@ Change the result type of `main` to `Bit` and its body to these two lines.
     agree(left, right)
 ```
 
-What will `qleisli run bell-lab` print? The two bits of a Bell pair always
-match, so `agree` returns one every time.
+What will `qleisli run bell-lab` print? The two ways for `agree`
+to return one are the two rows of the Bell distribution.
+
+\\[
+  \begin{aligned}
+    P(\text{agree}=1) &= P(00)+P(11)\\
+                       &= \tfrac12+\tfrac12=1.
+  \end{aligned}
+\\]
 
 ```text
 1: 1.000000000000e0
