@@ -38,7 +38,7 @@
             const path_to_root = "../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../searchindex-a61ff8ff.js";
+            window.path_to_searchindex_js = "../searchindex-1eea4e7d.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../toc-184f35fc.js"></script>
@@ -307,6 +307,19 @@ usual code on each route.</p>
 <p>These diagnostic codes describe the failure shown to the caller. The typed
 admission outcome identifies whether the checker issued a refusal for the
 exact request or whether setup or transport failed.</p>
+<h2 id="local-qrate-graph-inputs"><a class="header" href="#local-qrate-graph-inputs">Local qrate graph inputs</a></h2>
+<p>The frozen graph API requires schema 2 and edition 2026. Each selected
+manifest has exactly <code>name</code>, <code>version</code> and <code>edition</code> in <code>[qrate]</code>. Each of
+<code>[source]</code>, <code>[tests]</code> and <code>[docs]</code> contains only a string <code>root</code>. All three
+roots participate in capture, even when only source modules are compiled.
+Nested manifests in these roots must declare no dependencies. Directory
+dependencies select <code>Qlirgo.toml</code> ahead of an identical <code>Qargo.toml</code>.
+An explicit root selection preserves the caller’s manifest label in the
+request ID. Selecting an identical copy leaves the checked subject unchanged.</p>
+<p>Graph diagnostics map primary spans and embedded call sites back to the
+original modules. When two origin keys would have the same display path,
+<code>origins()</code> distinguishes <code>owner::module#import:item</code> and
+<code>owner::module#reference:path</code>. Unambiguous keys retain their original form.</p>
 <h2 id="locations"><a class="header" href="#locations">Locations</a></h2>
 <p>A location names the original source bytes of the failure. Its fields depend on
 the route.</p>

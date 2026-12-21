@@ -39,7 +39,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-a61ff8ff.js";
+            window.path_to_searchindex_js = "searchindex-1eea4e7d.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-184f35fc.js"></script>
@@ -483,25 +483,29 @@ cannot select a release after v0.3.1.</p>
 ships one package for each supported host. Choose the Intel or Apple Silicon
 installer for macOS 15 or later, or the x86-64 archive for Ubuntu 24.04
 with glibc 2.39. Each includes the CLI, native checker and standard library.</p>
-<ol>
-<li>Verify the <a href="https://github.com/MGYamada/Qleisli/blob/v0.3.4/CONTRIBUTING.md#tags-and-releases">signed tag</a>
-with the independently authorized Qleisli signing key. Tag object
-<code>e924210f75e83e827b84a623ed1e61131c95f93f</code> points directly to
-<a href="https://github.com/MGYamada/Qleisli/commit/fb62005f5dc2adac4e0027a49aeb7d62f7073aa5">commit <code>fb62005f</code></a>.
-The signature authenticates the source revision. It does not cover the
-separately uploaded packages.</li>
-<li>Before installing or extracting, follow
-<a href="https://github.com/MGYamada/Qleisli/releases/download/v0.3.4/INSTALL.md"><code>INSTALL.md</code></a>.
-Obtain the signed package record and verification key independently.
-Check the signature, validity period and revocation status. Compare the
-package size and digest with the record and the digest with
+<p>The <a href="https://github.com/MGYamada/Qleisli/releases/download/v0.3.4/INSTALL.md">published instructions</a>
+refer to an independent record. The immutable release cannot supply all
+the evidence those instructions require.</p>
+<p>The published <code>SHA256SUMS</code> lets you check the downloaded bytes. A
+checksum from the same page cannot authenticate the publisher. The
+macOS packages also carry Developer ID Installer signatures. These
+signatures cover neither the Ubuntu archive nor an installed-file
+inventory. The downloads include no independently authenticated package
+record, approved signing-key fingerprint or installed-file inventory.
+If your installation requires that evidence, stop until you obtain it
+from a source you already trust.</p>
+<p>Compare the download digest with
 <a href="https://github.com/MGYamada/Qleisli/releases/download/v0.3.4/SHA256SUMS"><code>SHA256SUMS</code></a>.
-On macOS, also check the Developer ID identities, team and notarization.
-<strong>Stop if any required evidence is missing or a check fails.</strong></li>
-<li>Check the installed files against the authenticated inventory. Run the
-Bell example in <code>INSTALL.md</code> through <code>qleisli check</code> and <code>qleisli run</code>.
-The simulator gives <code>00</code> and <code>11</code> equal probability up to rounding.</li>
-</ol>
+On macOS check the package signer, team and Gatekeeper assessment against
+your independently approved policy. Stop on a failed check. The
+<a href="https://github.com/MGYamada/Qleisli/blob/v0.3.4/CONTRIBUTING.md#tags-and-releases">signed tag</a>
+object <code>e924210f75e83e827b84a623ed1e61131c95f93f</code> identifies
+<a href="https://github.com/MGYamada/Qleisli/commit/fb62005f5dc2adac4e0027a49aeb7d62f7073aa5">commit <code>fb62005f</code></a>.
+Verifying the signature against an independently approved key authenticates
+the source revision only. It does not cover the uploaded packages.</p>
+<p>After verification and installation, run the Bell example in <code>INSTALL.md</code>
+through <code>qleisli check</code> and <code>qleisli run</code>. Expect equal probabilities for
+<code>00</code> and <code>11</code> up to rounding.</p>
 <p><strong>Upgrading QLT tests from v0.3.3 or earlier?</strong> The first returned bit
 has weight one in <a href="#bit-order-and-basis-indices">probability arrays</a>.
 The printed key <code>10</code> uses index 1. Before comparing saved results, follow
@@ -5104,9 +5108,10 @@ as the grammar writes it.</li>
 <li>An <code>else</code> arm requires a block. Nest another conditional inside that
 block, including for <code>if static</code>. A <code>classical fn</code> instead has a
 <a href="#the-body-of-a-classical-function">single expression</a> as its body.</li>
-<li>A semicolon ends an expression statement. When the block needs a
+<li>A semicolon ends an expression statement. When an ordinary block needs a
 non-<code>Unit</code> result and the last statement has that type, removing its
-semicolon makes the expression the block result. An expression
+semicolon makes the expression the block result. In a static fold,
+write <code>yield expr;</code> to supply the next carry. An expression
 statement cannot discard a live quantum owner.</li>
 <li>Text diagnostics and structured diagnostics carry the same guidance and the
 same original source location.</li>
@@ -5782,6 +5787,19 @@ usual code on each route.</p>
 <p>These diagnostic codes describe the failure shown to the caller. The typed
 admission outcome identifies whether the checker issued a refusal for the
 exact request or whether setup or transport failed.</p>
+<h2 id="local-qrate-graph-inputs"><a class="header" href="#local-qrate-graph-inputs">Local qrate graph inputs</a></h2>
+<p>The frozen graph API requires schema 2 and edition 2026. Each selected
+manifest has exactly <code>name</code>, <code>version</code> and <code>edition</code> in <code>[qrate]</code>. Each of
+<code>[source]</code>, <code>[tests]</code> and <code>[docs]</code> contains only a string <code>root</code>. All three
+roots participate in capture, even when only source modules are compiled.
+Nested manifests in these roots must declare no dependencies. Directory
+dependencies select <code>Qlirgo.toml</code> ahead of an identical <code>Qargo.toml</code>.
+An explicit root selection preserves the caller’s manifest label in the
+request ID. Selecting an identical copy leaves the checked subject unchanged.</p>
+<p>Graph diagnostics map primary spans and embedded call sites back to the
+original modules. When two origin keys would have the same display path,
+<code>origins()</code> distinguishes <code>owner::module#import:item</code> and
+<code>owner::module#reference:path</code>. Unambiguous keys retain their original form.</p>
 <h2 id="locations"><a class="header" href="#locations">Locations</a></h2>
 <p>A location names the original source bytes of the failure. Its fields depend on
 the route.</p>
@@ -6537,7 +6555,7 @@ one. Peak workspace is the maximum simultaneous scratch count. Peak live
 adds data width. The limit is 16 live wires. Each scope additionally
 charges one work unit per ancilla, target, protected use and individual
 control against the same 8,192 units. Each structural XOR step adds one
-unit for the step and one for its scratch target. Arithmetic overflow fails
+unit for the step, one for its scratch target and one per control. Arithmetic overflow fails
 the request.</p>
 <p>Unsupported operations, wireless scalar actions, measurement, classical
 feedback and coherent branches receive no schedule. The report leaves

@@ -38,7 +38,7 @@
             const path_to_root = "../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../searchindex-a61ff8ff.js";
+            window.path_to_searchindex_js = "../searchindex-1eea4e7d.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../toc-184f35fc.js"></script>
@@ -343,25 +343,29 @@ cannot select a release after v0.3.1.</p>
 ships one package for each supported host. Choose the Intel or Apple Silicon
 installer for macOS 15 or later, or the x86-64 archive for Ubuntu 24.04
 with glibc 2.39. Each includes the CLI, native checker and standard library.</p>
-<ol>
-<li>Verify the <a href="https://github.com/MGYamada/Qleisli/blob/v0.3.4/CONTRIBUTING.md#tags-and-releases">signed tag</a>
-with the independently authorized Qleisli signing key. Tag object
-<code>e924210f75e83e827b84a623ed1e61131c95f93f</code> points directly to
-<a href="https://github.com/MGYamada/Qleisli/commit/fb62005f5dc2adac4e0027a49aeb7d62f7073aa5">commit <code>fb62005f</code></a>.
-The signature authenticates the source revision. It does not cover the
-separately uploaded packages.</li>
-<li>Before installing or extracting, follow
-<a href="https://github.com/MGYamada/Qleisli/releases/download/v0.3.4/INSTALL.md"><code>INSTALL.md</code></a>.
-Obtain the signed package record and verification key independently.
-Check the signature, validity period and revocation status. Compare the
-package size and digest with the record and the digest with
+<p>The <a href="https://github.com/MGYamada/Qleisli/releases/download/v0.3.4/INSTALL.md">published instructions</a>
+refer to an independent record. The immutable release cannot supply all
+the evidence those instructions require.</p>
+<p>The published <code>SHA256SUMS</code> lets you check the downloaded bytes. A
+checksum from the same page cannot authenticate the publisher. The
+macOS packages also carry Developer ID Installer signatures. These
+signatures cover neither the Ubuntu archive nor an installed-file
+inventory. The downloads include no independently authenticated package
+record, approved signing-key fingerprint or installed-file inventory.
+If your installation requires that evidence, stop until you obtain it
+from a source you already trust.</p>
+<p>Compare the download digest with
 <a href="https://github.com/MGYamada/Qleisli/releases/download/v0.3.4/SHA256SUMS"><code>SHA256SUMS</code></a>.
-On macOS, also check the Developer ID identities, team and notarization.
-<strong>Stop if any required evidence is missing or a check fails.</strong></li>
-<li>Check the installed files against the authenticated inventory. Run the
-Bell example in <code>INSTALL.md</code> through <code>qleisli check</code> and <code>qleisli run</code>.
-The simulator gives <code>00</code> and <code>11</code> equal probability up to rounding.</li>
-</ol>
+On macOS check the package signer, team and Gatekeeper assessment against
+your independently approved policy. Stop on a failed check. The
+<a href="https://github.com/MGYamada/Qleisli/blob/v0.3.4/CONTRIBUTING.md#tags-and-releases">signed tag</a>
+object <code>e924210f75e83e827b84a623ed1e61131c95f93f</code> identifies
+<a href="https://github.com/MGYamada/Qleisli/commit/fb62005f5dc2adac4e0027a49aeb7d62f7073aa5">commit <code>fb62005f</code></a>.
+Verifying the signature against an independently approved key authenticates
+the source revision only. It does not cover the uploaded packages.</p>
+<p>After verification and installation, run the Bell example in <code>INSTALL.md</code>
+through <code>qleisli check</code> and <code>qleisli run</code>. Expect equal probabilities for
+<code>00</code> and <code>11</code> up to rounding.</p>
 <p><strong>Upgrading QLT tests from v0.3.3 or earlier?</strong> The first returned bit
 has weight one in <a href="../reference/type-model.html#bit-order-and-basis-indices">probability arrays</a>.
 The printed key <code>10</code> uses index 1. Before comparing saved results, follow

@@ -38,7 +38,7 @@
             const path_to_root = "../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../searchindex-a61ff8ff.js";
+            window.path_to_searchindex_js = "../searchindex-1eea4e7d.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../toc-184f35fc.js"></script>
@@ -563,7 +563,7 @@ one. Peak workspace is the maximum simultaneous scratch count. Peak live
 adds data width. The limit is 16 live wires. Each scope additionally
 charges one work unit per ancilla, target, protected use and individual
 control against the same 8,192 units. Each structural XOR step adds one
-unit for the step and one for its scratch target. Arithmetic overflow fails
+unit for the step, one for its scratch target and one per control. Arithmetic overflow fails
 the request.</p>
 <p>Unsupported operations, wireless scalar actions, measurement, classical
 feedback and coherent branches receive no schedule. The report leaves
