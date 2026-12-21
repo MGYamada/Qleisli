@@ -455,3 +455,173 @@ fn distinct_origins_and_user_identifiers_survive_interning() {
     let error = check_graph(&graph(&input, &std_id, &digest), Some(&path)).unwrap_err();
     assert!(error.message.contains("prefix__qg0_suffix"), "{error:?}");
 }
+
+#[test]
+fn graph_roots_use_the_ordinary_qrate_component_rules() {
+    let std_id = linked_std_id().unwrap();
+    let checker = "a".repeat(64);
+    for root in [
+        "./src",
+        "src/./",
+        "TARGET",
+        "src/target",
+        "src/../src",
+        "./",
+    ] {
+        let mut input = inputs();
+        let manifest = input
+            .get_mut("app")
+            .unwrap()
+            .get_mut("Qlirgo.toml")
+            .unwrap();
+        *manifest = String::from_utf8(manifest.clone())
+            .unwrap()
+            .replace("\"src\"", &format!("\"{root}\""))
+            .into_bytes();
+        let mut request = graph(&input, &std_id, &checker);
+        if matches!(root, "./src" | "src/./") {
+            let canonical = request.bind().unwrap();
+            request.instances.get_mut("app").unwrap().source_root = root;
+            assert_eq!(request.bind().unwrap(), canonical);
+            request.instances.get_mut("app").unwrap().source_root = "other";
+            assert!(request.bind().is_err());
+        } else {
+            request.instances.get_mut("app").unwrap().source_root = root;
+            let error = request.bind().unwrap_err();
+            assert!(error.message.contains("[source].root"), "{error:?}");
+            if root.to_ascii_lowercase().contains("target") {
+                assert!(error.message.contains("target build directory"));
+            }
+        }
+    }
+}
+
+#[test]
+fn nested_roots_keep_portable_file_labels() {
+    let std_id = linked_std_id().unwrap();
+    let checker = "a".repeat(64);
+    for (root, valid) in [
+        ("sources/./quantum", true),
+        ("sources/quantum", true),
+        (r"sources\\quantum", false),
+    ] {
+        let mut input = inputs();
+        let files = input.get_mut("app").unwrap();
+        for module in ["main", "gates"] {
+            let bytes = files.remove(&format!("src/{module}.qli")).unwrap();
+            files.insert(format!("sources/quantum/{module}.qli"), bytes);
+        }
+        let manifest = files.get_mut("Qlirgo.toml").unwrap();
+        *manifest = String::from_utf8(manifest.clone())
+            .unwrap()
+            .replace("\"src\"", &format!("\"{root}\""))
+            .replace("\"docs\"", "\"other/docs\"")
+            .replace("\"tests\"", "\"other/tests\"")
+            .into_bytes();
+        let mut request = graph(&input, &std_id, &checker);
+        request.instances.get_mut("app").unwrap().source_root = "sources/quantum";
+        let result = request.bind();
+        if valid {
+            assert_eq!(
+                result.unwrap().instances["app"].modules["main"],
+                "sources/quantum/main.qli"
+            );
+        } else {
+            assert!(result.unwrap_err().message.contains("portable"));
+        }
+    }
+}
+
+#[test]
+fn manifest_depth_is_preflighted_in_a_child() {
+    const CHILD: &str = "QLEISLI_GRAPH_MANIFEST_CHILD";
+    if std::env::var_os(CHILD).is_none() {
+        let output = std::process::Command::new(std::env::current_exe().unwrap())
+            .args(["--exact", "manifest_depth_is_preflighted_in_a_child"])
+            .env(CHILD, "1")
+            .output()
+            .unwrap();
+        assert!(output.status.success(), "{output:?}");
+        return;
+    }
+    let key = vec!["a"; 79].join(".");
+    let value = (0..79).fold("1".to_owned(), |value, _| format!("{{{key}={value}}}"));
+    let source = format!("schema-version=2\nx={value}\n[qrate]\nedition='2026'\n");
+    assert!(source.len() < 65_536);
+    let std_id = linked_std_id().unwrap();
+    let checker = "a".repeat(64);
+    for label in ["Qlirgo.toml", "src/Qargo.toml"] {
+        let mut input = inputs();
+        input
+            .get_mut("app")
+            .unwrap()
+            .insert(label.into(), source.as_bytes().to_vec());
+        let error = graph(&input, &std_id, &checker).bind().unwrap_err();
+        assert_eq!(error.class, "invalid_graph");
+        assert!(
+            error.message.contains("manifest nesting limit of 64"),
+            "{error:?}"
+        );
+    }
+}
+
+#[test]
+fn grouped_import_limits_span_the_captured_graph() {
+    let mut input = inputs();
+    let names = (0..128).map(|i| format!("item{i}")).collect::<Vec<_>>();
+    let grouped = format!("use support::{{{}}};", names.join(", "));
+    let files = input.get_mut("algebra").unwrap();
+    files.insert(
+        "src/support.qli".into(),
+        names
+            .iter()
+            .map(|s| format!("pub classical fn {s}() -> Unit {{ () }}\n"))
+            .collect::<String>()
+            .into_bytes(),
+    );
+    for i in 0..512 {
+        files.insert(format!("src/m{i:04}.qli"), grouped.as_bytes().to_vec());
+    }
+    files.insert("src/m0512.qli".into(), b"use support::{item0};".to_vec());
+    let std_id = linked_std_id().unwrap();
+    let checker = "a".repeat(64);
+    let failure =
+        check_graph(&graph(&input, &std_id, &checker), Some(Path::new("unused"))).unwrap_err();
+    assert!(
+        failure.message.contains("65536 copied identifiers"),
+        "{failure:?}"
+    );
+    assert_eq!(failure.primary.unwrap().instance, "algebra");
+}
+
+#[test]
+#[cfg_attr(
+    not(qleisli_native_tests),
+    ignore = "native-kernel gate: requires QLEISLI_KERNEL"
+)]
+fn graph_path_hints_respect_local_modules_and_public_items() {
+    let path = std::fs::canonicalize(std::env::var_os("QLEISLI_KERNEL").unwrap()).unwrap();
+    let checker = digest::sha256(&std::fs::read(&path).unwrap());
+    let std_id = linked_std_id().unwrap();
+    for (spelling, local, expect) in [
+        ("gates::api::run", false, true),
+        ("gates::api::run", true, false),
+        ("@gates::run", false, true),
+    ] {
+        let mut input = inputs();
+        let files = input.get_mut("app").unwrap();
+        if !local {
+            files.remove("src/gates.qli");
+        }
+        let text = format!(
+            "use @gates::api::State; pub unitary fn f(q:Q<State>)->Q<State>{{ {spelling}(q) }}"
+        );
+        files.insert("src/main.qli".into(), text.into_bytes());
+        let failure = check_graph(&graph(&input, &std_id, &checker), Some(&path)).unwrap_err();
+        assert_eq!(
+            failure.message.contains("@gates::api::run"),
+            expect,
+            "{failure:?}"
+        );
+    }
+}

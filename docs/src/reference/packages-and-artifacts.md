@@ -300,7 +300,8 @@ This is deterministic numerical evaluation. It supplies no exact equality
 or sampling guarantee. The profile allows eight live qubits, 256 components
 and 65,536 amplitude cells. Each call reserves 1,000,000 simulator steps from
 a 10,000,000-step suite budget because the evaluator returns no measured
-work total. The [protocol tests](https://github.com/MGYamada/Qleisli/blob/main/tests/fixtures/authoring_sessions/analysis-v033/simulation/tests/protocols.qlt)
+work total. At most ten `probabilities` assertions fit in one run across
+all test files. Split larger sets across separate runs. The [protocol tests](https://github.com/MGYamada/Qleisli/blob/main/tests/fixtures/authoring_sessions/analysis-v033/simulation/tests/protocols.qlt)
 also check teleportation with classical feedback.
 
 ##### Recursive calls in QLT
@@ -827,6 +828,14 @@ from the supplied bytes.
 Each logical name selects one version and one instance. The instance
 contains its selected manifest label, original schema-2 manifest labels
 and bytes, relative file inventory, source root and resolved direct edges.
+Manifest roots skip `.` components. They must be disjoint, nonempty
+relative directories without parent traversal or any component named
+`target` in any ASCII case. Captured labels use portable slash-separated
+components without backslashes, colons or NUL. The source root supplied
+by the caller must match the declared spelling or its normalized label.
+Selected and nested manifests share the ordinary nesting limit of 64.
+Grouped imports share one expansion allowance across the graph.
+
 The root may select a custom manifest filename. A dependency directory
 uses its conventional manifest. The request records the selection even
 when two files have identical contents. The following table

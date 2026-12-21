@@ -383,3 +383,31 @@ fn user_compositions_have_a_source_level_contract_check_before_qlt() {
         "contract"
     );
 }
+
+#[test]
+fn qrate_roots_skip_current_directory_and_explain_dependencies() {
+    let root = SourceRoot::new("");
+    fs::create_dir(root.0.join("src")).unwrap();
+    for relative in ["./src", "src/./"] {
+        let manifest = QRATE.replace("root='src'", &format!("root='{relative}'"));
+        root.write(
+            "Qargo.toml",
+            &format!("{manifest}[dependencies]\ngates={{path='../gates'}}\n[typo]\n"),
+        );
+        assert_eq!(
+            qrate_source_root(&root.0).unwrap(),
+            root.0.canonicalize().unwrap().join("src")
+        );
+        let warnings = manifest_warnings(&root.0).unwrap();
+        assert!(
+            warnings
+                .iter()
+                .any(|d| d.message.contains("qlirgo check") && !d.message.contains("spelling"))
+        );
+        assert!(
+            warnings
+                .iter()
+                .any(|d| d.message.contains("typo") && d.message.contains("spelling"))
+        );
+    }
+}

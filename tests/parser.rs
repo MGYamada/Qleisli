@@ -145,7 +145,10 @@ fn ordinary_match_word_is_reserved_in_runtime_and_module_names() {
     ] {
         let error = parse_module(source).unwrap_err();
         assert_eq!(&source[error.span.start..error.span.end], "match");
-        assert!(error.message.starts_with("expected"), "{error:?}");
+        assert!(
+            error.message.contains("reserved word") && error.message.contains("rename"),
+            "{error:?}"
+        );
     }
 }
 
@@ -1426,4 +1429,45 @@ fn new_capability_words_remain_contextual_identifiers() {
             qleisli::frontend::ast::Requirement::Predicate(_)
         ));
     }
+}
+
+#[test]
+fn reserved_names_offer_a_rename_at_the_offending_token() {
+    for word in ["basis", "adjoint", "pure", "meaning", "static"] {
+        for input in [
+            format!("fn {word}() -> Unit {{ () }}"),
+            format!("fn f({word}: Bit) -> Bit {{ 0 }}"),
+            format!("fn f[const {word}: Nat]() -> Unit {{ () }}"),
+            format!("use m::{word};"),
+        ] {
+            let error = parse_module(&input).unwrap_err();
+            assert_eq!(&input[error.span.start..error.span.end], word);
+            assert!(
+                error.message.contains("reserved word") && error.message.contains("rename"),
+                "{input}: {error:?}"
+            );
+        }
+    }
+    assert!(parse_module("fn f(basis_choice: Bit) -> Bit { basis_choice }").is_ok());
+    assert!(
+        !parse_module("fn () -> Bit { 0 }")
+            .unwrap_err()
+            .message
+            .contains("reserved")
+    );
+}
+
+#[test]
+fn single_owner_applications_point_to_the_extra_comma() {
+    for op in ["adjoint(u)", "power(u, 2)"] {
+        let input = format!("fn f() -> Unit {{ {op}(a, b) }}");
+        let error = parse_module(&input).unwrap_err();
+        assert_eq!(error.span.start, input.rfind(',').unwrap());
+        assert!(
+            error.message.contains("one owner") && error.message.contains("join(a, b)"),
+            "{error:?}"
+        );
+        parse_module(&input.replace("(a, b)", "(join(a, b))")).unwrap();
+    }
+    parse_module("fn f() -> Unit { controlled(u)(a, b) }").unwrap();
 }

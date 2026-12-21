@@ -6,6 +6,7 @@
 
 use super::super::frontend::ast::UseDecl;
 use super::*;
+use crate::frontend::parser::{ImportPrefixBudget, ParseError, parse_module_with_import_budget};
 
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 struct Module {
@@ -20,9 +21,70 @@ impl Module {
 }
 
 #[derive(Default)]
-struct Symbols {
+struct Symbols<'a> {
+    texts: BTreeMap<String, &'a str>,
     keys: BTreeMap<Module, String>,
     names: BTreeMap<String, Module>,
+}
+
+impl Symbols<'_> {
+    fn alias_hint(
+        &self,
+        owner: &str,
+        node: &Instance<'_>,
+        alias: &str,
+        path: &str,
+    ) -> Option<String> {
+        if !node.direct.contains_key(alias)
+            || self.keys.contains_key(&Module {
+                owner: owner.into(),
+                name: alias.into(),
+            })
+        {
+            return None;
+        }
+        Some(format!(
+            "`{alias}` is a dependency of {owner}. Write `@{path}`."
+        ))
+    }
+
+    // Only an already rejected path triggers this scan. Use the remaining
+    // graph allowance and never use the candidates to resolve a reference.
+    fn short_path(
+        &self,
+        owner: &str,
+        alias: &str,
+        item: &str,
+        budget: &mut ImportPrefixBudget,
+    ) -> String {
+        let mut message = "An external reference needs a module and item".to_owned();
+        let mut matches = Vec::new();
+        for (id, key) in &self.keys {
+            if id.owner != owner {
+                continue;
+            }
+            let source = self.texts[key].replace('@', " ");
+            let Ok(ast) = parse_module_with_import_budget(&source, None, budget) else {
+                continue;
+            };
+            if ast.decls.iter().any(|d| d.public && d.name.text == item)
+                || ast
+                    .type_decls
+                    .iter()
+                    .any(|d| d.public && d.name.text == item)
+                || ast
+                    .uses
+                    .iter()
+                    .any(|u| u.public && u.path.last().is_some_and(|name| name.text == item))
+            {
+                matches.push(format!("`@{alias}::{}::{item}`", id.name));
+            }
+        }
+        if !matches.is_empty() {
+            message.push_str(&format!(". Did you mean {}?", matches.join(" or ")));
+        }
+        message
+    }
 }
 
 struct Reference {
@@ -38,6 +100,7 @@ struct Original<'a> {
     text: &'a str,
     edits: Vec<(Span, Span)>,
     refs: Vec<Reference>,
+    alias_hints: Vec<(Span, String)>,
 }
 
 impl Original<'_> {
@@ -52,6 +115,20 @@ impl Original<'_> {
                 })
             });
         error
+    }
+
+    fn parse_failure(&self, error: ParseError, rewritten: bool) -> Failure {
+        let class = if error.is_import_expansion_limit() {
+            "limit"
+        } else {
+            "parse"
+        };
+        let span = if rewritten {
+            self.original_span(error.span)
+        } else {
+            error.span
+        };
+        self.failure(class, span, error.message)
     }
 
     fn original_span(&self, span: Span) -> Span {
@@ -96,7 +173,8 @@ impl Original<'_> {
         &mut self,
         leaves: &[UseDecl],
         tokens: &[Token],
-        symbols: &Symbols,
+        symbols: &Symbols<'_>,
+        budget: &mut ImportPrefixBudget,
         node: &Instance<'_>,
         source: &mut String,
     ) -> Result<(), Failure> {
@@ -142,7 +220,11 @@ impl Original<'_> {
                 return Err(self.failure(
                     "unresolved_item",
                     item.span,
-                    "An import needs a module and item",
+                    if marker.is_some() {
+                        symbols.short_path(owner, &first.text, &item.text, budget)
+                    } else {
+                        "An import needs a module and item".into()
+                    },
                 ));
             }
             let name = modules
@@ -161,11 +243,20 @@ impl Original<'_> {
                     })
                     .cloned()
                     .ok_or_else(|| {
-                        self.failure(
-                            "unresolved_item",
-                            item.span,
-                            format!("No such module in {owner}"),
-                        )
+                        let mut message = format!("No such module in {owner}");
+                        if marker.is_none() {
+                            let path = u
+                                .path
+                                .iter()
+                                .map(|p| p.text.as_str())
+                                .collect::<Vec<_>>()
+                                .join("::");
+                            if let Some(hint) = symbols.alias_hint(owner, node, &first.text, &path)
+                            {
+                                message.push_str(&format!(". {hint}"));
+                            }
+                        }
+                        self.failure("unresolved_item", item.span, message)
                     })?
             };
             let here = source.len();
@@ -182,15 +273,20 @@ impl Original<'_> {
         Ok(())
     }
 
-    fn resolve(&mut self, symbols: &Symbols, node: &Instance<'_>) -> Result<String, Failure> {
+    fn resolve(
+        &mut self,
+        symbols: &Symbols<'_>,
+        node: &Instance<'_>,
+        budget: &mut ImportPrefixBudget,
+    ) -> Result<String, Failure> {
         // A same-width marker lets the existing lexer handle UTF-8 offsets,
         // documentation and nested comments. No rewritten comment is retained.
         let tokens = lex(&self.text.replace('@', "#"))
             .map_err(|e| self.failure("parse", e.span, e.message))?;
         // Preserve byte offsets when removing the external marker. The
         // ordinary syntax determines whether a path ends in a variant.
-        let parsed = parse_module(&self.text.replace('@', " "))
-            .map_err(|e| self.failure("parse", e.span, e.message))?;
+        let parsed = parse_module_with_import_budget(&self.text.replace('@', " "), None, budget)
+            .map_err(|e| self.parse_failure(e, false))?;
         let variants = super::variants::starts(&parsed);
         let mut imports = parsed.uses.chunk_by(|a, b| a.span == b.span).peekable();
         let mut source = String::new();
@@ -204,7 +300,7 @@ impl Original<'_> {
                 let statement = &tokens[i..after];
                 if statement.iter().any(|t| t.kind == TokenKind::LBrace) {
                     source.push_str(&self.text[copied..start]);
-                    self.group(leaves, statement, symbols, node, &mut source)?;
+                    self.group(leaves, statement, symbols, budget, node, &mut source)?;
                     copied = end;
                     i = after;
                     continue;
@@ -273,7 +369,11 @@ impl Original<'_> {
                     return Err(self.failure(
                         "unresolved_item",
                         span,
-                        "An external reference needs a module and item",
+                        if path.len() == 1 {
+                            symbols.short_path(owner, first, path[0].0, budget)
+                        } else {
+                            "An external reference needs a module and item".into()
+                        },
                     ));
                 }
                 continue;
@@ -296,6 +396,12 @@ impl Original<'_> {
                         span,
                         format!("No such module in {owner}"),
                     ));
+                }
+                if node.direct.contains_key(first) {
+                    let spelling = parts.iter().map(|p| p.0).collect::<Vec<_>>().join("::");
+                    if let Some(hint) = symbols.alias_hint(owner, node, first, &spelling) {
+                        self.alias_hints.push((span, hint));
+                    }
                 }
                 continue;
             };
@@ -329,7 +435,7 @@ impl Original<'_> {
 
 pub(super) struct Collection<'a> {
     pub(super) project: Project,
-    symbols: Symbols,
+    symbols: Symbols<'a>,
     originals: BTreeMap<String, Original<'a>>,
 }
 
@@ -352,6 +458,7 @@ impl<'a> Collection<'a> {
                 symbols.names.insert(key.clone(), id.clone());
                 let text = std::str::from_utf8(&graph.instances[owner.as_str()].files[path])
                     .map_err(|_| Failure::graph("Missing source bytes"))?;
+                symbols.texts.insert(key.clone(), text);
                 originals.insert(
                     key,
                     Original {
@@ -360,17 +467,21 @@ impl<'a> Collection<'a> {
                         text,
                         edits: Vec::new(),
                         refs: Vec::new(),
+                        alias_hints: Vec::new(),
                     },
                 );
             }
         }
         let mut modules = BTreeMap::new();
+        let mut budget = ImportPrefixBudget::default();
         for (key, original) in &mut originals {
-            let source =
-                original.resolve(&symbols, &graph.instances[original.id.owner.as_str()])?;
-            let ast = parse_module(&source).map_err(|e| {
-                original.failure("parse", original.original_span(e.span), e.message)
-            })?;
+            let source = original.resolve(
+                &symbols,
+                &graph.instances[original.id.owner.as_str()],
+                &mut budget,
+            )?;
+            let ast = parse_module_with_import_budget(&source, None, &mut budget)
+                .map_err(|e| original.parse_failure(e, true))?;
             modules.insert(
                 key.clone(),
                 SourceModule {
@@ -433,7 +544,15 @@ impl<'a> Collection<'a> {
                 span = r.span;
             }
         }
-        original.failure(class, span, self.original_message(&d.message))
+        let mut message = self.original_message(&d.message);
+        if let Some((_, hint)) = original
+            .alias_hints
+            .iter()
+            .find(|(site, _)| site.start < span.end && span.start < site.end)
+        {
+            message.push_str(&format!(". {hint}"));
+        }
+        original.failure(class, span, message)
     }
 
     // Compiler messages can include additional sites in the rewritten module.

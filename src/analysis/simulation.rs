@@ -89,7 +89,13 @@ pub(super) fn compare(
     // run_closed does not return measured usage. Reserve the entire allowance.
     *remaining = remaining
         .checked_sub(LIMITS.max_execution_steps)
-        .ok_or(Error::WorkLimit)?;
+        .ok_or_else(|| {
+            let steps = LIMITS.max_execution_steps;
+            Failure("work_limit", format!(
+                "QLT reserves {steps} of {SUITE_STEPS} simulator steps for each `probabilities` assertion. Across all files, at most {} fit per run. Split the assertions into separate runs.",
+                SUITE_STEPS / steps
+            ))
+        })?;
     let actual = sim::run_closed(program, LIMITS).map_err(|e| {
         Failure(
             match e {

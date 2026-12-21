@@ -18,6 +18,8 @@ use super::lexer::keyword_kind;
 use super::source::{self, BundledRegistry, ParsePolicy, Source};
 
 mod edition;
+pub(crate) use edition::{MAX_MANIFEST_NESTING, excessive_nesting};
+pub(crate) use manifest::qrate_root;
 mod manifest;
 mod source_file;
 

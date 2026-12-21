@@ -6,6 +6,12 @@ development milestones from the scope of their evidence.
 
 ## Unreleased
 
+- Apply manifest nesting, root component and grouped import limits across
+  captured qrate graphs. Explain dependency paths and standalone command
+  limits, single-owner applications and reserved names.
+- Include the declared qrate test route and simulator reservations in QLT
+  diagnostics and list test and profile in command help.
+
 - Preserve source coordinates and distinct declaration origins in local
   qrate graphs. Check nested manifests across all input roots. Allow
   adjacent `use@` spellings and clarify graph manifest selection.

@@ -44,7 +44,7 @@ pub(super) struct CapturedManifest {
 }
 
 const MAX_MANIFEST_BYTES: u64 = 65_536;
-const MAX_MANIFEST_NESTING: usize = 64;
+pub(crate) const MAX_MANIFEST_NESTING: usize = 64;
 const EDITION_SELECTION: &str = "The edition selects the constitutional regime independently of \
     the compiler release and source grammar.";
 
@@ -223,7 +223,7 @@ fn check_bundled_manifest(path: &Path, source: &str) -> Result<(), LoadFailure> 
 // The TOML parser limits each dotted key and the inline syntax separately.
 // Their combination can still create thousands of implicit tables, including
 // in a partial tree dropped on a parse error. Check the active path first.
-fn excessive_nesting(source: &str) -> Option<usize> {
+pub(crate) fn excessive_nesting(source: &str) -> Option<usize> {
     let bytes = source.as_bytes();
     let mut containers = Vec::new();
     let (mut header, mut depth, mut dots) = (0, 0, 0);
