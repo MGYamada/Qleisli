@@ -8,8 +8,10 @@ development milestones from the scope of their evidence.
 
 - Update the [v0.4 design target](docs/src/design/qleisli-v0.4.md) for
   affine classical values and linear quantum owners at every width.
-  Document migration from v0.3.5, measurement feedback and the shared
-  source-to-Core checks. Current compiler behavior is unchanged.
+  Specify how all classical borrows, including returned references,
+  translate to pure functions. Document migration from v0.3.5, measurement
+  feedback and the shared source-to-Core checks. Current compiler
+  behavior is unchanged.
 - Prepare the 0.3.4 compiler, native checker and tooling library with the
   source-linked qlirgo companion. Check the versioned diagnostic replay and
   require separate review of the candidate tree and all four original locks.

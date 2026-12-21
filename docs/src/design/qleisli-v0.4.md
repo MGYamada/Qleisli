@@ -99,6 +99,11 @@ checks at each use.
 | Ordinary runtime | Executable representation, declared effects, legal uses and loans, cleanup on every exit | Return the XOR of the two inputs. Termination requires a separate argument. |
 | Finite basis synthesis | Total pure map on ordered finite inputs, checked synthesis of that map, plus the enclosing operation's exact obligations | Reject the lossy two-to-one-bit map as an isometry. Check `(a,b,y) ↦ (a,b,y XOR parity(a,b))` as a reversible embedding. |
 
+All three uses share the same [translation of classical borrowing](#borrowing-mutation-and-release)
+to pure functions. A checked write through `&mut` alone adds no observable
+effect. Check the surrounding computation for effects, cleanup and
+termination under the rules of the requested use.
+
 An ordinary call performs no implicit lift or measurement. A failure in
 one use need not invalidate another. Direct recursion requires checked
 strict descent on a static `Nat`. Runtime loops can diverge. Generation
@@ -374,13 +379,25 @@ alone cannot establish this distinction.
 
 ### Borrowing, mutation and release
 
-Classical loans (`&T`, `&mut T`, `&x`, `&mut x` and `*r`) are checked
-state passing. Shared loans permit overlapping reads and exclude writes
-and moves. An exclusive loan prevents conflicting access until last use.
-Pass shared data unchanged and return each updated exclusive value with
-the ordinary result. For a unit-returning helper, `f(&mut x);` has
-the data flow of `let x = f(x);`. No update may disappear. Reject
-classical borrowing of any value containing a live quantum owner.
+**All classical borrowing is syntactic sugar for pure functions.**
+This includes local loans, parameters, dereferences, reborrows and
+returned references. Check access on the source, then pass ordinary
+values through pure functions. Evaluate each argument once in source
+order. The following equations show the caller's data flow. The names
+ending in `_core` are illustrative. Here `x0` and `x1` are successive
+bindings of one owner.
+
+| Source | Pure data flow | After the loan |
+| --- | --- | --- |
+| `let n = inspect(&x);` | `(x1, n) = inspect_core(x0)` | Recover the unchanged owner with `x1 = x0`. |
+| `let y = update(&mut x);` | `(x1, y) = update_core(x0)` | Keep both the updated state and the ordinary result. |
+| `increment(&mut x);` | `x1 = increment_core(x0)` | Omit the unit result and install the update once. |
+
+Shared loans permit overlapping reads and exclude writes and moves.
+For `compare(&x, &x)`, pass one owner through both reads. Lowering this
+to two by-value arguments `compare_core(x0, x0)` would duplicate the
+owner. An exclusive loan prevents conflicting access until last use.
+Reject classical borrowing of any value containing a live quantum owner.
 
 For a helper that only inspects its input, two calls to `inspect(&x)`
 may precede one move of `x` after the loans end. A reference returned
@@ -388,13 +405,42 @@ by `view(&x)` keeps the loan active through its last use. Neither kind
 of loan permits moving the referent out through `*r`. Reject
 `fn steal(r: &Bit<1>) -> Bit<1> { *r }` and its exclusive counterpart.
 
-Derive each supported returned reference from exactly one eligible
-input in the signature before checking the body. Verify every path,
-including reborrows. A shared result projects from that input. An
-exclusive result reads the selected part and writes it back exactly
-once at last use. Reject ambiguity even when the body always returns
-its first argument. Locals, temporaries and named lifetimes cannot
-supply the origin. Export and validate the derived mapping.
+#### Returned references
+
+Derive exactly one eligible input from the signature before checking
+the body. Reject ambiguity even when the body always returns its first
+argument. Locals, temporaries and named lifetimes cannot supply the
+origin. Verify every return path, including reborrows. Export and
+validate the result position, input position and access mode for the
+resolved provider. Keep the originating loan live through the last use
+of the result.
+
+For an input state `S` and a selected part `T`, use the following pure
+functions to describe access.
+
+- A shared result `&T` uses a projection `get : S → T` for reads. The
+  projection grants no permission to move the part out of its owner.
+- An exclusive result `&mut T` uses a lens, a pair of functions
+  `get : S → T` and `put : (S, T) → S`. At last use, write the final
+  value back exactly once and preserve the rest of the input. A nested
+  reborrow returns its update to the enclosing loan first.
+
+```qli
+fn slot(x: &mut Bit<1>) -> &mut Bit<1> { x }
+
+fn set_one(input: Bit<1>) -> Bit<1> {
+    let mut b: Bit<1> = input;
+    let r = slot(&mut b);
+    *r = 1;
+    b
+}
+```
+
+Here `slot` selects the whole bit. The assignment is the last use of
+`r`, so the tail expression moves the updated `b`. Moving `b` before
+the assignment would conflict with the live loan.
+
+#### Mutation and release
 
 Allow initialized classical `let mut` locals, whole-local assignment
 and writes through eligible exclusive references. In `x = step(x)`,
@@ -567,9 +613,11 @@ specialization.
 | `bit_oracle(f, x, y)` | `(x,y) ↦ (x, y XOR f(x))` on basis states | The entire output encoding supports the required XOR. |
 | `phase_oracle(f, x)` | Multiply basis state `x` by `(−1)^f(x)`. | The elaborated result is exactly `Bit<1>`. |
 
-A shared parameter contributes its data to the input. An exclusive
-parameter also contributes the update to the output. A bit plus that
-update fails the phase-lift condition. Never discard the update.
+A shared parameter contributes its data to the input. Restoring the
+caller's access to unchanged data adds no output port to the finite
+map. An exclusive parameter also contributes its update to the output.
+A bit plus that update fails the phase-lift condition. Never discard
+the update.
 
 Compute the following counts **before specialization or inlining can
 erase the source boundary**. Bind the checked result to the source
@@ -838,10 +886,12 @@ source and dependency snapshot
    compatibility adapters.
 2. Core records exact typed bindings, fresh identities, full owner and
    scope frames, control, effects, phase, workspace and source provenance.
-   Preserve the original places, transfers, reads, loan ends and cleanup
-   on every edge. Require independent Lean validation of source uses
-   before erasure can hide a violation. Check unused definitions too.
-   A well-formed Core cannot cure a failed source check.
+   Preserve evidence of places, transfers, reads, loan origins and ends,
+   write-backs and cleanup on every edge. Require independent Lean
+   validation of source uses and their translation before erasure can
+   hide a violation. Executable first-order Core carries no classical
+   reference, pointer, runtime lifetime or lens closure. Check unused
+   definitions too. A well-formed Core cannot cure a failed source check.
 3. Circuit IR represents ordered wires, permutations, layout, exact
    gates, sequential and tensor composition, bounded repetition, shared
    calls, authorized control and adjoint, and compute/apply/uncompute
@@ -1301,6 +1351,7 @@ source-to-Core correspondence requires independent Lean validation.
 | Area | Evidence to collect |
 | --- | --- |
 | Source | Check positive and negative cases independently of the implementation. Include classical and quantum higher-order calls, erasure, capture refusal, zero-width interfaces, wrong effects, conflicting loans and exhausted limits. |
+| Borrowing | Compare the [borrowed calls](#borrowing-mutation-and-release) with explicit pure functions. Check both inputs to [`set_one`](#returned-references) in all three uses. Reject a changed shared value, a false origin, an early loan end or a missing or duplicated write-back even when the ordinary result agrees. |
 | Generation | Compare one pure helper across all three uses. For `qfor static`, check explicit and implicit `yield` with `carry mut` and reject a plain exclusive carry. Exercise both quantum runtime loops with tuple and single-owner cases. |
 | Families | Replay the base, step and fold rules. Compare small exact instances and record large structural costs. Mutate a child, substitution, phase and ordered port separately. |
 | Cross-qrate | Check imported static use, synthesis, hidden private effects and derived reference origins. Repeat a locked workflow twice offline with unchanged lock bytes. Refuse altered captured inputs, incompatible tools and forged replies. |
