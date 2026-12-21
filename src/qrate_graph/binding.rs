@@ -164,25 +164,29 @@ impl Instance<'_> {
             let value = t[section]["root"].as_str().ok_or_else(bad)?;
             let root = qrate_root(value)
                 .map_err(|why| Failure::graph(format!("{name}: [{section}].root {why}")))?;
-            let label = root.to_str().ok_or_else(bad)?;
-            if !relative(label) {
+            // A PathBuf may use host-native separators. Frozen labels never do.
+            let label = root
+                .iter()
+                .map(|part| part.to_str().ok_or_else(bad))
+                .collect::<Result<Vec<_>, _>>()?
+                .join("/");
+            if value.contains('\\') || !relative(&label) {
                 return Err(Failure::graph(format!(
                     "{name}: [{section}].root needs portable path components"
                 )));
             }
-            if roots
-                .iter()
-                .any(|other: &PathBuf| root.starts_with(other) || other.starts_with(&root))
-            {
+            if roots.iter().any(|other: &String| {
+                root.starts_with(other) || Path::new(other).starts_with(&root)
+            }) {
                 return Err(Failure::graph(format!(
                     "{name}: [{section}].root overlaps another input root"
                 )));
             }
-            roots.push(root);
+            roots.push(label);
         }
         // The caller may pass the manifest spelling or the normalized label.
         // Captured file keys always use the portable, normalized prefix.
-        let source_root = roots[0].to_str().ok_or_else(bad)?;
+        let source_root = roots[0].as_str();
         if self.source_root != source_root && Some(self.source_root) != t["source"]["root"].as_str()
         {
             return Err(bad());

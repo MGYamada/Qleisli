@@ -497,6 +497,42 @@ fn graph_roots_use_the_ordinary_qrate_component_rules() {
 }
 
 #[test]
+fn nested_roots_keep_portable_file_labels() {
+    let std_id = linked_std_id().unwrap();
+    let checker = "a".repeat(64);
+    for (root, valid) in [
+        ("sources/./quantum", true),
+        ("sources/quantum", true),
+        (r"sources\\quantum", false),
+    ] {
+        let mut input = inputs();
+        let files = input.get_mut("app").unwrap();
+        for module in ["main", "gates"] {
+            let bytes = files.remove(&format!("src/{module}.qli")).unwrap();
+            files.insert(format!("sources/quantum/{module}.qli"), bytes);
+        }
+        let manifest = files.get_mut("Qlirgo.toml").unwrap();
+        *manifest = String::from_utf8(manifest.clone())
+            .unwrap()
+            .replace("\"src\"", &format!("\"{root}\""))
+            .replace("\"docs\"", "\"other/docs\"")
+            .replace("\"tests\"", "\"other/tests\"")
+            .into_bytes();
+        let mut request = graph(&input, &std_id, &checker);
+        request.instances.get_mut("app").unwrap().source_root = "sources/quantum";
+        let result = request.bind();
+        if valid {
+            assert_eq!(
+                result.unwrap().instances["app"].modules["main"],
+                "sources/quantum/main.qli"
+            );
+        } else {
+            assert!(result.unwrap_err().message.contains("portable"));
+        }
+    }
+}
+
+#[test]
 fn manifest_depth_is_preflighted_in_a_child() {
     const CHILD: &str = "QLEISLI_GRAPH_MANIFEST_CHILD";
     if std::env::var_os(CHILD).is_none() {
