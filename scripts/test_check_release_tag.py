@@ -3,6 +3,9 @@
 
 Copyright 2026 Qleisli Project Contributors. SPDX-License-Identifier: Apache-2.0
 """
+import base64
+from contextlib import chdir
+import hashlib
 import os
 from pathlib import Path
 import subprocess
@@ -13,6 +16,7 @@ from unittest.mock import patch
 
 import check_release_tag as release
 import render_install
+import v034_public
 
 CHECK = Path(release.__file__).resolve()
 TAG = "v9.8.7"
@@ -118,6 +122,28 @@ class ReleaseTag(unittest.TestCase):
         self.check(key=other, error="reviewed release signer")
         other.write_bytes(other.read_bytes() + self.key.read_bytes())
         self.check(key=other, error="one OpenSSH public key")
+
+    def test_immutable_public_tag_uses_the_dispatch_key_and_object(self):
+        # The original tag predates the publication gate's new release records.
+        tag = v034_public.TAG
+        self.git("tag", "-s", tag, "-m", "Historical public download")
+        key = " ".join(self.key.read_text().split()[:2])
+        digest = hashlib.sha256(base64.b64decode(key.split()[1])).digest()
+        selection = dict(
+            id=1, tag_object=self.git("rev-parse", tag), tag_key=key,
+            tag_fingerprint="SHA256:" + base64.b64encode(digest).decode().rstrip("="),
+            assets={name: dict(id=i, bytes=1, sha256=f"sha256:{i:064x}")
+                    for i, name in enumerate(sorted(v034_public.NAMES), 1)},
+        )
+        with chdir(self.root), patch.dict(os.environ, self.env, clear=True):
+            v034_public.tag(selection, self.commit)
+            with self.assertRaisesRegex(ValueError, "direct target"):
+                v034_public.tag(selection, self.criteria)
+            with self.assertRaisesRegex(ValueError, "unexpected signed release tag"):
+                v034_public.tag(dict(selection, tag_object="0" * 40), self.commit)
+            with self.assertRaisesRegex(ValueError, "verify-tag failed"):
+                v034_public.verify_tag(tag, self.commit, self.public_key("other"))
+        self.check(tag=tag, error="Cargo.toml version")
 
     def test_tag_syntax_and_version(self):
         for invalid in ["v", "vfoo/bar", "v9.8.7-x", "v09.8.7"]:

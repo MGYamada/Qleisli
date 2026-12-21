@@ -66,7 +66,8 @@ def authorized_signer(tag, commit, criteria_commit):
     return git("show", f"{criteria_commit}:release/{tag}-signer.txt").stdout.strip()
 
 
-def verify(tag, commit, ssh_key, openpgp_fingerprint, remote_object, criteria_commit):
+def read_tag(tag, commit):
+    """Read an annotated tag and bind its exact name and direct commit."""
     number = r"(?:0|[1-9][0-9]*)"
     if not re.fullmatch(rf"v{number}\.{number}\.{number}(?:-(?:alpha|beta|rc)(?:\.[1-9][0-9]*)?)?", tag) or not re.fullmatch(r"[a-f0-9]{40}(?:[a-f0-9]{24})?", commit):
         raise ValueError("expected a versioned release tag and a full reviewed commit ID")
@@ -79,9 +80,14 @@ def verify(tag, commit, ssh_key, openpgp_fingerprint, remote_object, criteria_co
     header = f"object {commit}\ntype commit\ntag {tag}\n".encode()
     if not data.startswith(header) or git("cat-file", "-t", commit).stdout != b"commit\n":
         raise ValueError("tag name or direct target differs from the reviewed release")
+    signatures = re.findall(rb"^-----BEGIN (.*SIGNATURE|PGP MESSAGE)-----$", data, re.MULTILINE)
+    return oid, signatures
+
+
+def verify(tag, commit, ssh_key, openpgp_fingerprint, remote_object, criteria_commit):
+    oid, signatures = read_tag(tag, commit)
     verify_release_files(tag, commit)
     signer = authorized_signer(tag, commit, criteria_commit)
-    signatures = re.findall(rb"^-----BEGIN (.*SIGNATURE|PGP MESSAGE)-----$", data, re.MULTILINE)
     if openpgp_fingerprint is None:
         if signatures != [b"SSH SIGNATURE"]:
             raise ValueError("expected a single SSH signature")
@@ -103,6 +109,7 @@ def verify(tag, commit, ssh_key, openpgp_fingerprint, remote_object, criteria_co
         verify_openpgp(oid, openpgp_fingerprint)
 
     if remote_object is not None:
+        ref = "refs/tags/" + tag
         if remote_object != oid:
             raise ValueError("local tag differs from the object verified before push")
         advertised = git("ls-remote", "--exit-code", "--refs", "origin", ref).stdout
