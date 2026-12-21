@@ -142,13 +142,18 @@ fn response_with_work(
     let (context, payload) = match native_context::parse(bytes, edition, mode, scope)? {
         Reply::Rejected(code) => {
             let diagnostic = Error::workspace_restoration(code).unwrap_or_else(|| {
-                if code == "version" {
-                    Error::new(
+                match code {
+                    "version" => Error::new(
                         "kernel",
                         "native checker product version differs from the Rust package",
-                    )
-                } else {
-                    Error::new(code, REJECTION_MESSAGE)
+                    ),
+                    // A bare limit is ambiguous. The invocation is known, but
+                    // neither the exhausted resource nor the amount consumed is.
+                    "limit" => Error::limit(format!(
+                        "native checker limit in {} (exact work allowance {work_limit} units, no further detail)",
+                        mode.argument()
+                    )),
+                    _ => Error::new(code, REJECTION_MESSAGE),
                 }
             });
             return Ok(Err(Rejection {
@@ -331,6 +336,36 @@ mod tests {
             )
             .is_err()
         );
+    }
+
+    #[test]
+    fn bare_limits_report_the_invocation_without_inventing_an_arithmetic_cause() {
+        for requested in [true, false] {
+            let rejected = response_with_work(
+                b"qleisli.native-result 3\nerror\nlimit\n",
+                VerificationMode::parse("--qirf-native+R_infty").unwrap(),
+                Invocation {
+                    requested,
+                    scope: Scope::Execution,
+                    edition: Edition::E2026,
+                    work: 1234,
+                    source_subject: None,
+                },
+            )
+            .unwrap()
+            .err()
+            .unwrap();
+            assert_eq!(rejected.code, "limit");
+            let error = rejected.diagnostic;
+            assert_eq!(error.code, "limit");
+            assert!(
+                error
+                    .message
+                    .contains("native checker limit in --qirf-native+R_infty")
+            );
+            assert!(error.message.contains("allowance 1234 units"));
+            assert_eq!(exact_limit(&error), None);
+        }
     }
 
     #[test]

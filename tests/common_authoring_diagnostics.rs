@@ -568,7 +568,14 @@ sys.exit(1)
                 format!(": {code}: ")
             };
             assert_eq!(text.matches(&marker).count(), 1, "{text}");
-            assert!(text.contains("Lean native checker rejected the artifact/request; no fallback while checking main::main"), "{text}");
+            if code == "limit" {
+                assert!(text.contains("native checker limit in --"), "{text}");
+                assert!(text.contains("exact work allowance"), "{text}");
+                assert!(text.contains("while checking main::main"), "{text}");
+                assert!(!text.contains("budget exhausted"), "{text}");
+            } else {
+                assert!(text.contains("Lean native checker rejected the artifact/request; no fallback while checking main::main"), "{text}");
+            }
             if json {
                 assert!(!text.contains(&format!("{code}: Lean")), "{text}");
             }
@@ -618,4 +625,107 @@ fn explicit_else_imports_and_inferred_unitary_adjoint_still_execute() {
         }
         assert!((outcomes.values().sum::<f64>() - 1.0).abs() < 1e-12);
     }
+}
+
+#[test]
+#[cfg_attr(
+    not(qleisli_native_tests),
+    ignore = "native-kernel gate: requires QLEISLI_KERNEL"
+)]
+fn project_work_names_the_expensive_helper_even_when_main_is_checked_last() {
+    // #661. The two helpers perform very different amounts of exact work.
+    let source = r#"use std::gate::x;
+use std::structure::{empty, consume_empty};
+unitary fn keep(q:Q<Bit>)->Q<Bit> { q }
+
+observe fn by_qmatch() -> (Bit, Bit, Bit) {
+    let sel = put_bit[2, 1](init0(), put_bit[1, 0](h(init0()), empty()));
+    let (sel, t) = qmatch(sel, init0()) { 0 => keep, 1 => keep, 2 => keep, 3 => x };
+    let (b, sel) = take_bit[2, 1](sel);
+    let (a, sel) = take_bit[1, 0](sel);
+    consume_empty(sel);
+    (measure_z(a), measure_z(b), measure_z(t))
+}
+
+observe fn by_block_arm() -> (Bit, Bit) {
+    let target = init0();
+    let (c, t) = qif(h(init0()), target) { 0 => { let q = h(target); h(q) }, 1 => x };
+    (measure_z(c), measure_z(t))
+}
+observe fn main() -> ((Bit, Bit, Bit), (Bit, Bit)) { (by_qmatch(), by_block_arm()) }
+"#;
+    let root = SourceRoot::new(source);
+    let err = qleisli::frontend::compile::check_project_diagnostic(&root.0).unwrap_err();
+    assert_eq!(err.code, "limit", "{err:?}");
+    assert!(
+        err.message.contains("exact matrix work budget exhausted"),
+        "{err:?}"
+    );
+    assert!(
+        err.message.contains("main::by_block_arm at main:14:1"),
+        "{err:?}"
+    );
+    assert!(
+        err.message.contains("main::by_qmatch at main:5:1"),
+        "{err:?}"
+    );
+    assert!(
+        err.message.contains("of 20000000 exact work units"),
+        "{err:?}"
+    );
+}
+
+#[test]
+#[cfg_attr(
+    not(qleisli_native_tests),
+    ignore = "native-kernel gate: requires QLEISLI_KERNEL"
+)]
+fn native_readout_refusal_points_to_the_written_operation_across_a_helper() {
+    // #1087. Preserve the precise diagnostic for the original three-qubit
+    // example even when the preparation moves into another declaration.
+    let source = r#"use std::structure::empty;
+
+isometry fn zeros3() -> Q<Bits<3>> {
+    put_bit[3, 0](init0(), put_bit[2, 0](init0(), put_bit[1, 0](init0(), empty())))
+}
+
+classical fn marked(w: Bits<3>) -> Bit { w[0] and not w[1] and w[2] }
+
+unitary fn oracle(q: Q<Bits<3>>) -> Q<Bits<3>> {
+    with_computed(q, marked) { |flag| z(flag) }
+}
+
+observe fn readout3(q: Q<Bits<3>>) -> Bits<3> {
+    let (b0, q) = take_bit[3, 0](q);
+    let (b1, q) = take_bit[2, 0](q);
+    let (b2, q) = take_bit[1, 0](q);
+    std::structure::consume_empty(q);
+    prepend_bit[2](measure_z(b0), prepend_bit[1](measure_z(b1), prepend_bit[0](measure_z(b2), empty_bits())))
+}
+
+observe fn main() -> Bits<3> {
+    readout3(oracle(zeros3()))
+}
+"#;
+    let wrapped = source
+        .replace("readout3(oracle(zeros3()))", "readout3(prep())")
+        .replace(
+            "observe fn main()",
+            "isometry fn prep() -> Q<Bits<3>> { oracle(zeros3()) }\nobserve fn main()",
+        );
+    for text in [source, &wrapped] {
+        let root = SourceRoot::new(text);
+        let err = qleisli::frontend::compile::check_project_diagnostic(&root.0).unwrap_err();
+        assert_eq!(err.code, "invalid_ir", "{err:?}");
+        assert!(
+            err.message.contains("prepend_bit readout assembly"),
+            "{err:?}"
+        );
+        let span = err.primary.unwrap().span;
+        assert_eq!(&text[span.start..span.end], "prepend_bit");
+        assert_eq!(span.start, text.rfind("prepend_bit").unwrap());
+    }
+    let control =
+        SourceRoot::new(&source.replace("readout3(oracle(zeros3()))", "readout3(zeros3())"));
+    qleisli::frontend::compile::check_project_diagnostic(&control.0).unwrap();
 }

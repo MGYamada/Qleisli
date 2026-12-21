@@ -634,3 +634,36 @@ fn import_closure_does_not_bypass_privacy_category_or_unused_body_checks() {
         assert!(compile_project(&root.0).is_err(), "{name}");
     }
 }
+
+#[test]
+#[cfg_attr(
+    not(qleisli_native_tests),
+    ignore = "native-kernel gate: requires QLEISLI_KERNEL"
+)]
+fn named_coin_variants_keep_any_exact_work_refusal_in_local_source() {
+    // #1335. A future implementation can accept these equivalent variants.
+    // Until then, a refusal must identify the project work and its callers.
+    let coin =
+        include_str!("fixtures/authoring_sessions/named-coin-v033/attempt-01/named/main.qli");
+    for text in [
+        format!("// {}\n{coin}", "a".repeat(48)),
+        coin.replace("Coin", "CoinFace"),
+        format!("{coin}\nclassical fn unused(c: Coin) -> Bit {{ code(c) }}\n"),
+    ] {
+        let root = SourceRoot::new(&text);
+        if let Err(error) = qleisli::frontend::compile::check_project_diagnostic(&root.0) {
+            assert_eq!(error.code, "limit", "{error:?}");
+            let primary = error.primary.unwrap();
+            assert!(primary.path.ends_with("main.qli"), "{primary:?}");
+            assert!(
+                error.message.contains("main::flip at main:"),
+                "{}",
+                error.message
+            );
+            assert!(error.message.contains("exact matrix work budget exhausted"));
+            if error.message.contains("Showing the largest local check") {
+                assert!(error.message.contains("reached in std::"));
+            }
+        }
+    }
+}
