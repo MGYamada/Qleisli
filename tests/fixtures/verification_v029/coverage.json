@@ -302,7 +302,7 @@
       ],
       "proof_gates": ["S05-C1","S05-C2","S05-C3","S05-C4","S05-C5"],
       "cutover_gates": ["MIG-1","MIG-2","MIG-3","MIG-4","MIG-5"],
-      "surface_sha256": "0f4a93ef14946e5cc08d2e4459c6b61fb4571e6f30bb957c1f8f6aa427ebec48"
+      "surface_sha256": "f663db473a07d3c4047488a35643f49777735fe36fd953d09589943bf77d94ae"
     },
     {
       "id": "named-qpe-host",

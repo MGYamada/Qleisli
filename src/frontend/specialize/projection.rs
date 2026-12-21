@@ -557,7 +557,7 @@ impl Projection<'_, '_> {
             source::ExprKind::WithComputed { .. } | source::ExprKind::CertifiedComputed { .. } => {
                 return Err(unsupported(
                     expr.span,
-                    "with_computed scopes require finite native checking",
+                    "unsupported runtime expression (with_computed requires finite native checking)",
                 ));
             }
             _ => return Err(unsupported(expr.span, "unsupported runtime expression")),
