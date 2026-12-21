@@ -1,4 +1,4 @@
-//! One bounded checker session at a time per project compilation.
+//! Bounded checker sessions for project compilation and hierarchy execution.
 // Copyright 2026 Qleisli Project Contributors. SPDX-License-Identifier: Apache-2.0
 use std::io::{self, Read, Write};
 use std::path::Path;

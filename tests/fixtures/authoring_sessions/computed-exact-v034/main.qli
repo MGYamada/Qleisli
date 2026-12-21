@@ -1,0 +1,20 @@
+use std::structure::{empty, consume_empty};
+classical fn f(x: Bits<3>) -> Bit { x[0] xor x[2] }
+unitary fn oracle(q: Q<Bits<3>>) -> Q<Bits<3>> {
+    with_computed(q, f) { |flag| phase[1, 1](flag) }
+}
+unitary fn hadamard_all[const n: Nat](reg: Q<Bits<n>>) -> Q<Bits<n>> {
+    qfor static i in 0..n carry reg = reg {
+        h(excl reg[i]);
+        yield reg;
+    }
+}
+observe fn main() -> (Bit, Bit, Bit) {
+    let reg = put_bit[3, 2](init0(), put_bit[2, 1](init0(), put_bit[1, 0](init0(), empty())));
+    let reg = hadamard_all[3](oracle(hadamard_all[3](reg)));
+    let (a, reg) = take_bit[3, 0](reg);
+    let (b, reg) = take_bit[2, 0](reg);
+    let (c, rest) = take_bit[1, 0](reg);
+    consume_empty(rest);
+    (measure_z(a), measure_z(b), measure_z(c))
+}

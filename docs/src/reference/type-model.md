@@ -1445,6 +1445,16 @@ costs four request steps. Eight fresh shots cost 32 request steps against
 the shared `SamplingLimits` work budget. The step count bounds the number
 of requests. It does not predict their wall-clock cost.
 
+On Unix, a native hierarchy run or a complete sample batch shares one
+transport session for phase checks. For `N > 0` requests, the bundled
+checker needs one empty capability probe and `ceil(N / 256)` worker
+launches, separate from the program check. No phase request means no
+probe or worker. Each worker handles at most 256 independent requests.
+The host checks each reply and requires a clean worker exit before it
+returns a result. Each shot starts with an empty rotation cache.
+A legacy checker that explicitly reports no stream support still needs
+one launch per request after the probe. The same step limit applies.
+
 The number of shots that can complete depends on the program and the executed
 branches. For example, the README Bell program uses 19 steps per shot and
 fits 526,315 shots in one request. A request that exhausts the shared budget
@@ -1472,6 +1482,12 @@ Limits that apply to these capacities:
   100000-cell preparation budget.
 - Finite project has its own aggregate, type and snapshot limits. The limits
   of this table are separate from them and from native and evidence work.
+  When the shared exact-work budget refuses a native ordinary or runtime
+  root charge, the diagnostic gives the requested and remaining units.
+  The refused charge is absent from the spent total. For local roots the
+  diagnostic also shows up to three of the largest `with_computed`
+  lowering charges. These include nested work and can overlap. A separate
+  check of the whole root cannot be attributed to a single expression.
 - A closed type records its width before the producer allocates storage. The
   finite project charges for explicit wires and classical cells before allocating
   them. Raw acceptance checks the order, width and exclusive ownership of the

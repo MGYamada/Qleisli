@@ -7,6 +7,7 @@ use super::{
     CheckedInstrument, CheckedRequest, Error, Matrix, NativeChecked, Result, Value, bridge,
 };
 use crate::interchange::native::CoefficientParadigm;
+use crate::interchange::process::ProjectRequests;
 use crate::sim::RandomSource;
 use std::collections::BTreeMap;
 
@@ -952,7 +953,8 @@ impl NativeChecked {
                 "instrument report requires instrument execution",
             ));
         }
-        execute_pure(
+        let requests = ProjectRequests::for_checker(self.checker());
+        let result = execute_pure(
             self.execution()?.pure()?,
             input,
             reference_dimension,
@@ -962,7 +964,9 @@ impl NativeChecked {
                 self.edition(),
                 self.coefficient_paradigm(),
             ),
-        )
+        )?;
+        requests.finish()?;
+        Ok(result)
     }
 
     /// Execute native-checked preparation, actual hierarchy and ordered readout.
@@ -977,6 +981,20 @@ impl NativeChecked {
         if !self.instrument {
             return Err(unsupported("pure report has no checked instrument"));
         }
+        let requests = ProjectRequests::for_checker(self.checker());
+        let result = self.execute_shot(input, reference_dimension, limits)?;
+        requests.finish()?;
+        Ok(result)
+    }
+
+    // Share only transport across shots. Work and the last verified
+    // rotation belong to this single execution of the retained program.
+    fn execute_shot(
+        &self,
+        input: &[[f64; 2]],
+        reference_dimension: usize,
+        limits: ExecutionLimits,
+    ) -> Result<InstrumentBranches> {
         execute_instrument(
             self.execution()?.instrument()?,
             input,
@@ -1003,15 +1021,18 @@ impl NativeChecked {
         if !self.instrument {
             return Err(unsupported("pure report has no checked instrument").into());
         }
-        sample_instrument(
+        let requests = ProjectRequests::for_checker(self.checker());
+        let result = sample_instrument(
             self.execution()?.instrument()?,
             input,
             reference_dimension,
             shots,
-            random,
+            &mut || requests.outside(|| random.next_u64()),
             limits,
-            |input, reference, limits| self.execute_instrument(input, reference, limits),
-        )
+            |input, reference, limits| self.execute_shot(input, reference, limits),
+        )?;
+        requests.finish()?;
+        Ok(result)
     }
 }
 

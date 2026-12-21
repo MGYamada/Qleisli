@@ -23,6 +23,20 @@ TAG = "v9.8.7"
 
 
 class InstallationGuide(unittest.TestCase):
+    def test_corrected_guide_matches_the_034_book_section(self):
+        root = render_install.ROOT
+        book = (root / "docs/src/learn/install.md").read_text()
+        section = book.split("### Verifying v0.3.4\n", 1)[1].split("\n### ", 1)[0]
+        path = "release/v0.3.4/INSTALL.md"
+        guide = (root / path).read_text()
+        guidance = guide.split("## Verify the download\n\n", 1)[1].split("\n\n", 1)[0]
+        self.assertIn("no independently authenticated package", guidance)
+        self.assertIn(guidance, section)
+        self.assertIn(f"/{path})", section)
+        self.assertIn("/blob/v0.3.4/CONTRIBUTING.md", section)
+        self.assertNotIn("Verify the installed inventory before use", guide)
+        self.assertNotIn("Until v0.3.4 is published", section)
+
     def test_book_and_staged_downloads(self):
         root = Path(self.enterContext(tempfile.TemporaryDirectory()))
         with self.assertRaises(FileNotFoundError):

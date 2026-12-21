@@ -371,8 +371,6 @@ pub(super) fn accept(
     };
     lower
         .compiler
-        .exact_work
-        .charge(checked.native_exact_work())
-        .map_err(|e| crate::interchange::Error::new("limit", e.to_string()))?;
+        .charge_native_root(checked.native_exact_work())?;
     Ok(checked.into_program())
 }

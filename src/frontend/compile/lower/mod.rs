@@ -2004,7 +2004,9 @@ impl Lowerer<'_, '_> {
                         "with_computed requires a classical function name",
                     ));
                 }
-                self.computed(
+                let owner = self.compiler.checking;
+                let before = self.compiler.exact_work.remaining();
+                let result = self.computed(
                     module,
                     expr.span,
                     source,
@@ -2014,7 +2016,9 @@ impl Lowerer<'_, '_> {
                     body,
                     env,
                     expr,
-                )
+                );
+                self.compiler.record_computed_work(owner, expr.span, before);
+                result
             }
             ExprKind::CertifiedComputed {
                 source,
@@ -2026,7 +2030,9 @@ impl Lowerer<'_, '_> {
                 body,
             } => {
                 let source = self.expr(module, source, env)?;
-                self.certified_computed(
+                let owner = self.compiler.checking;
+                let before = self.compiler.exact_work.remaining();
+                let result = self.certified_computed(
                     module,
                     expr.span,
                     source,
@@ -2037,7 +2043,9 @@ impl Lowerer<'_, '_> {
                     ancilla_binder,
                     body,
                     env,
-                )
+                );
+                self.compiler.record_computed_work(owner, expr.span, before);
+                result
             }
         }
     }

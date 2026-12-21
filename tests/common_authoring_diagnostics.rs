@@ -632,6 +632,49 @@ fn explicit_else_imports_and_inferred_unitary_adjoint_still_execute() {
     not(qleisli_native_tests),
     ignore = "native-kernel gate: requires QLEISLI_KERNEL"
 )]
+fn project_exact_work_separates_computed_lowering_from_the_refused_root_charge() {
+    let path = std::path::Path::new("tests/fixtures/authoring_sessions/computed-exact-v034");
+    let err = qleisli::frontend::compile::check_project_diagnostic(path).unwrap_err();
+    assert_eq!(err.code, "limit", "{err:?}");
+    let message = &err.message;
+    let request = message
+        .split_once("native root check requested ")
+        .unwrap()
+        .1;
+    let (cost, rest) = request.split_once(" units with ").unwrap();
+    let remaining = rest
+        .split_once(" remaining")
+        .unwrap()
+        .0
+        .parse::<usize>()
+        .unwrap();
+    assert!(cost.parse::<usize>().unwrap() > remaining, "{message}");
+    assert!(
+        message.contains(&format!("charged {} of 20000000", 20_000_000 - remaining)),
+        "{message}"
+    );
+    assert!(message.contains("with_computed lowering"), "{message}");
+    for root in ["main::oracle", "main::main"] {
+        assert!(
+            message
+                .split("Lowering at main:4:5 used ")
+                .skip(1)
+                .any(|row| {
+                    let Some((units, name)) = row.split_once(" units in root ") else {
+                        return false;
+                    };
+                    units.parse::<usize>().is_ok_and(|n| n > 0) && name.starts_with(root)
+                }),
+            "{message}"
+        );
+    }
+}
+
+#[test]
+#[cfg_attr(
+    not(qleisli_native_tests),
+    ignore = "native-kernel gate: requires QLEISLI_KERNEL"
+)]
 fn project_work_names_the_expensive_helper_even_when_main_is_checked_last() {
     // #661. The two helpers perform very different amounts of exact work.
     let source = r#"use std::gate::x;

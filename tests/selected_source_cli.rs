@@ -850,6 +850,80 @@ fn selected_static_fold_and_fresh_sampling_use_the_requested_instance() {
     }
 }
 
+#[cfg(all(unix, not(feature = "packaged-kernel")))]
+#[cfg_attr(
+    not(qleisli_native_tests),
+    ignore = "native-kernel gate: requires QLEISLI_KERNEL"
+)]
+#[test]
+fn nested_alternating_phases_share_one_transport_per_run_or_batch() {
+    use std::os::unix::fs::{PermissionsExt, symlink};
+
+    // Two alternating phases per iteration, eight iterations per shot.
+    let files = SourceRoot::new(
+        r#"use std::gate::{s, t};
+unitary fn body(q: Q<Bit>) -> Q<Bit> { s(t(q)) }
+unitary fn a(q: Q<Bit>) -> Q<Bit> { power(body, 4)(q) }
+pub unitary fn b(q: Q<Bit>) -> Q<Bit> { power(a, 2)(q) }
+pub observe fn draw() -> Bits<1> {
+    prepend_bit[0](measure_z(h(b(h(init0())))), empty_bits())
+}
+"#,
+    );
+    let checker = files.0.join("count");
+    symlink(kernel(), files.0.join("checker")).unwrap();
+    files.write(
+        "count",
+        r#"#!/bin/sh
+dir=${0%/*}
+echo "$1" >> "$dir/launches"
+if [ "$1" = --verify-request-stream ] && [ -f "$dir/fail-close" ]; then
+    if [ -f "$dir/probed" ]; then
+        "$dir/checker" "$@"
+        exit 1
+    fi
+    : > "$dir/probed"
+fi
+exec "$dir/checker" "$@"
+"#,
+    );
+    std::fs::set_permissions(&checker, std::fs::Permissions::from_mode(0o700)).unwrap();
+
+    for (action, entry, args, workers) in [
+        ("run", "main::b", &["--basis=1"][..], 1),
+        ("sample", "main::draw", &["--shots=3", "--seed=1"], 1),
+        // 272 requests cross the 256-frame worker limit.
+        ("sample", "main::draw", &["--shots=17", "--seed=1"], 2),
+    ] {
+        files.write("launches", "");
+        let output = selected(action, &files.0.join("main.qli"), entry)
+            .args(args)
+            .args(["--ir-profile=hierarchy", "--paradigm=R_infty"])
+            .arg(format!("--lean-kernel={}", checker.display()))
+            .output()
+            .unwrap();
+        let report = result(output, action, true);
+        let launches = std::fs::read_to_string(files.0.join("launches")).unwrap();
+        // One program check, one empty stream probe, then bounded workers.
+        let expected = format!(
+            "--verify-request\n{}",
+            "--verify-request-stream\n".repeat(1 + workers)
+        );
+        assert_eq!(launches, expected, "{report}");
+    }
+
+    // Valid phase replies cannot authorize output after a failed close.
+    files.write("fail-close", "");
+    let output = selected("sample", &files.0.join("main.qli"), "main::draw")
+        .args(["--ir-profile=hierarchy", "--shots=3", "--seed=1"])
+        .arg(format!("--lean-kernel={}", checker.display()))
+        .output()
+        .unwrap();
+    let report = result(output, "sample", false);
+    assert!(report.contains("stream did not close cleanly"), "{report}");
+    assert!(!report.contains("outcomes"), "{report}");
+}
+
 #[cfg(unix)]
 struct LoggedKernel {
     files: SourceRoot,
