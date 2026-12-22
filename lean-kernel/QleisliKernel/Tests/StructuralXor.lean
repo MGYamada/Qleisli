@@ -17,7 +17,7 @@ private def failure (target : Nat) (steps : List Step) (work : Nat) : Option Fin
   | .error error => some error
 
 theorem literal_and_meter : failure 2 actual 168 = none ∧
-    failure 2 actual 167 = some (.arithmetic .workLimit) := by decide +kernel
+    failure 2 actual 167 = some (.arithmetic (.workLimit 168)) := by decide +kernel
 
 theorem rejects_wrong_phase_and_control :
     failure 2 [⟨[⟨0,true⟩,⟨1,false⟩],.monomial [2] [1,0] [4,4]⟩,

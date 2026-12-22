@@ -214,7 +214,8 @@ pub(super) fn checked_source(
     let source = selection
         .elaborate_with_sparse_phases()
         .map_err(diagnostic)?;
-    let mut source_budget = Budget::new(DEFAULT_EXACT_WORK);
+    let mut source_budget =
+        Budget::new(DEFAULT_EXACT_WORK).for_entry_checks(selection.entry_only());
     let source = if source.has_function_contracts() {
         source
             .check_function_contracts(&kernel, &mut source_budget)
@@ -268,7 +269,7 @@ pub(super) fn profile(
     target: bool,
 ) -> Result<Report, Failure> {
     let (checked, id, steps, call_sites) = checked_source(selection, path, root_dir, paradigm)?;
-    let mut budget = Budget::new(qcp::MAX_WORK);
+    let mut budget = Budget::new(qcp::MAX_WORK).observed("qcp_logical");
     let m = measure(&checked, &mut budget)?;
     charge(&mut budget, steps)?;
 

@@ -145,6 +145,11 @@ structure Retained where
   order : Array Nat
   request : RequestRetained
 
+/-- The square leaf profile verifies the graph for both the retained root
+and the equation. Preflight their combined original source reads. -/
+def leafSourceWork (artifact : QleisliKernel.Qirf.Artifact) : Nat :=
+  2 * QleisliKernel.Qirf.sourceWork artifact
+
 private def checkRequestRetained (artifact : QleisliKernel.Qirf.Artifact)
     (order : Array Nat) (value : Json) (kind : String) : WorkM RequestRetained :=
   if kind == "encoded" then do
@@ -157,6 +162,7 @@ private def checkRequestRetained (artifact : QleisliKernel.Qirf.Artifact)
     let input ← adapt (port (← adapt (value.getObjVal? "input")))
     let output ← adapt (port (← adapt (value.getObjVal? "output")))
     let matrix ← FiniteCodec.readMatrixValue (← adapt (value.getObjVal? "matrix"))
+    guard (leafSourceWork artifact ≤ exactWorkLimit) (.sourceWorkLimit 0 (leafSourceWork artifact))
     let root ← QleisliKernel.Qirf.Validity.checkRoot artifact order
     let actual ← QleisliKernel.Qirf.check artifact order signature input output matrix
     pure (.leaf signature input output matrix root actual)
@@ -237,6 +243,7 @@ theorem check_projection (bytes : ByteArray) : check bytes = (do
     let input ← adapt (port (← adapt (value.getObjVal? "input")))
     let output ← adapt (port (← adapt (value.getObjVal? "output")))
     let matrix ← FiniteCodec.readMatrixValue (← adapt (value.getObjVal? "matrix"))
+    guard (leafSourceWork artifact ≤ exactWorkLimit) (.sourceWorkLimit 0 (leafSourceWork artifact))
     let _ ← QleisliKernel.Qirf.Validity.checkRoot artifact order
     let _ ← QleisliKernel.Qirf.check artifact order signature input output matrix
     pure ()
@@ -347,6 +354,7 @@ structure LeafAcceptance (artifact : QleisliKernel.Qirf.Artifact) (order : Array
   outputDecoded : PortBinding outputJson output
   matrixBound : value.getObjVal? "matrix" = .ok matrixJson
   matrixDecoded : (FiniteCodec.readMatrixValue matrixJson).run work = (.ok matrix,afterMatrix)
+  sourceLimit : leafSourceWork artifact ≤ exactWorkLimit
   rootAccepted : (QleisliKernel.Qirf.Validity.checkRoot artifact order).run afterMatrix = (.ok root,afterRoot)
   accepted : (QleisliKernel.Qirf.check artifact order signature input output matrix).run afterRoot = (.ok actual,left)
 
@@ -631,7 +639,10 @@ theorem check_acceptance (bytes : ByteArray) (answer : Bool) (work left : Nat)
           obtain ⟨output,o,h⟩ := adapt_bind_success _ _ _ _ _ h
           obtain ⟨matrixJson,mj,h⟩ := adapt_bind_success _ _ _ _ _ h
           obtain ⟨matrix,h₂,hm,h⟩ := bind_success _ _ _ _ _ h
-          obtain ⟨root,h₃,hroot,h⟩ := bind_success _ _ _ _ _ h
+          obtain ⟨_,sourceLeft,hs,afterGuard⟩ := bind_success _ _ _ _ _ h
+          obtain ⟨within,same⟩ := guard_success _ _ _ _ hs
+          rw [same] at afterGuard
+          obtain ⟨root,h₃,hroot,h⟩ := bind_success _ _ _ _ _ afterGuard
           obtain ⟨actual,h₄,hcheck,h⟩ := bind_success _ _ _ _ _ h
           change (pure true : WorkM Bool).run h₄ = (.ok answer,left) at h
           have final := pure_success _ _ _ _ h
@@ -641,7 +652,7 @@ theorem check_acceptance (bytes : ByteArray) (answer : Bool) (work left : Nat)
             simp [kj,bind,Except.bind,k,isLeaf]
           exact ⟨⟨.leaf ⟨signatureJson,inputJson,outputJson,matrixJson,signature,input,output,
             matrix,root,actual,h₂,h₃,kindBound,sj,s,ij,port_binding _ _ i,oj,
-            port_binding _ _ o,mj,hm,hroot,last ▸ hcheck⟩⟩,final.1⟩
+            port_binding _ _ o,mj,hm,of_decide_eq_true within,hroot,last ▸ hcheck⟩⟩,final.1⟩
         · split at h
           · rename_i isControl
             obtain ⟨_,middle,accepted,hreturn⟩ := bind_success _ _ _ _ _ h

@@ -75,6 +75,7 @@ impl From<super::check::SourceError> for Error {
 #[derive(Clone, Debug)]
 pub struct ParsedProgram {
     edition: crate::edition::Edition,
+    entry_only: bool,
     manifests: Arc<BTreeMap<String, Arc<super::project::EditionManifest>>>,
     sources: Arc<SourceCollection>,
     checked: Arc<super::check::CheckedProgram>,
@@ -89,6 +90,27 @@ pub struct ParsedProgram {
     runtime_roots: Arc<std::collections::BTreeSet<DefId>>,
 }
 impl ParsedProgram {
+    fn work_frame(&self, id: DefId) -> Option<super::work::Frame> {
+        super::work::enter(id, || {
+            let record = self.checked.resolution.declaration(id);
+            let source = self.sources.get(&record.name.0).expect("original module");
+            (
+                &record.name,
+                source.text(),
+                source.syntax().decls[record.ast_index].span,
+            )
+        })
+    }
+
+    /// Select concrete work by entry and actual arguments. The original source
+    /// judgment still covers every declaration. No unrelated declaration can
+    /// supply a contract, provider, control obligation or execution handle.
+    /// The default APIs retain their collection-wide dormant checks.
+    pub fn for_entry_checks(mut self) -> Self {
+        self.entry_only = true;
+        self
+    }
+
     pub fn edition(&self) -> crate::edition::Edition {
         self.edition
     }
@@ -380,6 +402,7 @@ impl ParsedProgram {
             .collect();
         Ok(Self {
             edition,
+            entry_only: false,
             manifests: Arc::new(manifests),
             sources: Arc::new(sources),
             checked: Arc::new(checked),
@@ -629,7 +652,9 @@ impl ParsedProgram {
                 kind,
             })
         })?;
-        Ok(self.requires_typed_ordinary_transport() || self.runtime_roots.contains(&id))
+        Ok(self.runtime_roots.contains(&id)
+            || self.requires_typed_ordinary_transport()
+                && (!self.entry_only || !self.checked.entry_closure([id], []).types.is_empty()))
     }
 
     /// Check all host bindings without requiring the legacy body projection.
@@ -675,8 +700,20 @@ impl ParsedProgram {
             &operations,
             require_entry_projection,
         )?;
+        let closure = self.entry_only.then(|| {
+            Arc::new(
+                self.checked.entry_closure(
+                    std::iter::once(entry_id).chain(operation_ids.values().copied()),
+                    types
+                        .values()
+                        .chain(operations.values().flat_map(|op| op.types.values()))
+                        .map(BasisBinding::ty),
+                ),
+            )
+        });
         Ok(Instantiation {
             program: self.clone(),
+            closure,
             entry: entry.into(),
             entry_id,
             operation_ids,
@@ -782,6 +819,7 @@ impl OperationBinding {
 #[derive(Clone, Debug)]
 pub struct Instantiation {
     program: ParsedProgram,
+    closure: Option<Arc<super::check::EntryClosure>>,
     entry: String,
     entry_id: DefId,
     operation_ids: BTreeMap<String, DefId>,
@@ -790,6 +828,43 @@ pub struct Instantiation {
     operations: BTreeMap<String, OperationBinding>,
 }
 impl Instantiation {
+    pub(crate) fn entry_only(&self) -> bool {
+        self.closure.is_some()
+    }
+
+    fn includes(&self, id: DefId) -> bool {
+        self.closure
+            .as_ref()
+            .is_none_or(|scope| scope.declarations.contains(&id))
+    }
+
+    fn obligations(&self) -> impl Iterator<Item = &super::check::Obligation> {
+        self.program
+            .checked
+            .obligations
+            .iter()
+            .filter(|item| self.includes(item.definition))
+    }
+
+    fn targets(&self) -> impl Iterator<Item = (&DefId, &meaning::TargetTable)> {
+        self.program
+            .meaning_targets
+            .iter()
+            .filter(|(id, _)| self.includes(**id))
+    }
+
+    fn sources(&self) -> impl Iterator<Item = (&str, &Source)> {
+        self.program.sources.iter().filter(|(name, _)| {
+            self.closure.as_ref().is_none_or(|closure| {
+                self.program
+                    .checked
+                    .resolution
+                    .module(name)
+                    .is_some_and(|id| closure.modules.contains(&id))
+            })
+        })
+    }
+
     /// Compile an exported ordinary root through the common emitter and fresh
     /// native type/storage checking, including closed Basis/Nat actuals. Every source
     /// declaration remains checked; native scope is the selected root only.

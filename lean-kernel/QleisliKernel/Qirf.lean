@@ -81,7 +81,7 @@ def checkNode (artifact : Artifact) (receipts : Slots) (node : Nat) : WorkM Slot
     let entry ← lift (readOption artifact.entries[index]?)
     let actual ← input artifact entry
     guard (ready receipts actual.implementation && ready receipts actual.specification)
-    let receipt ← Raw.BranchFunction.checkEntry (before receipts) actual actual
+    let receipt ← Raw.BranchFunction.checkGraphEntry (before receipts) actual actual
     pure (receipts.set! index (some receipt))
 
 /-- Execution witnesses retain original indices and the precise freshly built
@@ -117,6 +117,19 @@ def sourceUses (artifact : Artifact) (extra : List (String × String)) : Array B
   if extra.isEmpty then used
   else used.mapIdx fun index held => held || extra.contains (artifact.sources[index]?.getD ("",""))
 
+/-- Prepay every original source reference, including repeated uses of the
+same row in distinct receipts. Invalid indices fail the graph's existing
+index check. No transport field supplies a cost or a paid flag. -/
+def sourceWork (artifact : Artifact) : Nat :=
+  artifact.entries.foldl (fun total entry =>
+    entry.sources.foldl (fun total index =>
+      let row := artifact.sources[index]?.getD ("","")
+      total + 1 + row.1.utf8ByteSize + row.2.utf8ByteSize) total) 0
+
+def reserveSources (artifact : Artifact) (budget : SourceBudget) : WorkM SourceBudget := do
+  let (_,remaining) ← budget.run <| exactWork (Exact.charge (sourceWork artifact))
+  return remaining
+
 /-- Shared graph checking retains every actual receipt. The caller of the
 carrier-only variant binds each extra row to an independently read nominal
 origin; ordinary checking supplies no extra rows. All other gates are shared. -/
@@ -128,8 +141,8 @@ def checkGraphReceiptsFromRoots (artifact : Artifact) (order : Array Nat)
   guard ((artifact.sources.toList.map (fun source => source.2.utf8ByteSize)).sum ≤ 1048576) .limit
   guard (artifact.entries.all fun entry => entry.sources.length ≤ 128 &&
     entry.sources.all (· < artifact.sources.size))
-  exactWork (Exact.charge (artifact.entries.size +
-    (artifact.entries.toList.map (fun entry => entry.sources.length)).sum))
+  exactWork (Exact.charge artifact.entries.size)
+  let _ ← reserveSources artifact .start
   let used := sourceUses artifact extra
   guard (used.all id)
   let identityBytes := (artifact.entries.toList.map (fun entry =>
@@ -219,8 +232,9 @@ theorem checkNode_fresh (artifact : Artifact) (slots next : Slots) (node work le
     have found := (lift_success _ _ _ _ he).1
     have present : artifact.entries[node - artifact.programs.size]? = some entry := by
       cases hf : artifact.entries[node - artifact.programs.size]? <;> simp_all [readOption]
-    exact .entry slots node entry actual receipt w₂ w₃ w₄ w₅ (Nat.le_of_not_lt outside) present hi
-      (by simpa only [Bool.and_eq_true] using (guard_success _ _ _ _ hr).1) hv
+    obtain ⟨original,verified⟩ := Raw.BranchFunction.checkGraphEntry_original _ _ _ _ _ _ hv
+    exact .entry slots node entry actual receipt w₂ w₃ original w₅ (Nat.le_of_not_lt outside) present hi
+      (by simpa only [Bool.and_eq_true] using (guard_success _ _ _ _ hr).1) verified
 
 theorem fold_fresh (artifact : Artifact) (nodes : List Nat) (slots final : Slots) (work left : Nat)
     (ok : (nodes.foldlM (checkNode artifact) slots).run work = (.ok final,left)) :
@@ -240,6 +254,7 @@ theorem checkGraphReceiptsFromRoots_fresh (artifact : Artifact) (order : Array N
     CheckedGraph artifact (Array.replicate artifact.entries.size none) order.toList slots ∧
       slots.all Option.isSome = true := by
   obtain ⟨_,_,_,h⟩ := bind_success _ _ _ _ _ ok
+  obtain ⟨_,_,_,h⟩ := bind_success _ _ _ _ _ h
   obtain ⟨_,_,_,h⟩ := bind_success _ _ _ _ _ h
   obtain ⟨_,_,_,h⟩ := bind_success _ _ _ _ _ h
   obtain ⟨_,_,_,h⟩ := bind_success _ _ _ _ _ h
@@ -282,6 +297,7 @@ theorem checkGraphReceiptsFromRoots_schedule (artifact : Artifact) (order : Arra
   obtain ⟨_,_,_,h⟩ := bind_success _ _ _ _ _ h
   obtain ⟨_,_,_,h⟩ := bind_success _ _ _ _ _ h
   obtain ⟨_,_,_,h⟩ := bind_success _ _ _ _ _ h
+  obtain ⟨_,_,_,h⟩ := bind_success _ _ _ _ _ h
   obtain ⟨schedule,_,hs,h⟩ := bind_success _ _ _ _ _ h
   obtain ⟨_,_,hd,_⟩ := bind_success _ _ _ _ _ h
   have found := (lift_success _ _ _ _ hs).1
@@ -311,8 +327,8 @@ theorem checkGraph_projection (artifact : Artifact) (order : Array Nat) :
       guard ((artifact.sources.toList.map (fun source => source.2.utf8ByteSize)).sum ≤ 1048576) .limit
       guard (artifact.entries.all fun entry => entry.sources.length ≤ 128 &&
         entry.sources.all (· < artifact.sources.size))
-      exactWork (Exact.charge (artifact.entries.size +
-        (artifact.entries.toList.map (fun entry => entry.sources.length)).sum))
+      exactWork (Exact.charge artifact.entries.size)
+      let _ ← reserveSources artifact .start
       let used := artifact.entries.foldl (fun used entry =>
         entry.sources.foldl (fun used index => used.set! index true) used)
         (Array.replicate artifact.sources.size false)

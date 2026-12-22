@@ -147,6 +147,7 @@ impl ExecutionBudget {
     }
 
     fn charge(&mut self, amount: usize) -> Result<(), SimulationError> {
+        crate::frontend::work::execution(self.max, self.max - self.remaining, amount);
         self.remaining = self
             .remaining
             .checked_sub(amount)

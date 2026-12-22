@@ -43,9 +43,24 @@ struct ComputedCharge {
 }
 
 impl BodyWork {
-    pub(super) fn record_exact(&mut self, compiler: &Compiler<'_>, key: Key, before: usize) {
+    pub(super) fn record_exact(
+        &mut self,
+        compiler: &Compiler<'_>,
+        key: Key,
+        before: usize,
+        complete: bool,
+    ) {
         if let Originals::Project(project) = compiler.originals {
             let units = before.saturating_sub(compiler.exact_work.remaining());
+            if let Some((owner, start)) = compiler.concrete_context.body_work.active {
+                debug_assert_eq!(owner, key);
+                crate::frontend::work::root(
+                    key,
+                    compiler.work.saturating_sub(start),
+                    units,
+                    complete,
+                );
+            }
             self.record(&compiler.source, project, key, units);
         }
     }
@@ -83,22 +98,33 @@ impl BodyWork {
             .message
             .strip_prefix("native ")
             .unwrap_or(&error.message);
-        if !message.starts_with(&exhausted) {
+        let source_limit = message.starts_with("project source work budget exhausted");
+        if !source_limit && !message.starts_with(&exhausted) {
             return;
         }
-        let Some((_, largest)) = self.largest[0] else {
-            return;
-        };
         let resolution = &compiler.source.resolution;
         let remaining = compiler.exact_work.remaining();
         let used = crate::contract::DEFAULT_EXACT_WORK.saturating_sub(remaining);
+        if source_limit {
+            error.message.push_str(". The exact allowance is separate");
+        }
+        let scope = if compiler.concrete_context.entry_only {
+            "selected entry"
+        } else {
+            "project"
+        };
         write!(
             error.message,
-            ". The project was charged {used} of {} exact work units before refusal. \
-             The largest local charges, including nested calls, were ",
+            ". The {scope} was charged {used} of {} exact work units before refusal.",
             crate::contract::DEFAULT_EXACT_WORK
         )
         .unwrap();
+        let Some((_, largest)) = self.largest[0] else {
+            return;
+        };
+        error
+            .message
+            .push_str(" The largest local charges, including nested calls, were ");
         for (index, (units, key)) in self.largest.into_iter().flatten().enumerate() {
             if index != 0 {
                 error.message.push_str(", ");
@@ -140,6 +166,9 @@ impl BodyWork {
                 .push_str(" Native root checks cover the whole body and are not split by site.");
         }
 
+        if source_limit {
+            return;
+        }
         // Retain a local operation if the verifier could identify one.
         // Otherwise preserve the bundled location in the message and make
         // the largest local contributor directly navigable.
@@ -207,22 +236,14 @@ impl Compiler<'_> {
         })
     }
 
-    // Traverse the existing bounded lexical tables only after refusal. Include
-    // inactive regions. A source dependency need not be executed at runtime.
+    // Only a whole-project check can charge roots outside the entry. Use
+    // the same resolved dependencies as selection, including evidence.
     fn referenced_declarations(&self) -> Option<BTreeSet<Key>> {
-        let entry = self.source.resolution.qualified("main::main").ok()?;
-        let mut pending = vec![entry];
-        let mut seen = BTreeSet::from([entry]);
-        while let Some(key) = pending.pop() {
-            for usage in self.source.lexical.get(&key)?.resolved_uses() {
-                if let ResolvedUse::Global(Target::Declaration(callee)) = usage.target {
-                    if seen.insert(callee) {
-                        pending.push(callee);
-                    }
-                }
-            }
+        if self.concrete_context.entry_only {
+            return None;
         }
-        Some(seen)
+        let entry = self.source.resolution.qualified("main::main").ok()?;
+        Some(self.source.entry_closure([entry], []).declarations)
     }
 
     pub(super) fn work_diagnostic(

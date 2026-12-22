@@ -355,7 +355,7 @@ theorem adjoint_remaining (x : Matrix) (work : Nat) (enough : x.rows * x.cols �
 
 theorem compose_work_limit (x y : Matrix) (work : Nat) (shape : x.cols = y.rows)
     (short : work < 2 * x.rows * x.cols * y.cols) :
-    (Matrix.composeWork x y).run work = (.error .workLimit, work) := by
+    (Matrix.composeWork x y).run work = (.error (.workLimit (2 * x.rows * x.cols * y.cols)), work) := by
   unfold Matrix.composeWork
   have aligned : ¬ x.cols ≠ y.rows := fun h => h shape
   simp only [aligned, ite_false]
@@ -365,14 +365,14 @@ theorem compose_work_limit (x y : Matrix) (work : Nat) (shape : x.cols = y.rows)
 theorem tensor_work_limit (x y : Matrix) (work : Nat)
     (dimensions : matrixValid (x.rows * y.rows) (x.cols * y.cols) = true)
     (short : work < x.rows * y.rows * (x.cols * y.cols)) :
-    (Matrix.tensorWork x y).run work = (.error .workLimit, work) := by
+    (Matrix.tensorWork x y).run work = (.error (.workLimit (x.rows * y.rows * (x.cols * y.cols))), work) := by
   unfold Matrix.tensorWork
   simp only [dimensions, Bool.not_true, Bool.false_eq_true, ↓reduceIte]
   change ((charge (x.rows * y.rows * (x.cols * y.cols)) >>= _).run work) = _
   exact charged_failure _ _ _ short
 
 theorem adjoint_work_limit (x : Matrix) (work : Nat) (short : work < x.rows * x.cols) :
-    (Matrix.adjointWork x).run work = (.error .workLimit, work) := by
+    (Matrix.adjointWork x).run work = (.error (.workLimit (x.rows * x.cols)), work) := by
   unfold Matrix.adjointWork
   exact charged_failure _ _ _ short
 
@@ -564,7 +564,7 @@ theorem sequential_failed_charge {α β : Type} (first : WorkM α) (next : α �
     (hf : SuccessfulCost first firstCost) (hfirst : first.run work = (.ok value, middle))
     (short : middle < amount) :
     (first >>= fun value => charge amount >>= next value).run work =
-      (.error .workLimit, work - firstCost) := by
+      (.error (.workLimit amount), work - firstCost) := by
   rw [work_bind_run, hfirst]
   change (charge amount >>= next value).run middle = _
   rw [charged_failure amount middle (next value) short]

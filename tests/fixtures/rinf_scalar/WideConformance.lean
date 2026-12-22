@@ -282,7 +282,7 @@ private def checkCoefficientDispatch : IO Unit := do
   require (refused (phase 2 1 66) budget == some .packet) "Tag 3 accepted inverse = 2"
   require (refused (phase 1 1 1000001) budget == some (.native .limit))
     "Tag 3 did not refuse an exponent beyond maxExponent with limit"
-  require (refused adjoint adjoint.size == some (.native (.arithmetic .workLimit)))
+  require (refused adjoint adjoint.size == some (.native (.arithmetic (.workLimit 66))))
     "Tag 3 accepted without work for its exponent"
 
 -- R∞ membership selects wide arithmetic directly. R₃ and R₃ inclusion select word arithmetic.

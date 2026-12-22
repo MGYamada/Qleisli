@@ -160,7 +160,7 @@ impl Compiler<'_> {
         })();
         self.work = work;
         let modules = result?;
-        self.charge(
+        self.charge_snapshot(
             module,
             span,
             modules
@@ -196,7 +196,7 @@ impl Compiler<'_> {
         let mut retained_bytes = 0usize;
         let mut copy_bytes = 0usize;
         for name in &modules {
-            self.charge(
+            self.charge_snapshot(
                 module,
                 span,
                 name.len().saturating_mul(self.source_rows.len() + 1) + 1,
@@ -231,7 +231,7 @@ impl Compiler<'_> {
                 "relevant source closure exceeds 1 MiB including module names",
             ));
         }
-        self.charge(module, span, copy_bytes.saturating_add(modules.len().saturating_mul(4)))
+        self.charge_snapshot(module, span, copy_bytes.saturating_add(modules.len().saturating_mul(4)))
             .map_err(|mut error| {
                 error.message.push_str("; retaining complete original bytes of the relevant source closure; each module is copied and charged once across closures"); error
             })?;
@@ -385,7 +385,7 @@ impl<'a> Collector<'a, '_> {
     }
     fn charge(&mut self, amount: usize) -> Result<(), CompileError> {
         self.compiler
-            .charge_at(self.work, self.module, self.span, amount)
+            .charge_snapshot_at(self.work, self.module, self.span, amount)
     }
     fn refusal<T>(&mut self, message: &'static str) -> Result<T, CompileError> {
         self.charge(message.len() + 1)?;

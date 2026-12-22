@@ -261,12 +261,31 @@ example : Coefficient.make 0 4294967295 = .ok (.integer 0) := by cbv
 example : Coefficient.make 1 127 = .error .arithmeticCapacity := by cbv
 example : Coefficient.make 2 127 = .ok ⟨1, 126⟩ := by cbv
 example : Coefficient.neg ⟨-(2 ^ 127), 0⟩ = .error .arithmeticCapacity := by cbv
-example : (charge 3).run 2 = (.error .workLimit, 2) := by cbv
+example : (charge 3).run 2 = (.error (.workLimit 3), 2) := by cbv
 example : (charge 3).run 4 = (.ok (), 1) := by cbv
 example : Scalar.phase 4 ≠ Scalar.one := by decide
 example : Matrix.identity 0 = .error .dimension := by cbv
 
 end ExactTests
+
+namespace SourceBudgetTests
+open QleisliKernel QleisliKernel.Finite
+
+-- Each receipt must pay for its own reference to the original row.
+private def row : Qirf.Entry := ⟨[],0,.circuit 0,"impl","spec",[0]⟩
+private def repeated : Qirf.Artifact := ⟨#[],#[row,row],#[("p","src")],0,none⟩
+
+example : Qirf.sourceWork repeated = 10 := by cbv
+example : (Qirf.reserveSources repeated (.separate 10)).run 0 =
+    (.ok (.separate 0),0) := by cbv
+example : (Qirf.reserveSources repeated (.separate 9)).run 100 =
+    (.error (.sourceWorkLimit (exactWorkLimit - 9) 10),100) := by cbv
+example : (Qirf.reserveSources repeated .shared).run 9 =
+    (.error (.arithmetic (.workLimit 10)),9) := by cbv
+example : (SourceBudget.start.run (throw .invalid : WorkM Unit)).run 1 =
+    (.error .invalid,1) := by cbv
+
+end SourceBudgetTests
 
 namespace ControlAccessTests
 open QleisliKernel.Semantics.Exact QleisliKernel.Semantics.Finite
@@ -1152,7 +1171,7 @@ example : value (QleisliKernel.FiniteCarrier.read [.record origin ["a","b"],.bit
 example : value (QleisliKernel.FiniteCarrier.read [.tuple 1,.bit]) = .error .invalid := by decide
 example : value (QleisliKernel.FiniteCarrier.read [.bits 100000]) = .error .limit := by decide
 example : ((QleisliKernel.FiniteCarrier.read tri).run 0).1 =
-    .error (.arithmetic .workLimit) := by decide
+    .error (.arithmetic (.workLimit 129)) := by decide
 
 #print axioms QleisliKernel.FiniteCarrier.read_reference
 #print axioms QleisliKernel.FiniteCarrier.code_conditions
@@ -1511,7 +1530,39 @@ example : Qirf.Validity.sourcesUsedWithSources data rows = true := by decide_cbv
 example : accepts (Qirf.Validity.checkRoot data #[0]) = false := by
   change ((Qirf.Validity.checkRoot data #[0]).run 2000000).1.isOk = false
   exact ordinary_refuses data #[0] (by decide_cbv) 2000000
-example : accepts (typed data) = true := by decide_cbv
+
+-- Expose the actual owner-code result before reducing the rest of the check.
+-- Reducing the dependent witness directly repeats the original computation.
+private theorem shared_witness {α : Type} {action : Finite.WorkM α} {before after : Nat} {value : α}
+    (ok : action.run before = (.ok value,after)) :
+    (Finite.SourceBudget.shared.run (SourceTypes.NaturalAffine.witness action)).run before =
+      (.ok (⟨value,before,after,ok⟩,.shared),after) := by
+  have step : (SourceTypes.NaturalAffine.witness action).run before =
+      (.ok ⟨value,before,after,ok⟩,after) := by
+    simp only [ExceptT.run,SourceTypes.NaturalAffine.witness]
+    split <;> rename_i _ _ h <;> have result := ok.symm.trans h <;> cases result
+    rfl
+  simp only [Finite.SourceBudget.run,ExceptT.run] at *
+  rw [step]
+  rfl
+
+example : accepts (typed data) = true := by
+  have originalChecked :
+      (Protocol.Carrier.checkSources data.sources request).run 2000000 = (.ok (),1998448) := by cbv
+  have input : (Qirf.Carrier.ownerCode interface.inputs).run 1998448 =
+      (.ok (encoding ⟨2,[0,1,2]⟩),1997768) := by cbv
+  have output : (Qirf.Carrier.ownerCode interface.outputs).run 1997768 =
+      (.ok (encoding ⟨2,[0,1,2]⟩),1997088) := by cbv
+  unfold accepts typed
+  rw [Finite.bind_run,originalChecked]
+  change ((Qirf.Carrier.check data #[0] interface interface identity).run 1998448).1.isOk = true
+  unfold Qirf.Carrier.check
+  rw [Finite.bind_run,shared_witness input]
+  simp only
+  rw [Finite.bind_run,shared_witness output]
+  simp only
+  decide_cbv
+
 -- The policy compares complete module/text rows, not labels or width alone.
 example : Qirf.Validity.sourcesUsedWithSources
     (artifact #[("other",original)]) rows = false := by decide_cbv
@@ -2104,7 +2155,7 @@ private def actualPacket := placementBytes fixturePacket emitted.toUTF8 placemen
   (emitted.replace "x q[2]" "cx q[2]").toUTF8 placementPlan)).toOption.isNone
 #guard (checkPacket (placementBytes (fixturePacket.set! 4 0) emitted.toUTF8 placementPlan)).toOption.isNone
 #guard match checkPacket actualPacket 100000 with
-  | .error (.native (.arithmetic .workLimit)) => true
+  | .error (.native (.arithmetic (.workLimit _))) => true
   | _ => false
 
 -- Use the same packet and dispatcher as the native resource report. Derive the
@@ -2115,8 +2166,8 @@ private def actualPacket := placementBytes fixturePacket emitted.toUTF8 placemen
   let (result, remaining) := check.run mode.workLimit
   let consumed := mode.workLimit - remaining
   match result, (check.run consumed).1, (check.run (consumed - 1)).1 with
-  | .ok _, .ok _, .error (.native (.arithmetic .workLimit)) =>
-    ((CheckedQmatchV5.run fixturePacket).run (consumed - 1)).1.isOk
+  | .ok _, .ok _, .error (.native (.arithmetic (.workLimit _))) =>
+    ((CheckedQmatchV5.runWith .shared fixturePacket).run (consumed - 1)).1.isOk
   | _, _, _ => false
 
 end QleisliKernel.Tests.WorkspaceTarget
@@ -2213,7 +2264,7 @@ private def control (occurrences : Nat) : Except QleisliKernel.Finite.Error Sema
 
 #guard (hierarchy 128).definitions.all (NodeTyping.conditions (hierarchy 128))
 #guard (control 1).isOk
-#guard match control 128 with | .error (.arithmetic .workLimit) => true | _ => false
+#guard match control 128 with | .error (.arithmetic (.workLimit _)) => true | _ => false
 
 end QleisliKernel.Tests.HierarchyControlLeafWork
 
@@ -2251,7 +2302,7 @@ private def inspect (body : ByteArray) (work : Nat := 20000000) : Except Finite.
 #guard inspect (artifact 16) == .error .limit
 #guard inspect (artifact 17) == .error .limit
 #guard inspect (artifact 4 true) == .error .invalid
-#guard inspect (artifact 4) 1 == .error (.arithmetic .workLimit)
+#guard inspect (artifact 4) 1 matches .error (.arithmetic (.workLimit _))
 #guard ((Qirf.readAll (artifact 17 false 1)).run 20000000).1 matches .error .limit
 
 -- Two uses of a shared child must charge its expanded cost twice. Isolate
@@ -2276,7 +2327,7 @@ private def fitsExactly (ops : List String) (outputs : String) : Bool :=
   let (result, left) := check.run 20000000
   let used := 20000000 - left
   match result, check.run used, (check.run (used - 1)).1 with
-  | .ok false, (.ok false, 0), .error (.arithmetic .workLimit) => true
+  | .ok false, (.ok false, 0), .error (.arithmetic (.workLimit _)) => true
   | _, _, _ => false
 
 private def allocate (n : Nat) : String :=
@@ -2414,7 +2465,7 @@ private def refusal (rows : List Row) (s : Subject := subject) (claimed : Subjec
 #guard refusal positive subject {subject with sources := subject.sources.reverse} == some .identity
 #guard refusal positive {subject with fragment := "unreviewed"} == some (.judgment .unsupported)
 #guard refusal positive {subject with qrate := qrate.replace "2026" "2027"} == some (.judgment .unsupported)
-#guard refusal positive {subject with request := request packet 0} matches some (.native (.native (.arithmetic .workLimit)))
+#guard refusal positive {subject with request := request packet 0} matches some (.native (.native (.arithmetic (.workLimit _))))
 #guard refusal positive {subject with request := request packet exactWorkLimit "--qirf-native+R_3"} ==
   some (.judgment .unsupported)
 

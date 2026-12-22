@@ -4,7 +4,6 @@ use std::path::Path;
 use std::time::{Duration, Instant};
 
 use super::{AdmissionFailure, AdmissionResult, Error, Result, source_evidence::Locator};
-#[cfg(test)]
 use crate::contract::DEFAULT_EXACT_WORK;
 use crate::edition::Edition;
 use crate::interchange::native_context::{Mode, VerificationMode};
@@ -17,8 +16,8 @@ pub(super) const REJECTION_MESSAGE: &str =
 const WORK: &str = "native exact matrix work budget exhausted";
 const CAPACITY: &str = "native exact arithmetic exceeded its coefficient capacity";
 
-// Only the two closed diagnostics constructed below carry a specific
-// arithmetic cause. Preserve generic limits and transport failures separately.
+// The transport decodes counted work refusals and this module handles
+// capacity refusals. Keep generic limits and transport failures separate.
 pub(crate) fn exact_limit(error: &Error) -> Option<crate::contract::exact::ExactError> {
     use crate::contract::exact::ExactError;
     if error.code != "limit" {
@@ -90,12 +89,7 @@ fn response_with_work(
         work: work_limit,
         source_subject,
     } = invocation;
-    let exact_limit = match bytes {
-        b"qleisli.native-result 3\nerror\nlimit\nexact_work\n" => Some(WORK),
-        b"qleisli.native-result 3\nerror\nlimit\nexact_capacity\n" => Some(CAPACITY),
-        _ => None,
-    };
-    if let Some(message) = exact_limit {
+    if bytes == b"qleisli.native-result 3\nerror\nlimit\nexact_capacity\n" {
         if !matches!(
             (mode.base, requested, scope),
             (Mode::QmatchSourceV5, true, Scope::Execution)
@@ -107,7 +101,7 @@ fn response_with_work(
         }
         return Ok(Err(Rejection {
             code: "limit",
-            diagnostic: Error::limit(message),
+            diagnostic: Error::limit(CAPACITY),
             locator: None,
         }));
     }
@@ -164,9 +158,45 @@ fn response_with_work(
         }
         Reply::Checked { context, payload } => (context, payload),
     };
-    let [work, flag] = payload.as_slice() else {
-        return Err(Error::format("malformed/trailing native response"));
+    // The finite writer omits source work only for ordinary inspection,
+    // including its coefficient selectors. Contract inspection carries it.
+    let ordinary_inspection = scope == Scope::Inspection
+        && matches!(mode.base, Mode::Ordinary | Mode::FiniteCoefficient(_));
+    let (work, flag, source) = match (ordinary_inspection, payload.as_slice()) {
+        (true, [work, flag]) => (*work, *flag, None),
+        (false, [work, flag, "source_work", used, bound]) => {
+            let used = work_count(used)?;
+            if work_count(bound)? != DEFAULT_EXACT_WORK || used > DEFAULT_EXACT_WORK {
+                return Err(Error::format("native source work bound disagrees"));
+            }
+            (*work, *flag, Some(used))
+        }
+        _ => return Err(Error::format("malformed/trailing native response")),
     };
+    let work = work_count(work)?;
+    if work > work_limit || flag != if requested { "1" } else { "0" } {
+        return Err(Error::format(
+            "native work bound or request coverage disagrees",
+        ));
+    }
+    if let Some(used) = source {
+        crate::frontend::work::request(
+            "native_source",
+            "work_units",
+            DEFAULT_EXACT_WORK,
+            used,
+            None,
+            true,
+        );
+    }
+    crate::frontend::work::request("native_exact", "work_units", work_limit, work, None, false);
+    Ok(Ok(Decision {
+        context,
+        exact_work: work,
+    }))
+}
+
+fn work_count(work: &str) -> Result<usize> {
     if work.is_empty()
         || work.len() > 8
         || !work.bytes().all(|b| b.is_ascii_digit())
@@ -174,18 +204,8 @@ fn response_with_work(
     {
         return Err(Error::format("noncanonical native work count"));
     }
-    let work: usize = work
-        .parse()
-        .map_err(|_| Error::format("invalid native work count"))?;
-    if work > work_limit || *flag != if requested { "1" } else { "0" } {
-        return Err(Error::format(
-            "native work bound or request coverage disagrees",
-        ));
-    }
-    Ok(Ok(Decision {
-        context,
-        exact_work: work,
-    }))
+    work.parse()
+        .map_err(|_| Error::format("invalid native work count"))
 }
 
 pub(super) fn check_mode(
@@ -369,66 +389,59 @@ mod tests {
     }
 
     #[test]
-    fn ordinary_arithmetic_details_survive_inspection_and_execution() {
+    fn capacity_refusals_are_bound_to_the_invocation() {
         use crate::contract::exact::ExactError;
-        for (reason, expected) in [
-            ("exact_work", ExactError::WorkLimit),
-            ("exact_capacity", ExactError::ArithmeticCapacity),
+        for (mode, requested, scope, allowed) in [
+            (Mode::Ordinary, false, Scope::Inspection, true),
+            (Mode::Ordinary, false, Scope::Execution, true),
+            (Mode::Ordinary, true, Scope::Inspection, false),
+            (Mode::Ordinary, true, Scope::Execution, false),
+            (Mode::Ordinary, false, Scope::Caller, false),
+            (Mode::QmatchSourceV5, true, Scope::Execution, true),
+            (Mode::RuntimeRoot, true, Scope::Execution, false),
         ] {
-            let reply = format!("qleisli.native-result 3\nerror\nlimit\n{reason}\n");
-            let decode = |requested, scope| {
-                response_bound(
-                    reply.as_bytes(),
-                    requested,
-                    scope,
-                    Edition::E2026,
-                    Mode::Ordinary,
-                )
-            };
-            for scope in [Scope::Inspection, Scope::Execution] {
-                let rejection = decode(false, scope).unwrap().err().unwrap();
+            let result = response_bound(
+                b"qleisli.native-result 3\nerror\nlimit\nexact_capacity\n",
+                requested,
+                scope,
+                Edition::E2026,
+                mode,
+            );
+            if allowed {
+                let rejection = result.unwrap().err().unwrap();
                 assert_eq!(rejection.code, "limit");
-                assert_eq!(exact_limit(&rejection.diagnostic), Some(expected.clone()));
-                assert!(decode(true, scope).is_err());
+                assert_eq!(rejection.diagnostic, Error::limit(CAPACITY));
+                assert_eq!(
+                    exact_limit(&rejection.diagnostic),
+                    Some(ExactError::ArithmeticCapacity)
+                );
+            } else {
+                assert!(result.is_err());
             }
-            assert!(decode(false, Scope::Caller).is_err());
         }
         assert_eq!(exact_limit(&Error::limit(REJECTION_MESSAGE)), None);
         assert_eq!(exact_limit(&Error::new("io", CAPACITY)), None);
     }
 
     #[test]
-    fn qmatch_exact_limit_replies_keep_the_original_reason() {
-        for (reason, expected) in [
-            ("exact_work", "native exact matrix work budget exhausted"),
-            (
-                "exact_capacity",
-                "native exact arithmetic exceeded its coefficient capacity",
-            ),
+    fn bare_work_refusals_cannot_supply_an_arithmetic_cause() {
+        use crate::contract::exact::ExactError;
+        for (mode, requested, scope) in [
+            (Mode::Ordinary, false, Scope::Inspection),
+            (Mode::Ordinary, false, Scope::Execution),
+            (Mode::QmatchSourceV5, true, Scope::Execution),
+            (Mode::RuntimeRoot, true, Scope::Execution),
         ] {
-            let reply = format!("qleisli.native-result 3\nerror\nlimit\n{reason}\n");
-            let rejection = response_bound(
-                reply.as_bytes(),
-                true,
-                Scope::Execution,
-                Edition::E2026,
-                Mode::QmatchSourceV5,
-            )
-            .unwrap()
-            .err()
-            .unwrap();
-            assert_eq!(rejection.diagnostic, Error::limit(expected));
-            assert!(
-                response_bound(
-                    reply.as_bytes(),
-                    true,
-                    Scope::Execution,
-                    Edition::E2026,
-                    Mode::RuntimeRoot
-                )
-                .is_err()
-            );
+            for reason in ["exact_work", "source_work"] {
+                let reply = format!("qleisli.native-result 3\nerror\nlimit\n{reason}\n");
+                let result =
+                    response_bound(reply.as_bytes(), requested, scope, Edition::E2026, mode);
+                assert_eq!(result.err().unwrap().code, "format");
+            }
         }
+        // Counted refusals are decoded by the transport before finite payloads.
+        let error = Error::limit("native exact matrix work budget exhausted");
+        assert_eq!(exact_limit(&error), Some(ExactError::WorkLimit));
     }
 
     #[test]
@@ -437,7 +450,7 @@ mod tests {
         for mode in [Mode::Ordinary, Mode::QmatchSource, Mode::QmatchSourceV5] {
             for (work, allowed) in [(13_000_001, true), (20_000_000, true), (20_000_001, false)] {
                 let reply = format!(
-                    "qleisli.native-result 3\naccepted\n2026\n{}\n{}\nexecution\n{work}\n1\n",
+                    "qleisli.native-result 3\naccepted\n2026\n{}\n{}\nexecution\n{work}\n1\nsource_work\n0\n20000000\n",
                     env!("CARGO_PKG_VERSION"),
                     mode.argument(),
                 );
@@ -454,13 +467,98 @@ mod tests {
     }
 
     #[test]
+    fn source_work_is_a_separate_bounded_field_of_typed_responses() {
+        let decode = |mode: Mode, suffix: &str| {
+            let reply = format!(
+                "qleisli.native-result 3\naccepted\n2026\n{}\n{}\nexecution\n42\n1\n{suffix}",
+                env!("CARGO_PKG_VERSION"),
+                mode.argument()
+            );
+            response_bound(
+                reply.as_bytes(),
+                true,
+                Scope::Execution,
+                Edition::E2026,
+                mode,
+            )
+        };
+        let correct = "source_work\n20000000\n20000000\n";
+        for mode in [
+            Mode::Ordinary,
+            Mode::Contract,
+            Mode::CarrierPure,
+            Mode::QmatchSource,
+            Mode::QmatchSourceV5,
+            Mode::OrdinaryRoot,
+            Mode::RuntimeRoot,
+        ] {
+            let decoded = decode(mode, correct).unwrap().ok().unwrap();
+            assert_eq!(decoded.exact_work, 42);
+            for malformed in [
+                "",
+                "source_work\n",
+                "source_work\n0\n",
+                "source_work\n0\n20000000",
+                "source_work\n0\n020000000\n",
+                "source_work\n-1\n20000000\n",
+                "source_work\n00\n20000000\n",
+                "source_work\n0\n19999999\n",
+                "source_work\n0\n20000001\n",
+                "source_work\n20000001\n20000000\n",
+                "source_work\n0\n20000000\n0\n",
+                "source_work\n0\n20000000\nsource_work\n0\n20000000\n",
+            ] {
+                assert!(decode(mode, malformed).is_err(), "{mode:?} {malformed:?}");
+            }
+        }
+    }
+
+    #[test]
+    fn finite_source_work_presence_is_bound_to_the_invocation() {
+        for (selector, contract) in [
+            ("--qirf-native", false),
+            ("--qirf-r3-check", false),
+            ("--qirf-r-infty-check", false),
+            ("--qirf-native+R_3", false),
+            ("--qirf-native+R_infty", false),
+            ("--qirf-contract", true),
+            ("--qirf-contract+R_3", true),
+        ] {
+            let mode = VerificationMode::parse(selector).unwrap();
+            for scope in [Scope::Inspection, Scope::Execution, Scope::Caller] {
+                let decode = |suffix: &str| {
+                    let reply = format!(
+                        "qleisli.native-result 3\naccepted\n2026\n{}\n{selector}\n{}\n42\n{}\n{suffix}",
+                        env!("CARGO_PKG_VERSION"),
+                        scope.name(),
+                        u8::from(contract)
+                    );
+                    response_bound(reply.as_bytes(), contract, scope, Edition::E2026, mode)
+                };
+                let trailer = "source_work\n0\n20000000\n";
+                let (valid, invalid) = if !contract && scope == Scope::Inspection {
+                    ("", trailer)
+                } else {
+                    (trailer, "")
+                };
+                assert_eq!(decode(valid).unwrap().ok().unwrap().exact_work, 42);
+                assert_eq!(
+                    decode(invalid).err().unwrap().code,
+                    "format",
+                    "{selector} {scope:?}"
+                );
+            }
+        }
+    }
+
+    #[test]
     fn finite_reply_requires_the_same_obligation_and_selected_domain() {
         use crate::edition::Edition;
         use crate::interchange::native_context::VerificationMode;
 
         let expected = VerificationMode::parse("--ordinary-root-check+R_infty").unwrap();
         let reply = format!(
-            "qleisli.native-result 3\naccepted\n2026\n{}\n{}\nexecution\n42\n1\n",
+            "qleisli.native-result 3\naccepted\n2026\n{}\n{}\nexecution\n42\n1\nsource_work\n0\n20000000\n",
             env!("CARGO_PKG_VERSION"),
             expected.argument(),
         );

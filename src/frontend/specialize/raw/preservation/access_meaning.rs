@@ -13,7 +13,7 @@ use crate::ir::{
 use std::collections::{BTreeMap, BTreeSet};
 
 fn charge(cells: &mut usize, amount: usize, site: Site<'_>) -> Result<()> {
-    *cells = cells.saturating_add(amount);
+    super::charge_cells(cells, amount);
     if *cells > MAX_CELLS {
         return Err(site.error(
             "limit",
@@ -220,7 +220,7 @@ pub(super) fn check(
         let proposal = native::Proposal::from_raw(&raw, Some(&interface), Version::V2, None)
             .map_err(|e| site.invalid(e.to_string()))?;
         budget
-            .charge(proposal.artifact().len())
+            .charge_source(proposal.artifact().len())
             .map_err(|e| site.error("limit", e.to_string()))?;
         let boundary = pure_leaf::PureBoundary::new(signature, codomain, port(0), port(1))
             .map_err(|e| site.invalid(e.to_string()))?;

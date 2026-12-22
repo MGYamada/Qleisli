@@ -1,4 +1,4 @@
-//! Read-only observations of whole-project checks, with no acceptance authority.
+//! Read-only observations of source checks, with no acceptance authority.
 
 use crate::interchange::native::NativeDecisionSummary;
 
@@ -8,6 +8,7 @@ use crate::interchange::native::NativeDecisionSummary;
 /// include individual contracts and do not assert whole-source preservation.
 #[derive(Clone, Debug)]
 pub struct ProjectCheckReport {
+    entry_only: bool,
     native_decisions: NativeDecisionSummary,
     entry_request_checked: Option<bool>,
     entry_ordinary_result_checked: bool,
@@ -23,6 +24,7 @@ impl ProjectCheckReport {
         native_decisions: NativeDecisionSummary,
     ) -> Self {
         Self {
+            entry_only: result.entry_only,
             entry_source_body_scope: result
                 .entry
                 .as_ref()
@@ -42,8 +44,14 @@ impl ProjectCheckReport {
         }
     }
 
+    /// Whether concrete checks were scoped to main and its dependencies.
+    /// The original source judgment always covers the complete project.
+    pub fn entry_only(&self) -> bool {
+        self.entry_only
+    }
+
     /// Actual successful decisions, including temporary contract checks and
-    /// all loaded bundled concrete functions. Paths are observed per invocation,
+    /// applicable bundled concrete functions. Paths are observed per invocation,
     /// not recanonicalized after checking and not binary identity attestations.
     pub fn native_decisions(&self) -> &NativeDecisionSummary {
         &self.native_decisions

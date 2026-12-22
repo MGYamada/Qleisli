@@ -66,7 +66,7 @@ impl Compiler<'_> {
         if let Some(basis) = &result {
             let mut work = self.work;
             let checked = types::typed_basis_capacity(basis, value.span, &mut |at, cells| {
-                self.charge_at(&mut work, module, at, cells)
+                self.charge_type_at(&mut work, module, at, cells)
                     .map_err(|error| SourceError::new("limit", at, error.message))
             });
             self.work = work;
@@ -110,7 +110,7 @@ impl Compiler<'_> {
         let mut work = self.work;
         let result = (|| {
             let mut charge = |at, cells| {
-                self.charge_at(&mut work, module, at, cells)
+                self.charge_type_at(&mut work, module, at, cells)
                     .map_err(|error| SourceError::new("limit", at, error.message))
             };
             let size = check::type_size_budgeted(
@@ -145,7 +145,7 @@ impl Compiler<'_> {
         let mut work = self.work;
         let result = (|| {
             let mut charge = |at, cells| {
-                self.charge_at(&mut work, module, at, cells)
+                self.charge_type_at(&mut work, module, at, cells)
                     .map_err(|error| SourceError::new("limit", at, error.message))
             };
             charge(span, self.source.nominals.len() + 1)?;

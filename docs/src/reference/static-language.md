@@ -1398,23 +1398,26 @@ Limits that apply to these capacities:
   term to the same allowance. Each evaluated helper call counts toward the
   1,024-call allowance, which it shares with the specialization of runtime
   functions.
-- On the project route, finite lowering charges its original natural visits
-  and its helper work to the project-wide 1,000,000-unit allowance. It does
-  not import the counters of the selected-entry route.
-- The project checks declarations in every loaded module, including ones
-  that `main::main` never calls. When finite source work runs out, the
+- On the project route, finite lowering charges its natural visits and
+  helper work to the 1,000,000-unit allowance. Plain `qleisli check .`
+  shares it across the project. With `--entry-only`, and during project
+  execution or emission, concrete checks draw on this allowance for
+  `main::main` and its resolved dependencies. The common source checks
+  apply to every loaded module. [Work reports](work.md#checking-the-budget)
+  separate expansion from checking the original project.
+- A whole-project check includes concrete declarations that `main::main`
+  never calls. When finite source work runs out, the
   diagnostic identifies the charge that reached the limit and lists up
   to three of the largest local body checks. It separates work on local
   bodies, bundled bodies and other stages such as project preparation.
   Each body's charge includes its nested calls.
-- For a project with an entry, the diagnostic also sums the charges for
+- For a whole-project check with an entry, the diagnostic also sums the charges for
   declaration bodies outside the entry's source dependencies, even when
   those bodies fall outside the three largest checks. It shows up to three
   local modules with the largest such charges and a separate bundled total.
   Dependencies are lexical, so they can include calls inside inactive code.
   When a check outside those dependencies reaches the limit, the diagnostic
-  identifies it as such. Moving an unused module to a separate qrate
-  excludes it from this project's checks.
+  identifies it as such.
 - A specialization reached only by checked decreasing direct runtime
   self-calls without operation parameters consumes work and storage but
   no ordinary specialization slot. Its first ordinary use consumes one

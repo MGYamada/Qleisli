@@ -65,7 +65,7 @@ private def wrongResult : Function :=
   | _ => false
 
 #guard match ((inspect [invert] [[.ordinary [.bit] 0]]).run 0).1 with
-  | .error (.arithmetic .workLimit) => true
+  | .error (.arithmetic (.workLimit _)) => true
   | _ => false
 
 end QleisliKernel.Tests.SourceClassicalExecution

@@ -70,7 +70,17 @@ fn verification_trace_observes_the_same_requests_and_the_explicit_source_policy(
     let observed = trace(&text);
     assert_eq!(observed, trace(&json));
     assert!(observed.contains("\"policy\":\"bounded\""));
-    assert!(observed.contains("\"scope\":\"execution\""));
+    // The selected root has a caller request. The unrelated bundled roots
+    // carrying execution-only checks are part of explicit project checking.
+    assert!(observed.contains("\"scope\":\"caller\""));
+    let all = Command::new(env!("CARGO_BIN_EXE_qleisli"))
+        .arg("check")
+        .arg(&root.0)
+        .env("QLEISLI_VERIFICATION_TRACE", "1")
+        .output()
+        .unwrap();
+    assert!(all.status.success());
+    assert!(trace(&all).contains("\"scope\":\"execution\""));
     assert!(observed.contains("\"decision\":\"accepted\""));
     assert!(observed.contains("\"request_sha256\":\""));
     assert!(observed.contains("\"subject_sha256\":\""));

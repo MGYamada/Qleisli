@@ -13,7 +13,7 @@ open QleisliKernel Finite SourceTypes Qirf
 -- first occurrence. Each comparison needs enough work for both rows.
 #guard ((SourceRows.retain [("m","aa"),("m","ab"),("m","aa"),("n","aa")]).run 1000).1.toOption ==
   some [("m","aa"),("m","ab"),("n","aa")]
-#guard ((SourceRows.retain [("m","aa"),("m","ab")]).run 65).1 matches .error (.arithmetic .workLimit)
+#guard ((SourceRows.retain [("m","aa"),("m","ab")]).run 65).1 matches .error (.arithmetic (.workLimit _))
 
 -- A checked sibling can depend on the prelude before primitive resolution.
 -- Neither an unrelated module nor a different seed can authorize that edge.

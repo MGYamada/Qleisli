@@ -634,9 +634,24 @@ fn explicit_else_imports_and_inferred_unitary_adjoint_still_execute() {
 )]
 fn project_exact_work_separates_computed_lowering_from_the_refused_root_charge() {
     let path = std::path::Path::new("tests/fixtures/authoring_sessions/computed-exact-v034");
-    let err = qleisli::frontend::compile::check_project_diagnostic(path).unwrap_err();
+    // The original now fits because original-source checks use their own
+    // finite native ledger. Two uncalled roots each fit independently, but
+    // their native receipts exceed the shared project allowance together.
+    qleisli::frontend::compile::check_project_diagnostic(path).unwrap();
+    let project = SourceRoot::new(&std::fs::read_to_string(path.join("main.qli")).unwrap());
+    project.write(
+        "zz.qli",
+        "unitary fn alpha(q:Q<Bit>)->Q<Bit>{
+        qfor static i in 0..1000 carry q = q {yield h(h(h(q)));}
+    }
+    unitary fn beta(q:Q<Bit>)->Q<Bit>{
+        qfor static i in 0..1000 carry q = q {yield h(h(h(h(q))));}
+    }",
+    );
+    let err = qleisli::frontend::compile::check_project_diagnostic(&project.0).unwrap_err();
     assert_eq!(err.code, "limit", "{err:?}");
     let message = &err.message;
+    assert!(message.contains("The project was charged"), "{message}");
     let request = message
         .split_once("native root check requested ")
         .unwrap()
@@ -701,9 +716,16 @@ observe fn main() -> ((Bit, Bit, Bit), (Bit, Bit)) { (by_qmatch(), by_block_arm(
     let err = qleisli::frontend::compile::check_project_diagnostic(&root.0).unwrap_err();
     assert_eq!(err.code, "limit", "{err:?}");
     assert!(
-        err.message.contains("exact matrix work budget exhausted"),
+        err.message
+            .contains("native project source work budget exhausted"),
         "{err:?}"
     );
+    assert!(
+        err.message
+            .contains("of 20000000 source work units, next requested"),
+        "{err:?}"
+    );
+    assert!(!err.message.contains("exact matrix work budget exhausted"));
     assert!(
         err.message.contains("main::by_block_arm at main:14:1"),
         "{err:?}"

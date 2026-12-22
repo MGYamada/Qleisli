@@ -115,7 +115,14 @@ pub(super) fn compare(
         )
         .into());
     }
-    // run_closed does not return measured usage. Reserve the entire allowance.
+    // The suite reserves the entire allowance independently of measured usage.
+    crate::frontend::work::shared(
+        "suite_reservations",
+        "reserved_steps",
+        SUITE_STEPS,
+        SUITE_STEPS - *remaining,
+        LIMITS.max_execution_steps,
+    );
     *remaining = remaining
         .checked_sub(LIMITS.max_execution_steps)
         .ok_or_else(|| {

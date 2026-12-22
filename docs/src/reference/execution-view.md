@@ -179,6 +179,27 @@ See [source evidence](source-evidence.md) for the circuit restrictions.
 `--readout-check` and `--preparation-check` require the budget field to equal
 20,000,000 and retain their own visit budgets.
 
+Each finite request also has a separate 20,000,000-unit allowance for native
+source evidence. The checker charges it for the original source references
+of every graph receipt, including repeated references. Typed roots also
+charge it for reading original declarations, comparing nominal origins and
+checking storage against those origins. The source-body profile includes
+catalogue preparation, source-to-body correspondence and reconciliation of
+the complete original duty queue. Those checks can include arithmetic on the
+source evidence. The selected graph, equation and execution-view checks use
+the entry balance. A source check cannot draw on unused entry work, and an
+entry check cannot draw on unused source work. Both balances must suffice
+even when the caller requests no work report.
+
+The separate `--openqasm-placement-check` profile covers one complete
+placement packet. Its framing, alignment, nested source check, emitted
+target and placement proof all share the packet's existing allowance.
+The nested check receives the work left after alignment. It
+cannot start a fresh allowance for the source. No other packet can spend
+that balance. The engineering instrument profile likewise keeps its
+single allowance for the source identities of both original graphs and
+their comparison.
+
 The reply is text with one field on each line and a required final newline.
 Rust checks the header and SHA-256 against the full request before interpreting
 the payload. A malformed reply or one bound to a different request is a
@@ -205,8 +226,8 @@ The claim and the payload depend on the mode:
 
 | Claim | Obligation selectors | Payload fields, in order |
 | --- | --- | --- |
-| `accepted` | `--qirf-native`, `--qirf-r3-check`, `--qirf-r-infty-check` | exact work, request-presence flag (`0` or `1`) |
-| `accepted` | `--qirf-contract`, `--carrier-pure-check`, `--ordinary-root-check`, `--runtime-root-check`, `--qmatch-source-check`, `--qmatch-source-v5-check` | exact work, the constant flag `1` |
+| `accepted` | `--qirf-native`, `--qirf-r3-check`, `--qirf-r-infty-check` | exact work, request-presence flag (`0` or `1`), then source work in execution and caller scopes |
+| `accepted` | `--qirf-contract`, `--carrier-pure-check`, `--ordinary-root-check`, `--runtime-root-check`, `--qmatch-source-check`, `--qmatch-source-v5-check` | exact work, the constant flag `1`, then source work |
 | `pending` | `--hierarchy-pending`, `--hierarchy-request-pending`, `--hierarchy-control-pending`, `--hierarchy-fourier-pending`, `--instrument-pending`, `--qpe-instrument-pending` | visit count, exact work, then the ordered obligations as counted index lists |
 | `pending` | `--hierarchy-coefficient-check` | coefficient paradigm, profile code, `R_3-inclusion` only for inclusion, then the hierarchy fields for that profile |
 | `equivalent` | `--hierarchy-equivalence-check`, `--hierarchy-instrument-equivalence-check` | coefficient paradigm, exact work |
@@ -217,8 +238,14 @@ The claim and the payload depend on the mode:
 | `checked` | `--readout-check`, `--preparation-check` | visit count |
 | `placement-checked` | `--openqasm-placement-check` | exact work, then the reserved, reset, gate, SWAP, T-gate and measurement counts |
 
+Source work occupies three lines. The literal `source_work` precedes the
+amount charged and the limit `20000000`. Ordinary inspection retains only
+the request-presence result and the entry work count. It enforces the
+source limit. The same fields apply with a coefficient selector.
+
 The eight claims are distinct. `Mode.status` and `payload` in
-`lean-kernel/Protocol/NativeContext.lean` define this table. Each hierarchy
+`lean-kernel/Protocol/NativeContext.lean` define the base fields.
+`Protocol/VerificationRequest.lean` adds the source counts. Each hierarchy
 list starts with its length. All hierarchy profiles give the request indices
 first. The inspection profile (`--hierarchy-pending`) ends there. The
 Fourier profile adds Hadamard indices. The other profiles add pair indices,
@@ -243,10 +270,17 @@ extensions are exhaustive. Each field occupies one line.
 
 | Mode | Code | Additional fields |
 | --- | --- | --- |
-| `--qmatch-source-v5-check` in execution scope, or `--qirf-native` in inspection or execution scope with no separate QLV1 request | `limit` | `exact_work` for an exhausted arithmetic work budget or `exact_capacity` for arithmetic capacity overflow |
+| Any mode that exhausts a native exact-work or source-evidence allowance | `limit` | `exact_work` or `source_work`, the amount already charged, then the next requested debit |
+| `--qmatch-source-v5-check` in execution scope, or `--qirf-native` in inspection or execution scope with no separate QLV1 request | `limit` | `exact_capacity` for arithmetic capacity overflow |
 | `--ordinary-root-check`, `--runtime-root-check`, `--qmatch-source-v5-check` | `decoded_view` | An identity locator for a source evidence mismatch |
 | `--qmatch-source-v5-check` | `contract` | A readout or Meaning locator for the corresponding source refusal |
 | `--openqasm-placement-check` | `clean_workspace`, `dirty_workspace` | A located workspace interval as described below |
+
+A failed debit leaves its balance intact. The next requested amount is
+therefore absent from the charged total. The wide pure-leaf profile can
+exhaust the root sublimit while retaining work for the equation. The two
+amounts alone do not establish the balance of that sublimit. A limit
+refusal before a charge, such as an oversized frame, has no debit fields.
 
 A source locator has seven fields. They are `qleisli.source-evidence-locator 1`,
 the typed request, artifact and snapshot SHA-256 digests, the refusal class,

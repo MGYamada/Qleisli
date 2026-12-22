@@ -3,19 +3,24 @@
 use super::*;
 
 impl Compiler<'_> {
-    fn accepted_copy_work(instance: &ClosedInstance, body: &AcceptedProgram) -> usize {
-        total_size(
-            instance
-                .interface
-                .parameters
-                .iter()
-                .chain([&instance.interface.result])
-                .map(operations::port_nodes),
-        )
-        .saturating_add(total_size(
-            body.output_ports().iter().map(|port| port.wires.len() + 3),
-        ))
-        .saturating_add(4)
+    fn accepted_copy_work(
+        instance: &ClosedInstance,
+        body: &AcceptedProgram,
+    ) -> operations::CopyWork {
+        instance
+            .interface
+            .parameters
+            .iter()
+            .chain([&instance.interface.result])
+            .map(operations::port_work)
+            .fold(
+                operations::CopyWork::default(),
+                operations::CopyWork::combine,
+            )
+            .plus(total_size(
+                body.output_ports().iter().map(|port| port.wires.len() + 3),
+            ))
+            .plus(4)
     }
 
     pub(in crate::frontend::compile) fn materialize_instance(
@@ -163,8 +168,8 @@ impl Compiler<'_> {
             .saturating_add(total_size(
                 raw.quantum_inputs.iter().map(|port| port.wires.len() + 3),
             ));
-        let work = Self::accepted_copy_work(instance, body).saturating_add(transport);
-        self.charge(module, span, work)?;
+        let work = Self::accepted_copy_work(instance, body).plus(transport);
+        self.charge_copy(module, span, work)?;
         // A caller decision cannot authorize execution. Compare the immutable
         // graph and its nested evidence with the retained native subject.
         let checked = self
@@ -240,7 +245,7 @@ impl Compiler<'_> {
                 body.source_body_scope() == Some(crate::interchange::qmatch::v5::BASIS_PROFILE)
             }) {
                 let work = Self::accepted_copy_work(&instance, body);
-                self.charge(module, span, work)?;
+                self.charge_copy(module, span, work)?;
                 // This is the same checked definition with an empty original
                 // substitution. Its use is still checked in the caller's v5 graph.
                 return Ok(self.checked[&instance.definition].clone());
@@ -260,7 +265,7 @@ impl Compiler<'_> {
                     if body.has_raw_execution_check() {
                         // A previous use checked this exact immutable Raw
                         // body in execution scope within this compilation.
-                        self.charge(module, span, Self::accepted_copy_work(&instance, body))?;
+                        self.charge_copy(module, span, Self::accepted_copy_work(&instance, body))?;
                         let BodyState::Ready(body) = &self.instances[record].bodies[profile] else {
                             unreachable!()
                         };
@@ -287,7 +292,7 @@ impl Compiler<'_> {
         if let (Some(slot), Ok(body)) = (selected_slot, &result) {
             // Qmatch requires its own original-body replay and call context.
             if body.runtime_result().is_some() && body.source_body_scope().is_none() {
-                self.charge(module, span, Self::accepted_copy_work(&instance, body))?;
+                self.charge_copy(module, span, Self::accepted_copy_work(&instance, body))?;
                 self.concrete_context.selected_gates[slot] =
                     Some((instance.definition, Box::new(body.clone())));
             }
@@ -296,7 +301,7 @@ impl Compiler<'_> {
             match &result {
                 Ok(body) => {
                     let charge =
-                        self.charge(module, span, Self::accepted_copy_work(&instance, body));
+                        self.charge_copy(module, span, Self::accepted_copy_work(&instance, body));
                     if let Err(error) = charge {
                         self.instances[record].bodies[profile] = BodyState::Unprepared;
                         return Err(error);
@@ -370,11 +375,11 @@ impl Compiler<'_> {
         }
         if let Some(meaning) = meaning {
             let expected = &self.meanings[&meaning];
-            let cost = operations::port_nodes(&expected.basis)
-                + operations::port_nodes(&expected.codomain)
-                + operations::port_nodes(basis)
-                + operations::port_nodes(codomain);
-            self.charge(module, span, cost)?;
+            let cost = operations::port_work(&expected.basis)
+                .combine(operations::port_work(&expected.codomain))
+                .combine(operations::port_work(basis))
+                .combine(operations::port_work(codomain));
+            self.charge_copy(module, span, cost)?;
             let expected = &self.meanings[&meaning];
             if expected.basis != *basis || expected.codomain != *codomain {
                 return Err(self.error(
@@ -429,7 +434,7 @@ impl Compiler<'_> {
                 // identities, so compare the complete canonical accepted Raw
                 // graph and retained dependency source bytes before reuse.
                 let cost = cached.comparison_work(&body);
-                self.charge(module, span, cost)?;
+                self.charge_snapshot(module, span, cost)?;
                 let cached = &self.providers[&cache];
                 if !cached.same_artifact(&body) {
                     return Err(self.error(
@@ -460,15 +465,15 @@ impl Compiler<'_> {
             if let Some(ordinal) = found {
                 let cost = self.instances[record].providers[profile][ordinal]
                     .1
-                    .copy_size();
-                self.charge(module, span, cost)?;
+                    .copy_work();
+                self.charge_copy(module, span, cost)?;
                 return Ok(self.instances[record].providers[profile][ordinal].1.clone());
             }
         }
-        self.charge(
+        self.charge_copy(
             module,
             span,
-            operations::port_nodes(basis) + operations::port_nodes(codomain),
+            operations::port_work(basis).combine(operations::port_work(codomain)),
         )?;
         let mut operation = self.provider_program(
             module,
@@ -517,13 +522,13 @@ impl Compiler<'_> {
             } else {
                 0
             };
-            self.charge(module, span, growth + operation.copy_size() + 1)?;
+            self.charge_copy(module, span, operation.copy_work().plus(growth + 1))?;
             if growth != 0 {
                 self.instances[record].providers[profile].reserve_exact(1);
             }
             self.instances[record].providers[profile].push((meaning, operation.clone()));
         } else if let Some(cache) = closed_provider {
-            self.charge(module, span, operation.copy_size() + 1)?;
+            self.charge_copy(module, span, operation.copy_work().plus(1))?;
             self.providers.insert(
                 cache,
                 operations::CachedProvider {

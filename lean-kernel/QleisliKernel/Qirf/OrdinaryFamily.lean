@@ -114,19 +114,19 @@ inductive Rows (root : Validity.Root) (request : Request) : List (List Bool) →
       Rows root request (assignment :: assignments)
 
 private def rowReaders (root : Validity.Root) (request : Request) :
-    Nat → ((assignments : List (List Bool)) → WorkM (Rows root request assignments)) :=
-  Nat.rec (fun _ => throw .limit) (fun _ next assignments =>
+    Nat → SourceBudget → (assignments : List (List Bool)) → WorkM (Rows root request assignments × SourceBudget) :=
+  Nat.rec (fun _ _ => throw .limit) (fun _ next budget assignments =>
     match assignments with
-    | [] => pure .nil
+    | [] => pure (.nil,budget)
     | assignment :: rest => do
-      let inputs ← inputReaders (root.program.classicalInputs.zip assignment) 65
+      let (inputs,budget) ← budget.run <| inputReaders (root.program.classicalInputs.zip assignment) 65
         request.inputs request.inputStorage
       let reconstructed ← perform (Raw.Instrument.reconstruct root.dependencies root.program assignment)
-      let outputs ← outputReaders request.basis request.storage
+      let (outputs,budget) ← budget.run <| outputReaders request.basis request.storage
         (reconstructed.result.histories.length+1) reconstructed.result.histories
-      let tail ← next rest
-      return .cons ⟨inputs,reconstructed.result,
-        ⟨reconstructed.before,reconstructed.after,reconstructed.ran⟩,outputs⟩ tail)
+      let (tail,budget) ← next budget rest
+      return (.cons ⟨inputs,reconstructed.result,
+        ⟨reconstructed.before,reconstructed.after,reconstructed.ran⟩,outputs⟩ tail,budget))
 
 private def hasQuantum : Nat → List Op → Bool :=
   Nat.rec (fun _ => true) (fun _ next operations => operations.any fun operation =>
@@ -169,13 +169,13 @@ def sourceNodes (request : Request) {sources : SourceTypes.Sources}
 
 /-- Charge signature row projection before allocating the rows for the shared
 typed source root check. -/
-private def sourceRoot (artifact : Artifact) (order : Array Nat) (request : Request)
+private def sourceRoot (artifact : Artifact) (order : Array Nat) (request : Request) (budget : SourceBudget)
     (entry : SourceTypes.OrdinarySignature.Checked artifact.sources request.moduleName request.declarationName) :
     WorkM (Σ root, TypedSourceRoot.Binding artifact order request.moduleName request.declarationName
       {} (sourceRows request entry) root (some entry.original)) := do
-  exactWork (Exact.charge (8 * sourceNodes request entry + 5))
+  let (_,budget) ← budget.run (exactWork (Exact.charge (8 * sourceNodes request entry + 5)))
   TypedSourceRoot.read artifact order request.moduleName request.declarationName
-    {} (sourceRows request entry) (some entry.original)
+    {} (sourceRows request entry) (some entry.original) budget
 
 structure Checked (artifact : Artifact) (order : Array Nat) (request : Request) where
   entry : SourceTypes.OrdinarySignature.Checked artifact.sources request.moduleName request.declarationName
@@ -194,19 +194,20 @@ structure Checked (artifact : Artifact) (order : Array Nat) (request : Request) 
   domain : OrdinaryDomain.Checked request.inputs
   suppliedRows : request.inputRows = OrdinaryDomain.assignments domain
   rows : Rows root request (OrdinaryDomain.assignments domain)
+  sourceBudget : SourceBudget
 
 /-- Check every independently enumerated canonical input and every hidden
 history of its freshly reconstructed original Raw graph. No row subset or
 producer-supplied success witness is accepted. -/
-def check (artifact : Artifact) (order : Array Nat) (request : Request) :
+def check (artifact : Artifact) (order : Array Nat) (request : Request) (budget : SourceBudget := .shared) :
     WorkM (Checked artifact order request) := do
-  let selected ← perform (SourceTypes.OrdinarySignature.read artifact.sources request.selection
+  let (selected,budget) ← budget.run <| perform (SourceTypes.OrdinarySignature.read artifact.sources request.selection
     request.moduleName request.declarationName)
   let entry := selected.result
   if inputs : entry.inputs = request.inputs then
     if result : entry.basis = request.basis then
-      SourceTypes.checkMany artifact.sources (request.inputs ++ [request.basis])
-      let ⟨root,sourceBinding⟩ ← sourceRoot artifact order request entry
+      let (_,budget) ← budget.run <| SourceTypes.checkMany artifact.sources (request.inputs ++ [request.basis])
+      let ⟨root,sourceBinding⟩ ← sourceRoot artifact order request budget entry
       guard (root.program.inputs.isEmpty && root.program.outputs.isEmpty) .request
       guard (!entry.original.parsedHeader.ordinaryOnly || !hasQuantum 65 root.program.operations) .request
       match entry.original.parsedHeader.effect with
@@ -219,14 +220,14 @@ def check (artifact : Artifact) (order : Array Nat) (request : Request) :
       let outputs ← perform (collectIds 257 request.storage)
       if actualInputs : ids.result = root.program.classicalInputs then
         if actualOutputs : outputs.result = root.program.classicalOutputs then
-          let domain ← OrdinaryDomain.read request.inputs
+          let (domain,budget) ← sourceBinding.sourceBudget.run <| OrdinaryDomain.read request.inputs
           if supplied : request.inputRows = OrdinaryDomain.assignments domain then
-            let rows ← rowReaders root request (domain.code.labels.length+1)
+            let (rows,budget) ← rowReaders root request (domain.code.labels.length+1) budget
               (OrdinaryDomain.assignments domain)
             return ⟨entry,⟨selected.before,selected.after,selected.ran⟩,inputs,result,
               root,sourceBinding,
               ⟨ids.before,ids.after,actualInputs ▸ ids.ran⟩,
-              ⟨outputs.before,outputs.after,actualOutputs ▸ outputs.ran⟩,domain,supplied,rows⟩
+              ⟨outputs.before,outputs.after,actualOutputs ▸ outputs.ran⟩,domain,supplied,rows,budget⟩
           else throw .request
         else throw .request
       else throw .request

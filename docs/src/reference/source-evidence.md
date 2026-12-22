@@ -197,9 +197,14 @@ An unsupported version-5 readout can also carry a locator after `contract`.
 Its class is `unsupported_source`, its obligation is `readout` and its final
 field is `sourceRow:startByte:endByte` with a half-open UTF-8 byte range.
 The Meaning locator uses `meaning` and prefixes that field with the queue
-row and a colon. For version-5 arithmetic refusals, `limit` can instead
-carry one detail line, `exact_work` for budget exhaustion or
-`exact_capacity` for arithmetic capacity overflow.
+row and a colon. A version-5 `limit` refusal can name the exhausted
+allowance. The line `exact_work` identifies the selected entry and
+`source_work` identifies the original source checks. The next two lines
+give the amount already charged and the next amount requested. The
+checker refuses that debit without spending it. Arithmetic capacity
+overflow carries only `exact_capacity`. See the
+[native reply fields](execution-view.md#the-native-reply) for the limits
+and scopes.
 
 The version-5 transport regression starts from an accepted Qmatch case and adds
 an uncovered `checked_op` in an unused original declaration. Rust invokes Lean

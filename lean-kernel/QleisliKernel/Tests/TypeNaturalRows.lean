@@ -42,7 +42,7 @@ private def coinRows (table : Sources) (budget : Nat := 100000) :=
 #guard (coinRows #[coin,coin]).1 matches .error .request
 #guard (coinRows #[]).1 matches .error .request
 #guard (coinRows #[(coin.1,coin.2 ++ " ")]).1 matches .error .request
-#guard (coinRows #[coin] 10).1 matches .error (.arithmetic .workLimit)
+#guard (coinRows #[coin] 10).1 matches .error (.arithmetic (.workLimit _))
 
 private def retainedRowsAgree (sources : Sources) (owner name : String) : Option Bool :=
   let budget := 10000000

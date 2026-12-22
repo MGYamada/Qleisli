@@ -423,6 +423,14 @@ pub fn compare_serialized_with_kernel(
             Ok((context, exact_work, wires, counts))
         },
     )?;
+    crate::frontend::work::request(
+        "native_exact",
+        "work_units",
+        DEFAULT_EXACT_WORK,
+        exact_work,
+        None,
+        false,
+    );
     Ok(EngineeringOpenQasmGateReport {
         context,
         target: target_bytes.into(),

@@ -185,7 +185,7 @@ impl Compiler<'_> {
                         return Err(error);
                     }
                     checked.map_err(|error| self.originals.error(error.in_module(module)))?;
-                    let cost = operations::port_nodes(
+                    let cost = operations::port_work(
                         &self
                             .concrete_context
                             .current
@@ -194,7 +194,7 @@ impl Compiler<'_> {
                             .interface
                             .bases[key],
                     );
-                    self.charge(module, value.span, cost)?;
+                    self.charge_copy(module, value.span, cost)?;
                     Ok(StaticValue::Basis(
                         self.concrete_context
                             .current
@@ -292,7 +292,7 @@ impl Compiler<'_> {
                         let Some(operation) = outer_ops.get(key) else {
                             return Ok(StaticValue::Deferred);
                         };
-                        self.charge(module, value.span, operation.copy_size())?;
+                        self.charge_copy(module, value.span, operation.copy_work())?;
                         let operation = outer_ops[key].clone();
                         self.retain_source_formal(
                             operation,
@@ -411,7 +411,7 @@ impl Compiler<'_> {
                         let Some(operation) = outer_ops.get(key) else {
                             return Ok(StaticValue::Deferred);
                         };
-                        self.charge(module, value.span, operation.copy_size())?;
+                        self.charge_copy(module, value.span, operation.copy_work())?;
                         let operation = outer_ops[key].clone();
                         let operation = self.retain_source_formal(
                             operation,

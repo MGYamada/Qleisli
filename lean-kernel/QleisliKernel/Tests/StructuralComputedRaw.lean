@@ -27,7 +27,7 @@ private def metered := StructuralComputedRaw.readCharge packet initial
 #guard ((StructuralComputedRaw.read packet initial).run metered).1.toOption.isSome
 #guard ((StructuralComputedRaw.read packet initial).run metered).2 == 0
 #guard (match ((StructuralComputedRaw.read packet initial).run (metered-1)).1 with
-  | .error (.arithmetic .workLimit) => true
+  | .error (.arithmetic (.workLimit _)) => true
   | _ => false)
 
 #guard exit.map (·.live) == some [spectator,⟨12,[8,2],2⟩]

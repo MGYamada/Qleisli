@@ -55,12 +55,12 @@ impl Tool {
         match self {
             Tool::Debug=>super::debug::usage().into(),
             Tool::Test => [
-                "Usage: qlt <source-root> [--qrate] [--format=json]",
+                "Usage: qlt <source-root> [--qrate] [--format=json] [--work]",
                 checker,
                 "\n       qleisli test <source-root> [options]\nRun exact DFT, permutation and numerical probability assertions under tests/**/*.qlt.\nWith --qrate, pass the directory declaring [source].root and [tests].root.",
             ].concat(),
             Tool::Profile => [
-                "Usage: qcp <source-root> --entry=MODULE::FUNCTION [--nat=NAME=N]... [--paradigm=R_3|R_infty] [--lifetimes | --target=clifford-t] [--format=json]",
+                "Usage: qcp <source-root> --entry=MODULE::FUNCTION [--nat=NAME=N]... [--paradigm=R_3|R_infty] [--lifetimes | --target=clifford-t] [--format=json] [--work]",
                 checker,
                 "\n       qleisli profile <source-root> --entry=MODULE::FUNCTION [options]\nCount operations in the checked logical hierarchy. The default coefficient domain is R_3. Use --lifetimes for bounded Raw workspace scheduling.",
             ].concat(),
@@ -203,11 +203,14 @@ fn execute(args: &[OsString], tool: Tool) -> Result<Report, Failure> {
     let mut naturals = BTreeMap::new();
     let mut qrate = false;
     let mut lifetimes = false;
+    let mut work = false;
     let mut json = false;
     for arg in args {
         let arg = arg.to_str().ok_or_else(usage)?;
         if arg == "--format=json" && !json {
             json = true;
+        } else if arg == "--work" && !work {
+            work = true;
         } else if arg == "--target=clifford-t" && matches!(tool, Tool::Profile) && !target {
             target = true;
         } else if arg == "--lifetimes" && matches!(tool, Tool::Profile) && !lifetimes {
@@ -256,6 +259,20 @@ fn execute(args: &[OsString], tool: Tool) -> Result<Report, Failure> {
         return Err(usage());
     }
     let root = root.ok_or_else(usage)?;
+    if let Some(entry) = entry {
+        crate::frontend::work::begin(
+            "qcp",
+            entry,
+            if lifetimes {
+                qcp::LIFETIME_PROFILE
+            } else if target {
+                "clifford-t"
+            } else {
+                "hierarchy-logical-v1"
+            },
+            "entry",
+        );
+    }
     let (project, tests) = match tool {
         Tool::Debug => unreachable!(),
         Tool::Test if qrate => QrateSource::load_with_tests(&root),
@@ -264,7 +281,7 @@ fn execute(args: &[OsString], tool: Tool) -> Result<Report, Failure> {
             Project::load_with_policy(&root, SourcePolicy::default()).map(|p| (p, BTreeMap::new()))
         }
     }?;
-    let program = compile::ParsedProgram::from_project(&project)?;
+    let program = compile::ParsedProgram::from_project(&project)?.for_entry_checks();
     match tool {
         Tool::Debug => unreachable!(),
         Tool::Test => {
@@ -461,7 +478,11 @@ fn run(args: &[OsString], tool: Tool) -> ExitCode {
         return ExitCode::SUCCESS;
     }
     let json_mode = args.iter().any(|a| a == "--format=json");
-    let (status, code, summary, data) = match execute(args, tool) {
+    let (result, work) = crate::frontend::work::capture(
+        !matches!(tool, Tool::Debug) && args.iter().any(|a| a == "--work"),
+        || execute(args, tool),
+    );
+    let (status, code, summary, data) = match result {
         Ok(r) => (
             if r.ok { "ok" } else { "failed" },
             u8::from(!r.ok),
@@ -492,13 +513,23 @@ fn run(args: &[OsString], tool: Tool) -> ExitCode {
             ("result", data),
         ]);
         match json::encode(&envelope) {
-            Ok(bytes) => out.write_all(&bytes).and_then(|()| out.write_all(b"\n")),
+            Ok(bytes) => {
+                let mut document = String::from_utf8(bytes).expect("JSON is UTF-8");
+                document.push('\n');
+                if let Some(work) = work {
+                    work.append_json(&mut document, code == 0);
+                }
+                out.write_all(document.as_bytes())
+            }
             Err(e) => {
                 eprintln!("report error: {e}");
                 return ExitCode::FAILURE;
             }
         }
     } else {
+        if let Some(work) = work {
+            work.print(code == 0);
+        }
         out.write_all(summary.as_bytes())
     };
     if result.and_then(|()| out.flush()).is_err() {

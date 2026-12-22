@@ -389,10 +389,10 @@ def Mode.errorCode : Mode → Gate.Error → String
   | .hierarchy _, .native error | .hierarchyCoefficient, .native error
   | .hierarchyEquivalence, .native error | .hierarchyInstrumentEquivalence, .native error
   | .hierarchyOpenQasm, .native error => Protocol.HierarchicalFinite.errorCode error
-  | .qmatchSource, .native (.arithmetic .workLimit)
-  | .qmatchSourceV5, .native (.arithmetic .workLimit)
-  | .engineeringOpenQasmGate, .native (.arithmetic .workLimit)
-  | .openQasmPlacement, .native (.arithmetic .workLimit) => "limit"
+  | .qmatchSource, .native (.arithmetic (.workLimit _))
+  | .qmatchSourceV5, .native (.arithmetic (.workLimit _))
+  | .engineeringOpenQasmGate, .native (.arithmetic (.workLimit _))
+  | .openQasmPlacement, .native (.arithmetic (.workLimit _)) => "limit"
   | _, error => Native.errorCode error
 
 def reply (mode : Mode) (work : Nat) (result : Except Gate.Error (Decision mode)) (left : Nat) : Reply :=

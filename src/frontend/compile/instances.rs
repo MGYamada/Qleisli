@@ -91,6 +91,8 @@ impl ClosedInstance {
 }
 #[derive(Default)]
 pub(super) struct Context {
+    pub entry_only: bool,
+    pub snapshot_work: std::cell::Cell<usize>,
     // The same specialization can be entered at distinct source sites.
     // Retain the active occurrences only, separately from cached identities.
     project_calls: Vec<(usize, crate::frontend::resolve::ModuleId, Span)>,
@@ -121,12 +123,22 @@ pub(super) struct Context {
     depth: usize,
     conditional_naturals: bool,
 }
+
+impl Context {
+    pub(super) fn new(entry_only: bool) -> Self {
+        Self {
+            entry_only,
+            ..Self::default()
+        }
+    }
+}
 #[derive(Clone, Copy)]
 pub(super) enum Expansion {
     Ordinary,
     Suspended,
 }
 pub(super) struct Frame {
+    _observation: Option<crate::frontend::work::Frame>,
     project_library_call: Option<(Arc<str>, Span)>,
     checking: Option<Key>,
     owner: Option<Key>,
@@ -263,7 +275,7 @@ impl Compiler<'_> {
             let found = (|| {
                 for (ordinal, record) in self.instances.iter().enumerate() {
                     if record.identity.same(&identity, &mut |cells| {
-                        self.charge_at(&mut work, module, span, cells)
+                        self.charge_type_at(&mut work, module, span, cells)
                     })? {
                         return Ok(Some(ordinal));
                     }
@@ -444,13 +456,13 @@ impl Compiler<'_> {
                 arguments.push(match &formal.kind {
                     StaticKind::Basis => {
                         let basis = &closed.bases[&formal.key];
-                        self.charge_at(&mut work, module, span, operations::port_nodes(basis))?;
+                        self.charge_copy_at(&mut work, module, span, operations::port_work(basis))?;
                         Argument::Basis(basis.clone())
                     }
                     StaticKind::Natural => Argument::Natural(closed.naturals[&formal.key]),
                     StaticKind::Operation { .. } => {
                         let operation = &operations[&formal.key];
-                        self.charge_at(&mut work, module, span, operation.copy_size())?;
+                        self.charge_copy_at(&mut work, module, span, operation.copy_work())?;
                         Argument::Operation(operation.clone())
                     }
                 });
@@ -602,6 +614,7 @@ impl Compiler<'_> {
         let depth = self.concrete_context.depth;
         self.concrete_context.depth += usize::from(!decreasing);
         Ok(Frame {
+            _observation: self.work_frame(instance.definition),
             project_library_call: std::mem::replace(
                 &mut self.concrete_context.project_library_call,
                 library_call,
@@ -668,6 +681,7 @@ impl Compiler<'_> {
             ));
         }
         Ok(Frame {
+            _observation: self.work_frame(owner),
             project_library_call: self.concrete_context.project_library_call.clone(),
             depth: self.concrete_context.depth,
             conditional_naturals: std::mem::replace(
@@ -718,6 +732,7 @@ impl Compiler<'_> {
             result?;
         }
         let frame = Frame {
+            _observation: self.work_frame(owner),
             project_library_call: self.concrete_context.project_library_call.clone(),
             checking: self.checking,
             owner: self.concrete_context.owner,
@@ -934,7 +949,7 @@ impl Compiler<'_> {
             &instance.interface.bases,
             span,
             &mut |span, cells| {
-                self.charge_at(&mut work, &module, span, cells)
+                self.charge_type_at(&mut work, &module, span, cells)
                     .map_err(|error| {
                         charge_error = Some(error);
                         SourceError::new("limit", span, "closed body type work limit")

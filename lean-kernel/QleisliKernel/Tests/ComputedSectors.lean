@@ -18,8 +18,8 @@ theorem inactive_payload_does_not_spend_local_validation_work :
       .ok [hadamard,flip]) = true := by decide +kernel
 
 theorem active_payload_still_spends_local_validation_work :
-    (((readSectors [] bitBasis bitBasis hxCircuit).run 900).1 ==
-      .error (.arithmetic .workLimit)) = true := by decide +kernel
+    (((readSectors [] bitBasis bitBasis hxCircuit).run 900).1 matches
+      .error (.arithmetic (.workLimit _))) = true := by decide +kernel
 
 private def repeatedCircuit : Circuit := ⟨joinedBasis [.bits 2] bitBasis,
   [⟨[⟨0,false⟩],.hadamard 2⟩,
@@ -28,8 +28,8 @@ private def repeatedCircuit : Circuit := ⟨joinedBasis [.bits 2] bitBasis,
 theorem repeated_tapes_keep_every_physical_ordinal :
     (((readSectors [] [.bits 2] bitBasis repeatedCircuit).run 1220).1 ==
       .ok [hadamard,flip,hadamard,flip]) = true ∧
-    (((readSectors [] [.bits 2] bitBasis repeatedCircuit).run 1219).1 ==
-      .error (.arithmetic .workLimit)) = true := by decide +kernel
+    (((readSectors [] [.bits 2] bitBasis repeatedCircuit).run 1219).1 matches
+      .error (.arithmetic (.workLimit _))) = true := by decide +kernel
 
 private def distinctPhases : Circuit := ⟨joinedBasis [.bits 2] bitBasis,
   [⟨[⟨0,false⟩],.monomial [2] [1,0] [0,0]⟩,
@@ -76,18 +76,18 @@ private def failedUnit (run : Except QleisliKernel.Finite.Error Unit × Nat)
 
 theorem measured_gram_retains_the_dense_budget :
     spentUnit ((adaptiveWholeSpace fullHadamard).run 1088) 0 = true ∧
-    failedUnit ((adaptiveWholeSpace fullHadamard).run 1087) (.arithmetic .workLimit) = true := by
+    (((adaptiveWholeSpace fullHadamard).run 1087).1 matches .error (.arithmetic (.workLimit _))) = true := by
   decide +kernel
 
 theorem measured_gram_skips_only_when_it_fits_the_smaller_budget :
     spentUnit ((adaptiveWholeSpace phasedFlipMatrix).run 1032) 0 = true ∧
-    failedUnit ((adaptiveWholeSpace phasedFlipMatrix).run 1031) (.arithmetic .workLimit) = true := by
+    (((adaptiveWholeSpace phasedFlipMatrix).run 1031).1 matches .error (.arithmetic (.workLimit _))) = true := by
   decide +kernel
 
 theorem sparse_gram_charges_every_retained_term :
     spentUnit ((compactSectorSpace phasedFlipMatrix).run 968) 0 = true ∧
-    failedUnit ((compactSectorSpace phasedFlipMatrix).run 967) (.arithmetic .workLimit) = true ∧
-    failedUnit ((QleisliKernel.Finite.wholeSpace phasedFlipMatrix).run 968) (.arithmetic .workLimit) = true := by
+    (((compactSectorSpace phasedFlipMatrix).run 967).1 matches .error (.arithmetic (.workLimit _))) = true ∧
+    (((QleisliKernel.Finite.wholeSpace phasedFlipMatrix).run 968).1 matches .error (.arithmetic (.workLimit _))) = true := by
   decide +kernel
 
 private def repeatedColumn : Matrix := ⟨8,8,(List.range 64).map fun i =>
@@ -143,7 +143,7 @@ theorem original_tree_refuses : (((readSectors [] unitBasis bitBasis
     ⟨joinedBasis [.bits 0] bitBasis,[⟨[],.hadamard 0⟩]⟩).run 100000).1 ==
     .error .request) = true := by decide +kernel
 
-theorem exhausted_work_refuses : (((readSectors [] bitBasis bitBasis hxCircuit).run 0).1 ==
-    .error (.arithmetic .workLimit)) = true := by decide +kernel
+theorem exhausted_work_refuses : (((readSectors [] bitBasis bitBasis hxCircuit).run 0).1 matches
+    .error (.arithmetic (.workLimit _))) = true := by decide +kernel
 
 end QleisliKernel.Tests.ComputedSectors

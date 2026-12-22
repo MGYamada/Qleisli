@@ -284,7 +284,7 @@ private def callerCases (path refusalPath : System.FilePath) : IO Unit := do
     | (.error .limit,_) => pure ()
     | _ => throw (IO.userError "caller byte accounting omitted repeated data")
     match (Caller.origin artifact root indices).run 0 with
-    | (.error (.arithmetic .workLimit),0) => pure ()
+    | (.error (.arithmetic (.workLimit _)),0) => pure ()
     | _ => throw (IO.userError "caller discovery work exhaustion was hidden")
     refusals := refusals + (← callerAttachmentCases (CheckedFinite.check original suppliedGraph)
       (CheckedCaller.finite original suppliedGraph) description indices name)

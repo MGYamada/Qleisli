@@ -53,7 +53,7 @@ impl Compiler<'_> {
             }
             let atoms =
                 crate::frontend::specialize::carrier_description_budgeted(ty, &mut |_, cells| {
-                    self.charge_at(&mut work, module, span, cells)
+                    self.charge_type_at(&mut work, module, span, cells)
                         .map_err(|error| Error::new("limit", span, error.message))
                 })
                 .map_err(|error| {

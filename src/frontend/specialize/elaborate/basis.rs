@@ -120,6 +120,14 @@ impl Builder<'_> {
     }
     fn basis_tick(&mut self, span: Span, depth: usize) -> Result<()> {
         let overflow = || error("limit", span, "basis work accounting overflow");
+        crate::frontend::work::peak("basis_row", "steps", MAX_STEPS, self.basis_work, 1);
+        crate::frontend::work::charge(
+            "basis_evaluation",
+            "steps",
+            MAX_BASIS_STEPS,
+            self.basis_total,
+            1,
+        );
         self.basis_work = self.basis_work.checked_add(1).ok_or_else(overflow)?;
         self.basis_total = self.basis_total.checked_add(1).ok_or_else(overflow)?;
         if depth > MAX_DEPTH {
@@ -345,6 +353,13 @@ impl Builder<'_> {
                                 "basis call requires an original classical declaration",
                             ));
                         }
+                        crate::frontend::work::charge(
+                            "selected_calls",
+                            "calls",
+                            MAX_CALLS,
+                            self.calls,
+                            1,
+                        );
                         self.calls = self.calls.checked_add(1).ok_or_else(|| {
                             error("limit", span, "basis call accounting overflow")
                         })?;

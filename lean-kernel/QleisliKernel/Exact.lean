@@ -8,7 +8,7 @@ namespace QleisliKernel.Exact
 open Semantics.Exact
 
 inductive Error where
-  | arithmeticCapacity | workLimit | dimension | entryCount | shapeMismatch
+  | arithmeticCapacity | workLimit (requested : Nat) | dimension | entryCount | shapeMismatch
   deriving BEq, DecidableEq, Repr
 
 def minNumerator : Int := -(2 ^ 127)
@@ -184,7 +184,7 @@ def _root_.QleisliKernel.exactWorkLimit : Nat := 20000000
 def _root_.QleisliKernel.widePureLeafWorkLimit : Nat := 40000000
 
 def charge (amount : Nat) : WorkM Unit := fun remaining =>
-  if amount > remaining then (.error .workLimit, remaining)
+  if amount > remaining then (.error (.workLimit amount), remaining)
   else (.ok (), remaining - amount)
 
 def liftExact {α : Type} (result : Except Error α) : WorkM α :=
@@ -512,13 +512,13 @@ theorem checkedInt_value (n value : Int) (ok : checkedInt n = .ok value) : value
 
 theorem charge_success (amount remaining : Nat) (enough : amount ≤ remaining) :
     (charge amount).run remaining = (.ok (), remaining - amount) := by
-  change (if remaining < amount then (Except.error Error.workLimit, remaining)
+  change (if remaining < amount then (Except.error (Error.workLimit amount), remaining)
     else (Except.ok (), remaining - amount) : Except Error Unit × Nat) = _
   simp only [Nat.not_lt.mpr enough, ite_false]
 
 theorem charge_failure (amount remaining : Nat) (short : remaining < amount) :
-    (charge amount).run remaining = (.error .workLimit, remaining) := by
-  change (if remaining < amount then (Except.error Error.workLimit, remaining)
+    (charge amount).run remaining = (.error (.workLimit amount), remaining) := by
+  change (if remaining < amount then (Except.error (Error.workLimit amount), remaining)
     else (Except.ok (), remaining - amount) : Except Error Unit × Nat) = _
   simp only [short, ite_true]
 
@@ -697,7 +697,7 @@ theorem spends_throw {α : Type} (error : Error) : Spends (throw error : WorkM �
 
 theorem spends_charge (amount : Nat) : Spends (charge amount) := by
   intro work
-  change (if work < amount then (Except.error Error.workLimit, work)
+  change (if work < amount then (Except.error (Error.workLimit amount), work)
     else (Except.ok (), work - amount) : Except Error Unit × Nat).2 ≤ work
   split
   · exact Nat.le_refl work
@@ -801,9 +801,9 @@ theorem charged_run {α : Type} (amount work : Nat) (next : Unit → WorkM α)
 
 theorem charged_failure {α : Type} (amount work : Nat) (next : Unit → WorkM α)
     (short : work < amount) :
-    (charge amount >>= next).run work = (.error .workLimit, work) := by
+    (charge amount >>= next).run work = (.error (.workLimit amount), work) := by
   simp only [ExceptT.run, bind, ExceptT.bind, ExceptT.mk, StateT.bind]
-  rw [show charge amount work = (.error .workLimit, work) from charge_failure amount work short]
+  rw [show charge amount work = (.error (.workLimit amount), work) from charge_failure amount work short]
   rfl
 
 theorem charged_remaining {α : Type} (amount work : Nat) (next : Unit → WorkM α)

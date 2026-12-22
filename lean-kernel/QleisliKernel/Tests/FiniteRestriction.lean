@@ -102,8 +102,8 @@ example : (((checkSectors [] bitBasis unitBasis
     [scalar Scalar.one,scalar negativeImaginary]).run 100000).1 ==
     .error .request) = true := by decide +kernel
 
-example : (((checkSectors [] bitBasis bitBasis hxCircuit [hadamard,flip]).run 0).1 ==
-    .error (.arithmetic .workLimit)) = true := by decide +kernel
+example : (((checkSectors [] bitBasis bitBasis hxCircuit [hadamard,flip]).run 0).1 matches
+    .error (.arithmetic (.workLimit _))) = true := by decide +kernel
 
 def twoTargets : Basis := [.bits 2]
 def identity4 : Matrix := ⟨4,4,[

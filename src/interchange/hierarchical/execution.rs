@@ -236,6 +236,7 @@ impl Work {
     }
 
     fn charge(&mut self, amount: usize) -> Result<()> {
+        crate::frontend::work::execution(self.limits.max_steps, self.spent, amount);
         self.spent = self
             .spent
             .checked_add(amount)
@@ -552,6 +553,11 @@ fn reserve_tasks(stack: &mut Vec<Task>, additional: usize, work: &Work) -> Resul
         .and_then(|n| n.checked_add(additional))
         .is_none_or(|n| n > work.limits.max_steps)
     {
+        crate::frontend::work::execution(
+            work.limits.max_steps,
+            work.spent,
+            stack.len().saturating_add(additional),
+        );
         return Err(Error::limit(
             "pending execution tasks exceed remaining work",
         ));
@@ -880,7 +886,10 @@ fn sample_instrument<R: RandomSource>(
             max_amplitudes: limits.execution.max_amplitudes - retained,
             max_steps: limits.execution.max_steps - work.spent,
         };
-        let mut result = execute(&normalized, reference_dimension, available)?;
+        let mut result = {
+            let _shot = crate::frontend::work::shot(limits.execution.max_steps, work.spent, None);
+            execute(&normalized, reference_dimension, available)?
+        };
         work.charge(result.steps)?;
         if result.measured_bits != measured_bits || result.residual_quantum_bits != output_width {
             return Err(invalid("actual shot output shape changed").into());

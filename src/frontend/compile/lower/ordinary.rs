@@ -116,7 +116,7 @@ pub(super) fn accept(
         crate::frontend::specialize::carrier_description_budgeted(ty, &mut |_, cells| {
             lower
                 .compiler
-                .charge(&name.0, decl.span, cells)
+                .charge_with_identity(&name.0, decl.span, 0, cells)
                 .map_err(|e| crate::frontend::compile::Error::new("limit", decl.span, e.message))
         })
         .map_err(|e| Error::new(e.code, e.message))
@@ -141,13 +141,14 @@ pub(super) fn accept(
         )
         .map_err(|e| limit(e.message))?;
     let input_rows = proposed_rows(&parameters)?;
-    let storage_work = result
-        .tree_size()
-        .nodes
-        .saturating_add(result.nominal_equality_work());
     lower
         .compiler
-        .charge(&name.0, decl.span, storage_work)
+        .charge_with_identity(
+            &name.0,
+            decl.span,
+            result.tree_size().nodes,
+            result.nominal_equality_work(),
+        )
         .map_err(|e| limit(e.message))?;
     let stored = storage(result)?;
     let mut names = BTreeSet::from([name.0.clone()]);
@@ -169,7 +170,7 @@ pub(super) fn accept(
     let bytes = rows.iter().map(|r| r.0.len() + r.1.len()).sum::<usize>();
     lower
         .compiler
-        .charge(&name.0, decl.span, bytes)
+        .charge_snapshot(&name.0, decl.span, bytes)
         .map_err(|e| limit(e.message))?;
     let sources = rows
         .iter()

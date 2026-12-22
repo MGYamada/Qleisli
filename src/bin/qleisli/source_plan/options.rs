@@ -15,7 +15,7 @@ pub(super) const USAGE: &str =
   [--request=PATH | --qpe-provider=PATH] [--format=json]
   [--paradigm=R_3|R_infty] selects coefficients for Raw or hierarchy (default: R_infty).
   check can verify a literal gate with --target-openqasm=PATH --max-gates=N --max-t-gates=N.
-  [--basis=N] [--shots=N --seed=N] [--output=PATH]
+  [--basis=N] [--shots=N --seed=N] [--output=PATH] [--work]
   Packaged builds use the bundled checker.
   Source builds use --lean-kernel (alias --kernel) or QLEISLI_KERNEL.
   Raw run/sample require zero runtime parameters and no quantum result.
@@ -102,6 +102,9 @@ pub(super) fn parse(args: &[OsString]) -> Result<Options, String> {
         let text = arg.to_str().ok_or_else(rejected)?;
         if !text.starts_with('-') {
             positional.push(text);
+            continue;
+        }
+        if text == "--work" && singleton.insert("work") {
             continue;
         }
         let (flag, value) = text

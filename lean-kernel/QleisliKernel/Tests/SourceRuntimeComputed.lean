@@ -214,7 +214,7 @@ private def terminalWorkspace (tail : String) (suffix : List Target.CanonicalOpe
 #guard
   let consumed := exactWorkLimit - (terminalWorkspaceCase.run exactWorkLimit).2
   match (terminalWorkspaceCase.run (consumed-1)).1 with
-  | .error (.arithmetic .workLimit) => true
+  | .error (.arithmetic (.workLimit _)) => true
   | _ => false
 #guard (terminalWorkspace "c[0] = measure q[1];\n" [.original]).isNone
 #guard (terminalWorkspace "c[0] = measure q[3];\n" [.original]).isNone
@@ -232,7 +232,7 @@ private def decomposedSuffix (body : String) : Finite.WorkM (List Nat × Nat) :=
   let request := decomposedSuffix "s q[2];\ns q[2];\n"
   let consumed := exactWorkLimit - (request.run exactWorkLimit).2
   match (request.run (consumed-1)).1 with
-  | .error (.arithmetic .workLimit) => true
+  | .error (.arithmetic (.workLimit _)) => true
   | _ => false
 
 private def changeControlledPhase (word : String) : Finite.WorkM (List Nat) := do
@@ -275,7 +275,7 @@ private def synthesisTrace (word : String) (gateCount : Nat := 3) (scratch : Lis
   let request := synthesisTrace controlledTWord
   let consumed := exactWorkLimit - (request.run exactWorkLimit).2
   match (request.run (consumed-1)).1 with
-  | .error (.arithmetic .workLimit) => true
+  | .error (.arithmetic (.workLimit _)) => true
   | _ => false
 
 private def reuseSynthesisTrace (word : String) (second : Target.CanonicalOpenQasmPlacement.Match)
@@ -327,7 +327,7 @@ private def optimizedWord := "swap q[0], q[1];\nx q[1];\n"
   let request := optimizedSpan optimizedWord
   let consumed := exactWorkLimit - (request.run exactWorkLimit).2
   match (request.run (consumed-1)).1 with
-  | .error (.arithmetic .workLimit) => true
+  | .error (.arithmetic (.workLimit _)) => true
   | _ => false
 
 private def terminalOutputOrder (measurements : String) : Finite.WorkM Unit := do

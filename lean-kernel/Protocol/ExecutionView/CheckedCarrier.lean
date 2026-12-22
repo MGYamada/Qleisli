@@ -96,7 +96,7 @@ theorem Binding.root_safe {bytes supplied : ByteArray} {checked : Checked} {work
     checked.artifact.programs[checked.artifact.root]? = some checked.result.root.program ∧
       Semantics.Ownership.OwnershipSafe checked.result.root.program ∧
       Semantics.ClassicalScope.ScopeSafe checked.result.root.program := by
-  obtain ⟨a,accepted⟩ := binding.original.core
+  obtain ⟨a,_,accepted⟩ := binding.original.core
   have facts := Qirf.Carrier.check_postcondition _ _ _ _ _ _ _ _ accepted
   obtain ⟨b,c,root⟩ := facts.root
   obtain ⟨after,checkedRoot⟩ := Qirf.Carrier.sourceRoot_result _ _ _ _ _ _ _ root

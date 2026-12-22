@@ -164,7 +164,7 @@ private def callCalleeAccepted (expression : String) : Bool :=
 #guard (match lexLocated "h" with
   | .error _ => false
   | .ok tokens => match (read #[("main","/*")] "main" [] tokens).run 0 with
-    | (.error (.arithmetic .workLimit),0) => true
+    | (.error (.arithmetic (.workLimit _)),0) => true
     | _ => false)
 
 #print axioms QleisliKernel.SourceTypes.CallName.read

@@ -298,7 +298,7 @@ theorem checkHadamards_each (artifact : Artifact.Artifact) (indices : List Nat) 
   exact fold_each _ _ _ _ h
 
 def errorCode : QleisliKernel.Finite.Error → String
-  | .limit | .arithmetic .workLimit | .arithmetic .arithmeticCapacity => "limit"
+  | .limit | .arithmetic (.workLimit _) | .arithmetic .arithmeticCapacity => "limit"
   | .format | .invalid => "format"
   | _ => "contract"
 

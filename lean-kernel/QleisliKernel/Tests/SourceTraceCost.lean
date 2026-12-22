@@ -35,9 +35,9 @@ def outcome {α : Type} (work : Nat) (action : Finite.WorkM α) : Except Finite.
 
 #guard measure 10000000 (SourceTypes.QuantumSignature.read sources "main" "route") = (true,232131)
 #guard outcome 10000000 (SourceTrace.read sources "main" "route") matches
-  (.error (.arithmetic .workLimit),9998938)
+  (.error (.arithmetic (.workLimit _)),9998938)
 #guard measure 2000000000 (SourceTrace.read sources "main" "route") = (true,14743150)
-#guard outcome 10000000 composed matches (.error (.arithmetic .workLimit),9998938)
+#guard outcome 10000000 composed matches (.error (.arithmetic (.workLimit _)),9998938)
 #guard measure exactWorkLimit composed = (true,16262857)
 #guard measure 2000000000 composed = (true,16262857)
 

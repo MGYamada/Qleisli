@@ -102,7 +102,7 @@ impl Compiler<'_> {
             nodes: 1,
             depth: 1,
         };
-        self.charge(module, span, operation.copy_size())?;
+        self.charge_copy(module, span, operation.copy_work())?;
         Ok(operation)
     }
 }

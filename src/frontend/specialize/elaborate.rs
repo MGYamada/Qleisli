@@ -759,25 +759,17 @@ impl ElaboratedProgram {
             ),
         )
     }
-    /// Original equality/reference-artifact obligations, including unused declarations.
+    /// Original equality and reference-artifact obligations in this selection.
     pub fn has_function_contracts(&self) -> bool {
         self.instance
-            .program
-            .meaning_targets
-            .values()
-            .any(|target| !target.references().is_empty())
-            || self
-                .instance
-                .program
-                .checked
-                .obligations
-                .iter()
-                .any(|obligation| {
-                    matches!(
-                        obligation.kind,
-                        crate::frontend::check::ObligationKind::FunctionEquality { .. }
-                    )
-                })
+            .targets()
+            .any(|(_, target)| !target.references().is_empty())
+            || self.instance.obligations().any(|obligation| {
+                matches!(
+                    obligation.kind,
+                    crate::frontend::check::ObligationKind::FunctionEquality { .. }
+                )
+            })
     }
     /// Bind every original closed pair to fresh native evidence in this immutable preparation.
     pub fn check_function_contracts(
@@ -788,7 +780,7 @@ impl ElaboratedProgram {
         super::raw::contracts::check(self, kernel, budget)
     }
     pub(super) fn require_function_contracts(&self) -> Result<()> {
-        for (id, target) in self.instance.program.meaning_targets.iter() {
+        for (id, target) in self.instance.targets() {
             if !target.references().is_empty() && !self.meaning_artifacts.contains_key(id) {
                 return Err(error(
                     "meaning",
@@ -797,7 +789,7 @@ impl ElaboratedProgram {
                 ));
             }
         }
-        for obligation in &self.instance.program.checked.obligations {
+        for obligation in self.instance.obligations() {
             if let crate::frontend::check::ObligationKind::FunctionEquality {
                 implementation,
                 specification,
@@ -872,25 +864,20 @@ impl ElaboratedProgram {
         }
         Ok(())
     }
-    /// Whether the original checked source contains pending control-sector
-    /// obligations, including declarations/calls absent from this instance.
+    /// Whether the selected source contains pending control-sector obligations,
+    /// including inactive calls in its original declarations.
     /// This is source metadata, not evidence that a control call is valid.
     pub fn has_control_obligations(&self) -> bool {
-        self.instance
-            .program
-            .checked
-            .obligations
-            .iter()
-            .any(|obligation| {
-                matches!(
-                    obligation.kind,
-                    crate::frontend::check::ObligationKind::ControlSectors
-                )
-            })
+        self.instance.obligations().any(|obligation| {
+            matches!(
+                obligation.kind,
+                crate::frontend::check::ObligationKind::ControlSectors
+            )
+        })
     }
     pub(super) fn require_control_evidence(&self) -> Result<()> {
         let checked = &self.instance.program.checked;
-        if let Some(obligation) = checked.obligations.iter().find(|obligation| {
+        if let Some(obligation) = self.instance.obligations().find(|obligation| {
             matches!(
                 obligation.kind,
                 crate::frontend::check::ObligationKind::ControlSectors
@@ -1090,7 +1077,7 @@ pub(super) fn with_control_roots(
     let span = source.definitions[source.root].span;
     let mut cells = 0;
     let mut charge = |at, amount| {
-        charge_retained_cells(&mut cells, amount, at)?;
+        charge_cells_for("control_dependencies", &mut cells, amount, at)?;
         budget
             .charge(amount)
             .map_err(|e| error("limit", at, e.to_string()))
@@ -1099,6 +1086,9 @@ pub(super) fn with_control_roots(
     // dynamic call, control-sector property or source-preservation theorem.
     let mut reverse = BTreeMap::<DefId, Vec<DefId>>::new();
     for (&caller, table) in &checked.lexical {
+        if !source.instance.includes(caller) {
+            continue;
+        }
         charge(span, 1)?;
         for usage in table.resolved_uses() {
             charge(usage.span, 1)?;
@@ -1109,7 +1099,7 @@ pub(super) fn with_control_roots(
     }
     let mut relevant = BTreeSet::new();
     let mut pending = Vec::new();
-    for obligation in &checked.obligations {
+    for obligation in source.instance.obligations() {
         charge(obligation.span, 1)?;
         if matches!(obligation.kind, ObligationKind::ControlSectors)
             && relevant.insert(obligation.definition)
@@ -1155,18 +1145,30 @@ fn build_profile(
 ) -> Result<(ElaboratedProgram, usize)> {
     let mut cells = 0;
     if !carrier {
-        crate::frontend::check::require_nominal_transport(
-            instance
-                .program
-                .sources
-                .iter()
-                .map(|(name, source)| (name, source.syntax())),
-            |span, amount| {
-                charge_retained_cells(&mut cells, amount, span)
-                    .map_err(crate::frontend::check::SourceError::from)
-            },
-        )
-        .map_err(Error::from)?;
+        let charge = |span, amount| {
+            charge_retained_cells(&mut cells, amount, span)
+                .map_err(crate::frontend::check::SourceError::from)
+        };
+        if let Some(scope) = &instance.closure {
+            let selected = scope.types.iter().map(|&id| {
+                let record = instance.program.checked.resolution.type_declaration(id);
+                let name = &record.name.0;
+                let module = instance.program.syntax(name).expect("original type owner");
+                let declaration = &module.type_decls[record.ast_index];
+                (
+                    name.as_str(),
+                    declaration.span,
+                    std::slice::from_ref(declaration),
+                )
+            });
+            crate::frontend::check::require_nominal_transport(selected, charge)?;
+        } else {
+            let all = instance.program.sources.iter().map(|(name, source)| {
+                let module = source.syntax();
+                (name, module.span, module.type_decls.as_slice())
+            });
+            crate::frontend::check::require_nominal_transport(all, charge)?;
+        }
     }
     let mut builder = Builder {
         program: &instance.program,
@@ -1231,14 +1233,13 @@ fn build_profile(
     for &id in extra_roots {
         builder.function(id, BTreeMap::new(), BTreeMap::new(), BTreeMap::new(), 0)?;
     }
-    for target in instance.program.meaning_targets.values() {
+    for (_, target) in instance.targets() {
         for id in target.references() {
             builder.function(id, BTreeMap::new(), BTreeMap::new(), BTreeMap::new(), 0)?;
         }
     }
-    // Equality targets are closed by the common judgment. Keep them even when
-    // their caller is unused, generic, or erased by a zero-count specialization.
-    for obligation in &instance.program.checked.obligations {
+    // Keep closed equality obligations in generic and zero-count regions.
+    for obligation in instance.obligations() {
         if let crate::frontend::check::ObligationKind::FunctionEquality {
             implementation,
             specification,
@@ -1300,6 +1301,7 @@ fn natural(
             template,
             arguments,
         } => {
+            crate::frontend::work::charge("selected_calls", "calls", MAX_CALLS, *calls, 1);
             *calls = calls
                 .checked_add(1)
                 .ok_or_else(|| error("limit", n.span, "static helper call accounting overflow"))?;
@@ -1569,6 +1571,11 @@ fn expected(value: &SourceValue, ty: &SourceType, span: Span) -> Result<()> {
 }
 
 fn charge_retained_cells(cells: &mut usize, n: usize, span: Span) -> Result<()> {
+    charge_cells_for("source_expansion", cells, n, span)
+}
+
+fn charge_cells_for(name: &'static str, cells: &mut usize, n: usize, span: Span) -> Result<()> {
+    crate::frontend::work::charge(name, "retained_cells", MAX_CELLS, *cells, n);
     *cells = cells
         .checked_add(n)
         .ok_or_else(|| error("limit", span, "source value accounting overflow"))?;
@@ -1650,6 +1657,7 @@ impl Builder<'_> {
         depth: usize,
     ) -> Result<usize> {
         self.enter(Span::default())?;
+        let _frame = self.program.work_frame(definition);
         let result = self.function_inner(definition, types, naturals, operations, depth);
         self.active_frames -= 1;
         result
@@ -1662,6 +1670,7 @@ impl Builder<'_> {
         operations: BTreeMap<String, SourceOperation>,
         depth: usize,
     ) -> Result<usize> {
+        crate::frontend::work::charge("selected_calls", "calls", MAX_CALLS, self.calls, 1);
         self.calls = self
             .calls
             .checked_add(1)
@@ -3091,6 +3100,13 @@ impl Builder<'_> {
                 let count = end
                     .checked_sub(start)
                     .ok_or_else(|| error("size", span, "negative concrete fold range"))?;
+                crate::frontend::work::charge(
+                    "fold_iterations",
+                    "iterations",
+                    MAX_FOLDS,
+                    self.folds,
+                    count as usize,
+                );
                 self.folds = self
                     .folds
                     .checked_add(count as usize)
@@ -3295,6 +3311,7 @@ impl Builder<'_> {
                 }
             }
         }
+        crate::frontend::work::charge("source_steps", "steps", MAX_STEPS, self.steps, 1);
         self.steps = self
             .steps
             .checked_add(1)

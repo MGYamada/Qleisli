@@ -3010,7 +3010,7 @@ structure TerminalCorrespondence {bytes : ByteArray} (checked : PlacementPacket.
     QleisliKernel.Protocol.ExecutionView.Packet.read checked.parts.source = .ok checked.source.1 ∧
     checked.source.1.scope = .execution ∧
     Nonempty (QleisliKernel.Protocol.ExecutionView.CheckedQmatchV5.Binding
-      checked.source.1.original checked.source.1.graph checked.source.2 afterPlan afterSource)
+      checked.source.1.original checked.source.1.graph checked.source.2 afterPlan afterSource .shared)
   root : checked.source.2.artifact.programs[checked.source.2.artifact.root]? =
     some checked.source.2.checked.root.program
   decoded : decode checked.parts.target = some checked.target.circuit

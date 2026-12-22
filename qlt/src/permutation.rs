@@ -92,7 +92,7 @@ fn compare(
         ));
     }
     let dim = 1 << bits;
-    let mut budget = Budget::new(work_limit);
+    let mut budget = Budget::new(work_limit).observed("qlt_comparison");
     let (expected_matrix, reference, profile) = match reference {
         Reference::Permutation(table) => {
             let (matrix, id) = permutation(dim, table, &mut budget)?;

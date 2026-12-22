@@ -266,15 +266,13 @@ impl Lowerer<'_, '_> {
             body.span,
             joint.tree_size().nodes.saturating_mul(3) + env_size(env),
         )?;
-        self.compiler.charge(
-            module,
-            body.span,
-            total_size(
-                self.bindings
-                    .values()
-                    .map(super::super::operations::Operation::copy_size),
-            ),
-        )?;
+        use super::super::operations::CopyWork;
+        let bindings = self
+            .bindings
+            .values()
+            .map(|operation| operation.copy_work())
+            .fold(CopyWork::default(), CopyWork::combine);
+        self.compiler.charge_copy(module, body.span, bindings)?;
         let mut inner = Lowerer {
             nominal_modules: std::rc::Rc::clone(&self.nominal_modules),
             nominal_basis_used: None,

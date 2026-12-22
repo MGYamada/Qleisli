@@ -30,3 +30,5 @@ mod scanner;
 mod source;
 mod specialize;
 mod types;
+#[doc(hidden)]
+pub mod work;

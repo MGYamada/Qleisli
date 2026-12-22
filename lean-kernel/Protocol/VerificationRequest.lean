@@ -145,6 +145,58 @@ private def exactDetail (request : Request) (reason : String) : List String :=
     [reason]
   else []
 
+private def graphBudget (artifact : QleisliKernel.Qirf.Artifact) : Finite.SourceBudget :=
+  .separate (exactWorkLimit - QleisliKernel.Qirf.sourceWork artifact)
+
+/-- The original graph's source debit is exactly the balance reported by
+execution and caller gates. Failure consumes none of the entry balance. -/
+theorem graph_source_debit (artifact : QleisliKernel.Qirf.Artifact) (entry : Nat) :
+    (QleisliKernel.Qirf.reserveSources artifact .start).run entry =
+      if QleisliKernel.Qirf.sourceWork artifact ≤ exactWorkLimit then (.ok (graphBudget artifact),entry)
+      else (.error (.sourceWorkLimit 0 (QleisliKernel.Qirf.sourceWork artifact)),entry) := by
+  unfold QleisliKernel.Qirf.reserveSources
+  rw [Finite.bind_run]
+  by_cases enough : QleisliKernel.Qirf.sourceWork artifact ≤ exactWorkLimit
+  · simp only [enough,ite_true]
+    have paid : (Finite.SourceBudget.start.run
+        (Finite.exactWork (Exact.charge (QleisliKernel.Qirf.sourceWork artifact)))).run entry =
+        (.ok ((),graphBudget artifact),entry) := by
+      simp only [Finite.SourceBudget.start,Finite.SourceBudget.run,ExceptT.run,Finite.exactWork,
+        Exact.charge,gt_iff_lt,Nat.not_lt.mpr enough,ite_false,Finite.arithmetic,Except.mapError,
+        Nat.sub_le,ite_true]
+      rfl
+    rw [paid]
+    rfl
+  · simp only [enough,ite_false]
+    unfold Finite.SourceBudget.start
+    rw [Finite.SourceBudget.charge_failure _ _ _ (Nat.lt_of_not_ge enough),Nat.sub_self]
+
+private def ordinaryBudget : Native.Ordinary → Finite.SourceBudget
+  | .inspection _ => .shared
+  | .execution checked | .caller checked => graphBudget checked.artifact
+
+/-- Source evidence and the entry graph have distinct work allowances.
+Only the native reader supplies the remaining source balance. -/
+private def sourceBudget : (mode : NativeContext.Mode) → NativeContext.Value mode → Finite.SourceBudget
+  | .ordinary, value => ordinaryBudget value
+  | .finiteCoefficient _, value => ordinaryBudget value.ordinary
+  | .contract, value =>
+    match value.2.request with
+    | .instrument checked => checked.checked.sourceBudget
+    | .leaf .. => .separate (exactWorkLimit - NativeContract.leafSourceWork value.2.artifact)
+    | _ => graphBudget value.2.artifact
+  | .carrierPure, value => value.result.sourceBudget
+  | .qmatchSource, value => value.result.sourceBudget
+  | .ordinaryRoot, value => value.result.sourceBudget
+  | .runtimeRoot, value => value.result.sourceBudget
+  | .qmatchSourceV5, value => value.2.sourceBudget
+  | _, _ => .shared
+
+private def sourceLines (budget : Finite.SourceBudget) : List String :=
+  match budget with
+  | .shared => []
+  | .separate left => ["source_work",toString (exactWorkLimit - left),toString exactWorkLimit]
+
 def reply (bytes : ByteArray) : NativeContext.Reply :=
   match read bytes with
   | .error error =>
@@ -152,9 +204,12 @@ def reply (bytes : ByteArray) : NativeContext.Reply :=
   | .ok request =>
     let (result,left) := check request
     match result with
-    | .error (.native (.arithmetic .workLimit)) =>
-      let detail := exactDetail request "exact_work"
-      ⟨false, resultLines bytes (["error", "limit"] ++ detail)⟩
+    | .error (.native (.arithmetic (.workLimit requested))) =>
+      ⟨false, resultLines bytes ["error", "limit", "exact_work",
+        toString (request.work - left), toString requested]⟩
+    | .error (.native (.sourceWorkLimit used requested)) =>
+      ⟨false, resultLines bytes ["error", "limit", "source_work",
+        toString used, toString requested]⟩
     | .error (.native (.arithmetic .arithmeticCapacity)) =>
       let detail := exactDetail request "exact_capacity"
       ⟨false, resultLines bytes (["error", "limit"] ++ detail)⟩
@@ -175,7 +230,7 @@ def reply (bytes : ByteArray) : NativeContext.Reply :=
     | .ok decision =>
       let lines := NativeContext.successLines request.obligation decision (request.work - left)
         (some request.selector)
-      ⟨true, resultLines bytes lines.tail⟩
+      ⟨true, resultLines bytes (lines.tail ++ sourceLines (sourceBudget request.obligation decision.value))⟩
 
 /-- Successful checking uses the exact selected packet and original checked
 ordinary/source obligations. A reply digest grants no decision. -/

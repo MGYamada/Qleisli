@@ -59,7 +59,7 @@ class ProductionCoverage(unittest.TestCase):
         group = 'analysis-observation'
         self.assertEqual({row['path'] for row in self.inventory['sources'] if row['group'] == group},
                          {'src/analysis.rs', 'src/analysis/commands.rs', 'src/analysis/hierarchy.rs',
-                          'src/analysis/simulation.rs', 'src/analysis/suite.rs',
+                          'src/analysis/simulation.rs', 'src/analysis/suite.rs', 'src/frontend/work.rs',
                           'src/analysis/straight.rs', 'qcp/src/logical.rs', 'qcp/src/target.rs',
                           'qdb/src/debug.rs', 'qdb/macos-arm64.json', 'qdb/environment.py',
                           'qdb/search.py', 'qdb/proof.py', 'qdb/provider.py', 'qdb/worker.py',
@@ -184,11 +184,13 @@ class ProductionCoverage(unittest.TestCase):
             ('lean-kernel/Protocol/Qmatch.lean', 'Qirf.ContextSector.check artifact order'),
             ('lean-kernel/Protocol/Qmatch.lean', 'let result ← Qirf.ContextSector.check artifact order request.source.moduleName request.source.functionName\n    request.positions request.sites'),
             ('lean-kernel/Protocol/Qmatch.lean', 'exactWork (Exact.charge (8*(positions.size+1)))'),
-            ('lean-kernel/QleisliKernel/Qirf/ContextSector.lean', '(RawTrace.check headers.source.val root.val.dependencies root.val.program positions)\n  return ⟨root,context⟩'),
+            ('lean-kernel/QleisliKernel/Qirf/ContextSector.lean', 'let (context,budget) ← budget.run <| SourceTypes.NaturalAffine.witness\n    (RawTrace.check headers.source.val root.val.dependencies root.val.program positions)\n  return ⟨root,context,budget⟩'),
             ('lean-kernel/QleisliKernel/Qirf/ContextSector.lean', 'let selected ← collect body.context.val.sites'),
             ('lean-kernel/QleisliKernel/Qirf/ContextSector.lean', 'if position : header.request.position = bound.position then'),
-            ('lean-kernel/QleisliKernel/Qirf/SelectionCore.lean', 'let entries ← SourceTypes.NaturalAffine.witness (header.bindings.val.mapM fun binding =>\n        SourceSector.readEntry artifact root.receipts binding fresh)'),
+            ('lean-kernel/QleisliKernel/Qirf/SelectionCore.lean', 'let (entries,budget) ← budget.run <| SourceTypes.NaturalAffine.witness (header.bindings.val.mapM fun binding =>\n        SourceSector.readEntry artifact root.receipts binding fresh)'),
             ('lean-kernel/QleisliKernel/Qirf/SelectionCore.lean', 'let logical ← SourceTypes.NaturalAffine.witness (NominalSector.checkLogicals'),
+            ('lean-kernel/Protocol/ExecutionView/CheckedQmatchV5.lean', 'let checked ← NaturalAffine.witness (RuntimeBodyOperations.read prepared.val\n          artifact.val.2 request.val.combinedRuntime afterPreparation)'),
+            ('lean-kernel/Protocol/ExecutionView/CheckedQmatchV5.lean', 'let source ← CheckedQmatchV5.runWith .shared parts.source'),
             ('lean-kernel/QleisliKernel/Qirf/SourceSequence.lean', 'Raw.OwnerFlow.check'),
             ('lean-kernel/QleisliKernel/SourceTypes/SourceTrace.lean', 'theorem Checked.allOriginalCalls '),
             ('lean-kernel/QleisliKernel/Qirf/RawTrace.lean', 'QleisliKernel.Raw.OwnerBoundaries.check'),
@@ -456,6 +458,16 @@ class ProductionCoverage(unittest.TestCase):
                 coverage.check(coverage.ROOT, self.data, self.inventory)
             else:
                 checker(coverage.ROOT)
+
+    def test_selected_contracts_and_control_require_the_entry_closure(self):
+        for path, marker in (
+            ('src/frontend/specialize/elaborate.rs', 'self.instance.obligations().find(|obligation| {'),
+            ('src/frontend/specialize.rs', '.is_none_or(|scope| scope.declarations.contains(&id))'),
+            ('src/frontend/specialize.rs', '.filter(|item| self.includes(item.definition))'),
+            ('src/frontend/specialize.rs', '.filter(|(id, _)| self.includes(**id))'),
+        ):
+            with self.subTest(marker=marker), self.assertRaisesRegex(ValueError, 'source binding changed'):
+                self.check_changed_source(path, marker, 'removed reviewed binding')
 
     def test_current_native_dispatch_uses_all_canonical_modes(self):
         self.assertEqual(coverage.check_native_dispatch(coverage.ROOT),

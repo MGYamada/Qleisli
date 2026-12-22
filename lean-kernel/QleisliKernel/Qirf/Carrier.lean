@@ -1,5 +1,6 @@
 import QleisliKernel.Qirf.Validity
 import QleisliKernel.FiniteCarrier
+import QleisliKernel.SourceTypes.NaturalAffine
 import QleisliKernel.Semantics.CarrierInterface
 
 /-! Bind finite carrier codes to a freshly checked original QIRF root and its
@@ -73,16 +74,19 @@ structure Checked where
   outputCode : Matrix
   logical : Matrix
   physical : Matrix
+  sourceBudget : SourceBudget
 
 /-- The logical map is an independently requested exact matrix. Checking this
 equation establishes neither a general source theorem nor inverse/control access.
 Public Isometry is not sharpened by a square implementation; Observe refuses. -/
 def check (artifact : Artifact) (order : Array Nat) (attached required : Interface)
-    (logical : Matrix) : WorkM Checked := do
-  let inputCode ← ownerCode attached.inputs
-  let outputCode ← ownerCode attached.outputs
-  let _ ← ownerCode required.inputs
-  let _ ← ownerCode required.outputs
+    (logical : Matrix) (budget : SourceBudget := .shared) : WorkM Checked := do
+  let (input,budget) ← budget.run <| SourceTypes.NaturalAffine.witness (ownerCode attached.inputs)
+  let (output,budget) ← budget.run <| SourceTypes.NaturalAffine.witness (ownerCode attached.outputs)
+  let inputCode := input.val
+  let outputCode := output.val
+  let (_,budget) ← budget.run (ownerCode required.inputs)
+  let (_,budget) ← budget.run (ownerCode required.outputs)
   exactWork (Exact.charge ((forest attached.inputs).length + (forest attached.outputs).length + 1))
   guard (attached == required) .request
   guard (required.publicEffect == .unitary || required.publicEffect == .iso) .request
@@ -91,7 +95,13 @@ def check (artifact : Artifact) (order : Array Nat) (attached required : Interfa
   guard (required.publicEffect != .unitary || logical.rows == logical.cols) .request
   let iso ← exactWork (Exact.Matrix.isometryWork logical)
   guard iso .notIsometric
-  let root ← sourceRoot artifact order attached required
+  let (_,budget) ← budget.run <| exactWork (Exact.charge (4 * sourceNodes attached required + 5))
+  let extra := sourceRows attached required
+  let bytes := (artifact.sources.toList.map fun row =>
+    row.1.utf8ByteSize + row.2.utf8ByteSize).sum
+  let (_,budget) ← budget.run <| exactWork (Exact.charge ((bytes + artifact.sources.size + 1) * (extra.length + 1)))
+  let budget ← reserveSources artifact budget
+  let root ← Validity.checkRootWithSources artifact order extra
   guard (root.program.inputs == attached.inputs.map (·.port) &&
     root.program.outputs == attached.outputs.map (·.port.token) &&
     root.program.classicalInputs.isEmpty && root.program.classicalOutputs.isEmpty &&
@@ -104,7 +114,7 @@ def check (artifact : Artifact) (order : Array Nat) (attached required : Interfa
   let specified ← exactWork (Exact.Matrix.composeWork outputCode logical)
   exactWork (Exact.charge actual.entries.length)
   guard (actual == specified) .equation
-  return ⟨root,required,inputCode,outputCode,logical,physical⟩
+  return ⟨root,required,inputCode,outputCode,logical,physical,budget⟩
 
 structure Postcondition (artifact : Artifact) (order : Array Nat)
     (attached required : Interface) (logical : Matrix) (checked : Checked) : Prop where
@@ -196,12 +206,25 @@ theorem ownerCode_conditions (owners : List Owner) (code : Matrix) (work left : 
   subst code
   exact ⟨⟨w₁,w₂,hc⟩,readOwners_conditions _ _ _ ho⟩
 
+private theorem prependCharge {α : Type} {value : α} {amount : Nat} {next : Unit → WorkM α}
+    (ok : ∃ before after, (next ()).run before = (.ok value,after)) :
+    ∃ before after, (exactWork (Exact.charge amount) >>= next).run before = (.ok value,after) := by
+  obtain ⟨before,after,ran⟩ := ok
+  have paid : (exactWork (Exact.charge amount)).run (before+amount) = (.ok (),before) := by
+    change (arithmetic ((Exact.charge amount).run (before+amount)).1,
+      ((Exact.charge amount).run (before+amount)).2) = _
+    rw [Exact.charge_success amount (before+amount) (by omega), Nat.add_sub_cancel]
+    rfl
+  refine ⟨before+amount,after,?_⟩
+  rw [bind_run,paid]
+  exact ran
+
 theorem check_postcondition (artifact : Artifact) (order : Array Nat)
     (attached required : Interface) (logical : Matrix) (checked : Checked) (work left : Nat)
-    (ok : (check artifact order attached required logical).run work = (.ok checked,left)) :
+    {budget : SourceBudget} (ok : (check artifact order attached required logical budget).run work = (.ok checked,left)) :
     Postcondition artifact order attached required logical checked := by
-  obtain ⟨inputCode,w₁,hin,h⟩ := bind_success _ _ _ _ _ ok
-  obtain ⟨outputCode,w₂,hout,h⟩ := bind_success _ _ _ _ _ h
+  obtain ⟨⟨input,_⟩,w₁,_,h⟩ := bind_success _ _ _ _ _ ok
+  obtain ⟨⟨output,_⟩,w₂,_,h⟩ := bind_success _ _ _ _ _ h
   obtain ⟨_,w₃,_,h⟩ := bind_success _ _ _ _ _ h
   obtain ⟨_,w₄,_,h⟩ := bind_success _ _ _ _ _ h
   obtain ⟨_,w₅,_,h⟩ := bind_success _ _ _ _ _ h
@@ -212,7 +235,15 @@ theorem check_postcondition (artifact : Artifact) (order : Array Nat)
   obtain ⟨_,w₁₀,huni,h⟩ := bind_success _ _ _ _ _ h
   obtain ⟨iso,w₁₁,hgram,h⟩ := bind_success _ _ _ _ _ h
   obtain ⟨_,w₁₂,hiso,h⟩ := bind_success _ _ _ _ _ h
+  obtain ⟨_,_,_,h⟩ := bind_success _ _ _ _ _ h
+  obtain ⟨_,_,_,h⟩ := bind_success _ _ _ _ _ h
+  obtain ⟨_,beforeRoot,_,h⟩ := bind_success _ _ _ _ _ h
   obtain ⟨root,w₁₃,hroot,h⟩ := bind_success _ _ _ _ _ h
+  have original : ∃ a b, (sourceRoot artifact order attached required).run a = (.ok root,b) := by
+    simp only [sourceRoot,sourceRootFromRoots,sourceRootWithRows,List.append_nil]
+    apply prependCharge
+    apply prependCharge
+    exact ⟨beforeRoot,w₁₃,hroot⟩
   obtain ⟨_,w₁₄,hports,h⟩ := bind_success _ _ _ _ _ h
   obtain ⟨_,w₁₅,_,h⟩ := bind_success _ _ _ _ _ h
   obtain ⟨_,w₁₆,hlive,h⟩ := bind_success _ _ _ _ _ h
@@ -236,9 +267,9 @@ theorem check_postcondition (artifact : Artifact) (order : Array Nat)
   simp only [Bool.and_eq_true,Bool.or_eq_true,beq_iff_eq,List.isEmpty_iff] at ports shape physicalShape publicPure
   have eq := beq_iff_eq.mp (guard_success _ _ _ _ heq).1
   rw [← eq] at hspecified
-  refine ⟨beq_iff_eq.mp (guard_success _ _ _ _ hif).1,rfl,⟨work,w₁,hin⟩,⟨w₁,w₂,hout⟩,
+  refine ⟨beq_iff_eq.mp (guard_success _ _ _ _ hif).1,rfl,input.property,output.property,
     rfl,shape,publicPure,?_,⟨w₁₀,w₁₁,exactWork_success _ _ _ _ hgram⟩,
-    ⟨w₁₂,w₁₃,hroot⟩,ports.1.1.1.1,ports.1.1.1.2,ports.1.1.2,ports.1.2,ports.2,
+    original,ports.1.1.1.1,ports.1.1.1.2,ports.1.1.2,ports.1.2,ports.2,
     (guard_success _ _ _ _ hlive).1,⟨w₁₆,w₁₇,hbody⟩,physicalShape,
     ⟨actual,w₁₈,w₁₉,w₁₉,w₂₀,exactWork_success _ _ _ _ hactual,
       exactWork_success _ _ _ _ hspecified⟩⟩

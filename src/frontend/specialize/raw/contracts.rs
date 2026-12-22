@@ -45,10 +45,7 @@ pub(in crate::frontend::specialize) fn check(
     source.meaning_artifacts.clear();
     let requests = source
         .instantiation()
-        .program
-        .checked
-        .obligations
-        .iter()
+        .obligations()
         .filter_map(|obligation| {
             if let ObligationKind::FunctionEquality {
                 implementation,
@@ -68,6 +65,13 @@ pub(in crate::frontend::specialize) fn check(
             }
         })
         .collect::<Vec<_>>();
+    crate::frontend::work::peak(
+        "contract_obligations",
+        "obligations",
+        MAX_CALLS,
+        0,
+        requests.len(),
+    );
     if requests.len() > MAX_CALLS {
         return Err(Error::new(
             "limit",
@@ -77,48 +81,63 @@ pub(in crate::frontend::specialize) fn check(
     }
     let targets = source
         .instantiation()
-        .program
-        .meaning_targets
-        .iter()
+        .targets()
         .filter_map(|(id, target)| (!target.references().is_empty()).then_some(*id))
         .collect::<Vec<_>>();
     if requests.is_empty() && targets.is_empty() {
         return Ok(source);
     }
-    let original = &source.instantiation().program.sources;
-    let size = original.iter().try_fold(0usize, |size, (name, module)| {
-        if name.len() > crate::contract::function::MAX_IDENTITY_NAME_BYTES {
-            return Err(Error::new(
-                "limit",
-                Span::default(),
-                "function source name exceeds its metadata profile",
-            ));
-        }
-        size.checked_add(name.len())
-            .and_then(|n| n.checked_add(module.text().len()))
-            .ok_or_else(|| {
-                Error::new(
+    let original = source.instantiation();
+    let size = original
+        .sources()
+        .try_fold(0usize, |size, (name, module)| {
+            if name.len() > crate::contract::function::MAX_IDENTITY_NAME_BYTES {
+                return Err(Error::new(
                     "limit",
                     Span::default(),
-                    "function source byte accounting overflow",
-                )
-            })
-    })?;
-    if original.iter().count() > crate::contract::function::MAX_FUNCTION_SOURCES
+                    "function source name exceeds its metadata profile",
+                ));
+            }
+            size.checked_add(name.len())
+                .and_then(|n| n.checked_add(module.text().len()))
+                .ok_or_else(|| {
+                    Error::new(
+                        "limit",
+                        Span::default(),
+                        "function source byte accounting overflow",
+                    )
+                })
+        })?;
+    let source_count = original.sources().count();
+    crate::frontend::work::shared(
+        "contract_sources",
+        "modules",
+        crate::contract::function::MAX_FUNCTION_SOURCES,
+        0,
+        source_count,
+    );
+    crate::frontend::work::shared(
+        "contract_source_bytes",
+        "bytes",
+        crate::contract::function::MAX_FUNCTION_SOURCE_BYTES,
+        0,
+        size,
+    );
+    if source_count > crate::contract::function::MAX_FUNCTION_SOURCES
         || size > crate::contract::function::MAX_FUNCTION_SOURCE_BYTES
     {
         return Err(Error::new(
             "limit",
             Span::default(),
-            "function source snapshot exceeds its metadata profile",
+            "project function source snapshot exceeds its metadata profile",
         ));
     }
     budget
-        .charge(size)
+        .charge_source(size)
         .map_err(|e| Error::new("limit", Span::default(), e.to_string()))?;
     let sources = Arc::new(
         original
-            .iter()
+            .sources()
             .map(|(name, module)| (name.to_owned(), module.text().to_owned()))
             .collect(),
     );
@@ -522,6 +541,7 @@ impl Collector<'_> {
         Ok(())
     }
     fn charge_artifact_bytes(&mut self, bytes: usize, span: Span) -> Result<()> {
+        crate::frontend::work::shared("contract_artifacts", "bytes", MAX_CELLS, self.bytes, bytes);
         self.bytes = self
             .bytes
             .checked_add(bytes)
@@ -530,10 +550,12 @@ impl Collector<'_> {
             return Err(Error::new(
                 "limit",
                 span,
-                "function contracts exceed 100000 aggregate artifact bytes",
+                "project function contracts exceed 100000 aggregate artifact bytes",
             ));
         }
-        self.charge(bytes, span)
+        self.budget
+            .charge_source(bytes)
+            .map_err(|e| Error::new("limit", span, e.to_string()))
     }
     fn provider(&mut self, subject: usize, span: Span) -> Result<RawProgram> {
         Ok(self.provider_accepted(subject, span)?.raw().clone())
@@ -719,15 +741,22 @@ pub(super) fn leaf(
     };
     let proposal = native::Proposal::from_raw(&wrapper, Some(&interface), Version::V2, None)
         .map_err(|e| invalid(span, &e.to_string()))?;
+    crate::frontend::work::shared(
+        "meaning_contract",
+        "bytes",
+        MAX_CELLS,
+        0,
+        proposal.artifact().len(),
+    );
     if proposal.artifact().len() > MAX_CELLS {
         return Err(Error::new(
             "limit",
             span,
-            "Meaning contract exceeds 100000 artifact bytes",
+            "project Meaning contract exceeds 100000 artifact bytes",
         ));
     }
     budget
-        .charge(proposal.artifact().len())
+        .charge_source(proposal.artifact().len())
         .map_err(|e| Error::new("limit", span, e.to_string()))?;
     let boundary = UnitaryBoundary::new(signature, input, output)
         .map_err(|e| invalid(span, &e.to_string()))?;

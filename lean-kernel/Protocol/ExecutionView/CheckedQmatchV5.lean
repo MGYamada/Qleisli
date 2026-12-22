@@ -164,9 +164,12 @@ structure Original (bytes : ByteArray) where
   preparedRead : RuntimeInterval.Computed (RuntimeBodyOperations.prepare artifact request.source.moduleName
     request.source.functionName request.source.arguments request.context) prepared
   checked : RuntimeBodyOperations.Checked prepared order request.combinedRuntime
-  bodyRead : RuntimeInterval.Computed (RuntimeBodyOperations.read prepared order request.combinedRuntime) checked
+  afterPreparation : Finite.SourceBudget
+  bodyRead : RuntimeInterval.Computed
+    (RuntimeBodyOperations.read prepared order request.combinedRuntime afterPreparation) checked
   sourceScope : CheckedScope checked
   scopeRead : RuntimeInterval.Computed (readScope request.standaloneAccess checked) (.ok sourceScope)
+  sourceBudget : Finite.SourceBudget
 
 /-- A classified original duty in a selection with a remaining obligation. -/
 private def remainingDuty? {artifact owner name arguments context order runtime}
@@ -199,7 +202,7 @@ private def readoutLocator? (artifact : Artifact) (body request : ByteArray)
       index,startByte,endByte⟩
   else none
 
-private def readOriginalDetailed (bytes : ByteArray) :
+private def readOriginalDetailed (bytes : ByteArray) (sourceBudget : Finite.SourceBudget) :
     Finite.WorkM (Except Gate.Error (Original bytes)) := do
   match packet : Protocol.Validity.packet bytes with
   | .error _ => throw .invalid
@@ -209,10 +212,13 @@ private def readOriginalDetailed (bytes : ByteArray) :
     let request ← NaturalAffine.witness (Protocol.QmatchV5.readRequest requestBytes)
     if compatible : request.val.compatible = true then
       try
-        let prepared ← NaturalAffine.witness (RuntimeBodyOperations.prepare artifact.val.1
-          request.val.source.moduleName request.val.source.functionName request.val.source.arguments request.val.context)
-        let checked ← NaturalAffine.witness (RuntimeBodyOperations.read prepared.val artifact.val.2 request.val.combinedRuntime)
-        let scope ← NaturalAffine.witness (readScope request.val.standaloneAccess checked.val)
+        let (prepared,afterPreparation) ← sourceBudget.run <| NaturalAffine.witness
+          (RuntimeBodyOperations.prepare artifact.val.1 request.val.source.moduleName
+            request.val.source.functionName request.val.source.arguments request.val.context)
+        let checked ← NaturalAffine.witness (RuntimeBodyOperations.read prepared.val
+          artifact.val.2 request.val.combinedRuntime afterPreparation)
+        let (scope,budget) ← checked.val.afterCoverage.run <|
+          NaturalAffine.witness (readScope request.val.standaloneAccess checked.val)
         match outcome : scope.val with
         | .error first =>
           have firstUncovered : checked.val.coverage.residual.head? = some first ∧
@@ -227,8 +233,8 @@ private def readOriginalDetailed (bytes : ByteArray) :
           by with_reducible exact artifact.property,
           request.val,by with_reducible exact request.property,compatible,
           prepared.val,by with_reducible exact prepared.property,
-          checked.val,by with_reducible exact checked.property,complete,
-          by with_reducible exact outcome ▸ scope.property⟩
+          checked.val,afterPreparation,by with_reducible exact checked.property,complete,
+          by with_reducible exact outcome ▸ scope.property,budget⟩
       catch
         | .readoutAssembly owner startByte endByte =>
           match readoutLocator? artifact.val.1 body requestBytes owner startByte endByte with
@@ -237,29 +243,31 @@ private def readOriginalDetailed (bytes : ByteArray) :
         | error => throw error
     else throw .request
 
-def readOriginal (bytes : ByteArray) : Finite.WorkM (Original bytes) := do
-  match ← readOriginalDetailed bytes with
+def readOriginal (bytes : ByteArray) (sourceBudget : Finite.SourceBudget := .start) :
+    Finite.WorkM (Original bytes) := do
+  match ← readOriginalDetailed bytes sourceBudget with
   | .error _ => throw .request
   | .ok checked => return checked
 
-private def readForCheck (bytes : ByteArray) : CheckM (Original bytes) := fun work =>
-  let (result,left) := (readOriginalDetailed bytes).run work
+private def readForCheck (bytes : ByteArray) (sourceBudget : Finite.SourceBudget) :
+    CheckM (Original bytes) := fun work =>
+  let (result,left) := (readOriginalDetailed bytes sourceBudget).run work
   let decision := match result with
     | .error error => .error (.native error)
     | .ok (.error error) => .error error
     | .ok (.ok checked) => .ok checked
   (decision,left)
 
-private theorem readForCheck_success (bytes : ByteArray)
+private theorem readForCheck_success (bytes : ByteArray) {sourceBudget : Finite.SourceBudget}
     (checked : Original bytes) (work left : Nat)
-    (ok : (readForCheck bytes).run work = (.ok checked,left)) :
-    (readOriginal bytes).run work = (.ok checked,left) := by
+    (ok : (readForCheck bytes sourceBudget).run work = (.ok checked,left)) :
+    (readOriginal bytes sourceBudget).run work = (.ok checked,left) := by
   simp only [readForCheck,ExceptT.run] at ok
   unfold readOriginal
   rw [Finite.bind_run]
-  cases computed : (readOriginalDetailed bytes).run work with
+  cases computed : (readOriginalDetailed bytes sourceBudget).run work with
   | mk result remaining =>
-    change ExceptT.run (readOriginalDetailed bytes) work = (result,remaining) at computed
+    change ExceptT.run (readOriginalDetailed bytes sourceBudget) work = (result,remaining) at computed
     simp only [ExceptT.run] at computed
     rw [computed] at ok
     cases result with
@@ -273,25 +281,28 @@ def description {bytes : ByteArray} (original : Original bytes) : Finite.WorkM V
   ExecutionView.QmatchV5.description original.artifact original.checked.root original.request
     original.body original.requestBytes
 
-def check (bytes supplied : ByteArray) : CheckM (Original bytes) := do
+def check (bytes supplied : ByteArray) (sourceBudget : Finite.SourceBudget := .start) :
+    CheckM (Original bytes) := do
   guard (framed supplied) .invalidView
-  let checked ← readForCheck bytes
+  let checked ← readForCheck bytes sourceBudget
   let view ← native (description checked)
   let expected ← lift ((encode view).mapError fun _ => .encoding)
   compareSourceEvidence checked.body checked.requestBytes checked.artifact.sources supplied expected
   return checked
 
-structure Binding (bytes supplied : ByteArray) (checked : Original bytes) (work left : Nat) where
+structure Binding (bytes supplied : ByteArray) (checked : Original bytes) (work left : Nat)
+    (sourceBudget : Finite.SourceBudget := .start) where
   afterCore : Nat
   view : Value
   framed : framed supplied = true
-  core : (readOriginal bytes).run work = (.ok checked,afterCore)
+  core : (readOriginal bytes sourceBudget).run work = (.ok checked,afterCore)
   described : (description checked).run afterCore = (.ok view,left)
   compared : encode view = .ok supplied
 
 theorem check_binding (bytes supplied : ByteArray) (checked : Original bytes) (work left : Nat)
-    (ok : (check bytes supplied).run work = (.ok checked,left)) :
-    Nonempty (Binding bytes supplied checked work left) := by
+    {sourceBudget : Finite.SourceBudget}
+    (ok : (check bytes supplied sourceBudget).run work = (.ok checked,left)) :
+    Nonempty (Binding bytes supplied checked work left sourceBudget) := by
   unfold check at ok
   obtain ⟨_,a,hf,h⟩ := bind_success _ _ _ _ _ ok
   obtain ⟨result,b,hc,h⟩ := bind_success _ _ _ _ _ h
@@ -581,20 +592,26 @@ theorem CheckedPlacement.workspaceDependencies {bytes : ByteArray} {original : O
 
 #print axioms CheckedPlacement.workspaceDependencies
 
-def input (value : Packet.Input) : CheckM (Original value.original) :=
+def input (value : Packet.Input) (sourceBudget : Finite.SourceBudget := .start) :
+    CheckM (Original value.original) :=
   match value.scope with
-  | .execution => check value.original value.graph
+  | .execution => check value.original value.graph sourceBudget
   | .inspection | .caller => throw .packet
 
-def run (bytes : ByteArray) : CheckM (Σ value : Packet.Input, Original value.original) := do
+/-- The nested placement profile shares its one original packet allowance.
+A finite source request has its own bounded source balance. The protocol
+selects the profile, and the supplied bytes cannot choose a balance. -/
+def runWith (sourceBudget : Finite.SourceBudget) (bytes : ByteArray) :
+    CheckM (Σ value : Packet.Input, Original value.original) := do
   let value ← lift (Packet.read bytes)
-  return ⟨value,← input value⟩
+  return ⟨value,← input value sourceBudget⟩
 
-theorem run_binding (bytes : ByteArray) (checked : Σ value : Packet.Input, Original value.original)
-    (work left : Nat) (ok : (run bytes).run work = (.ok checked,left)) :
+theorem runWith_binding {sourceBudget : Finite.SourceBudget} (bytes : ByteArray)
+    (checked : Σ value : Packet.Input, Original value.original)
+    (work left : Nat) (ok : (runWith sourceBudget bytes).run work = (.ok checked,left)) :
     Packet.read bytes = .ok checked.1 ∧ checked.1.scope = .execution ∧
-      Nonempty (Binding checked.1.original checked.1.graph checked.2 work left) := by
-  unfold run at ok
+      Nonempty (Binding checked.1.original checked.1.graph checked.2 work left sourceBudget) := by
+  unfold runWith at ok
   obtain ⟨value,middle,packet,rest⟩ := bind_success _ _ _ _ _ ok
   obtain ⟨original,budget,consumed,returned⟩ := bind_success _ _ _ _ _ rest
   have parsed := lift_success _ _ _ _ packet
@@ -609,6 +626,15 @@ theorem run_binding (bytes : ByteArray) (checked : Σ value : Packet.Input, Orig
     simp only [input,scope] at consumed
     exact ⟨parsed.1,rfl,check_binding _ _ _ _ _ consumed⟩
 
+
+def run (bytes : ByteArray) : CheckM (Σ value : Packet.Input, Original value.original) :=
+  runWith .start bytes
+
+theorem run_binding (bytes : ByteArray) (checked : Σ value : Packet.Input, Original value.original)
+    (work left : Nat) (ok : (run bytes).run work = (.ok checked,left)) :
+    Packet.read bytes = .ok checked.1 ∧ checked.1.scope = .execution ∧
+      Nonempty (Binding checked.1.original checked.1.graph checked.2 work left) :=
+  runWith_binding (sourceBudget := .start) bytes checked work left ok
 
 /-- A successful native execution request ties each required occurrence in its
 scope to the original queue row and a unique discharge. -/
@@ -744,7 +770,7 @@ private def verify (bytes : ByteArray) : CheckM (Checked bytes) := do
   | .error error => throw error
   | .ok parts =>
     let proposal ← alignment parts.alignment
-    let source ← CheckedQmatchV5.run parts.source
+    let source ← CheckedQmatchV5.runWith .shared parts.source
     let target ← native (CanonicalOpenQasmResources.check parts.target proposal.capacity)
     let placement ← native (source.2.checkPlacement target proposal.connected proposal.reserved
       proposal.synthesis proposal.plans proposal.suffix)
@@ -762,7 +788,7 @@ theorem check_binding (bytes : ByteArray) (checked : Checked bytes) (work left :
     ∃ afterFrame afterPlan afterSource afterTarget,
       (Finite.exactWork (Exact.charge (bytes.size+1))).run work = (.ok (),afterFrame) ∧
       (alignment checked.parts.alignment).run afterFrame = (.ok checked.proposal,afterPlan) ∧
-      (CheckedQmatchV5.run checked.parts.source).run afterPlan = (.ok checked.source,afterSource) ∧
+      (CheckedQmatchV5.runWith .shared checked.parts.source).run afterPlan = (.ok checked.source,afterSource) ∧
       (CanonicalOpenQasmResources.check checked.parts.target checked.proposal.capacity).run afterSource =
         (.ok checked.target,afterTarget) ∧
       (checked.source.2.checkPlacement checked.target checked.proposal.connected checked.proposal.reserved
@@ -791,9 +817,9 @@ theorem Checked.source_bound {bytes : ByteArray} (checked : Checked bytes) (work
     ∃ afterPlan afterSource,
       Packet.read checked.parts.source = .ok checked.source.1 ∧ checked.source.1.scope = .execution ∧
         Nonempty (Binding checked.source.1.original checked.source.1.graph checked.source.2
-          afterPlan afterSource) := by
+          afterPlan afterSource .shared) := by
   obtain ⟨_,afterPlan,afterSource,_,_,_,sourceRun,_,_⟩ := check_binding _ _ _ _ ok
-  exact ⟨afterPlan,afterSource,run_binding _ _ _ _ sourceRun⟩
+  exact ⟨afterPlan,afterSource,runWith_binding _ _ _ _ sourceRun⟩
 
 theorem Checked.target_counts {bytes : ByteArray} (checked : Checked bytes) :
     (CanonicalOpenQasmResources.decode checked.parts.target).map

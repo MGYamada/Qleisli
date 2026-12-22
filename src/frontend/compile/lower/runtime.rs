@@ -348,7 +348,7 @@ pub(super) fn accept(
     } else {
         lower
             .compiler
-            .charge(
+            .charge_snapshot(
                 &request.module,
                 decl.span,
                 rows.iter().map(|row| row.0.len() + row.1.len()).sum(),

@@ -50,7 +50,7 @@ private def positive (selected : Mode) (bytes supplied : ByteArray) : IO Nat := 
   | (.error .invalidView,_) => pure ()
   | _ => throw (IO.userError "malformed candidate not refused")
   match (checkMode selected bytes supplied).run 0 with
-  | (.error (.native .limit),_) | (.error (.native (.arithmetic .workLimit)),_) => pure ()
+  | (.error (.native .limit),_) | (.error (.native (.arithmetic (.workLimit _))),_) => pure ()
   | _ => throw (IO.userError "exact work exhaustion not refused")
   return candidates.length
 

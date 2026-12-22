@@ -156,7 +156,7 @@ def cases():
                       raw.op('measure_z', input=1, output=0)], results=[0])))
     add('fresh_valid_dependency_changes_whole_instrument', changed_pair, z, sig([bit]), False, error='equation')
     supplied_receipt = copy.deepcopy(z); supplied_receipt['accepted'] = True
-    add('producer_supplied_acceptance', supplied_receipt, z, sig([bit]), False, error='invalid')
+    add('producer_supplied_acceptance', supplied_receipt, z, sig([bit]), False, error='format')
     bad_source = copy.deepcopy(dependency); bad_source['evidence'][0]['identity']['sources'] = [1]
     add('source_index_outside_snapshot', bad_source, z, sig([bit]), False, error='invalid')
     two = observation.p([raw.port(0, [0, 1])], operations=[
@@ -173,7 +173,7 @@ def cases():
     bad_path = copy.deepcopy(rows[0]); bad_path.update(name='invalid_source_path', accepted=False, error='limit')
     bad_path['identity']['sources'][0]['path'] = ''; rows.append(bad_path)
     budget = copy.deepcopy(rows[0]); budget.update(name='zero_work_budget', accepted=False,
-        error='arithmetic (QleisliKernel.Exact.Error.workLimit)', budget=0)
+        error='arithmetic (QleisliKernel.Exact.Error.workLimit 4)', budget=0)
     rows.append(budget)
     return rows
 

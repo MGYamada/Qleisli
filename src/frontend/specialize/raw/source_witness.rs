@@ -19,10 +19,15 @@ pub(in crate::frontend::specialize) struct SourceOperationWitness {
     retained_cells: usize,
 }
 
-/// Debit shared exact work before source storage or byte comparison.
+/// Reserve structural work separately from source-bound byte comparisons.
 fn charge(budget: &mut Budget, cells: usize) -> Result<()> {
     budget
         .charge(cells)
+        .map_err(|error| Error::new("limit", Span::default(), error.to_string()))
+}
+fn charge_source(budget: &mut Budget, cells: usize) -> Result<()> {
+    budget
+        .charge_source(cells)
         .map_err(|error| Error::new("limit", Span::default(), error.to_string()))
 }
 /// Count the retained exact basis tree, including zero-width structure.
@@ -120,6 +125,7 @@ impl SourceOperationWitness {
             .saturating_add(program_clone_cells(leaf.program()))
             .saturating_add(original_clone)
             .saturating_add(32);
+        observe_provider(*aggregate, cells);
         let total = aggregate.checked_add(cells).ok_or_else(|| {
             Error::new(
                 "limit",
@@ -131,7 +137,7 @@ impl SourceOperationWitness {
             return Err(Error::new(
                 "limit",
                 operation.span(),
-                "source witnesses exceed 100000 retained cells",
+                "project source witnesses exceed 100000 retained cells",
             ));
         }
         charge(budget, cells)?;
@@ -190,6 +196,7 @@ impl SourceOperationWitness {
         let clone_cells = cloned_proposal_cells(check.source);
         // Standalone checks have no collector's original-payload allowance.
         let payload_cells = check.source.payload().len();
+        observe_provider(*aggregate, clone_cells.saturating_add(payload_cells));
         let preflight = aggregate
             .checked_add(clone_cells)
             .and_then(|n| n.checked_add(payload_cells))
@@ -204,10 +211,10 @@ impl SourceOperationWitness {
             return Err(Error::new(
                 "limit",
                 Span::default(),
-                "source witnesses exceed 100000 retained cells",
+                "project source witnesses exceed 100000 retained cells",
             ));
         }
-        charge(budget, clone_cells.saturating_add(payload_cells))?;
+        charge_source(budget, clone_cells.saturating_add(payload_cells))?;
         *aggregate = aggregate.saturating_add(payload_cells);
         let mut witness = Self::from_owned(
             check.source.clone(),
@@ -306,7 +313,7 @@ impl SourceOperationWitness {
         meaning: &[u8],
         budget: &mut Budget,
     ) -> Result<()> {
-        charge(
+        charge_source(
             budget,
             payload
                 .len()
@@ -366,7 +373,7 @@ impl SourceOperationWitness {
         };
         let original = self.accepted_original.raw();
         let actual = self.accepted_leaf.raw();
-        charge(
+        charge_source(
             budget,
             self.original
                 .payload()
@@ -375,7 +382,7 @@ impl SourceOperationWitness {
         )?;
         // Fresh native receipt decoding changes issued proof identities. Bind
         // complete canonical pair/dependency bytes, never host Eq or a hash.
-        charge(
+        charge_source(
             budget,
             receipt
                 .snapshot_key()
@@ -447,7 +454,7 @@ impl SourceOperationWitness {
                 "reference witness changes original direction or axes",
             ));
         }
-        charge(
+        charge_source(
             budget,
             evidence
                 .snapshot_key()

@@ -248,6 +248,22 @@ fn response_bound(
     if lines.next().is_some() {
         return Err(Error::format("trailing runtime response data"));
     }
+    crate::frontend::work::request(
+        "native_exact",
+        "work_units",
+        crate::contract::DEFAULT_EXACT_WORK,
+        exact_work,
+        None,
+        false,
+    );
+    crate::frontend::work::request(
+        "hierarchy_structural",
+        "work_units",
+        2_000_000,
+        work,
+        None,
+        false,
+    );
     Ok(Ok(Response {
         mode,
         paradigm,

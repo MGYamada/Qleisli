@@ -378,12 +378,13 @@ impl Graph {
         }
     }
     fn charge(&mut self, n: usize) -> Result<()> {
+        crate::frontend::work::shared("hierarchy_proposal", "bytes", 16 << 20, self.bytes, n);
         self.bytes = self
             .bytes
             .checked_add(n)
             .ok_or_else(|| limit("proposal byte accounting overflow"))?;
         if self.bytes > 16 << 20 {
-            return Err(limit("proposal exceeds 16 MiB"));
+            return Err(limit("project evidence proposal exceeds 16 MiB"));
         }
         Ok(())
     }
@@ -2315,7 +2316,8 @@ pub(super) fn lower_with_checked_operation(
         .operation()
         .ok_or_else(|| fail("hierarchy binding requires an original source operation binding"))?;
     let witness = if operation_needs_source_witness(proposal.source(), op)? {
-        let mut budget = crate::contract::exact::Budget::new(crate::contract::DEFAULT_EXACT_WORK);
+        let mut budget = crate::contract::exact::Budget::new(crate::contract::DEFAULT_EXACT_WORK)
+            .observed("hierarchy_witness");
         let mut cells = 0;
         Some(check.source_witness(&mut budget, &mut cells)?)
     } else {
@@ -2332,7 +2334,8 @@ pub(super) fn lower_with_checked_operation(
 pub(super) fn lower_with_checked_meanings(
     check: &super::CheckedSourceMeanings<'_>,
 ) -> Result<HierarchyProposal> {
-    let mut budget = crate::contract::exact::Budget::new(crate::contract::DEFAULT_EXACT_WORK);
+    let mut budget = crate::contract::exact::Budget::new(crate::contract::DEFAULT_EXACT_WORK)
+        .observed("hierarchy_witness");
     let operations = check
         .leaves
         .iter()
@@ -2349,7 +2352,7 @@ pub(super) fn lower_with_checked_meanings(
                     continue;
                 }
                 budget
-                    .charge(leaf.payload().len())
+                    .charge_source(leaf.payload().len())
                     .map_err(|_| limit("native source witness lookup exceeds shared work"))?;
                 if candidate.payload() == leaf.payload()
                     && candidate.matches(check.source(), candidate.operation(), &mut budget)?
@@ -2593,8 +2596,10 @@ fn lower_inner<'a>(
         events = state.events;
         (payload, comparison, graph, true)
     };
-    if payload.len() > 16 << 20 || comparison.len() > 16 << 20 || precursor.len() > 16 << 20 {
-        return Err(limit("serialized proposal exceeds 16 MiB"));
+    let largest = payload.len().max(comparison.len()).max(precursor.len());
+    crate::frontend::work::shared("hierarchy_transport", "bytes", 16 << 20, 0, largest);
+    if largest > 16 << 20 {
+        return Err(limit("project evidence serialized proposal exceeds 16 MiB"));
     }
     let moves = preservation::propose_moves(&events);
     let result = HierarchyProposal {

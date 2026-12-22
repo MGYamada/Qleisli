@@ -126,11 +126,13 @@ fn execute(
             primary: None,
         })?;
     if options.command == "check" {
-        return Ok(Success::Checked(
-            project.check_report_with_related(&kernel)?,
-        ));
+        return Ok(Success::Checked(if options.entry_only {
+            project.check_entry_with_related(&kernel)?
+        } else {
+            project.check_report_with_related(&kernel)?
+        }));
     }
-    let program = project.compile_with_related(&kernel)?;
+    let program = project.compile_entry_with_related(&kernel)?;
     let coefficient_paradigm = program.coefficient_paradigm();
     if options.command == "sample" {
         let seed = options.seed.expect("parsed sample seed");
@@ -183,6 +185,13 @@ pub(super) fn dispatch(args: &[OsString], json: bool) -> Outcome {
         }
     };
     let mut root = options.path.clone();
+    let whole = options.command == "check" && !options.entry_only;
+    qleisli::frontend::work::begin(
+        &format!("project {}", options.command),
+        if whole { "all" } else { "main::main" },
+        "finite-raw",
+        if whole { "project" } else { "entry" },
+    );
     let mut warnings = Vec::new();
     let result = (|| {
         let input = Input::select(&options).inspect_err(|_| {

@@ -131,7 +131,7 @@ theorem case22 : (outcome {artifact original with sources := #[("unrelated","pub
       guarded,budget,chargeZero,valid,size] <;> decide +kernel
 
 theorem case23 : (((QleisliKernel.Qirf.Sector.check (artifact original) #[0] bitBasis bitBasis
-    [hadamard,flip]).run 0).1.map (·.sectors.sectors) == .error (.arithmetic .workLimit)) = true := by
+    [hadamard,flip]).run 0).1.map (·.sectors.sectors) matches .error (.arithmetic (.workLimit _))) = true := by
   decide +kernel
 
 theorem case24 : (outcome (artifact (Semantics.Ownership.pureProgram {RawSector.subject with operations := [

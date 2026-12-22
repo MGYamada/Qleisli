@@ -5,6 +5,7 @@ Copyright 2026 Qleisli Project Contributors. SPDX-License-Identifier: Apache-2.0
 """
 import argparse
 from copy import deepcopy
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -12,7 +13,8 @@ import struct
 import subprocess
 import tomllib
 
-from native_packet import envelope, parse_reply, verification_projection, verification_request, MODES
+from native_packet import (MODES, VerificationWork, envelope, parse_reply, verification_projection,
+                           verification_request, verification_response)
 from check_production_coverage import check_native_dispatch
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -117,12 +119,40 @@ def check_response_contexts():
     assert framed[28:] == b'originalgraphcaller' + struct.pack('<I', 7)
 
 
+def check_work_fields():
+    mode = '--qirf-native'
+    packet = verification_request(VERSION, mode, envelope('2026', b'original', qdv([])), budget=7)
+    prefix = b'qleisli.native-result 4\n' + hashlib.sha256(packet).hexdigest().encode() + b'\n'
+    accepted = f'accepted\n2026\n{VERSION}\n{mode}\nexecution\n7\n0\n'.encode()
+    trailer = b'source_work\n123\n20000000\n'
+    failure = b'error\nlimit\nexact_work\n6\n2\n'
+    assert verification_response(prefix + accepted + trailer, packet)[1] == VerificationWork(
+        'source_work', 123, EXACT_WORK_LIMIT)
+    assert verification_response(prefix + failure, packet)[1] == VerificationWork('exact_work', 6, 7, 2)
+    for body in (
+            accepted + trailer + trailer, accepted + trailer[:-1], accepted + trailer + b'0\n',
+            accepted + trailer.replace(b'123', b'00123'), accepted + trailer.replace(b'123', b'20000001'),
+            accepted + trailer.replace(b'20000000', b'40000000'),
+            accepted.replace(b'execution', b'inspection') + trailer,
+            accepted.replace(b'execution', b'caller') + trailer,
+            accepted.replace(b'2026', b'2027') + trailer,
+            accepted.replace(VERSION.encode(), b'other-version') + trailer,
+            failure[:-1], failure + b'0\n', failure.replace(b'6\n', b'8\n'),
+            failure.replace(b'2\n', b'1\n'), failure.replace(b'2\n', b'02\n')):
+        try:
+            verification_response(prefix + body, packet)
+        except ValueError:
+            continue
+        raise AssertionError(('ambiguous work fields accepted', body))
+
+
 class Probe:
     def __init__(self, kernel, *, edition, legacy_kernel=None):
         self.kernel = kernel
         self.edition = edition
         self.legacy_kernel = legacy_kernel
         self.count = 0
+        self.work = None
 
     def check(self, mode, data, scope=None, error=None):
         result, projected = self.request(mode, data)
@@ -141,9 +171,14 @@ class Probe:
             assert reply.context.scope == scope, (scope, result)
             if reply.claim == 'accepted':
                 assert len(reply.payload) == 2 and 0 <= int(reply.payload[0]) <= EXACT_WORK_LIMIT, reply
-                requested = mode.partition('+')[0] in ('--qirf-contract', '--carrier-pure-check',
-                                                       '--ordinary-root-check', '--qmatch-source-check')
+                requested = mode.partition('+')[0] in (
+                    '--qirf-contract', '--carrier-pure-check', '--ordinary-root-check',
+                    '--runtime-root-check', '--qmatch-source-check', '--qmatch-source-v5-check')
                 assert reply.payload[1] == ('1' if requested else '0'), reply
+                if scope != 'inspection' or requested:
+                    assert self.work and self.work.kind == 'source_work' and self.work.requested is None
+                else:
+                    assert self.work is None
             else:
                 check_pending_payload(mode, reply.payload)
         return reply
@@ -152,13 +187,17 @@ class Probe:
         packet = verification_request(VERSION, mode, data, budget=budget)
         result = subprocess.run([str(self.kernel), '--verify-request'], input=packet,
                                 capture_output=True, timeout=60)
-        return result, verification_projection(result.stdout, packet)
+        projected, self.work = verification_response(result.stdout, packet)
+        return result, projected
 
     def budget(self, mode, data, scope):
         accepted, frame = self.request(mode, data)
         assert accepted.returncode == 0
         reply = parse_reply(frame, edition=self.edition, product=VERSION, mode=mode, scope=scope)
         used = int(reply.payload[0])
+        source = self.work
+        if scope == 'execution':
+            assert source and source.kind == 'source_work' and source.requested is None
         assert 0 < used <= EXACT_WORK_LIMIT
         # The ordinary no-request graph reports arithmetic exhaustion. A
         # budget above the protocol maximum fails before arithmetic starts.
@@ -172,6 +211,13 @@ class Probe:
                                          (EXACT_WORK_LIMIT + 1, 1, LIMIT_REPLY)):
             result, actual = self.request(mode, data, budget=budget)
             assert (result.returncode, actual) == (status, expected), (mode, budget, result)
+            if budget == used:
+                assert self.work == source
+            elif budget == used - 1:
+                assert self.work and self.work.kind == 'exact_work' and self.work.limit == budget
+                assert self.work.used <= budget and self.work.used + self.work.requested == used
+            else:
+                assert self.work is None
 
 
 def check_pending_payload(mode, payload):
@@ -192,6 +238,65 @@ def check_pending_payload(mode, payload):
     assert position == len(payload), payload
 
 
+def finite_source_work(probe, original):
+    # Two checked dependencies refer to the same original UTF-8 source.
+    # Keep both identity copies and the caller's alias bound to those bytes.
+    def packets(row):
+        graph = row['view']
+        alias = ['evidence-alias', 0, graph[5][0]]
+        caller = ['caller-origin', graph[2], graph[6], [alias]]
+        body = inner(row['artifact'])
+        return (envelope('2026', body, qdv(graph)),
+                envelope('2026', body, qdv(graph), qdv(caller), [0]))
+
+    padded = deepcopy(original)
+    source = padded['artifact']['sources'][0]
+    padding = ' λ'
+    source['text'] += padding
+    stale, _ = packets(padded)
+    probe.check('--qirf-native', stale, error='decoded_view')
+    graph = padded['view']
+    for record in [graph[3][0], *(receipt[4][3][0] for receipt in graph[5])]:
+        record[2] += padding
+        assert record == ['source', source['path'], source['text']]
+    for scope, before, after in zip(('execution', 'caller'), packets(original), packets(padded)):
+        first = probe.check('--qirf-native', before, scope)
+        assert probe.work.kind == 'source_work'
+        initial = probe.work.used
+        second = probe.check('--qirf-native', after, scope)
+        assert first.payload == second.payload
+        assert probe.work.used == initial + 2 * len(padding.encode('utf8'))
+    probe.budget('--qirf-native', packets(padded)[0], 'execution')
+
+
+def repeated_graph_sources(probe, row):
+    # Twenty reachable receipts reference the same row. The complete
+    # source fits the input limit even at the last possible source debit.
+    artifact = deepcopy(row['artifact'])
+    root = artifact['programs'][artifact['root']]
+    call = root['operations'][0]
+    count = 20
+    call['steps'] = [dict(controls=[], action=call['steps'][0]['action'] | dict(evidence=i))
+                     for i in range(count)]
+    artifact.update(programs=[*artifact['programs'][:2], root], root=2,
+                    evidence=[deepcopy(artifact['evidence'][1]) for _ in range(count)])
+    for i, entry in enumerate(artifact['evidence']):
+        entry['identity']['implementation'] += str(i)
+        entry['identity']['specification'] += str(i)
+
+    source = artifact['sources'][0]
+    width = EXACT_WORK_LIMIT // count - 1 - len(source['path'].encode('utf8'))
+
+    def inspect(size, error=None):
+        source['text'] = 'a' * size
+        return probe.check('--qirf-native', envelope('2026', inner(artifact)), 'inspection', error=error)
+
+    small = inspect(0)
+    assert inspect(width).payload == small.payload
+    inspect(width + 1, 'limit')
+    assert probe.work == VerificationWork('source_work', 0, EXACT_WORK_LIMIT, EXACT_WORK_LIMIT + count)
+
+
 def finite(probe):
     rows = json.loads((FIXTURE / 'finite-graph-vectors.json').read_text())
     for row in rows:
@@ -206,6 +311,9 @@ def finite(probe):
     good = envelope('2026', original, qdv(rows[0]['view']))
     probe.budget('--qirf-native', envelope('2026', original), 'inspection')
     probe.budget('--qirf-native', good, 'execution')
+    sourced = next(row for row in rows if row['artifact']['sources'])
+    finite_source_work(probe, sourced)
+    repeated_graph_sources(probe, sourced)
     for bad in [good + b'x', good[:-1], b'QLV1' + good[4:], b'QLV2' + good[4:],
                 good[:8] + struct.pack('<I', 99) + good[12:],
                 good[:8] + struct.pack('<I', 0) + good[12:],
@@ -381,15 +489,21 @@ def qmatch_work_boundary(probe, original, base_work):
 
     # Measure this executable's cost per byte on the same tiny circuit.
     # The public allowance is fixed even as the source-reading algorithm improves.
-    extra_work = int(check(64).payload[0]) - base_work
+    assert probe.work and probe.work.kind == 'source_work'
+    base_source = probe.work.used
+    assert int(check(64).payload[0]) == base_work
+    extra_work = probe.work.used - base_source
     per_byte, remainder = divmod(extra_work, 64)
     assert per_byte > 0 and remainder == 0
-    inside = (EXACT_WORK_LIMIT - base_work) // per_byte
+    inside = (EXACT_WORK_LIMIT - base_source) // per_byte
     assert 64 < inside < 65_536
-    used = int(check(inside).payload[0])
-    assert used == base_work + inside * per_byte
+    assert int(check(inside).payload[0]) == base_work
+    used = probe.work.used
+    assert used == base_source + inside * per_byte
     assert used <= EXACT_WORK_LIMIT < used + per_byte
     check(inside + 1, 'limit')
+    assert probe.work.kind == 'source_work' and probe.work.limit == EXACT_WORK_LIMIT
+    assert probe.work.used <= EXACT_WORK_LIMIT < probe.work.used + probe.work.requested
 
 
 def qmatch(probe):
@@ -476,6 +590,7 @@ def main():
     parser.add_argument('--legacy-kernel', type=Path, help='separate offline differential replay executable')
     args = parser.parse_args()
     check_response_contexts()
+    check_work_fields()
     kernel = args.kernel.resolve()
     probe = Probe(kernel, edition='2026', legacy_kernel=args.legacy_kernel)
     finite(probe)

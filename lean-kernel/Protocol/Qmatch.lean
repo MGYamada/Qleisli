@@ -90,7 +90,7 @@ def check (bytes : ByteArray) : WorkM Checked := do
   let (artifact,order) ← Protocol.Qirf.readAll body
   let request ← readRequest requestBytes
   let result ← Qirf.ContextSector.check artifact order request.source.moduleName request.source.functionName
-    request.positions request.sites
+    request.positions request.sites .start
   return ⟨body,requestBytes,artifact,order,request,result⟩
 
 structure Binding (bytes : ByteArray) (checked : Checked) (work left : Nat) : Prop where
@@ -98,7 +98,7 @@ structure Binding (bytes : ByteArray) (checked : Checked) (work left : Nat) : Pr
   artifact : ∃ a b, (Protocol.Qirf.readAll checked.body).run a = (.ok (checked.artifact,checked.order),b)
   request : ∃ a b, (readRequest checked.requestBytes).run a = (.ok checked.request,b)
   core : ∃ a, (Qirf.ContextSector.check checked.artifact checked.order checked.request.source.moduleName
-    checked.request.source.functionName checked.request.positions checked.request.sites).run a = (.ok checked.result,left)
+    checked.request.source.functionName checked.request.positions checked.request.sites .start).run a = (.ok checked.result,left)
 
 theorem check_binding (bytes : ByteArray) (checked : Checked) (work left : Nat)
     (ok : (check bytes).run work = (.ok checked,left)) : Binding bytes checked work left := by
