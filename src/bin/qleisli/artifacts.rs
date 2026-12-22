@@ -163,7 +163,7 @@ pub(super) fn execute(
         let label = output
             .to_str()
             .ok_or_else(|| io_error("output path is not valid UTF-8"))?;
-        let program = project.compile_with_related(&kernel)?;
+        let program = project.compile_entry_with_related(&kernel)?;
         let report = ArtifactReport::new(&program);
         if json {
             // JSON cannot name a non-UTF-8 checker faithfully. Refuse before

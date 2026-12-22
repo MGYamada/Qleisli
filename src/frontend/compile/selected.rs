@@ -62,7 +62,7 @@ fn process(
     // combine cached facts with indices from another check, clone an AST into
     // a synthetic Project, or turn a generic header into a nongeneric one.
     let PreparedSource {
-        checked: source,
+        checked: mut source,
         occurrences,
         interface_naturals,
     } = prepare_borrowed_originals(originals, SourceLimits::selected())?;
@@ -73,9 +73,20 @@ fn process(
             "selected entry is not exported",
         ))
     })?;
+    let closure = selected.entry_only().then(|| {
+        source.entry_closure([entry], selected.types().values().map(|actual| actual.ty()))
+    });
+    if let Some(closure) = &closure {
+        source.select_concrete(closure);
+    }
     let declarations: BTreeMap<_, _> = source
         .resolution
         .declarations()
+        .filter(|(id, _)| {
+            closure
+                .as_ref()
+                .is_none_or(|scope| scope.declarations.contains(id))
+        })
         .map(|(key, record)| {
             (
                 key,
@@ -153,12 +164,13 @@ fn process(
         meanings: BTreeMap::new(),
         providers: BTreeMap::new(),
         instances: vec![],
-        concrete_context: instances::Context::default(),
+        concrete_context: instances::Context::new(selected.entry_only()),
         dormant_static_spans: BTreeMap::new(),
         dormant_sites_by_owner: None,
         work: 0,
         checking: Some(entry),
-        exact_work: crate::contract::exact::Budget::new(crate::contract::DEFAULT_EXACT_WORK),
+        exact_work: crate::contract::exact::Budget::new(crate::contract::DEFAULT_EXACT_WORK)
+            .for_entry_checks(selected.entry_only()),
         closed_meanings: BTreeMap::new(),
     };
     let module = compiler.source.resolution.declaration(entry).name.0.clone();
@@ -167,6 +179,10 @@ fn process(
     // eligibility applies to this root's full lexical dependency closure,
     // including inactive regions; an unused unsupported sibling is no root.
     let mut pending = vec![entry];
+    if let Some(scope) = closure {
+        // Also check indirect dependencies supplied by evidence or types.
+        pending.extend(scope.declarations.into_iter().filter(|key| *key != entry));
+    }
     let mut closure = BTreeSet::new();
     let mut requires_operation_closure = false;
     while let Some(key) = pending.pop() {

@@ -357,11 +357,12 @@ UTF-8 JSON plus one LF. The target binding includes the logical subject.
 Unsupported mapping exits 1 and preserves the logical report. A null T count
 is distinct from zero. No synthesis, approximation or target proof is implied.
 
-Counts refer to the selected implementation. Source checking includes
-the whole loaded project. In particular, every original `ctrl` access
-requires its own checked interval. A declaration outside the selected
-calls can lack a retained instance. In that case the profile stops and
-names the declaration, the selected entry and the source location.
+Counts refer to the selected implementation. The common source judgment
+covers all loaded declarations. Concrete obligations follow the selected
+implementation, its original dependencies and the evidence they require.
+An unrelated `ctrl` declaration no longer needs a retained instance in
+this profile. Each applicable `ctrl` still requires its own checked
+interval. Use `qleisli check <source-root>` to check every concrete root.
 
 The default CLI profile, `hierarchy-logical-v1`, requires a pure unitary
 entry. It cannot count coherent `basis` tables or `with_computed` scopes.

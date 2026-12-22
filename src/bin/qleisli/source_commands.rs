@@ -126,11 +126,13 @@ fn execute(
             primary: None,
         })?;
     if options.command == "check" {
-        return Ok(Success::Checked(
-            project.check_report_with_related(&kernel)?,
-        ));
+        return Ok(Success::Checked(if options.entry_only {
+            project.check_entry_with_related(&kernel)?
+        } else {
+            project.check_report_with_related(&kernel)?
+        }));
     }
-    let program = project.compile_with_related(&kernel)?;
+    let program = project.compile_entry_with_related(&kernel)?;
     let coefficient_paradigm = program.coefficient_paradigm();
     if options.command == "sample" {
         let seed = options.seed.expect("parsed sample seed");

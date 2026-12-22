@@ -456,11 +456,15 @@ fn prepare(options: &Options, program: &ParsedProgram) -> Result<PreparedIr> {
             ))
         })
         .collect::<Result<_>>()?;
-    let typed = program.requires_typed_runtime_transport(&options.entry)?
+    fn nominal(ty: &SourceType) -> bool {
+        ty.kind() == "nominal" || ty.fields().iter().any(nominal)
+    }
+    let types = bindings(program, &options.types)?;
+    let typed = (program.requires_typed_runtime_transport(&options.entry)?
+        || types.values().any(|basis| nominal(basis.ty())))
         && options.ir_profile != IrProfile::Hierarchy
         && options.request.is_none()
         && options.provider.is_none();
-    let types = bindings(program, &options.types)?;
     let instantiation = if typed {
         program.instantiate_runtime_with_types(
             &options.entry,
@@ -505,7 +509,8 @@ fn prepare(options: &Options, program: &ParsedProgram) -> Result<PreparedIr> {
         instantiation.elaborate()?
     };
     let mut source_budget =
-        qleisli::contract::exact::Budget::new(qleisli::contract::DEFAULT_EXACT_WORK);
+        qleisli::contract::exact::Budget::new(qleisli::contract::DEFAULT_EXACT_WORK)
+            .for_entry_checks(true);
     let source = if source.has_function_contracts() {
         source.check_function_contracts(
             &finite_kernel(options, kernel_path(options)?, source.edition()),
@@ -914,7 +919,7 @@ fn fields(mut object: String, extra: &str) -> String {
     object
 }
 fn execute(options: &Options) -> Result<String> {
-    let program = ParsedProgram::load(options.modules.clone())?;
+    let program = ParsedProgram::load(options.modules.clone())?.for_entry_checks();
     execute_loaded(options, &program).map_err(|mut error| {
         error.locate(&program);
         error

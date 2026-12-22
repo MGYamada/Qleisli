@@ -869,6 +869,14 @@ fn json_usage_is_atomic_and_keeps_the_usage_exit_code() {
     assert_eq!(historical.matches(kernel_alias).count(), 1);
     let usage = historical
         .replace(
+            "qleisli check <source-root> [--format=json]",
+            "qleisli check <source-root> [--entry-only] [--format=json]",
+        )
+        .replace(
+            "  --qrate selects",
+            "  --entry-only checks concrete dependencies of main after the common project source checks.\n  Plain project check validates all concrete roots and also accepts libraries without main.\n  --qrate selects",
+        )
+        .replace(
             "  qleisli help ecosystem\n",
             concat!(
                 "  qleisli --version\n  qleisli help ecosystem\n",

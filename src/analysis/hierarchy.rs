@@ -214,7 +214,8 @@ pub(super) fn checked_source(
     let source = selection
         .elaborate_with_sparse_phases()
         .map_err(diagnostic)?;
-    let mut source_budget = Budget::new(DEFAULT_EXACT_WORK);
+    let mut source_budget =
+        Budget::new(DEFAULT_EXACT_WORK).for_entry_checks(selection.entry_only());
     let source = if source.has_function_contracts() {
         source
             .check_function_contracts(&kernel, &mut source_budget)

@@ -169,7 +169,7 @@ pub(super) fn accept(
     let bytes = rows.iter().map(|r| r.0.len() + r.1.len()).sum::<usize>();
     lower
         .compiler
-        .charge(&name.0, decl.span, bytes)
+        .charge_snapshot(&name.0, decl.span, bytes)
         .map_err(|e| limit(e.message))?;
     let sources = rows
         .iter()

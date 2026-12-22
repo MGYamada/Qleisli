@@ -27,6 +27,53 @@ fn success(output: Output) -> String {
     String::from_utf8(output.stdout).unwrap()
 }
 
+#[test]
+#[cfg_attr(
+    not(qleisli_native_tests),
+    ignore = "native-kernel gate: requires QLEISLI_KERNEL"
+)]
+fn explicit_entry_check_keeps_common_judgments_and_whole_project_is_distinct() {
+    let check = |root: &Path| {
+        Command::new(env!("CARGO_BIN_EXE_qleisli"))
+            .arg("check")
+            .arg(root)
+            .args(["--entry-only", "--format=json"])
+            .output()
+            .unwrap()
+    };
+    let fixture = Path::new("tests/fixtures/authoring_sessions/expansion-roots-v033/attempt-01");
+    let single = success(check(&fixture.join("one-7")));
+    let two = fixture.join("two-7");
+    assert_eq!(single, success(check(&two)));
+    assert!(single.contains(r#""source_scope":"project","concrete_scope":"main::main""#));
+    let all = cli("check", &two, true);
+    assert_eq!(all.status.code(), Some(1), "{all:?}");
+    assert!(
+        String::from_utf8(all.stdout)
+            .unwrap()
+            .contains("project-wide work limit")
+    );
+    let source = SourceRoot::new("pub fn library() -> Bit { 0 }");
+    let all = success(cli("check", &source.0, true));
+    assert!(all.contains(r#""concrete_scope":"project""#));
+    let missing = check(&source.0);
+    assert_eq!(missing.status.code(), Some(1));
+    assert!(
+        String::from_utf8(missing.stdout)
+            .unwrap()
+            .contains("expected ordinary fn main")
+    );
+    source.write("main.qli", "fn main() -> Bit { 0 }");
+    source.write("other.qli", "fn wrong() -> Bit { () }");
+    let invalid = check(&source.0);
+    assert_eq!(invalid.status.code(), Some(1));
+    assert!(
+        String::from_utf8(invalid.stdout)
+            .unwrap()
+            .contains("other.qli")
+    );
+}
+
 // Counts describe every completed native invocation, including the ordinary
 // bundled contracts. They do not confer an independent request on the entry.
 fn native_counts(text: &str) -> (usize, usize) {

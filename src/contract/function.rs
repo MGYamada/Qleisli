@@ -527,12 +527,12 @@ pub(crate) fn validate_identity(
         }
     }
     match identity {
-        RetainedIdentity::Owned(_) => budget.charge(bytes)?,
+        RetainedIdentity::Owned(_) => budget.charge_source(bytes)?,
         RetainedIdentity::Interned { sources, .. } => {
             for row in sources.iter() {
                 budget.charge_source_row(row)?;
             }
-            budget.charge(
+            budget.charge_source(
                 implementation.len()
                     + specification.len()
                     + sources.iter().map(|row| row.0.len() + 1).sum::<usize>(),
@@ -543,7 +543,7 @@ pub(crate) fn validate_identity(
             budget.charge_source_storage(sources, bytes - names)?;
             // The metadata shares this allocation. Snapshot keys separately
             // intern each canonical source row once per decoded graph.
-            budget.charge(
+            budget.charge_source(
                 names
                     + sources
                         .iter()

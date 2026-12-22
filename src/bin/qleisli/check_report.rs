@@ -59,6 +59,11 @@ pub(super) fn coefficient_json(
 }
 
 pub(super) fn project_json(report: &ProjectCheckReport) -> Result<String, Diagnostic> {
+    let scope = if report.entry_only() {
+        "main::main"
+    } else {
+        "project"
+    };
     let native = report.native_decisions();
     let paths = native
         .checker_paths()
@@ -69,7 +74,7 @@ pub(super) fn project_json(report: &ProjectCheckReport) -> Result<String, Diagno
     let source_body = scope_json(report.entry_source_body_scope());
     let coefficient = coefficient_json(native.coefficient_paradigm());
     Ok(format!(
-        "{{\"checker_paths\":[{paths}],\"checker_identity\":\"{}\",\"native_decisions\":{{\"count\":{},\"requests_checked\":{},\"complete\":{}}},\"entry\":{{\"present\":{},\"request_checked\":{},\"ordinary_result_checked\":{},\"runtime_result_checked\":{}{source_body}}},\"concrete_ir_roots\":{{\"local\":{},\"bundled\":{}}},\"source_preservation_verified\":false{coefficient}}}",
+        "{{\"checker_paths\":[{paths}],\"checker_identity\":\"{}\",\"native_decisions\":{{\"count\":{},\"requests_checked\":{},\"complete\":{}}},\"entry\":{{\"present\":{},\"request_checked\":{},\"ordinary_result_checked\":{},\"runtime_result_checked\":{}{source_body}}},\"concrete_ir_roots\":{{\"local\":{},\"bundled\":{}}},\"source_preservation_verified\":false{coefficient},\"source_scope\":\"project\",\"concrete_scope\":\"{scope}\"}}",
         project_identity(native),
         native.decisions(),
         native.requests_checked(),
@@ -86,6 +91,11 @@ pub(super) fn project_json(report: &ProjectCheckReport) -> Result<String, Diagno
 pub(super) fn project_text(root: &Path, report: &ProjectCheckReport) -> String {
     let native = report.native_decisions();
     let mut text = format!("checked source: {}\n", path_text(root));
+    text.push_str(if report.entry_only() {
+        "source scope: project, concrete scope: main::main and dependencies\n"
+    } else {
+        "source scope: project, concrete scope: all project roots\n"
+    });
     writeln!(
         text,
         "native checks: IR structure, ownership, interface, classical scope and decoded execution view; {} concrete local roots, {} bundled roots",

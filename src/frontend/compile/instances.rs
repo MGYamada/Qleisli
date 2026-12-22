@@ -91,6 +91,8 @@ impl ClosedInstance {
 }
 #[derive(Default)]
 pub(super) struct Context {
+    pub entry_only: bool,
+    pub snapshot_work: std::cell::Cell<usize>,
     // The same specialization can be entered at distinct source sites.
     // Retain the active occurrences only, separately from cached identities.
     project_calls: Vec<(usize, crate::frontend::resolve::ModuleId, Span)>,
@@ -120,6 +122,15 @@ pub(super) struct Context {
     active: BTreeSet<usize>,
     depth: usize,
     conditional_naturals: bool,
+}
+
+impl Context {
+    pub(super) fn new(entry_only: bool) -> Self {
+        Self {
+            entry_only,
+            ..Self::default()
+        }
+    }
 }
 #[derive(Clone, Copy)]
 pub(super) enum Expansion {

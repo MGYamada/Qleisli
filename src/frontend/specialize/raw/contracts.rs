@@ -45,10 +45,7 @@ pub(in crate::frontend::specialize) fn check(
     source.meaning_artifacts.clear();
     let requests = source
         .instantiation()
-        .program
-        .checked
-        .obligations
-        .iter()
+        .obligations()
         .filter_map(|obligation| {
             if let ObligationKind::FunctionEquality {
                 implementation,
@@ -77,34 +74,34 @@ pub(in crate::frontend::specialize) fn check(
     }
     let targets = source
         .instantiation()
-        .program
-        .meaning_targets
-        .iter()
+        .targets()
         .filter_map(|(id, target)| (!target.references().is_empty()).then_some(*id))
         .collect::<Vec<_>>();
     if requests.is_empty() && targets.is_empty() {
         return Ok(source);
     }
-    let original = &source.instantiation().program.sources;
-    let size = original.iter().try_fold(0usize, |size, (name, module)| {
-        if name.len() > crate::contract::function::MAX_IDENTITY_NAME_BYTES {
-            return Err(Error::new(
-                "limit",
-                Span::default(),
-                "function source name exceeds its metadata profile",
-            ));
-        }
-        size.checked_add(name.len())
-            .and_then(|n| n.checked_add(module.text().len()))
-            .ok_or_else(|| {
-                Error::new(
+    let original = source.instantiation();
+    let size = original
+        .sources()
+        .try_fold(0usize, |size, (name, module)| {
+            if name.len() > crate::contract::function::MAX_IDENTITY_NAME_BYTES {
+                return Err(Error::new(
                     "limit",
                     Span::default(),
-                    "function source byte accounting overflow",
-                )
-            })
-    })?;
-    if original.iter().count() > crate::contract::function::MAX_FUNCTION_SOURCES
+                    "function source name exceeds its metadata profile",
+                ));
+            }
+            size.checked_add(name.len())
+                .and_then(|n| n.checked_add(module.text().len()))
+                .ok_or_else(|| {
+                    Error::new(
+                        "limit",
+                        Span::default(),
+                        "function source byte accounting overflow",
+                    )
+                })
+        })?;
+    if original.sources().count() > crate::contract::function::MAX_FUNCTION_SOURCES
         || size > crate::contract::function::MAX_FUNCTION_SOURCE_BYTES
     {
         return Err(Error::new(
@@ -114,11 +111,11 @@ pub(in crate::frontend::specialize) fn check(
         ));
     }
     budget
-        .charge(size)
+        .charge_source(size)
         .map_err(|e| Error::new("limit", Span::default(), e.to_string()))?;
     let sources = Arc::new(
         original
-            .iter()
+            .sources()
             .map(|(name, module)| (name.to_owned(), module.text().to_owned()))
             .collect(),
     );

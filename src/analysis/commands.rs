@@ -264,7 +264,7 @@ fn execute(args: &[OsString], tool: Tool) -> Result<Report, Failure> {
             Project::load_with_policy(&root, SourcePolicy::default()).map(|p| (p, BTreeMap::new()))
         }
     }?;
-    let program = compile::ParsedProgram::from_project(&project)?;
+    let program = compile::ParsedProgram::from_project(&project)?.for_entry_checks();
     match tool {
         Tool::Debug => unreachable!(),
         Tool::Test => {

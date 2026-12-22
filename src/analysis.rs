@@ -93,7 +93,7 @@ impl CheckedSubject {
         }
         let source_error = |error| Error::Source(Box::new(error));
         let source = selection.elaborate().map_err(source_error)?;
-        let mut budget = Budget::new(DEFAULT_EXACT_WORK);
+        let mut budget = Budget::new(DEFAULT_EXACT_WORK).for_entry_checks(selection.entry_only());
         let source = if source.has_function_contracts() {
             source
                 .check_function_contracts(kernel, &mut budget)

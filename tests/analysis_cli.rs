@@ -604,28 +604,18 @@ fn profile_domain_is_explicit_and_unique() {
     not(qleisli_native_tests),
     ignore = "native-kernel gate: requires QLEISLI_KERNEL"
 )]
-fn profiling_explains_original_control_obligations_in_other_declarations() {
+fn profiling_checks_only_control_obligations_of_the_selected_implementation() {
     let roots = Path::new("tests/fixtures/authoring_sessions/qcp-profiles-v033/attempt-01");
     let swap = roots.join("swap");
-    let refusal = profile(&swap, "swap3", &[], 1);
-    for detail in [
-        "\"code\":\"unsupported\"",
-        "main.qli:11:5:",
-        "whole-project ctrl checking",
-        "main::cx_reg",
-        "no retained instance",
-        "selected entry main::swap3",
-    ] {
-        assert!(refusal.contains(detail), "{detail}: {refusal}");
-    }
-    assert!(!refusal.contains("unsupported: unsupported"));
-    assert!(!refusal.contains("324..350"));
+    let together = profile(&swap, "swap3", &[], 0);
     assert!(profile(&swap, "cx_reg", &[], 0).contains("\"controls\":1,"));
     let other = profile(&roots.join("without"), "swap3", &[], 0);
-    assert!(other.contains("\"controls\":3,"));
-    assert!(other.contains("\"stored_primitive_operations\":3,"));
-    assert!(other.contains("\"primitive_operations\":9,"));
-    assert_eq!(other.matches("\"gate\":").count(), 3);
+    for report in [together, other] {
+        assert!(report.contains("\"controls\":3,"));
+        assert!(report.contains("\"stored_primitive_operations\":3,"));
+        assert!(report.contains("\"primitive_operations\":9,"));
+        assert_eq!(report.matches("\"gate\":").count(), 3);
+    }
 }
 
 #[test]

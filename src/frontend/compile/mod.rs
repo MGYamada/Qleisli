@@ -342,6 +342,47 @@ impl<'a> Compiler<'a> {
         Ok(())
     }
 
+    // Original module rows and catalogue lookups include unrelated code by
+    // design. Keep those checks bounded without assigning the bytes of every
+    // declaration in the file to each expansion of a selected call.
+    fn charge_snapshot(
+        &mut self,
+        module: &str,
+        span: Span,
+        amount: usize,
+    ) -> Result<(), CompileError> {
+        let mut work = self.work;
+        self.charge_snapshot_at(&mut work, module, span, amount)?;
+        self.work = work;
+        Ok(())
+    }
+
+    fn charge_snapshot_at(
+        &self,
+        work: &mut usize,
+        module: &str,
+        span: Span,
+        amount: usize,
+    ) -> Result<(), CompileError> {
+        if !self.concrete_context.entry_only {
+            return self.charge_at(work, module, span, amount);
+        }
+        let meter = &self.concrete_context.snapshot_work;
+        let used = meter.get();
+        let ceiling = self
+            .selected_work
+            .filter(|_| self.force_typed_root)
+            .unwrap_or(MAX_WORK);
+        if amount > ceiling.saturating_sub(used) {
+            return Err(self.error(
+                module, span, ErrorCode::Limit,
+                format!("project source snapshot exceeds the work limit of {ceiling}. Used {used} units, requested {amount}"),
+            ));
+        }
+        meter.set(used + amount);
+        Ok(())
+    }
+
     fn charge_at(
         &self,
         work: &mut usize,
@@ -351,6 +392,7 @@ impl<'a> Compiler<'a> {
     ) -> Result<(), CompileError> {
         let (scope, ceiling) = match self.selected_work.filter(|_| self.force_typed_root) {
             Some(ceiling) => ("selected-entry producer", ceiling),
+            None if self.concrete_context.entry_only => ("entry", MAX_WORK),
             None => ("project-wide", MAX_WORK),
         };
         if amount > ceiling.saturating_sub(*work) {
@@ -876,7 +918,18 @@ impl Project {
         kernel: &crate::interchange::native::Kernel,
     ) -> Result<ProjectCheckReport, DiagnosticWithRelated> {
         let (kernel, decisions) = kernel.recording();
-        let result = self.prepare_for_command(false, &kernel)?;
+        let result = self.prepare_for_command(CheckScope::Project, &kernel)?;
+        Ok(ProjectCheckReport::new(result, decisions.summary()))
+    }
+
+    /// Check all original source, then concrete roots needed by main only.
+    /// This does not check unrelated concrete obligations or accept a library.
+    pub fn check_entry_with_related(
+        &self,
+        kernel: &crate::interchange::native::Kernel,
+    ) -> Result<ProjectCheckReport, DiagnosticWithRelated> {
+        let (kernel, decisions) = kernel.recording();
+        let result = self.prepare_for_command(CheckScope::Entry, &kernel)?;
         Ok(ProjectCheckReport::new(result, decisions.summary()))
     }
 
@@ -895,28 +948,33 @@ impl Project {
         kernel: &crate::interchange::native::Kernel,
     ) -> Result<AcceptedProgram, DiagnosticWithRelated> {
         Ok(self
-            .prepare_for_command(true, kernel)?
+            .prepare_for_command(CheckScope::ExecutableProject, kernel)?
+            .entry
+            .expect("required entry was compiled"))
+    }
+
+    /// Compile main and its concrete dependencies after full source checks.
+    pub fn compile_entry_with_related(
+        &self,
+        kernel: &crate::interchange::native::Kernel,
+    ) -> Result<AcceptedProgram, DiagnosticWithRelated> {
+        Ok(self
+            .prepare_for_command(CheckScope::Entry, kernel)?
             .entry
             .expect("required entry was compiled"))
     }
 
     fn prepare_for_command(
         &self,
-        require_entry: bool,
+        scope: CheckScope,
         kernel: &crate::interchange::native::Kernel,
     ) -> Result<ProjectResult, DiagnosticWithRelated> {
         let mut declaration = None;
-        process_loaded_project_recording(
-            &self.root,
-            self,
-            require_entry,
-            Some(kernel),
-            &mut declaration,
-        )
-        .map_err(|error| DiagnosticWithRelated {
-            diagnostic: Diagnostic::from_compile(error),
-            declaration,
-        })
+        process_loaded_project_recording(&self.root, self, scope, Some(kernel), &mut declaration)
+            .map_err(|error| DiagnosticWithRelated {
+                diagnostic: Diagnostic::from_compile(error),
+                declaration,
+            })
     }
 }
 
@@ -937,7 +995,15 @@ fn process_loaded_project_with_kernel(
     process_loaded_project_details(root, project, require_entry, kernel).map(|result| result.entry)
 }
 
+#[derive(Clone, Copy, PartialEq)]
+enum CheckScope {
+    Project,
+    ExecutableProject,
+    Entry,
+}
+
 struct ProjectResult {
+    entry_only: bool,
     entry: Option<AcceptedProgram>,
     effects: BTreeMap<String, super::effects::FunctionEffect>,
     concrete_local_roots: usize,
@@ -1203,24 +1269,40 @@ fn process_loaded_project_details(
     require_entry: bool,
     kernel: Option<&crate::interchange::native::Kernel>,
 ) -> Result<ProjectResult, CompileError> {
-    process_loaded_project_recording(root, project, require_entry, kernel, &mut None)
+    let scope = if require_entry {
+        CheckScope::ExecutableProject
+    } else {
+        CheckScope::Project
+    };
+    process_loaded_project_recording(root, project, scope, kernel, &mut None)
 }
 
 fn process_loaded_project_recording(
     root: &Path,
     project: &Project,
-    require_entry: bool,
+    scope: CheckScope,
     kernel: Option<&crate::interchange::native::Kernel>,
     related: &mut Option<Box<SourceLocation>>,
 ) -> Result<ProjectResult, CompileError> {
     let PreparedSource {
-        checked: source,
+        checked: mut source,
         occurrences,
         interface_naturals,
     } = prepare_original_source_recording(root, project, related)?;
+    let entry = source.resolution.qualified("main::main").ok();
+    let entry_only = scope == CheckScope::Entry;
+    let closure = entry_only.then(|| source.entry_closure(entry, []));
+    if let Some(closure) = &closure {
+        source.select_concrete(closure);
+    }
     let declarations: BTreeMap<_, _> = source
         .resolution
         .declarations()
+        .filter(|(id, _)| {
+            closure
+                .as_ref()
+                .is_none_or(|scope| scope.declarations.contains(id))
+        })
         .map(|(id, declaration)| {
             (
                 id,
@@ -1300,15 +1382,15 @@ fn process_loaded_project_recording(
         meanings: BTreeMap::new(),
         providers: BTreeMap::new(),
         instances: vec![],
-        concrete_context: instances::Context::default(),
+        concrete_context: instances::Context::new(entry_only),
         dormant_static_spans: BTreeMap::new(),
         dormant_sites_by_owner: None,
         work: 0,
         checking: None,
-        exact_work: crate::contract::exact::Budget::new(crate::contract::DEFAULT_EXACT_WORK),
+        exact_work: crate::contract::exact::Budget::new(crate::contract::DEFAULT_EXACT_WORK)
+            .for_entry_checks(entry_only),
         closed_meanings: BTreeMap::new(),
     };
-    let entry = compiler.source.resolution.qualified("main::main").ok();
     if let Some((entry, decl)) =
         entry.and_then(|id| compiler.declarations.get(&id).map(|decl| (id, *decl)))
     {
@@ -1333,7 +1415,7 @@ fn process_loaded_project_recording(
                 "main must be an ordinary fn main() with a closed classical result",
             ));
         }
-    } else if require_entry {
+    } else if scope != CheckScope::Project {
         return Err(CompileError {
             counterexample: None,
             boundary: None,
@@ -1391,6 +1473,7 @@ fn process_loaded_project_recording(
                 }
             });
     Ok(ProjectResult {
+        entry_only,
         entry: main.map(|program| {
             program
                 .retain_instruments(compiler.instrument_evidence.into_values().collect())

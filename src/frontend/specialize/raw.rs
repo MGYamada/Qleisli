@@ -1978,7 +1978,7 @@ pub(super) fn control_subjects(
             .or_default()
             .push((calls, &definition.empty_fold_bodies));
     }
-    for obligation in &checked.obligations {
+    for obligation in source.instantiation().obligations() {
         if !matches!(obligation.kind, ObligationKind::ControlSectors) {
             continue;
         }

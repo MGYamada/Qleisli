@@ -6,6 +6,7 @@
 
 mod body;
 mod declarations;
+mod entry;
 mod nominal;
 mod normalize;
 pub(super) mod plans;
@@ -22,6 +23,7 @@ pub(super) use super::linear::{Context, Linear};
 use super::resolve::locals::{BinderKey, Index, Table};
 use super::resolve::{self, DefId, Resolution, TypeId};
 use super::types::{Kind, Type};
+pub(super) use entry::EntryClosure;
 use std::cell::Cell;
 use std::collections::{BTreeMap, BTreeSet};
 use std::rc::Rc;

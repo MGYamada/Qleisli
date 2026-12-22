@@ -1754,7 +1754,18 @@ that report claim and what they do not claim.
 Without an explicit `--entry`, `qleisli check <source-root>` and
 `qleisli check <directory> --qrate` use the
 [project route](diagnostics.md#routes). They check the source project and its
-concrete lowered roots.
+concrete lowered roots. This includes libraries without a main function.
+Add `--entry-only` to require `main::main` and check only the concrete
+roots needed by that entry. Project `run`, `sample` and `emit-ir` select
+that same scope. Every route keeps the common checks on the complete
+source, including imports, types, ownership and the original source limits.
+
+Entry selection follows resolved calls, types, static arguments, implicit
+dependencies and evidence providers. It retains both branches and the bodies
+of zero-count operations. Complete original modules remain available for
+independent checking. An unused declaration can still invalidate the common
+source judgment or a project-wide size limit. Its concrete expansion and
+evidence checks belong to whole-project validation.
 
 - A successful native decision without a request establishes the applicable
   checks of IR structure, ownership, interface and classical scope. It does
@@ -1767,10 +1778,12 @@ concrete lowered roots.
   [result envelope](diagnostics.md#the-result-envelope) with `outcome: "ok"`.
   Its `diagnostics` array holds only warnings and may be empty.
 
-The `result` of a whole-project source check has these fields:
+The `result` of a project source check has the following fields.
 
 | Field | Meaning |
 | --- | --- |
+| `source_scope` | `"project"` for the common judgment over the captured sources. |
+| `concrete_scope` | `"project"` for every concrete root or `"main::main"` for that entry and its dependencies. |
 | `checker_paths` | The distinct canonical paths of the executables. The report captures them from the actual successful native invocations and does not resolve them again after checking. Several paths can occur if a selected symlink changes between invocations. |
 | `checker_identity` | `"package-bound-sha256-v1"` for the verified sibling checker of a paired CLI, or `"unpinned"` when the report establishes no such binding. See the selection rules below. |
 | `native_decisions.count` | Number of successful native acceptance decisions observed during this source check, including repeated decisions and decisions for partial source contracts. |

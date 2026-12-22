@@ -51,6 +51,7 @@ impl Error for ExactError {}
 #[derive(Clone)]
 pub struct Budget {
     remaining: usize,
+    source_remaining: Option<usize>,
     source_storage: Vec<Arc<Vec<(String, String)>>>,
     source_rows: Vec<Arc<(String, String)>>,
 }
@@ -68,8 +69,27 @@ impl Budget {
     pub fn new(limit: usize) -> Self {
         Self {
             remaining: limit,
+            source_remaining: None,
             source_storage: Vec::new(),
             source_rows: Vec::new(),
+        }
+    }
+
+    /// Bound original-source storage separately on entry-scoped routes.
+    /// With whole-project checking these costs stay in the shared budget.
+    pub fn for_entry_checks(mut self, entry_only: bool) -> Self {
+        if entry_only && self.source_remaining.is_none() {
+            self.source_remaining = Some(self.remaining);
+        }
+        self
+    }
+
+    pub(crate) fn charge_source(&mut self, amount: usize) -> Result<(), ExactError> {
+        if let Some(left) = &mut self.source_remaining {
+            *left = left.checked_sub(amount).ok_or(ExactError::WorkLimit)?;
+            Ok(())
+        } else {
+            self.charge(amount)
         }
     }
 
@@ -89,9 +109,9 @@ impl Budget {
         &mut self,
         row: &Arc<(String, String)>,
     ) -> Result<(), ExactError> {
-        self.charge(self.source_rows.len() + 1)?;
+        self.charge_source(self.source_rows.len() + 1)?;
         if !self.source_rows.iter().any(|seen| Arc::ptr_eq(seen, row)) {
-            self.charge(row.0.len() + row.1.len())?;
+            self.charge_source(row.0.len() + row.1.len())?;
             self.source_rows.push(Arc::clone(row));
         }
         Ok(())
@@ -105,13 +125,13 @@ impl Budget {
         sources: &Arc<Vec<(String, String)>>,
         bytes: usize,
     ) -> Result<(), ExactError> {
-        self.charge(self.source_storage.len() + 1)?;
+        self.charge_source(self.source_storage.len() + 1)?;
         if !self
             .source_storage
             .iter()
             .any(|seen| Arc::ptr_eq(seen, sources))
         {
-            self.charge(bytes)?;
+            self.charge_source(bytes)?;
             self.source_storage.push(Arc::clone(sources));
         }
         Ok(())

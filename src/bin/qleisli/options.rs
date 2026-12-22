@@ -32,7 +32,7 @@ pub(super) const USAGE: &str = "usage:
   qleisli help ecosystem
   qleisli test <source-root> [--qrate] [--format=json]
   qleisli profile <source-root> --entry=MODULE::FUNCTION [--format=json]
-  qleisli check <source-root> [--format=json] [source-options]
+  qleisli check <source-root> [--entry-only] [--format=json] [source-options]
   qleisli run <source-root> [--format=json | --show-exact-zeros] [source-options]
   qleisli sample <source-root> --shots=N --seed=S [--format=json] [source-options]
   qleisli emit-ir <source-root> --output=PATH [--format=json] [source-options]
@@ -55,6 +55,8 @@ pub(super) const USAGE: &str = "usage:
 source-options: --source-bytes=N --project-bytes=N, or --legacy-source-limits; --qrate
   Packaged builds select their bundled native Lean verifier automatically.
   Source builds select an audited verifier with --lean-kernel=PATH or QLEISLI_KERNEL.
+  --entry-only checks concrete dependencies of main after the common project source checks.
+  Plain project check validates all concrete roots and also accepts libraries without main.
   --paradigm=R_3|R_infty selects exact coefficients for project checks and execution (default: R_infty).
   Project checks and execution use the finite Raw phase profile, in multiples of one eighth.
   For finer dyadic phases use --entry with --ir-profile=hierarchy and --paradigm=R_infty.
@@ -93,6 +95,7 @@ pub(super) struct Options {
     pub output: Option<PathBuf>,
     pub against: Option<PathBuf>,
     pub qrate: bool,
+    pub entry_only: bool,
     pub show_exact_zeros: bool,
     pub lean_kernel: Option<PathBuf>,
     pub edition: Option<qleisli::edition::Edition>,
@@ -152,6 +155,7 @@ impl Options {
         let (mut source, mut project, mut shots, mut seed) = (None, None, None, None);
         let (mut output, mut against) = (None, None);
         let mut qrate = false;
+        let mut entry_only = false;
         let mut show_exact_zeros = false;
         let mut lean_kernel = None;
         let mut edition = None;
@@ -169,6 +173,7 @@ impl Options {
                 Some("--format=json") if json => {}
                 Some("--legacy-source-limits") => legacy = true,
                 Some("--qrate") => qrate = true,
+                Some("--entry-only") => entry_only = true,
                 Some("--show-exact-zeros") if !json => show_exact_zeros = true,
                 Some("--show-exact-zeros") => {
                     return Err("--show-exact-zeros conflicts with --format=json".into());
@@ -233,6 +238,7 @@ impl Options {
             ),
             ("--legacy-source-limits", legacy && command == "verify-ir"),
             ("--qrate", qrate && matches!(command, "verify-ir" | "doc")),
+            ("--entry-only", entry_only && command != "check"),
             ("--lean-kernel", lean_kernel.is_some() && command == "doc"),
             ("--paradigm", paradigm.is_some() && command == "doc"),
             ("--edition", edition.is_some() && command != "verify-ir"),
@@ -271,6 +277,7 @@ impl Options {
             output,
             against,
             qrate,
+            entry_only,
             show_exact_zeros,
             lean_kernel,
             edition,
