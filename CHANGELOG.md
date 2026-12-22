@@ -6,6 +6,27 @@ development milestones from the scope of their evidence.
 
 ## Unreleased
 
+- Project execution and emission now specialize the resolved dependencies of
+  `main::main`. Use `qleisli check . --entry-only` to check that selection
+  without running it. Plain `qleisli check .` keeps whole-project checking
+  and supports libraries. Named entries, QLT assertions and QCP profiles
+  share the dependency rule, including required types and evidence
+  ([#1365](https://github.com/MGYamada/Qleisli/issues/1365)).
+- Add `--work` to source checks, runs, sampling, emission, QLT and QCP for
+  measured work, remaining limits and source contributors. Reports separate
+  the selected entry, project checks, individual native requests and shared
+  suite reservations in human-readable and JSON output
+  ([#1367](https://github.com/MGYamada/Qleisli/issues/1367)).
+
+- Native finite checks meter original source evidence separately from the
+  selected entry. Both allowances are enforced before a decision. A refused
+  debit reports the amount already charged and the amount requested next.
+  Original source identities, ownership, scope and equation checks remain
+  mandatory ([#1365](https://github.com/MGYamada/Qleisli/issues/1365),
+  [#1367](https://github.com/MGYamada/Qleisli/issues/1367)).
+
+- Require canonical source-work counts on finite native execution and caller successes and on contract inspection. Reject missing counts on exact-work or source-work refusals (#1367).
+
 - Added the internal finite source usage comparison (#632). Lean checks
   original effect bounds and principal effects through inlining, affine and
   quantum ownership (#1373), temporary access and executable operation
