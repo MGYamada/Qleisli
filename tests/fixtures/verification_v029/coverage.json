@@ -115,7 +115,7 @@
       "surface_sha256": "44b5864d3e3a7863b6acf3bcd1afad7cc3e7c6fb9ced055041a670647b9b1e92"
     },
     {"id":"foreign","status":"mixed-boundary","blocker":"Full-profile Soundness, source/native/decoder/runtime correspondence and independent specification review remain open; release checks are separate from implementation authority.","evidence":["tests/interop.rs"],"proof_gates":["S05-C1","S05-C2","S05-C3","S05-C4","S05-C5"],"cutover_gates":["MIG-1","MIG-2","MIG-3","MIG-4","MIG-5"],"surface_sha256":"56242004192cb9ae41b9b1d4d1ad199258e0d05b6f4d823d03c256da821b61b4"},
-    {"id":"hierarchy","status":"mixed-boundary","blocker":"Full-profile Soundness, source/native/decoder/runtime correspondence and independent specification review remain open; release checks are separate from implementation authority.","evidence":["tests/hierarchical_host.rs"],"proof_gates":["S05-C1","S05-C2","S05-C3","S05-C4","S05-C5"],"cutover_gates":["MIG-1","MIG-2","MIG-3","MIG-4","MIG-5"],"surface_sha256":"4c329499be9b465139b6e6bac2d3ca770d78538a814600380adfa240863975e1"},
+    {"id":"hierarchy","status":"mixed-boundary","blocker":"Full-profile Soundness, source/native/decoder/runtime correspondence and independent specification review remain open; release checks are separate from implementation authority.","evidence":["tests/hierarchical_host.rs"],"proof_gates":["S05-C1","S05-C2","S05-C3","S05-C4","S05-C5"],"cutover_gates":["MIG-1","MIG-2","MIG-3","MIG-4","MIG-5"],"surface_sha256":"cd05513eedc8b73b5fcade9f54191913de51866313aa888e30f71e218731e70c"},
     {
       "id": "execution",
       "status": "untrusted-host",
@@ -373,7 +373,7 @@
       "evidence": ["src/interchange/execution_view/finite/tests.rs","tests/execution_view_vectors.lean","docs/src/reference/execution-view.md","src/interchange/execution_view/finite/caller/tests.rs","lean-kernel/Protocol/ExecutionView/Native.lean","scripts/test_native_execution_protocol.py"],
       "proof_gates": ["S05-C1","S05-C2","S05-C3","S05-C4","S05-C5"],
       "cutover_gates": ["MIG-1","MIG-2","MIG-3","MIG-4","MIG-5"],
-      "surface_sha256": "c631cbbfbe7e3ee1b5a676b64036a7e5348f7f5255b414ef871a75036e0bb58d"
+      "surface_sha256": "a38085385c44f01f581a7b59dd5dcef38ff8213c1e7ec729b7c7cc3c018131b0"
     },
     {
       "id": "engineering-pure",
@@ -499,7 +499,7 @@
       ],
       "proof_gates": ["S05-C1","S05-C2","S05-C3","S05-C4","S05-C5"],
       "cutover_gates": ["MIG-1","MIG-2","MIG-3","MIG-4","MIG-5"],
-      "surface_sha256": "5f915bfd15dfd71c02239a1cca54a078200013487a9c8488834250a6b8d00894"
+      "surface_sha256": "a57a2a0f02e6174cc23e5dfd53cd960967fc20d4e5206e350c9d8dca2531ad9b"
     },
     {
       "id": "runtime-result",

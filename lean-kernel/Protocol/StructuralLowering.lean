@@ -68,11 +68,9 @@ theorem check_binding {s e} (c : Checked s e) (_ok : check s e = .ok c) :
     let d := c.original.derivation
     e.original.subject = s ∧ d.input.value.artifact.sources = s.sources ∧
     Judgment.rows d.catalogue = .ok e.original.rows ∧ read d = .ok e.events ∧
-    ∃ packet, ExecutionView.Packet.read d.input.packet = .ok packet ∧ packet.scope = .caller ∧
-      Nonempty (ExecutionView.CheckedCaller.FiniteBinding packet.original packet.graph packet.caller
-        packet.indices d.input.value d.input.work d.input.left) := by
+    d.input.NativeBinding := by
   obtain ⟨subject,original,rows,_⟩ := SourceJudgment.check_binding s e.original c.original c.validated
-  exact ⟨subject,original,rows,c.structural,c.original.derivation.input.caller_binding⟩
+  exact ⟨subject,original,rows,c.structural,c.original.derivation.input.native_binding⟩
 
 theorem check_unique {s a b} (x : Checked s a) (y : Checked s b)
     (same : a.original = b.original) : a.events = b.events := by

@@ -6,6 +6,15 @@ development milestones from the scope of their evidence.
 
 ## Unreleased
 
+- Added the internal finite source usage comparison (#632). Lean checks
+  original effect bounds and principal effects through inlining, affine and
+  quantum ownership (#1373), temporary access and executable operation
+  capabilities against actual lowering occurrences and provider programs.
+  The comparison retains zero-width owners, exact controlled phases and
+  pending clean/dirty restoration premises. It issues no execution handle.
+
+- Preserve the native caller for a controlled scalar phase and the typed execution requests for clean and dirty workspace and both Ticket examples. Regression tests compare the captured artifacts and request bytes with fresh project compilations and keep the pre-change moved-from input for the source evidence checks ([#632](https://github.com/MGYamada/Qleisli/issues/632), [#1373](https://github.com/MGYamada/Qleisli/issues/1373)).
+
 - Make classical records, enums and tuples containing them move by value
   in v0.3.5, including empty and one-bit types (#1373). This is a one-time
   patch compatibility exception. For the [migration](docs/src/reference/rust-boundary.md#migrating-v03x-classical-values),

@@ -13,7 +13,15 @@ inductive Port where
   deriving BEq, DecidableEq, Repr
 
 abbrev Ports := List Port
-abbrev Environment := List (String × Ports)
+
+/-- Preserve the original value tree until the final pattern component
+is bound. Flattened ports alone do not determine tuple boundaries. -/
+structure Operand where
+  value : GenericValues.Value
+  ports : Ports
+  deriving BEq, DecidableEq, Repr
+
+abbrev Environment := List (String × Operand)
 
 structure Actuals where
   naturals : List (String × Nat) := []
@@ -37,6 +45,12 @@ inductive Kind where
   | primitive (name : String)
   | invoke (declaration : DefId) (actuals : Actuals)
   | provider (formal : String) (declaration : DefId) (entry implementation specification : Nat)
+  | transformed (access : SourceRuntimeTransformSyntax.Access) (formal : Option String)
+      (declaration : DefId) (entry implementation specification : Nat)
+  | inversePhase (declaration : DefId)
+  | access (primitive owner : String) (control : Bool)
+  | workspace (dirty : Bool)
+  | workspaceUse (step : Nat)
   | staticChoice (chosen : Bool)
   | fold (start stop : Nat)
   | coherent (keyword : String)
@@ -102,8 +116,8 @@ def atSite (frame : Frame) (path : List Nat) (tokens : List LocatedToken) : Read
 
 /-- Reserve a caller index before reading its body. Nothing is returned
 until every child and the closing interval have also been checked. -/
-def interval (site : Site) (kind : Kind) (inputs : Ports)
-    (body : Nat → ReadM Ports) : ReadM Ports := do
+def intervalWith {α : Type} (ports : α → Ports) (site : Site) (kind : Kind) (inputs : Ports)
+    (body : Nat → ReadM α) : ReadM α := do
   tick
   let s ← get
   let i := s.events.size
@@ -113,36 +127,72 @@ def interval (site : Site) (kind : Kind) (inputs : Ports)
   let finished ← get
   require (finished.cursor.block == event.block && finished.cursor.offset ≥ event.start)
   if h : i < finished.events.size then
-    set {finished with events := finished.events.set i {event with stop := finished.cursor.offset,outputs} h}
+    set {finished with events := finished.events.set i {event with stop := finished.cursor.offset,outputs := ports outputs} h}
     return outputs
   else throw .invalid
+
+def interval := intervalWith (fun p : Ports => p)
 
 def oneName : QuantumMoves.Term → ReadM String
   | [.name name] => pure name
   | _ => throw .unsupported
 
-def moved (env : Environment) (term : QuantumMoves.Term) : ReadM Ports := do
+def moved (env : Environment) (term : QuantumMoves.Term) : ReadM Operand := do
   let name ← oneName term
   let some ports := env.lookup name | throw .invalid
   return ports
 
-def bindPattern (env : Environment) (pattern : QuantumMoves.Term) (ports : Ports) : ReadM Environment := do
-  match pattern with
-  | [.name name] => return (name,ports) :: env
-  | .tuple n :: names =>
-    require (names.length == n && ports.length == n)
-    let fields ← (names.zip ports).mapM fun pair => do
-      let name ← oneName [pair.1]
-      pure (name,[pair.2])
-    return fields ++ env
-  | _ => throw .unsupported
+/-- A classical Unit consumes no slot. A quantum Unit consumes exactly one.
+Check the port kind of every leaf before advancing to the next component. -/
+private def takePorts (value : GenericValues.Value) (ports : Ports) :
+    Except Failure (Ports × Ports) := do
+  let mut rest := ports
+  let mut taken := []
+  for atom in value do
+    match atom with
+    | .tuple _ | .ordinary [.fixed .unit] | .ordinary [.fixed (.record _ [])] => pure ()
+    | .owner _ =>
+      let .quantum token :: tail := rest | throw .invalid
+      taken := Port.quantum token :: taken
+      rest := tail
+    | .ordinary [.fixed .bit] | .ordinary [.fixed (.record _ [_]),.fixed .bit] =>
+      let .classical id :: tail := rest | throw .invalid
+      taken := Port.classical id :: taken
+      rest := tail
+    | _ => throw .unsupported
+  return (taken.reverse,rest)
+
+def bindPattern (env : Environment) (pattern : QuantumMoves.Term) (input : Operand) :
+    Except Failure Environment := do
+  let mut value := input.value
+  let mut ports := input.ports
+  let mut bindings := []
+  for part in pattern do
+    match part with
+    | .tuple 0 =>
+      let .ordinary [.fixed .unit] :: tail := value | throw .invalid
+      value := tail
+    | .tuple n =>
+      let .tuple arity :: tail := value | throw .invalid
+      if n != arity then throw .invalid
+      value := tail
+    | .name _ | .wildcard =>
+      let .ok (selected,tail) := GenericValues.splitValue value | throw .invalid
+      let (selectedPorts,remaining) ← takePorts selected ports
+      if let .name name := part then
+        bindings := (name,Operand.mk selected selectedPorts) :: bindings
+      else if GenericValues.hasOwner selected then throw .invalid
+      value := tail
+      ports := remaining
+  if !value.isEmpty || !ports.isEmpty then throw .invalid
+  return bindings.reverse ++ env
 
 def parameters {src} (body : BodyRecord src) (args : List Ports) : ReadM Environment := do
   let .ok patterns := ParameterPatterns.read body.definition.original.envelope | throw .invalid
-  require (patterns.length == args.length)
-  (patterns.zip args).foldlM (fun env (pattern,value) => do
+  require (patterns.length == args.length && args.length == body.definition.parameters.length)
+  (patterns.zip (body.definition.parameters.zip args)).foldlM (fun env (pattern,value,ports) => do
     let .ok term := QuantumMoves.parsePattern 65 pattern | throw .unsupported
-    bindPattern env term value) []
+    liftM (bindPattern env term ⟨value,ports⟩)) []
 
 def definition {s} (d : SourceJudgment.Derivation s) (id : DefId) : ReadM (BodyRecord s.sources) := do
   let some b := d.catalogue.records.find? (fun b => b.id == id) | throw .invalid
@@ -176,6 +226,14 @@ def literal (name : String) (args : List Ports) : ReadM Ports := do
   | "unit",[[]] =>
     let .pure (.packUnit out) ← instruction | throw .invalid
     return [.quantum out]
+  | "finish",[[.quantum q]] =>
+    let .pure (.unpackUnit a) ← instruction | throw .invalid
+    require (q == a)
+    return []
+  | "global_phase_eighth",[[.quantum q]] =>
+    let .pure (.applyUnitary a b [⟨[],.monomial [] [0] [1]⟩]) ← instruction | throw .invalid
+    require (q == a)
+    return [.quantum b]
   | "h",[[.quantum q]] =>
     let .pure (.gate .h a out) ← instruction | throw .invalid
     require (q == a)

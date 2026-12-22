@@ -34,9 +34,15 @@ inductive Node where
   | binding (pattern : List LocatedToken)
   | sequence
   | conditional
+  | matching (labels : List (List LocatedToken))
   | staticConditional
   | staticFold (first last : List LocatedToken) (index : LocatedToken) (pattern : QuantumMoves.Term)
   | coherent (selection : QuantumMatch.Parsed)
+  | access (callee : List LocatedToken) (owners : List (LocatedToken × Bool))
+  | workspace (logical : List LocatedToken) (data scratch : LocatedToken) (dirty : Bool)
+  | record (name : List LocatedToken) (fields : List LocatedToken)
+  | variant (name : List LocatedToken) (member : LocatedToken)
+  | projection (member : LocatedToken)
   | basis
   deriving BEq, DecidableEq, Repr
 
@@ -45,6 +51,7 @@ actuals are in the target's mixed ordinal space. Even a name-only provider
 keeps its defining module and the source location where it was supplied. -/
 inductive Row where
   | dependency (localName target : DefId)
+  | nominal (id : DefId) (basis : Semantics.FiniteCarrier.Basis)
   | declaration (id : DefId) (signature : Signature)
   | expression (id : DefId) (path : List Nat) (span : Option SourceSpan) (node : Node)
   | application (caller target : DefId) (written : List LocatedToken) (scope : List String)
@@ -52,6 +59,8 @@ inductive Row where
       (operations : List (Parameter × DefId))
   | applicable (body origin : DefId) (offset : Nat) (kind : GenericOperation.RequirementKind)
       (subject : GenericOperation.Node)
+  | capability (body origin : DefId) (offset : Nat) (kind : GenericOperation.RequirementKind)
+      (paths : OperationPaths.Paths) (nodes : List GenericOperation.Node)
   deriving BEq, DecidableEq, Repr
 
 private def extent (tokens : List LocatedToken) : Option SourceSpan := do
@@ -72,16 +81,35 @@ private def expressions (id : DefId) : Nat → List Nat → {tokens : List Locat
     | .move _ term _ => return [here (.move term)]
     | .group _ args => return here .group :: (← children args.trees)
     | .call parsed args => return here (.call parsed.call.callee) :: (← children args.trees)
+    | .exclusive call _ =>
+      if call.hasOrdinary || call.arguments.any (fun a => !a.2.selector.isEmpty) then
+        throw .unsupported
+      let owners := call.arguments.map fun a => (a.2.owner,a.2.role == .ctrl)
+      return [here (.access call.parsed.call.callee owners)]
+    | .workspace written data dirty body =>
+      let p := written.parts
+      let row := here (.workspace p.logical.tokens p.dataBinder p.scratchBinder p.dirty.isSome)
+      let scratch ← dirty.trees.mapM fun t => child 1 t.2
+      return row :: ((← child 0 data) ++ scratch.flatten ++ (← child 2 body))
+    | .variant written => return [here (.variant written.typeTokens written.member)]
+    | .record written fields =>
+      return here (.record written.typeTokens (written.initializers.map (·.name))) ::
+        (← children fields.trees)
+    | .projection written receiver =>
+      return here (.projection written.member) :: (← child 0 receiver)
     | .binding parsed rhs rest =>
       return here (.binding parsed.statement.pattern) :: ((← child 0 rhs) ++ (← child 1 rest))
     | .sequence _ first rest => return here .sequence :: ((← child 0 first) ++ (← child 1 rest))
     | .basis _ input body => return here .basis :: ((← child 0 input) ++ (← child 1 body))
     | .conditional _ condition yes no =>
       return here .conditional :: ((← child 0 condition) ++ (← child 1 yes) ++ (← child 2 no))
+    | .matching written selected arms =>
+      let labels := written.parts.arms.map (fun arm => arm.label.typeTokens ++ [arm.label.member])
+      let branches ← arms.trees.zipIdx.mapM fun pair => child (pair.2+1) pair.1.2
+      return here (.matching labels) :: ((← child 0 selected) ++ branches.flatten)
     | .staticConditional _ yes no =>
       return here .staticConditional :: ((← child 0 yes) ++ (← child 1 no))
     | .staticFold written initial body =>
-      if written.parts.keyword.text != "qfor" then throw .unsupported
       let fold := Node.staticFold written.parts.first written.parts.last written.parts.index written.carryPattern
       return here fold :: ((← child 0 initial) ++ (← child 1 body))
     | .selection _ parsed _ => return [here (.coherent parsed)]
@@ -99,10 +127,10 @@ private def signature {sources} (c : GenericCatalogue.Checked sources)
     (c.all.get i).inferredEffect,GenericCatalogue.bodyReferences body⟩
 
 private def eligible (s : Signature) : Bool :=
-  s.premises.all (·.1 == .applicable) && s.formals.all fun f =>
+  s.formals.all fun f =>
     match f.kind with
     | .natural => true
-    | .operation ["Bit"] => s.premises.contains (.applicable,f.name)
+    | .operation ["Bit"] => true
     | _ => false
 
 private def bitOwner : GenericValues.Value := [.owner [.fixed .bit]]
@@ -121,23 +149,34 @@ private def application {sources} (entries : List (DefId × Signature)) (caller 
   let providers ← a.operationActuals.mapM fun actual => do
     let [.provider owner name [] [] [] []] := actual.subject.nodes | throw .unsupported
     let some p := entries.lookup (owner,name) | throw .invalid
-    if actual.subject.root != 0 || !p.formals.isEmpty || p.declared != some .unitary ||
+    if actual.subject.root != 0 || !p.formals.isEmpty ||
+        SourceEffect.visible caller.1 owner p.exported p.declared p.inferred != .unitary ||
         p.inferred != .unitary || p.ports != [bitOwner] || p.result != bitOwner then throw .invalid
     pure (actual.original,(owner,name))
   return .application caller target a.tokens a.scope (naturals.zip a.naturalActuals) providers
 
 private def applicable {sources} (body : DefId) (duty : GenericOperation.Duty sources) :
     Except Failure Row := do
-  let [node] := duty.subject.nodes | throw .unsupported
-  if duty.subject.root != 0 then throw .invalid
-  match duty.requirement,duty.kind,node with
-  | .access ⟨true,false,false⟩,.formalAccess _,.formal _
-  | .access ⟨true,false,false⟩,.formalAccess _,.provider _ _ [] [] [] []
-  | .access ⟨true,false,false⟩,.application,.formal _
-  | .access ⟨false,false,true⟩,.selectionControl,.provider _ _ [] [] [] []
-  | .access ⟨false,false,true⟩,.selectionControl,.primitive .h _ =>
-    let env := duty.origin.state
-    return .applicable body (env.owner,env.name) duty.origin.offset duty.kind node
+  let .access paths := duty.requirement | throw .unsupported
+  let nodes := duty.subject.nodes
+  if duty.subject.root + 1 != nodes.length then throw .invalid
+  let env := duty.origin.state
+  let origin := (env.owner,env.name)
+  match paths,duty.kind,nodes with
+  | ⟨true,false,false⟩,.formalAccess _,[.formal _]
+  | ⟨true,false,false⟩,.formalAccess _,[.provider _ _ [] [] [] []]
+  | ⟨true,false,false⟩,.application,[.formal _]
+  | ⟨false,false,true⟩,.selectionControl,[.provider _ _ [] [] [] []]
+  | ⟨false,false,true⟩,.selectionControl,[.primitive .h _] =>
+    let [node] := nodes | throw .invalid
+    return .applicable body origin duty.origin.offset duty.kind node
+  | _,.formalAccess _,[.formal _]
+  | _,.formalAccess _,[.provider _ _ [] [] [] []]
+  | _,.inverseFormation,[.formal _]
+  | _,.application,[.formal _,.inverse 0]
+  | _,.application,[.formal _,.controlled 0]
+  | _,.runtimeTransform,[.provider _ _ [] [] [] []] =>
+    return .capability body origin duty.origin.offset duty.kind paths nodes
   | _,_,_ => throw .unsupported
 
 /-- No traversal starts from an entry's reachability set. Include every
@@ -152,11 +191,17 @@ def rows {sources} (c : GenericCatalogue.Checked sources) : Except Failure (List
       entry.result != [.ordinary [.fixed .bit]] || entry.declared != some .observe then
     throw .unsupported
   let imports ← c.auxiliary.mapM fun item => do
-    let .imported owner name resolved _ := item | throw .unsupported
-    let target := (resolved.moduleName,resolved.declaration.name)
-    let some s := entries.lookup target | throw .invalid
-    if !s.exported then throw .invalid
-    pure (.dependency (owner,name) target : Row)
+    match item with
+    | .record owner name record _ => pure (Row.nominal (owner,name) record.original.basis)
+    | .nominal owner name catalogue _ => pure (Row.nominal (owner,name) catalogue.basis)
+    | .imported owner name resolved _ =>
+      let target := (resolved.moduleName,resolved.declaration.name)
+      if !resolved.declaration.isPublic then throw .invalid
+      if !["struct","enum"].contains resolved.declaration.kind then
+        let some s := entries.lookup target | throw .invalid
+        if !s.exported then throw .invalid
+      pure (.dependency (owner,name) target : Row)
+    | _ => throw .unsupported
   let bodies ← c.records.mapM fun body => do
     let some s := entries.lookup body.id | throw .invalid
     if !eligible s || !body.outcome.recursions.isEmpty ||

@@ -21,4 +21,20 @@ def other := include_str "../../../tests/fixtures/authoring_sessions/structural-
 def conditional := include_str "../../../tests/fixtures/authoring_sessions/structural-lowering-v034/branches.qirf"
 end Structural
 
+namespace Usage
+def entry := include_str "../../../tests/fixtures/authoring_sessions/source-usage-v035/attempt-03/main.qli"
+def manifest := include_str "../../../tests/fixtures/authoring_sessions/source-usage-v035/attempt-03/Qlirgo.toml"
+def caller := include_str "../../../tests/fixtures/authoring_sessions/source-usage-v035/caller.qlv3.hex"
+def original := include_str "../../../tests/fixtures/authoring_sessions/source-usage-v035/project.qirf"
+def workspace := include_str "../../../tests/fixtures/authoring_sessions/source-usage-v035/attempt-05/main.qli"
+def workspacePacket := include_str "../../../tests/fixtures/authoring_sessions/source-usage-v035/workspace.qlv3.hex"
+def workspaceOriginal := include_str "../../../tests/fixtures/authoring_sessions/source-usage-v035/workspace.qirf"
+def affine := include_str "../../../tests/fixtures/authoring_sessions/affine-ownership-v035/attempt-01/main.qli"
+def affineManifest := include_str "../../../tests/fixtures/authoring_sessions/affine-ownership-v035/attempt-01/Qlirgo.toml"
+def moved := include_str "../../../tests/fixtures/authoring_sessions/affine-ownership-v035/counterexample/main.qli"
+def affinePacket := include_str "../../../tests/fixtures/authoring_sessions/source-usage-v035/affine.qlv3.hex"
+def movedPacket := include_str "../../../tests/fixtures/authoring_sessions/source-usage-v035/affine-moved.qlv3.hex"
+def affineOriginal := include_str "../../../tests/fixtures/authoring_sessions/source-usage-v035/affine.qirf"
+end Usage
+
 end QleisliKernel.Tests.SourceJudgment.Fixture

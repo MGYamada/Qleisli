@@ -1,0 +1,122 @@
+{
+  "format": 1,
+  "kind": "informed_first_attempt",
+  "task": "Bind source ownership, workspace, operation and effect obligations to native requests for #632 and #1373.",
+  "author": "Codex (GPT-6)",
+  "project_version": "0.3.4",
+  "baseline_commit": "d352d28d9b1318d1f4f6d08675af522bdf2f8fe4",
+  "context": "README.md",
+  "cli_sha256": "71ab5ee0abed3e0a6598a945fe66959d1605f8756299f49dbed0931095ef9acd",
+  "kernel_sha256": "88043cc3035d13d373881e7065515d2fc6a480ed34550c020957a11d340d9223",
+  "attempts": [
+    {
+      "id": "attempt-01",
+      "reason": "Combine controlled scalar phase, access, named operations and both workspace forms in one closed project.",
+      "sha256": {
+        "main.qli": "68c1a037cff0951ce569435f116186c3e91d6f0d50a50437635505e45289cac0"
+      },
+      "manifest_sha256": {
+        "attempt-01/Qlirgo.toml": "680bb4c9356ba638c4fe2dbeba1bd53c0dff644a3b7a5a985fc4cb89eec63b37"
+      },
+      "observations": [
+        "run-01.json"
+      ]
+    },
+    {
+      "id": "attempt-02",
+      "reason": "Wrap the scalar in an ordinary provider and exercise a controlled operation parameter.",
+      "sha256": {
+        "main.qli": "4ebe9eb39f837601deb0920930703813e7ffe737ba6b999384ae5d1c942efac4"
+      },
+      "manifest_sha256": {
+        "attempt-02/Qlirgo.toml": "680bb4c9356ba638c4fe2dbeba1bd53c0dff644a3b7a5a985fc4cb89eec63b37"
+      },
+      "observations": [
+        "run-02.json"
+      ]
+    },
+    {
+      "id": "attempt-03",
+      "reason": "Isolate the scalar, access, operation calls and inlined effects from the workspace forms.",
+      "sha256": {
+        "main.qli": "4b95b1cb7235b79720874147909d5835ed84a95edc8da5b377ae966954dd360c"
+      },
+      "manifest_sha256": {
+        "attempt-03/Qlirgo.toml": "680bb4c9356ba638c4fe2dbeba1bd53c0dff644a3b7a5a985fc4cb89eec63b37"
+      },
+      "observations": [
+        "run-03.json"
+      ]
+    },
+    {
+      "id": "attempt-04",
+      "reason": "Test whether using an operation provider in the shared Ticket example changes its native profile.",
+      "sha256": {
+        "main.qli": "4620afd7427535c544395e8fec630bddf1ac7ca25ffef6838937c5a31747bc24"
+      },
+      "manifest_sha256": {
+        "attempt-04/Qlirgo.toml": "680bb4c9356ba638c4fe2dbeba1bd53c0dff644a3b7a5a985fc4cb89eec63b37"
+      },
+      "observations": [
+        "run-04.json"
+      ]
+    },
+    {
+      "id": "attempt-05",
+      "reason": "Isolate clean and dirty workspace with two applications of H and no generic operation calls.",
+      "sha256": {
+        "main.qli": "4dcacb504d1e2992162373dfe0c5c3d34cb10905eb7829e59dd32871f96f4870"
+      },
+      "manifest_sha256": {
+        "attempt-05/Qlirgo.toml": "680bb4c9356ba638c4fe2dbeba1bd53c0dff644a3b7a5a985fc4cb89eec63b37"
+      },
+      "observations": [
+        "run-05.json"
+      ]
+    }
+  ],
+  "source_records": [
+    {
+      "id": "affine",
+      "reason": "Original shared Ticket project and the one-field use-after-move counterexample.",
+      "sha256": {
+        "tests/fixtures/authoring_sessions/affine-ownership-v035/attempt-01/main.qli": "3da205ffe0d08fbb4987ad7d7c6d90c281604f8801fb551bb69fe11f1f156a76",
+        "tests/fixtures/authoring_sessions/affine-ownership-v035/attempt-01/Qlirgo.toml": "680bb4c9356ba638c4fe2dbeba1bd53c0dff644a3b7a5a985fc4cb89eec63b37",
+        "tests/fixtures/authoring_sessions/affine-ownership-v035/counterexample/main.qli": "c6f5fdaaa920596f046716b7d3d1055664596bd47d475088ee3971a6c0d6314e",
+        "tests/fixtures/authoring_sessions/affine-ownership-v035/counterexample/Qlirgo.toml": "680bb4c9356ba638c4fe2dbeba1bd53c0dff644a3b7a5a985fc4cb89eec63b37"
+      },
+      "reports": [
+        "run-affine.json"
+      ]
+    }
+  ],
+  "frames": {
+    "attempt-03": {
+      "packet": "caller.qlv3.hex",
+      "artifact": "project.qirf",
+      "mode": "--qirf-native+R_infty",
+      "scope": "caller",
+      "request_sha256": "ca939fff867ebc0d45eda9d323838fbf7ec2629fdfe4ed6e4a0c1b2d15a7ced9"
+    },
+    "affine": {
+      "packet": "affine.qlv3.hex",
+      "artifact": "affine.qirf",
+      "mode": "--ordinary-root-check+R_infty",
+      "scope": "execution",
+      "request_sha256": "b89d3d08ee8e42356c9927aea1bf67739faa68e19d76d32d256d6c60b143617d"
+    },
+    "attempt-05": {
+      "packet": "workspace.qlv3.hex",
+      "artifact": "workspace.qirf",
+      "mode": "--qmatch-source-v5-check+R_infty",
+      "scope": "execution",
+      "request_sha256": "648b4ef611288f05b4dff79befc6e02945a5a5d7d9fee7547beec69843e0913e"
+    },
+    "affine-moved": {
+      "packet": "affine-moved.qlv3.hex",
+      "mode": "--ordinary-root-check+R_infty",
+      "scope": "execution",
+      "request_sha256": "0b22f1772f33eff404a3fd6258fb1576240dd73431450e790203ffcd45fa5fed"
+    }
+  }
+}

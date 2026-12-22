@@ -59,6 +59,90 @@ fn lowering_intervals_use_the_actual_checked_programs() {
     }
 }
 
+// Compare the original QLV1 inside the captured QLV3 with the compiler's
+// fresh native subject. Typed projects retain their request through this
+// comparison, even though portable export cannot represent it.
+fn usage_project(project: &str, artifact: &str, envelope: &str) -> qleisli::AcceptedProgram {
+    let sessions =
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/authoring_sessions");
+    let study = sessions.join("source-usage-v035");
+    let program = compile_project(&sessions.join(project)).unwrap();
+    let body = std::fs::read(study.join(artifact)).unwrap();
+    assert_eq!(program.artifact(), body);
+
+    let encoded = std::fs::read_to_string(study.join(envelope)).unwrap();
+    let hex = encoded.strip_suffix('\n').unwrap();
+    let packet: Vec<_> = (0..hex.len())
+        .step_by(2)
+        .map(|i| u8::from_str_radix(&hex[i..i + 2], 16).unwrap())
+        .collect();
+    let request = program.request().unwrap_or_default();
+    let mut original = b"QLV1".to_vec();
+    for bytes in [body.as_slice(), request] {
+        original.extend_from_slice(&u32::try_from(bytes.len()).unwrap().to_le_bytes());
+    }
+    original.extend_from_slice(&body);
+    original.extend_from_slice(request);
+    let length = u32::from_le_bytes(packet[12..16].try_into().unwrap()) as usize;
+    assert_eq!(packet[28..28 + length], original);
+    program
+}
+
+#[cfg_attr(
+    not(qleisli_native_tests),
+    ignore = "native-kernel gate: requires QLEISLI_KERNEL"
+)]
+#[test]
+fn usage_retains_controlled_phase_and_provider_calls() {
+    let program = usage_project(
+        "source-usage-v035/attempt-03",
+        "project.qirf",
+        "caller.qlv3.hex",
+    );
+    assert!(program.request().is_none());
+    assert_eq!(
+        export(&program, None, Version::V2).unwrap(),
+        program.artifact()
+    );
+    // The one-controlled scalar contributes exp(iπ/4) between two H gates.
+    // The subsequent computational-basis control preserves the probabilities.
+    let one = (2.0 - std::f64::consts::SQRT_2) / 4.0;
+    let result = run_closed(&program, SimulationLimits::default()).unwrap();
+    assert_eq!(result.len(), 2);
+    assert!((result[&vec![true]] - one).abs() < 1e-12);
+    assert!((result[&vec![false]] - (1.0 - one)).abs() < 1e-12);
+}
+
+#[cfg_attr(
+    not(qleisli_native_tests),
+    ignore = "native-kernel gate: requires QLEISLI_KERNEL"
+)]
+#[test]
+fn usage_retains_affine_and_workspace_requests() {
+    let affine = usage_project(
+        "affine-ownership-v035/attempt-01",
+        "affine.qirf",
+        "affine.qlv3.hex",
+    );
+    assert!(affine.ordinary_result().is_some());
+    let workspace = usage_project(
+        "source-usage-v035/attempt-05",
+        "workspace.qirf",
+        "workspace.qlv3.hex",
+    );
+    assert_eq!(
+        workspace.source_body_scope(),
+        Some(qleisli::interchange::qmatch::v5::BASIS_PROFILE)
+    );
+    for program in [affine, workspace] {
+        assert_eq!(program.portable_artifact().unwrap_err().code, "unsupported");
+        assert_one_bit_outcome(
+            &run_closed(&program, SimulationLimits::default()).unwrap(),
+            false,
+        );
+    }
+}
+
 fn assert_one_bit_outcome(
     distribution: &std::collections::BTreeMap<Vec<bool>, f64>,
     expected: bool,

@@ -165,6 +165,7 @@ import QleisliKernel.Qirf.ControlAccess
 import Protocol.NativeContext.Bindings
 import Protocol.SourceJudgment
 import Protocol.StructuralLowering
+import Protocol.SourceUsage
 
 /-! Pure kernel regressions. Copyright 2026 Qleisli Project Contributors. Apache-2.0. -/
 
@@ -2578,3 +2579,486 @@ private def change (before after : String) : SourceJudgment.Subject :=
 #print axioms Protocol.StructuralLowering.check_unique
 #print axioms Protocol.StructuralLowering.agreed_prefix
 end QleisliKernel.Tests.SourceJudgment.Lowering
+
+namespace QleisliKernel.Tests.SourceJudgment.Usage
+open QleisliKernel.Protocol QleisliKernel.SourceTypes Protocol.SourceUsage
+open Fixture.Usage
+
+private def operations : SourceJudgment.Subject :=
+  ⟨SourceJudgment.profile,Fixture.Usage.manifest,("main","main"),
+    #[("main",Fixture.Usage.entry)],request (decodePacket caller)⟩
+
+private def nominal (file packet : String) : SourceJudgment.Subject :=
+  ⟨SourceJudgment.typedProfile,affineManifest,("main","main"),#[("main",file)],
+    request (decodePacket packet) exactWorkLimit "--ordinary-root-check+R_infty"⟩
+
+private def scopes : SourceJudgment.Subject :=
+  ⟨SourceJudgment.workspaceProfile,Fixture.Usage.manifest,("main","main"),#[("main",workspace)],
+    request (decodePacket workspacePacket) exactWorkLimit "--qmatch-source-v5-check+R_infty"⟩
+
+private def lowering (s : SourceJudgment.Subject) : Option StructuralLowering.Evidence := do
+  let d ← (SourceJudgment.derive s).toOption
+  let events ← (StructuralLowering.read d).toOption
+  return ⟨StructuralLowering.profile,⟨s,d.rows⟩,events⟩
+
+/- Independently assert the expected ownership, provider substitutions,
+   effects, phase and workspace obligations below. For adverse comparisons,
+   reuse all the other rows from the actual successful read. -/
+private def sample (s : SourceJudgment.Subject) (expected : String)
+    (inspect : SourceUsage.Evidence → Bool) : Bool := Id.run do
+  let some lower := lowering s | return false
+  let .ok d := SourceJudgment.derive s | return false
+  if d.input.value.body.data != expected.toUTF8.data then return false
+  let .ok trace := SourceUsage.read d lower.events | return false
+  let claims : SourceUsage.Evidence := ⟨SourceUsage.profile,lower,trace.rows⟩
+  let .ok _ := SourceUsage.check s claims | return false
+  return inspect claims
+
+private def refuses (e : SourceUsage.Evidence) (reason : SourceUsage.Failure) : Bool :=
+  match SourceUsage.check e.lowering.original.subject e with
+  | .error error => error == reason
+  | .ok _ => false
+
+private def instances (e : SourceUsage.Evidence) : List Instance := e.rows.filterMap fun
+  | .occurrence step => some step
+  | _ => none
+
+private def usage (e : SourceUsage.Evidence) : List SourceOwners.Event := e.rows.filterMap fun
+  | .usage action => some action
+  | _ => none
+
+private def demands (e : SourceUsage.Evidence) : List SourceProviders.Demand := e.rows.filterMap fun
+  | .demand request => some request
+  | _ => none
+
+private def inspectOperations (e : SourceUsage.Evidence) : Bool := Id.run do
+  let actual := instances e
+  let bounds := e.rows.filterMap fun
+    | .bound b => some (b.declaration.2,b.declared,b.principal)
+    | _ => none
+  if bounds != [("drop1",some .observe,.observe),("wider",some .observe,.unitary),
+      ("turn",some .unitary,.unitary),("scalar",some .unitary,.unitary),
+      ("guarded",some .unitary,.unitary),("apply",some .unitary,.unitary),
+      ("main",some .observe,.observe)] then return false
+  if actual.length != 28 || (usage e).length != 36 || (demands e).length != 10 then return false
+  let some phase := actual[7]? | return false
+  let some inverse := actual[10]? | return false
+  let some drop := actual[25]? | return false
+  let some wider := actual[4]? | return false
+  let routes := actual.filterMap fun i => i.provider.map fun p =>
+    (i.event,p.mode,p.demand,p.supplier,p.implementation.provider.2,p.programs,i.phaseEighths)
+  if routes != [(7,.controlled,6,6,"scalar",some (0,1,2),some 1),
+      (10,.adjoint,7,7,"scalar",none,some 7),(15,.forward,3,8,"turn",some (1,3,4),some 1),
+      (18,.adjoint,5,8,"turn",some (1,3,4),some 7),(22,.controlled,1,9,"turn",some (1,3,4),some 1)]
+    then return false
+  let loans := (usage e).filterMap fun u => match u.action with
+    | .suspend _ | .resume _ => some (u.cell.name,u.action)
+    | _ => none
+  return loans == [("c",.suspend true),("c",.resume true),("c",.suspend false),("c",.resume false)] &&
+    phase.inputs == [⟨[0],[.fixed .bit],4⟩,⟨[1],[.fixed .unit],5⟩] &&
+    phase.outputs == [⟨[0],[.fixed .bit],8⟩,⟨[1],[.fixed .unit],9⟩] &&
+    inverse.inputs == [⟨[0],[.fixed .unit],9⟩] && inverse.outputs == [⟨[],[.fixed .unit],10⟩] &&
+    wider.callee == some ⟨("main","wider"),some .observe,.unitary⟩ && wider.effect == .unitary &&
+    drop.callee == some ⟨("main","drop1"),some .observe,.observe⟩ &&
+    drop.effect == .observe && drop.inputs == [⟨[0],[.fixed .bit],18⟩] && drop.outputs.isEmpty
+
+#guard sample operations Fixture.Usage.original inspectOperations
+
+#guard sample scopes workspaceOriginal fun e =>
+  let pending := e.rows.filterMap fun
+    | .restoration premise => some premise
+    | _ => none
+  let withoutPremises := e.rows.filter fun row => !(row matches .restoration _)
+  (instances e).length == 10 && (usage e).length == 18 &&
+    pending == [.clean 4 1 4 2,.dirty 6 4 3 7 8] && refuses {e with rows := withoutPremises} .missing
+
+#guard sample (nominal affine affinePacket) affineOriginal fun e =>
+  let actions := (usage e).map fun u => (u.declaration.2,u.cell.name,u.fields,u.action)
+  (instances e).length == 5 && actions == [
+    ("keep","b",[],.introduce),("keep","b",[],.copy),
+    ("source_helper","t",[],.introduce),("source_helper","u",[],.introduce),
+    ("source_helper","t",[],.move),("source_helper","u",["valid"],.copy),
+    ("main","b",[],.introduce),("main","b",[],.copy),("main","b",[],.copy)]
+
+-- The same pre-fix compiler emitted both callers. Even the moved-from
+-- case must still pass the original typed request and structural checks.
+#guard Id.run do
+  let s := nominal moved movedPacket
+  let some lower := lowering s | return false
+  let .ok _ := StructuralLowering.check s lower | return false
+  return refuses ⟨SourceUsage.profile,lower,[]⟩ (.ownership .ownership)
+
+#guard sample operations Fixture.Usage.original fun e =>
+  let change := fun (rows : List Row) => ({e with rows} : SourceUsage.Evidence)
+  let noLoan := e.rows.filter fun
+    | .usage action => !(action.action matches .resume false)
+    | _ => true
+  let wrongPhase := e.rows.map fun
+    | .occurrence i => Row.occurrence (if i.event == 7 then {i with phaseEighths := none} else i)
+    | row => row
+  let missingOwner := e.rows.map fun
+    | .occurrence i => Row.occurrence (if i.event == 7 then {i with inputs := i.inputs.take 1} else i)
+    | row => row
+  let changedSupplier := e.rows.map fun
+    | .occurrence i => Row.occurrence (if i.event == 18 then
+        {i with provider := i.provider.map (fun p => {p with supplier := 9})} else i)
+    | row => row
+  refuses (change e.rows.tail) .missing &&
+    refuses (change (e.rows.filter fun r => !(r matches .occurrence _))) .missing &&
+    refuses (change (e.rows.filter fun r => !(r matches .demand _))) .missing &&
+    refuses (change noLoan) .missing &&
+    refuses (change (e.rows.set 0 (.bound ⟨("main","drop1"),none,.observe⟩))) .invalid &&
+    refuses (change (e.rows ++ e.rows.take 1)) .invalid &&
+    refuses (change wrongPhase) .invalid && refuses (change missingOwner) .invalid &&
+    refuses (change changedSupplier) .invalid
+
+-- Earlier caller profiles also use this checker. The two specializations
+-- of the same provider must retain the actual supplier in each call.
+#guard sample Lowering.first Fixture.Structural.original fun e =>
+  let used := (instances e).filterMap fun i => i.provider.bind fun p =>
+    if p.formal.isSome then some (p.supplier,p.implementation.chain) else none
+  let chain := [("main","forward"),("leaf","turn")]
+  used == [(2,chain),(3,chain)]
+
+#guard sample Lowering.other Fixture.Structural.conditional fun e =>
+  (instances e).length == 21 && (demands e).length == 4
+
+private def replaceBytes (packet : ByteArray) (before after : String) : ByteArray := Id.run do
+  let fromBytes := before.toUTF8.data
+  let bytes := packet.data
+  let positions := (List.range bytes.size).filter fun i =>
+    bytes.extract i (i+fromBytes.size) == fromBytes
+  return ⟨bytes.mapIdx fun i b =>
+    match positions.find? (fun pos => pos ≤ i && i < pos + fromBytes.size) with
+    | some pos => after.toUTF8.data[i-pos]?.getD b
+    | none => b⟩
+
+private def change (edits : List (String × String)) : SourceJudgment.Subject :=
+  let text := edits.foldl (fun s (a,b) => s.replace a b) Fixture.Usage.entry
+  let packet := edits.foldl (fun p (a,b) => replaceBytes p a b) (decodePacket caller)
+  {operations with sources := #[("main",text)],request := request packet}
+
+-- Keep every original byte copy consistent, including the caller's
+-- aliases. The actual Observe artifact and all its effects stay unchanged.
+#guard SourceJudgment.derive (change [("observe fn drop1","unitary fn drop1")]) matches
+  .error (.source .request)
+#guard SourceJudgment.derive (change [("observe fn wider","unitary fn wider")]) matches .ok _
+
+#guard Id.run do
+  let s := change [("fn turn","fn spin"),("[turn]","[spin]")]
+  let .ok d := SourceJudgment.derive s | return false
+  return StructuralLowering.read d matches .error .invalid
+
+#guard Id.run do
+  let s := change [("h(excl c)","h(ctrl c)")]
+  let .ok d := SourceJudgment.derive s | return false
+  return StructuralLowering.read d matches .error .invalid
+
+#guard SourceUsage.outputs [.tuple 2,.owner [.fixed .bit],.owner [.fixed .bit]]
+  [.quantum 3,.quantum 3] matches .error .shape
+
+-- A one-bit selector does not determine the target basis. Empty identity
+-- arms preserve a Q<Unit> target, even when it contributes no axes.
+#guard Id.run do
+  let site : StructuralLowering.Site := ⟨{declaration := ("main","main")},[],⟨1,20⟩⟩
+  let event : StructuralLowering.Event :=
+    ⟨site,.coherent "qif",⟨0,[]⟩,0,3,[.quantum 1,.quantum 2],[.quantum 5,.quantum 6]⟩
+  let trace : SourceOwners.Trace :=
+    ⟨[],[⟨("main","main"),[],[.tuple 2,.owner [.fixed .bit],.owner [.fixed .unit]]⟩]⟩
+  let .ok (before,after) := SourceUsage.owners trace [event] event none | return false
+  return before == [⟨[0],[.fixed .bit],1⟩,⟨[1],[.fixed .unit],2⟩] &&
+    after == [⟨[0],[.fixed .bit],5⟩,⟨[1],[.fixed .unit],6⟩]
+
+-- Two applications of the same operation may nest. The inner supplier
+-- lies inside the outer span but cannot justify the outer specialization.
+#guard
+  let text := "apply[turn](apply[turn](q))"
+  let outer : StructuralLowering.Site := ⟨{declaration := ("main","main")},[],⟨0,text.utf8ByteSize⟩⟩
+  let inner := {outer with span := ⟨12,text.utf8ByteSize-1⟩}
+  let occurrence : SourceProviders.Occurrence := ⟨("main","main"),slice text 12 23⟩
+  beginsAt inner occurrence && !beginsAt outer occurrence
+
+-- Preserve QIRF and caller lengths while replacing every original text
+-- copy. QIRF escapes line breaks, the execution view contains them literally.
+private def edit (changes : List (String × String)) (source : String) : String :=
+  changes.foldl (fun text (a,b) =>
+    text.replace a (b ++ String.ofList (List.replicate (a.utf8ByteSize - b.utf8ByteSize) ' '))) source
+
+private def editedPacket (changes : List (String × String)) (hex : String) : ByteArray :=
+  changes.foldl (fun packet (a,b) =>
+    let padded := edit [(a,b)] a
+    let changed := replaceBytes packet a padded
+    if a.contains "\n" then
+      replaceBytes changed (a.replace "\n" "\\u000a") (padded.replace "\n" "\\u000a")
+    else changed) (decodePacket hex)
+
+private def editedCaller (changes : List (String × String)) : SourceJudgment.Subject :=
+  {Lowering.first with
+    sources := #[("leaf",edit changes Fixture.Structural.file),("main",edit changes Fixture.Structural.entry)]
+    request := request (editedPacket changes Fixture.Structural.caller)}
+
+private def foldChanges : List (String × String) := [
+  ("unitary fn choose[const n: Nat, const U: Op<Bit>](q: Q<Bit>) -> Q<Bit> requires n <= 1, Applicable(U) {",
+   "unitary fn choose[const n:Nat, const U:Op<Bit>](q:Q<Bit>) -> Q<Bit> requires n<=2,Applicable(U) { qfor"),
+  ("    if static n == 0 { U(q) } else { q }",
+   " static i in 0..n carry t=q{yield U(t);}"),
+  ("choose[0, forward](q)",
+   "choose[2, forward](q)")]
+
+private def nominalChanges : List (String × String) := [
+  ("struct Ticket { valid: Bit }\n\nclassical fn keep(_: Ticket, b: Bit) -> Bit { b }\n\nclassical fn source_helper(t: Ticket, u: Ticket) -> Bit {",
+   "struct Ticket{valid:Bit}\nstruct S{valid:Bit,x:Bit}\nclassical fn f(t:Ticket)->Ticket{t}\n\nclassical fn x(t:Ticket,u:Ticket)->Bit{"),
+  ("    keep(t, u.valid)",
+   "    f(u).valid"),
+  ("source_helper(Ticket",
+   "x            (Ticket")]
+
+private def leafChanges : List (String × String) := [
+  ("unitary fn forward(q: Q<Bit>) -> Q<Bit> { turn(q) }",
+   "unitary fn forward(q:Q<Bit>)->Q<Bit> { h(turn(q)) }"),
+  ("pub unitary fn turn(q: Q<Bit>) -> Q<Bit> { h(q) }",
+   "pub unitary fn turn(q: Q<Bit>) -> Q<Bit> { q }")]
+
+private def detachedChanges : List (String × String) := [
+  ("unitary fn forward(q: Q<Bit>) -> Q<Bit> { turn(q) }",
+   "unitary fn forward(q:Q<Bit>)->Q<Bit> { h(q) }")]
+
+private def tupleChanges : List (String × String) := [
+  ("    let after = qfor static i in 0..2 carry target = next { yield h(target); };",
+   "    let (u,p)=((),(c,h(h(next)))); let (c,after)=p;")]
+
+private def swapChanges : List (String × String) := [
+  ("    let after = qfor static i in 0..2 carry target = next { yield h(target); };",
+   "    let (u,p)=((),(c,h(h(next)))); let (after,c)=p;")]
+
+private def carryChanges : List (String × String) := [
+  ("    let after = qfor static i in 0..2 carry target = next { yield h(target); };",
+   "let (_,after)=qfor static i in 0..2 carry (u,t)=((),next){yield (u,h(t));};")]
+
+private def paramsChanges : List (String × String) := [
+  ("unitary fn choose[const n: Nat, const U: Op<Bit>](q: Q<Bit>) -> Q<Bit> requires n <= 1, Applicable(U) {",
+   "unitary fn choose[const n:Nat,const U:Op<Bit>]((u,q):(Unit,Q<Bit>))->Q<Bit> requires Applicable(U){"),
+  ("    let first = choose[0, forward](q);",
+   "let first=choose[0,forward](((),q));"),
+  ("    let next = choose[0, forward](first);",
+   "let next=choose[0,forward](((),first));")]
+
+private def projected : SourceJudgment.Subject :=
+  let packet := editedPacket nominalChanges affinePacket
+  let digest := fun (text : String) => RequestDigest.sha256 text.toUTF8
+  let escaped := nominalChanges.map fun (a,b) => (a.replace "\n" "\\u000a",b.replace "\n" "\\u000a")
+  let updated := replaceBytes packet (digest affineOriginal) (digest (edit escaped affineOriginal))
+  ⟨SourceJudgment.typedProfile,affineManifest,("main","main"),#[("main",edit nominalChanges affine)],
+    request updated exactWorkLimit "--ordinary-root-check+R_infty"⟩
+
+private def acceptance (edits : List (String × String)) (inspect : SourceUsage.Evidence → Bool) :=
+  sample (editedCaller edits) (edit edits Fixture.Structural.original) inspect
+
+-- Both contract instructions now arise from the first caller. The second
+-- call retains its real supplier but the original range has no iterations.
+#guard acceptance foldChanges fun e =>
+  let active := (instances e).filterMap fun step => step.provider.bind fun p =>
+    if p.formal.isSome then some (step.event,p.supplier) else none
+  let wrong := e.rows.map fun
+    | .occurrence step => Row.occurrence (if step.event == 11 then
+        {step with provider := step.provider.map (fun p => {p with supplier := 3})} else step)
+    | row => row
+  active == [(6,2),(11,2)] && refuses {e with rows := wrong} .invalid
+
+-- Check Stage 5 independently of the preceding event comparison. Changing
+-- either the loop coordinate or the enclosing Nat specialization is invalid.
+#guard Id.run do
+  let .ok d := SourceJudgment.derive (editedCaller foldChanges) | return false
+  let .ok es := StructuralLowering.read d | return false
+  let corrupt := fun (f : StructuralLowering.Frame → StructuralLowering.Frame) =>
+    es.modify 6 fun event => {event with site := {event.site with frame := f event.site.frame}}
+  let bad := fun events => SourceUsage.read d events matches .error (.occurrence 6 .provider)
+  return bad (corrupt fun frame => {frame with iterations := [1]}) &&
+    bad (corrupt fun frame => {frame with caller := some 16}) &&
+    bad (corrupt fun frame => {frame with actuals := {frame.actuals with providers := [("U",("leaf","turn"))]}})
+
+-- A temporary record returned by f is evaluated by value. Its single
+-- Bit field is independent of the unrelated wider record S.valid.
+#guard Id.run do
+  let s := projected
+  let some lower := lowering s | return false
+  let .ok d := SourceJudgment.derive s | return false
+  let .ok trace := SourceUsage.read d lower.events | return false
+  let e : SourceUsage.Evidence := ⟨SourceUsage.profile,lower,trace.rows⟩
+  let .ok _ := SourceUsage.check s e | return false
+  return (instances e).any (fun i => i.callee.any (·.declaration == ("main","f"))) &&
+    (usage e).any (fun u => u.declaration == ("main","x") && u.cell.name == "u" && u.action == .move)
+
+-- Keep the same H gate, moving it outside the cross-module identity.
+-- Removing that call entirely leaves a stale evidence source index.
+#guard Id.run do
+  let some facts := lowering (editedCaller leafChanges) | return false
+  let empty := facts.events.filter (fun event => event.kind == .invoke ("leaf","turn") {})
+  return empty.length == 4 && empty.all (fun event => event.start == event.stop)
+
+private def structuralRefusal (edits : List (String × String)) : Bool := Id.run do
+  let .ok d := SourceJudgment.derive (editedCaller edits) | return false
+  return StructuralLowering.read d matches .error .invalid
+#guard structuralRefusal detachedChanges
+
+-- The consulted reexport module remains in the source table even though
+-- it declares no executable body. The unrelated import stays out.
+-- The local order is facade, leaf, main even if leaf appeared first.
+private def reexport : Bool := Id.run do
+  let preamble := "#![no_implicit_prelude]\n"
+  let sources := #[
+    ("spare",preamble ++ "pub unitary fn idle(q:Q<Bit>)->Q<Bit>{q}"),
+    ("leaf",preamble ++ "pub unitary fn turn(q:Q<Bit>)->Q<Bit>{q}"),
+    ("facade",preamble ++ "pub use leaf::turn;"),
+    ("main",preamble ++ "use facade::turn; use spare::idle; unitary fn forward(q:Q<Bit>)->Q<Bit>{turn(q)}")]
+  let .ok c := ((GenericCatalogue.read sources).run exactWorkLimit).1 | return false
+  let st : StructuralLowering.State := {cursor := ⟨⟨0,[]⟩,0,[]⟩,remaining := 512}
+  let .ok (rows,_) := (StructuralLowering.providerSources c ("main","forward")).run st | return false
+  return rows == [2,1,3]
+#guard reexport
+
+-- The two-field outer tuple has widths zero and two. The active quantum
+-- paths must remain in order through lets, parameters and carry patterns.
+#guard acceptance tupleChanges (fun e => (instances e).length == 28)
+#guard structuralRefusal swapChanges
+#guard acceptance paramsChanges fun e =>
+  (instances e)[4]?.any fun step => step.inputs == [⟨[0,1],[.fixed .bit],3⟩]
+#guard acceptance carryChanges fun e =>
+  (instances e)[18]?.any fun step =>
+    step.inputs == [⟨[0,1],[.fixed .bit],5⟩] && step.outputs == [⟨[1],[.fixed .bit],7⟩]
+
+-- Equal aggregate counts can conceal a shifted owner. Bind the original
+-- shape twice with a repeated classical Bit and check every named slice.
+#guard Id.run do
+  let shape : GenericValues.Value := [.tuple 4,.ordinary [.fixed .unit],.owner [.fixed .bit],
+    .owner [.fixed .bit],.tuple 2,.ordinary [.fixed .bit],.ordinary [.fixed .bit]]
+  let ports : StructuralLowering.Ports := [.quantum 7,.quantum 8,.classical 0,.classical 0]
+  let fields : QuantumMoves.Term := [.tuple 4,.name "u",.name "q",.name "r",.name "flags"]
+  let .ok env := StructuralLowering.bindPattern [] fields ⟨shape,ports⟩ | return false
+  let some u := env.lookup "u" | return false
+  let some r := env.lookup "r" | return false
+  let some flags := env.lookup "flags" | return false
+  let second : StructuralLowering.Operand :=
+    ⟨.tuple 4 :: SourceOwners.ordinaryUnit ++ r.value ++ u.value ++ flags.value,
+     r.ports ++ u.ports ++ flags.ports⟩
+  let next : QuantumMoves.Term := [.tuple 4,.name "skip",.name "s",.name "v",.name "more"]
+  let .ok env := StructuralLowering.bindPattern env next second | return false
+  let getPorts := fun name => (env.lookup name).map StructuralLowering.Operand.ports
+  let bad : StructuralLowering.Ports := [.classical 0,.quantum 8,.quantum 7,.classical 0]
+  return getPorts "u" == some [] && getPorts "q" == some [.quantum 7] &&
+    getPorts "s" == some [.quantum 8] && getPorts "more" == some [.classical 0,.classical 0] &&
+    (StructuralLowering.bindPattern [] fields ⟨shape,bad⟩ matches .error .invalid)
+
+#print axioms Protocol.SourceUsage.check_binding
+#print axioms Protocol.SourceUsage.check_effects
+#print axioms Protocol.SourceUsage.check_unitary_sources
+#print axioms Protocol.SourceUsage.check_unique
+#print axioms Protocol.SourceUsage.zero_width_input
+#print axioms Protocol.SourceUsage.missing_unit_owner
+#print axioms SourceOwners.owner_not_copyable
+#print axioms SourceOwners.record_not_copyable
+#print axioms SourceOwners.enum_not_copyable
+#print axioms SourceOwners.merge_left
+#print axioms SourceProviders.covers_adjoint
+#print axioms SourceProviders.covers_control
+
+end QleisliKernel.Tests.SourceJudgment.Usage
+
+namespace QleisliKernel.Tests.SourceJudgment.Bodies
+open QleisliKernel.Protocol.SourceJudgment QleisliKernel.SourceTypes
+
+/- Check additional complete original catalogues directly. These are
+   tests of the source subjudgments, without an execution claim. -/
+private inductive Result where
+  | accepted | source | unsupported | ownership | access | provider | other
+  deriving BEq
+
+private def audit (declarations : String) : Result := Id.run do
+  let text := "#![no_implicit_prelude]\n" ++ declarations ++
+    "\npub observe fn main() -> Bit { measure_z(basis unit(()) as _ { 0 }) }"
+  match ((GenericCatalogue.read #[("main",text)]).run exactWorkLimit).1 with
+  | .error .request => return .source
+  | .error _ => return .other
+  | .ok c =>
+    let .ok rows := Judgment.rows c | return .unsupported
+    match SourceOwners.read c rows 2048 with
+    | .error .ownership => return .ownership
+    | .error .access => return .access
+    | .error _ => return .other
+    | .ok _ =>
+      let .ok _ := SourceProviders.read c rows | return .provider
+      return .accepted
+
+private def ticket (decl : String) := audit ("struct Ticket { valid: Bit } " ++ decl)
+private def pack (decl : String) := ticket ("struct Pack { inner: Ticket } " ++ decl)
+private def capture (endAt result : String) :=
+  ticket ("fn capture(t:Ticket)->Ticket{let x = for static i in 0.." ++ endAt ++
+    " carry f = Ticket{valid:0} {yield t;};" ++ result ++ "}")
+
+#guard audit "classical fn repeat(b:Bit)->(Bit,Bit){(b,b)}" == .accepted
+#guard audit "classical fn twice(t:(Unit,(Bit,Bits<0>)))->((Unit,(Bit,Bits<0>)),(Unit,(Bit,Bits<0>))){(t,t)}" == .accepted
+#guard audit "classical fn twice(t:(Unit,(Bit,Bits<7>)))->((Unit,(Bit,Bits<7>)),(Unit,(Bit,Bits<7>))){(t,t)}" == .accepted
+#guard ticket "classical fn inspect(t:Ticket)->(Bit,Bit,Ticket){(t.valid,t.valid,t)}" == .accepted
+#guard ticket "classical fn forward(t: Ticket)->Ticket{t} classical fn get(t:Ticket)->Bit{forward(t).valid}" == .accepted
+#guard ticket "classical fn forward(t: Ticket)->Ticket{t} classical fn get(t:Ticket)->(Bit,Bit){(forward(t).valid,t.valid)}" == .ownership
+#guard ticket "classical fn fresh(b:Bit)->Bit{Ticket {valid:b}.valid}" == .accepted
+#guard ticket "classical fn inspect(t:Ticket)->(Ticket,Bit){(t,t.valid)}" == .ownership
+#guard ticket "classical fn inspect(t:Ticket)->(Ticket,Ticket){(t,t)}" == .ownership
+#guard ticket "classical fn twice(t:(Unit,(Bit,Ticket)))->((Unit,(Bit,Ticket)),(Unit,(Bit,Ticket))){(t,t)}" == .ownership
+#guard ticket "fn pair(t:Ticket,u:Ticket)->Bit{0} fn call(t:Ticket)->Bit{pair(t,t)}" == .ownership
+#guard ticket "fn hold(t:Ticket)->Ticket{let x = t; let y = x; y}" == .accepted
+#guard pack "fn take(p:Pack)->(Bit,Pack){(p.inner.valid,p)}" == .accepted
+#guard pack "fn take(p:Pack)->(Ticket,Pack){(p.inner,p)}" == .ownership
+#guard audit "struct Empty {} classical fn twice(e:Empty)->(Empty,Empty){(e,e)}" == .ownership
+#guard audit "struct Empty {} classical fn ignore(e:Empty)->Bit{0}" == .accepted
+#guard audit "enum Flag { Ready } classical fn twice(e:Flag)->(Flag,Flag){(e,e)}" == .ownership
+#guard audit "enum Flag { Ready } classical fn ignore(e:Flag)->Bit{0}" == .accepted
+#guard audit "enum Flag { Ready, Used } classical fn twice(e:Flag)->(Flag,Flag){(e,e)}" == .ownership
+#guard audit "enum Flag { Ready } fn inspect(e:Flag)->Flag{let p=match e { Flag::Ready => 0 };e}" == .ownership
+
+-- Join by original binding identity. A move on one branch prevents use
+-- after the join. A local shadow in that branch has a different identity.
+#guard ticket "fn hold(t:Ticket,b:Bit)->Ticket{if b { t } else { t }}" == .accepted
+#guard ticket "fn choose(t:Ticket,b:Bit)->Ticket{let p = if b { t } else { Ticket{valid:0} };p}" == .accepted
+#guard ticket "fn choose(t:Ticket,b:Bit)->Bit{let p = if b { t } else { Ticket{valid:0} };t.valid}" == .ownership
+#guard ticket "fn choose(t:Ticket,b:Bit)->Bit{let p = if b { let t = Ticket{valid:0}; t } else { Ticket{valid:0} };t.valid}" == .accepted
+#guard ticket "fn bad[const n:Nat](t:Ticket)->(Ticket,Ticket){if static n == 0 { (t,Ticket{valid:0}) } else { (t,t) }}" == .ownership
+#guard ticket "fn carry(t:Ticket)->Ticket{let x = for static i in 0..2 carry f = t {yield f;};x}" == .accepted
+#guard capture "0" "t" == .accepted
+#guard capture "1" "x" == .accepted
+#guard capture "1" "t" == .ownership
+#guard capture "2" "x" == .ownership
+#guard ticket "fn hold(t:(Ticket,Q<Unit>))->Unit{let (_,q) = t; finish(q)}" == .accepted
+#guard ticket "fn hold(t:(Ticket,Q<Unit>))->Unit{let (ticket,q) = t; ()}" == .source
+#guard audit "unitary fn hold(q:Q<Unit>)->(Q<Unit>,Q<Unit>){(q,q)}" == .source
+#guard audit "unitary fn hold(q:Q<Unit>)->Unit{()}" == .source
+
+-- Effect ceiling, access lifetime and independent executable permissions.
+#guard audit "observe fn hidden(q:Q<Bit>)->Unit{discard(q);()}" == .accepted
+#guard audit "unitary fn hidden(q:Q<Bit>)->Unit{discard(q);()}" == .source
+#guard audit "isometry fn alloc()->Q<Bit>{basis unit(()) as _ {0}}" == .accepted
+#guard audit "unitary fn alloc()->Q<Bit>{basis unit(()) as _ {0}}" == .source
+#guard audit "unitary fn grow(q:Q<Bit>)->Q<(Bit,Bit)>{basis q as b {(b,b)}}" == .source
+#guard audit "unitary fn flip(q:excl Q<Bit>)->Unit{h(excl q);()}" == .accepted
+#guard audit "unitary fn unreturned(q:excl Q<Bit>)->Q<Bit>{q}" == .source
+#guard audit "unitary fn flip(q:ctrl Q<Bit>)->Unit{h(excl q);()}" == .access
+#guard audit "unitary fn flip(q:Q<Bit>)->Q<Bit>{h(ctrl q);q}" == .access
+#guard audit "unitary fn flip(q:Q<Bit>)->Q<Bit>{global_phase_eighth(ctrl q);q}" == .accepted
+#guard audit "unitary fn bad[const U:Op<Bit>](q:Q<Bit>)->Q<Bit>{U(q)}" == .source
+#guard audit "unitary fn bad[const U:Op<Bit>](q:Q<Bit>)->Q<Bit> requires Applicable(U){adjoint(U)(q)}" == .source
+#guard audit "unitary fn bad[const U:Op<Bit>](c:Q<Bit>,q:Q<Bit>)->(Q<Bit>,Q<Bit>) requires Applicable(U){controlled(U)(c,q)}" == .source
+
+private def meaning (decl : String) :=
+  audit ("unitary fn keep(q:Q<Bit>)->Q<Bit>{q} meaning Identity:Bit=reference(keep); " ++ decl)
+#guard meaning "unitary fn ok[const U:Op<Bit,Identity>](q:Q<Bit>)->Q<Bit> requires Applicable(U){U(q)}" == .unsupported
+#guard meaning "unitary fn bad[const U:Op<Bit,Identity>](q:Q<Bit>)->Q<Bit>{U(q)}" == .source
+#guard meaning "unitary fn bad[const U:Op<Bit,Identity>](q:Q<Bit>)->Q<Bit>{adjoint(U)(q)}" == .source
+#guard meaning "unitary fn bad[const U:Op<Bit,Identity>](c:Q<Bit>,q:Q<Bit>)->(Q<Bit>,Q<Bit>){controlled(U)(c,q)}" == .source
+
+private def dormant (decl : String) :=
+  audit (decl ++ " unitary fn apply[const U:Op<Bit>](q:Q<Bit>)->Q<Bit> requires Applicable(U){U(q)} " ++
+    "unitary fn caller(q:Q<Bit>)->Q<Bit>{apply[over](q)}")
+#guard dormant "observe fn over(q:Q<Bit>)->Q<Bit>{h(q)}" == .accepted
+#guard dormant "unitary fn over(q:Q<Bit>)->Q<Bit>{let q=h(q);h(q)}" == .provider
+
+end QleisliKernel.Tests.SourceJudgment.Bodies
