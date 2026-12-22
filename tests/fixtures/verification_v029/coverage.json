@@ -27,10 +27,10 @@
       "id": "function-evidence",
       "status": "mixed-boundary",
       "blocker": "Full-profile Soundness, source/native/decoder/runtime correspondence and independent specification review remain open; release checks are separate from implementation authority.",
-      "evidence": ["tests/function_evidence.rs"],
+      "evidence": ["tests/function_evidence.rs","tests/qfor.rs","tests/fixtures/authoring_sessions/surface-d3-v035/README.md"],
       "proof_gates": ["S05-C1","S05-C2","S05-C3","S05-C4","S05-C5"],
       "cutover_gates": ["MIG-1","MIG-2","MIG-3","MIG-4","MIG-5"],
-      "surface_sha256": "35ea92f88555b20ec2ca82cf84c8b5c4c253ab04b8f45ac5fd2b250a266eaa9f"
+      "surface_sha256": "c2efad84317f162edb50aa4564ee00ee05f559e77cfef2d25446bb69c043b2c1"
     },
     {
       "id": "finite-meaning",
