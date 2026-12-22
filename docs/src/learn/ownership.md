@@ -51,8 +51,10 @@ both uses of the ordinary bit. The outcomes are `00` and `11`, each with
 probability one half. There was one measurement, and both positions in
 the returned pair contain its result.
 
-An ordinary value such as `b` can be read as often as you like. An owner can
-be used once. The type tells you which of the two a name holds.
+You can read the ordinary `Bit` named `b` as often as you like. The quantum
+owner `q` can be measured only once. The type matters even for ordinary
+data. For example, you can read a bit from a record repeatedly until
+you [move the record](../reference/rust-boundary.md#migrating-v03x-classical-values).
 
 ## Pass an owner through a gate
 

@@ -1,0 +1,28 @@
+{
+  "command": [
+    "target/debug/qleisli",
+    "run",
+    "tests/fixtures/authoring_sessions/affine-ownership-v035/attempt-01",
+    "--format=json"
+  ],
+  "recorded_utc": "2026-12-22T11:52:45.468818+00:00",
+  "exit_code": 0,
+  "stdout": {
+    "format": "qleisli.result",
+    "version": 1,
+    "command": "run",
+    "outcome": "ok",
+    "diagnostics": [],
+    "result": {
+      "distribution": [
+        {
+          "bits": [
+            false
+          ],
+          "probability": 1
+        }
+      ],
+      "coefficient_paradigm": "R_infty"
+    }
+  }
+}

@@ -158,8 +158,9 @@ pub struct Diagnostic {
     pub boundary: Option<DiagnosticBoundary>,
 }
 
-/// A project diagnostic with a related declaration (public effect) or the
-/// outer call that started recursive expansion (limit).
+/// A project diagnostic with a related declaration (public effect), the
+/// outer call that started recursive expansion (limit), or the first move
+/// of a classical binding (ownership).
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct DiagnosticWithRelated {
     pub diagnostic: Diagnostic,

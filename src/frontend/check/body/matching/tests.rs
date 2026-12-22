@@ -28,9 +28,9 @@ fn failure(text: &str) -> SourceError {
 fn complete_match_checks_both_grammars_and_nested_nominal_results() {
     prepare(&[("main", "enum E{A,B,C} struct P{tag:E,flag:Bit} enum One{Only}
         classical fn flag(p:E)->Bit{match p{E::C=>0,E::A=>0,E::B=>1,}}
-        classical fn once(p:One)->One{match p{One::Only=>p}}
+        classical fn once(p:One)->One{match p{One::Only=>One::Only}}
         fn pick(b:Bit)->E{if b{E::B}else{E::C}}
-        fn packet(p:E)->P{match p{E::A=>P{flag:0,tag:p},E::B=>{let b=flag(p);P{tag:p,flag:b}},E::C=>P{tag:p,flag:0}}}
+        fn packet(p:E)->P{match p{E::A=>P{flag:0,tag:E::A},E::B=>{let b=flag(E::B);P{tag:E::B,flag:b}},E::C=>P{tag:E::C,flag:0}}}
         observe fn main(q:Q<Bit>)->Bit{let p=pick(measure_z(q));packet(p).flag}")]).unwrap();
 }
 

@@ -10,7 +10,7 @@ use qleisli::{
             SelectedRuntimeProgram, SourceType,
         },
         core::PrimitiveId,
-        diagnostic::{Diagnostic, DiagnosticBoundary},
+        diagnostic::{Diagnostic, DiagnosticBoundary, SourceLocation},
     },
     interchange::{self, hierarchical, native},
     sim::{SimulationLimits, SplitMix64, run_closed},
@@ -37,6 +37,16 @@ struct SourceSite {
     context: bool,
 }
 impl SourceSite {
+    fn original(module: Option<&str>, span: Span, location: Option<&SourceLocation>) -> Box<Self> {
+        Box::new(Self {
+            module: module.map(str::to_owned),
+            span,
+            path: location.map(|location| location.path.clone()),
+            coordinates: location.map(|location| (location.line, location.column)),
+            context: false,
+        })
+    }
+
     fn in_module(module: &str, span: Span) -> Self {
         Self {
             module: Some(module.into()),
@@ -64,6 +74,7 @@ struct Failure {
     message: String,
     text: String,
     site: Option<Box<SourceSite>>,
+    first_move: Option<Box<SourceSite>>,
     pointer: Option<String>,
     boundary: Option<DiagnosticBoundary>,
 }
@@ -75,6 +86,7 @@ impl Failure {
             text: message.clone(),
             message,
             site: None,
+            first_move: None,
             pointer: None,
             boundary: None,
         }
@@ -161,10 +173,22 @@ impl Failure {
                 self.message
             ));
         }
+        if let Some(SourceSite {
+            path: Some(path),
+            coordinates: Some((line, column)),
+            ..
+        }) = self.first_move.as_deref()
+        {
+            super::print_diagnostic(format_args!(
+                "{}:{line}:{column}: note: {}",
+                path.display(),
+                super::source_commands::related_message(&self.code)
+            ));
+        }
     }
 
     fn diagnostic(&self, options: Option<&Options>) -> String {
-        let location = self.site.as_ref().map(|site| {
+        let location_json = |site: &SourceSite| {
             let path = site.path.as_deref().and_then(Path::to_str).or_else(|| {
                 options
                     .and_then(|o| {
@@ -190,7 +214,8 @@ impl Failure {
                 }
                 None => primary,
             }
-        });
+        };
+        let location = self.site.as_deref().map(location_json);
         let mut related = self
             .pointer
             .as_ref()
@@ -203,6 +228,13 @@ impl Failure {
             .into_iter()
             .collect::<Vec<_>>();
         let mut primary = "null";
+        if let Some(site) = self.first_move.as_deref() {
+            related.push(format!(
+                "{{\"message\":{},\"location\":{}}}",
+                quoted(super::source_commands::related_message(&self.code)),
+                location_json(site)
+            ));
+        }
         if let Some(location) = location.as_deref() {
             if self.site.as_ref().is_some_and(|site| site.context) {
                 related.push(format!(
@@ -229,17 +261,11 @@ impl From<compile::Error> for Failure {
             code: error.code().into(),
             message: error.message().into(),
             text: error.to_string(),
-            site: (error.module().is_some() || error.location().is_some()).then(|| {
-                Box::new(SourceSite {
-                    module: error.module().map(str::to_owned),
-                    span: error.span(),
-                    path: error.location().map(|location| location.path.clone()),
-                    coordinates: error
-                        .location()
-                        .map(|location| (location.line, location.column)),
-                    context: false,
-                })
-            }),
+            site: (error.module().is_some() || error.location().is_some())
+                .then(|| SourceSite::original(error.module(), error.span(), error.location())),
+            first_move: error
+                .move_span()
+                .map(|span| SourceSite::original(error.module(), span, error.move_location())),
             pointer: None,
             boundary: error.boundary(),
         }
@@ -253,6 +279,7 @@ impl From<interchange::Error> for Failure {
             message: error.message,
             text,
             site: None,
+            first_move: None,
             pointer: (!error.json_pointer.is_empty()).then_some(error.json_pointer),
             boundary: None,
         }

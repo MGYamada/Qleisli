@@ -34,7 +34,7 @@ fn both_ordinary_grammars_keep_enum_record_and_empty_nominal_values() {
         classical fn packet()->Packet{Packet{bit:1,zero:(),tag:selected()}}
         classical fn field(p:Packet)->Color{p.tag}
         fn empty()->Empty{Empty{}}
-        fn main()->(Color,Bit,Empty){let p=packet();(p.tag,p.bit,empty())}",
+        fn main()->(Color,Bit,Empty){let p=packet();let bit=p.bit;(p.tag,bit,empty())}",
     );
 }
 

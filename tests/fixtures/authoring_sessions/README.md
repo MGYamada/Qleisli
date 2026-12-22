@@ -58,6 +58,10 @@ The [structural lowering study](structural-lowering-v034/README.md) retains
 two finite caller packets, a prelude-free refusal and the sources for
 checking distinct occurrences of a shared provider (#631).
 
+The [affine ownership study](affine-ownership-v035/README.md) changes one
+identifier inside a classical helper and records the source checks before
+and after the v0.3.5 move rule (#1373).
+
 The [finite source judgment study](source-judgments-v033/README.md) records
 five attempts to retain both original source rows, the open-entry diagnostic,
 the caller packet and an independently listed derivation for #630.

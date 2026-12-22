@@ -21,6 +21,74 @@ fn at(source: &str, marker: &str, offset: usize, length: usize) -> Span {
     Span::new(start, start + length)
 }
 
+#[test]
+fn affine_reexports_preserve_type_visibility_and_both_original_utf8_locations() {
+    let types = "pub struct Ticket{pub valid:Bit,private:Unit} pub enum Status{Ready,Used}";
+    let facade = "pub use types::Ticket;pub use types::Status;";
+    let parse = |source: &str| {
+        ParsedProgram::parse(
+            qleisli::edition::Edition::E2026,
+            BTreeMap::from([
+                ("types".into(), types.into()),
+                ("facade".into(), facade.into()),
+                ("main".into(), source.into()),
+            ]),
+        )
+    };
+    parse(
+        "classical fn inspect(t:facade::Ticket)->(Bit,Bit,types::Ticket){
+        (t.valid,t.valid,t)
+    }",
+    )
+    .unwrap();
+    assert_eq!(
+        parse("fn bad(t:facade::Ticket)->Unit{t.private}")
+            .unwrap_err()
+            .code(),
+        "visibility"
+    );
+    for (ty, tail) in [("Ticket", "t.valid"), ("Status", "t")] {
+        let result = if ty == "Ticket" {
+            "Bit"
+        } else {
+            "types::Status"
+        };
+        let source = format!(
+            "// Transfer →\r\nfn bad(t:facade::{ty})->{result}{{\r\n    let x=t;\r\n    {tail}\r\n}}"
+        );
+        let first = at(&source, "x=t;", 2, 1);
+        let second = at(&source, tail, 0, 1);
+        let error = parse(&source).unwrap_err();
+        assert_eq!(error.code(), "ownership");
+        assert_eq!(error.span(), second);
+        assert_eq!(error.move_span(), Some(first));
+        assert!(error.move_location().is_none());
+        assert!(error.to_string().ends_with(&format!(
+            " (main:{}..{}: classical value moved here)",
+            first.start, first.end
+        )));
+        let root = SourceRoot::new(&source);
+        root.write("types.qli", types);
+        root.write("facade.qli", facade);
+        let files = ["main", "facade", "types"]
+            .into_iter()
+            .map(|name| (name.to_owned(), root.0.join(format!("{name}.qli"))))
+            .collect();
+        let loaded = ParsedProgram::load(files).unwrap_err();
+        let moved = loaded.move_location().unwrap();
+        let used = loaded.location().unwrap();
+        assert_eq!((moved.span, moved.line, moved.column), (first, 3, 11));
+        assert_eq!((used.span, used.line, used.column), (second, 4, 5));
+        assert_eq!(moved.path, used.path);
+        assert!(used.path.ends_with("main.qli"));
+        let absent = Kernel::new(root.0.join("absent"), qleisli::edition::Edition::E2026);
+        let finite =
+            check_project_with_kernel(&root.0, SourcePolicy::default(), &absent).unwrap_err();
+        assert_eq!(finite.code, "ownership");
+        assert_eq!(finite.primary.unwrap().span, second);
+    }
+}
+
 fn shared_rejection(
     source: &str,
     common_code: &str,

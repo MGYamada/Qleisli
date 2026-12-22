@@ -83,20 +83,53 @@ fields are ordinary finite types too. `n` is a checked static natural.
 
 | Type | Value and ownership |
 | --- | --- |
-| `Unit` | Ordinary singleton, with value `()` |
-| `Bit` | Ordinary finite bit, with values `0` and `1` |
-| `Bits<n>` | Ordinary sequence of exactly `n` bits, retaining ordered positions |
-| `(A,B)` | One ordered product value, retaining its immediate arity and nesting |
+| `Unit` | Copyable singleton, with value `()` |
+| `Bit` | Copyable bit, with values `0` and `1`, including a measurement result |
+| `Bits<n>` | Copyable sequence of exactly `n` bits, including `Bits<0>` |
+| Classical tuple | Copyable exactly when every element is copyable, recursively. It retains its immediate arity, order and nesting. |
+| Classical `struct` or `enum` | Affine, including an empty record, a singleton enum and a record with only copyable fields |
 | `Q<A>` | One linear quantum owner with basis `A` |
 | `(Q<A>,Q<B>)` | Two linear owners, without any assumption of state separability |
 
 Rules:
 
-- An ordinary value may be copied or dropped.
+- An ordinary value may go unused. Forgetting it performs no runtime action.
 - A basis argument of `Q` must not contain a quantum owner.
 - An ordinary tuple may mix ordinary fields and quantum owners. Each field
   that contains a quantum owner retains its linear obligations.
 - No `C<A>` constructor exists.
+
+### Classical moves
+
+In v0.3.5 an **affine** binding permits zero or one consuming use on each
+execution path. A move transfers the value to its recipient. The recipient
+can move it again through any number of bindings or calls. A copy leaves
+the original binding available.
+
+- The source checker uses resolved types and lexical binding identities
+  before inlining or storage layout. An imported record keeps its identity
+  through public reexports, even if its entire representation is one bit.
+- Move an affine value when binding it with `let`, passing it by value,
+  constructing an aggregate, destructuring it, selecting an ordinary
+  `match` arm or returning it. This includes initializers bound to `_` and
+  arguments ignored by the callee. A tuple pattern binds each component
+  with its own obligations. Shadowing creates a distinct binding.
+- A visible, copyable field can be read repeatedly through an available
+  record, including through nested fields. Taking a noncopyable field
+  consumes the enclosing binding. Partial moves are unavailable. In
+  `forward(t).valid` the call already moved `t`, even when `valid` is a bit.
+- An `if`, `if static` or ordinary `match` checks each arm independently.
+  A binding stays available after the join only when every continuing arm
+  kept it. Moving it in one arm alone is legal if it is never used again.
+  An outer quantum owner requires the same live frame on every arm.
+- A later use of a moved binding, including a field read, gives
+  [`ownership`](diagnostics.md#the-diagnostic-record). The rule applies to
+  classical functions, basis expressions and classical data in quantum
+  functions. No implicit operation disposes of a live quantum component.
+
+See [migrating v0.3.x classical values](rust-boundary.md#migrating-v03x-classical-values)
+for examples and the compatibility exception. The Copy cases here are
+specific to v0.3.5. See [History](#history) for the v0.4.0 proposal.
 
 ### Bit literals
 
@@ -298,7 +331,7 @@ and `Δ`.
 
 | Part | Content |
 | --- | --- |
-| `Γ` | Ordinary values and the separately classified static environment |
+| `Γ` | Ordinary bindings with their availability and the separately classified static environment |
 | `Δ` | Live linear quantum ownership, including quantum fields of ordinary products |
 | `ε` | The semantic effect computed from the complete body and its callees |
 
@@ -593,7 +626,7 @@ Rules:
   calling convention.
 - Parameter names must be unique across the complete parameter list and
   distinct from static parameters.
-- An ordinary wildcard may ignore unrestricted data. It cannot discard a
+- An ordinary wildcard may ignore an affine or copyable value. It cannot discard a
   quantum owner. This holds for an owner nested inside an ordinary product
   and for an owner of zero width.
 - Empty parentheses are value and pattern syntax, and an empty argument list
@@ -828,7 +861,10 @@ its spelling or an inferred width.
 
 Rules:
 
-- An ordinary value of the abstract type `A` may be copied.
+- An ordinary value of abstract type `A` moves. An argument such as
+  `type(Ticket)` could instantiate `A` with a record. A generic body
+  cannot assume that its caller will supply a copyable type.
+  A known `Bits<n>` is copyable for a symbolic `n`.
 - A body may move and return a `Q<A>` owner. It may pass the owner to an
   operation that an explicit capability requirement justifies.
 - A body must not inspect `A` as a tuple, assume a width or prepare a state
@@ -841,6 +877,18 @@ Rules:
 - The common judgment checks all supplied declarations, all branches and the
   bodies of folds with zero iterations. It does so before it considers any
   selected type binding or provider binding.
+
+The generic function below can pass any ordinary value on. Its caller
+can reuse `b` because the call takes a concrete `Bit`.
+
+```qli
+fn pass[const A: Basis](x: A) -> A { x }
+fn pair(b: Bit) -> (Bit, Bit) { (pass[type(Bit)](b), b) }
+```
+
+In the generic body, returning `(x, x)` with result type `(A, A)` fails
+with `ownership`. Use a concrete copyable input for that operation or
+accept two independently supplied values.
 
 ### Static arguments and `type(T)`
 
@@ -947,6 +995,7 @@ Rules:
 - The checker checks field privacy in the original declaring module. This
   holds for zero-width fields too.
 - Projection checks its receiver once and requires an ordinary record.
+  [Classical moves](#classical-moves) apply to the selected field.
   `Q<Record>` is one owner, with no implicit decomposition or observation.
 - A call in an initializer retains its normal effects, dependencies and
   ownership transitions. A Unitary or Isometry annotation cannot hide
@@ -978,10 +1027,11 @@ Rules:
 - A normal arm may contain a block. A classical arm is an ordinary expression.
 - Parenthesize a record literal in a scrutinee, to distinguish its braces from
   the arm list.
-- The checker visits the scrutinee once and checks every arm. This includes
+- The checker takes the scrutinee by value and checks every arm. This includes
   the arms of a constant constructor in an unused function.
 - All arms have the same complete result type tree. Each arm preserves the
-  same outer owner frame, zero-width owners included.
+  same outer quantum owner frame, zero-width owners included. Ordinary
+  bindings follow the [classical join rule](#classical-moves).
 - Calls and observation in any arm contribute their normal dependencies and
   effects. Constant selection cannot hide an observing body behind a pure
   public label.
@@ -2180,6 +2230,10 @@ Specification review:
 
 ## History
 
+- [#1373](https://github.com/MGYamada/Qleisli/issues/1373) specifies the
+  v0.3.5 [classical move rules](#classical-moves).
+  [#1374](https://github.com/MGYamada/Qleisli/issues/1374) proposes
+  removing the Copy exceptions in v0.4.0.
 - The [live-wire invariant](#live-wire-invariant) records the v0.3.2 scope
   of [#834](https://github.com/MGYamada/Qleisli/issues/834). The Core and
   symbolic obligations are tracked in

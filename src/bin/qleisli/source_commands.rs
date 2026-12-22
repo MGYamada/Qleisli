@@ -103,10 +103,10 @@ impl From<DiagnosticWithRelated> for Failure {
 }
 
 pub(super) fn related_message(code: &str) -> &'static str {
-    if code == "limit" {
-        "recursive expansion started at this call"
-    } else {
-        "checked public effect declared here"
+    match code {
+        "limit" => "recursive expansion started at this call",
+        "ownership" => "classical value moved here",
+        _ => "checked public effect declared here",
     }
 }
 

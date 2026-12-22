@@ -86,13 +86,23 @@ Rules:
   one note with the message `recursive expansion started at this call`.
   Its `location` points to the outer call in local source when available.
   The primary diagnostic describes the failed check.
+- On both source routes, using a moved classical binding gives
+  `ownership` at the offending name. A related note, `classical value
+  moved here`, points to the earlier use that moved it. If several arms
+  moved the same binding, the note identifies the first such arm in
+  source order. This diagnostic has no quantum `ownership_boundary`.
+  In Rust, `DiagnosticWithRelated::declaration` carries that location for
+  project checks. Selected-source `Error::move_span()` retains the byte
+  range even for in-memory source. `Error::move_location()` also gives
+  the path and coordinates when loaded from a source file. The compact
+  error text used by analysis commands includes both module byte ranges.
 - Other project-route source diagnostics have an empty `related` array.
 - An artifact diagnostic, such as one from `verify-ir`, has `primary` equal to
   `null`. Its `related` array holds one note whose `message` is
   `json_pointer: ` followed by the pointer into the artifact, and whose
   `location` is `null`.
 - A selected-entry diagnostic can carry up to two related notes. The array
-  is empty when neither applies. A JSON pointer note, when present, comes
+  is empty when none applies. A JSON pointer note, when present, comes
   first and has the same form as the artifact note above.
 - When a selected hierarchy's `coefficient_domain` refusal cannot identify
   a single phase, `primary` is `null`. A note with the message
@@ -327,6 +337,7 @@ project-route code first, and the selected-entry code where it differs.
 | Source form (`parse`) | Show the recognizable local grammar and the original byte span. The guidance for an invented statement such as `qlet` or `qreturn` can point to ordinary `let` and to the tail expression of the block. A rewritten example undergoes the name, type, effect and ownership checks like any other source. |
 | Project and names (`project`, `unknown_name` or `name`, `invalid_entry`) | State which manifest, edition, entry or binding is missing or incompatible. Resolve the declared source identity and use the canonical primitive or checked library path. A derived operation is defined in checked `.qli`. |
 | Interface and calls (`type_mismatch` or `type`, `arity`, `recursive_call` or `cycle`) | Identify the required and the supplied interface where available. Regroup a quantum product only when its leaf types and order agree. Thread existing owners through the corrected call or carry. Calls must meet the applicable finite termination rules. |
+| Classical move (`ownership`) | Read a copyable field before moving the record or have the consuming helper return it. See [migrating v0.3.x classical values](rust-boundary.md#migrating-v03x-classical-values). |
 | Ownership and access (`ownership`, `capability` or `access`) | Identify the live or consumed owner, or the access obligation. Use the owner that the consuming operation returns, or check the premise of the documented access mode and then supply that mode. Preserve linear accounting even for a zero-width owner. An unresolved disposal spelling gets conditional guidance about a live quantum owner. |
 | Workspace return (`ownership`, `contract`) | Explain the missing return role or the checked restoration equation. Return the clean scratch at zero, restore dirty scratch including its relationship with the reference, or return the owners that `with_computed` requires for checked uncomputation. |
 | Effects and observation (`effect`, `type_mismatch` or `type`) | State the effect of the body or of the callee, and the assertion that it exceeds. For ordinary control on a measurement result, use explicit observation in an `observe` context. For coherent control, retain the quantum selector, the checked arms and the phase. |
@@ -378,6 +389,7 @@ addition to the wording.
 | --- | --- |
 | Invented quantum statements and malformed `qif`, `qmatch` or `qfor` headers | `tests/parser.rs` and `tests/cli_json.rs` check the recognized local grammar and the original locations. |
 | Ordinary and coherent conditions, selectors and carries | `tests/cli_json.rs` checks boundary reasons and rechecks legitimate corrections with explicit observation or returned owners. |
+| Classical use after move | `tests/cli_json.rs` and `tests/rust_boundary_diagnostics.rs` check the original and offending spans through helper calls, public reexports and both source routes. |
 | Moved or duplicate owners, unresolved disposal and missing workspace return | `tests/authoring_ergonomics.rs`, `tests/exclusive_access.rs`, `tests/rust_boundary_diagnostics.rs` and `tests/cli_json.rs` verify linear ownership, disposal conditions, and clean, dirty and computed return roles. |
 | False effect assertions, ordinary inspection of owners and wrong register shape | `tests/body_effects.rs`, `tests/repair_diagnostics.rs` and `tests/cli_json.rs` check the effect cause, the ordered types and the source location. |
 | Phase or permutation counterexample and numerical residue | `tests/cli_json.rs` checks exact labels and coordinates. With `tests/sim.rs`, it checks bounded exact-zero annotations and preservation of numeric outcomes. |

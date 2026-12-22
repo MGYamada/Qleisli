@@ -94,7 +94,7 @@ fn record_first_uses_original_calls_projections_and_tuple_binders() {
 
 #[test]
 fn classical_record_construction_and_nested_projection_retain_original_nodes() {
-    let text = "enum One{Only} struct Inner{bit:Bit,zero:One} struct Outer{inner:Inner} classical fn make()->Outer{Outer{inner:Inner{zero:One::Only,bit:1}}} classical fn read(p:Outer)->Bit{p.inner.bit} fn main()->(Outer,Bit){let p=make();(p,read(p))}";
+    let text = "enum One{Only} struct Inner{bit:Bit,zero:One} struct Outer{inner:Inner} classical fn make()->Outer{Outer{inner:Inner{zero:One::Only,bit:1}}} classical fn read(p:Outer)->(Bit,Outer){(p.inner.bit,p)} fn main()->(Outer,Bit){let (b,p)=read(make());(p,b)}";
     let (value, raw, effect) = raw_main(&project(text));
     let fields = value.into_fields().unwrap();
     let outer = assert_record(&fields[0], "main", "Outer", &["inner"]);

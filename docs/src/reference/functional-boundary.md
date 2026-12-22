@@ -47,8 +47,10 @@ Rules:
 
 - A tuple that contains an owner is linear. This includes an owner of zero
   physical width.
-- A program may copy or drop an ordinary `Unit`, `Bit` or `Bits<n>` value, and
-  a product that contains only ordinary fields.
+- A program may copy an ordinary `Unit`, `Bit` or `Bits<n>` and a tuple
+  containing only copyable elements. Other ordinary values
+  [move by value](type-model.md#classical-moves). Any ordinary value
+  may go unused.
 - A program must move, return or explicitly consume an owner under an admitted
   rule. A second use of a consumed owner is an error (`ownership`).
 - Holding two owners separately does not imply that their quantum states are

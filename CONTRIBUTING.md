@@ -6,6 +6,11 @@ enforces byte-for-byte equality and the same size limits. They record the
 design-first workflow, quantum safety requirements, specification languages,
 and required validation. Compatible 0.y.z maintenance uses PATCH; public
 breaking changes use MINOR with a recorded migration and acceptance criteria.
+The approved exception for v0.3.5 applies only to
+[#1373](https://github.com/MGYamada/Qleisli/issues/1373). The
+[migration guide](docs/src/reference/rust-boundary.md#migrating-v03x-classical-values)
+explains which classical values now move. The separate
+[#276](https://github.com/MGYamada/Qleisli/issues/276) exception applied to v0.2.9.
 
 ## License of contributions
 

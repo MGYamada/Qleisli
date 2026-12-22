@@ -1,0 +1,47 @@
+{
+  "format": 1,
+  "kind": "informed_first_attempt",
+  "task": "Check source moves before inlining a classical helper (#1373).",
+  "author": "Codex (GPT-6)",
+  "project_version": "0.3.4",
+  "baseline_commit": "d352d28d9b1318d1f4f6d08675af522bdf2f8fe4",
+  "context": "README.md",
+  "attempts": [
+    {
+      "id": "attempt-01",
+      "reason": "Move one Ticket and read the other after copying a measurement bit.",
+      "sha256": {
+        "main.qli": "3da205ffe0d08fbb4987ad7d7c6d90c281604f8801fb551bb69fe11f1f156a76"
+      },
+      "manifest_sha256": {
+        "Qlirgo.toml": "680bb4c9356ba638c4fe2dbeba1bd53c0dff644a3b7a5a985fc4cb89eec63b37"
+      },
+      "observations": [
+        "before-attempt-01-run.json",
+        "before-attempt-01-check.json",
+        "selected-before-attempt-01-check.json",
+        "named-before-attempt-01-check.json",
+        "after-attempt-01-run.json",
+        "after-attempt-01-check.json"
+      ]
+    }
+  ],
+  "source_records": [
+    {
+      "id": "counterexample",
+      "reason": "Read the moved ticket in the second argument of the same call.",
+      "sha256": {
+        "tests/fixtures/authoring_sessions/affine-ownership-v035/counterexample/Qlirgo.toml": "680bb4c9356ba638c4fe2dbeba1bd53c0dff644a3b7a5a985fc4cb89eec63b37",
+        "tests/fixtures/authoring_sessions/affine-ownership-v035/counterexample/main.qli": "c6f5fdaaa920596f046716b7d3d1055664596bd47d475088ee3971a6c0d6314e"
+      },
+      "reports": [
+        "before-counterexample-run.json",
+        "before-counterexample-check.json",
+        "selected-before-counterexample-check.json",
+        "named-before-counterexample-check.json",
+        "after-counterexample-run.json",
+        "after-counterexample-check.json"
+      ]
+    }
+  ]
+}

@@ -107,7 +107,7 @@ impl Checker<'_, '_> {
                     &self.program.budget,
                 )?;
             }
-            if let Some((result, previous)) = &joined {
+            if let Some((result, previous)) = &mut joined {
                 normalize::expect(
                     &actual,
                     result,
@@ -122,6 +122,7 @@ impl Checker<'_, '_> {
                         "match arms must consume the same owners and preserve outer binding types",
                     ));
                 }
+                self.join_classical_moves(previous, branch, arm.span)?;
             } else {
                 joined = Some((actual, branch));
             }
@@ -133,6 +134,7 @@ impl Checker<'_, '_> {
         self.program.budget.charge(span, branch.moved.len())?;
         scope.values = branch.values;
         scope.moved.extend(branch.moved);
+        scope.classical_moves = branch.classical_moves;
         Ok(result)
     }
 }

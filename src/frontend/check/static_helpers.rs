@@ -133,6 +133,7 @@ fn check(p: &Program<'_>, id: DefId) -> Result<StaticHelper> {
         operations: BTreeMap::new(),
         values: BTreeMap::new(),
         moved: BTreeSet::new(),
+        classical_moves: BTreeMap::new(),
         next_binding: Rc::new(Cell::new(0)),
     };
     let mut requirements = Vec::new();

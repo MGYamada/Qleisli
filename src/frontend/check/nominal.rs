@@ -190,6 +190,7 @@ pub(super) fn prepare(p: &mut Program<'_>) -> Result<()> {
         },
         values: BTreeMap::new(),
         moved: BTreeSet::new(),
+        classical_moves: BTreeMap::new(),
         next_binding: Rc::new(Cell::new(0)),
     };
     for id in order {

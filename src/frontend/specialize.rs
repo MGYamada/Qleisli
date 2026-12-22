@@ -50,6 +50,10 @@ fn source_location(source: &Source, span: Span) -> Option<SourceLocation> {
 
 impl From<super::check::SourceError> for Error {
     fn from(error: super::check::SourceError) -> Self {
+        let first_move = error
+            .related_declaration
+            .filter(|site| error.code == "ownership" && error.module.as_ref() == Some(&site.0))
+            .map(|site| Box::new((site.1, None)));
         Self {
             code: match error.code {
                 "binding" | "shadow" => "name",
@@ -61,6 +65,7 @@ impl From<super::check::SourceError> for Error {
             message: error.message,
             boundary: error.boundary,
             location: None,
+            first_move,
         }
     }
 }
@@ -356,11 +361,12 @@ impl ParsedProgram {
                 },
             )
             .map_err(|failure| {
-                let error = Error::from(failure);
-                let location = error
-                    .module()
-                    .and_then(|module| sources.get(module))
-                    .and_then(|source| source_location(source, error.span()));
+                let mut error = Error::from(failure);
+                let source = error.module().and_then(|module| sources.get(module));
+                let location = source.and_then(|source| source_location(source, error.span()));
+                if let Some(site) = &mut error.first_move {
+                    site.1 = source.and_then(|source| source_location(source, site.0));
+                }
                 error.with_location(location)
             })?;
         let projections = projections

@@ -98,6 +98,9 @@ Rules:
 - The runtime values of the body are the labels that the binder binds, and
   nothing else. The body must not capture an outer ordinary value or an outer
   quantum owner, even an immutable one. An outer value in the body is unbound.
+- Labels follow the [classical move rules](type-model.md#classical-moves).
+  A `Bit` label may occur twice. A record label moves by value even in
+  a body that describes an injective map.
 - Declared classical functions, and the static premises that their checking
   needs, keep their normal resolution and dependency checks. A retained static
   premise does not count as a capture of an outer runtime value.
