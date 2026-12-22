@@ -27,6 +27,10 @@
         ],
         [
           "python3",
+          "scripts/test_source_edit_contract.py"
+        ],
+        [
+          "python3",
           "scripts/test_check_fixture_budget.py"
         ],
         [

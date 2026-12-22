@@ -168,6 +168,70 @@ Rules:
   When a failure supplies only a module name, `path` comes from its `--module`
   binding if available. Unavailable coordinates are omitted.
 
+## Source-bound edits
+
+A review tool can propose an edit to one captured source file. This is a
+separate contract for tools. The CLI result envelope and diagnostic record
+above stay unchanged. Explanations, line numbers and examples alone never
+authorize a write.
+
+Consider `src/lib.qli` with the following bytes and no trailing newline.
+
+```text
+use std::gate::z; use std::gate::x; unitary fn flip(q:Q<Bit>)->Q<Bit>{x(q)}
+```
+
+If the private import of `z` is unused, removing just its declaration
+leaves the space before the second import in place.
+
+```json
+{
+  "format": "qleisli.source-edit",
+  "version": 1,
+  "path": "src/lib.qli",
+  "source_sha256": "sha256:84ee6e24024d52d74d8cf4002e8840af2fee614dd58936dc2db153b4d21ed0b9",
+  "start": 0,
+  "end": 17,
+  "replacement": "",
+  "applicability": "machine_applicable"
+}
+```
+
+Each edit is a closed JSON object. Require all eight fields exactly once
+with the types shown. Require this format and integer version. Reject
+unknown fields, duplicate keys and unsupported values.
+
+- `path` names a captured regular `.qli` file relative to the owning qrate.
+  Use `/` between nonempty components. Refuse absolute paths, drive prefixes,
+  `.`, `..`, backslashes, NUL, symlinks and paths outside that capture.
+- `source_sha256` is `sha256:` followed by the 64 lowercase hexadecimal
+  digits of the SHA-256 digest of the entire original file. Preserve the
+  original UTF-8 bytes, including the exact line endings.
+- `start` and `end` are integers with `0 ≤ start < end ≤ file size` in
+  bytes. Replace the half-open range `[start, end)` with the UTF-8 encoding
+  of `replacement`. An empty string deletes that range. Neither boundary
+  may split a Unicode scalar value or a CRLF pair.
+- `review_only` requires human revision. Reserve `machine_applicable` for
+  mechanically established intent. The initial repairs cover an unused
+  standalone private import and a double negation of a simple classical
+  `Bit` binding such as `not not b`. Preserve comments. Refuse conflicting
+  advice or ambiguous resolution. Changes to quantum operations, ownership,
+  measurement, cleanup, effects or contracts always require human revision.
+
+Preview reads the captured file without changing it. For a batch, require
+one path and one digest, reject duplicate or overlapping ranges and use
+the original offsets for every edit. Reject the whole batch on failure.
+
+Application requires an explicit request for a particular finding. Bind it
+to the same qrate, inputs, tool and lint policy. Recompute the repair from
+the current resolved source and require exact agreement with the preview.
+Validate the candidate with the ordinary checker and lint rules. Recheck
+the file identity and contents immediately before replacing the file.
+Refuse stale input, unsupported repairs and any validation failure without
+writing. After applying, rerun the ordinary checks and lint on the resulting
+input and report their outcomes. Only the ordinary checker can issue a new
+accepted handle.
+
 ## Codes
 
 The `code` of a record is its stable category. The common checker classifies
