@@ -41,7 +41,7 @@ private def seven : Semantics.FiniteCarrier.Basis :=
 #guard (((FiniteCarrier.code seven).run 1390).1.map (fun value => [value])) ==
   .ok [Semantics.FiniteCarrier.encoding ⟨3,List.range 7⟩]
 #guard match ((FiniteCarrier.code seven).run 1389).1 with
-  | .error (.arithmetic .workLimit) => true
+  | .error (.arithmetic (.workLimit _)) => true
   | _ => false
 
 private def encodedLabels : List Nat := [6,1,0,3,2,4,5]
@@ -82,7 +82,7 @@ private def identity8 : Matrix :=
   | (.ok left,0),(.ok right,0) => left == phased && right == phased
   | _,_ => false
 #guard match ((FiniteCarrier.codeProduct .right (phasedDiagonal (List.range 8)) identity8).run 512).1 with
-  | .error (.arithmetic .workLimit) => true
+  | .error (.arithmetic (.workLimit _)) => true
   | _ => false
 
 private def reusedIdentityProducts (phased : Matrix) : Finite.WorkM Matrix := do
@@ -107,7 +107,7 @@ private def plannedRectangularProducts : Finite.WorkM (List Matrix) := do
   | (.ok values,0) => values == [expectedCodeAction,expectedCodeAction]
   | _ => false
 #guard match (plannedRectangularProducts.run 1521).1 with
-  | .error (.arithmetic .workLimit) => true
+  | .error (.arithmetic (.workLimit _)) => true
   | _ => false
 
 -- A nonunit coefficient must use the original compact arithmetic.

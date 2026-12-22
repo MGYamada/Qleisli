@@ -73,7 +73,7 @@ def errorCode : Gate.Error → String
   | .packet | .invalidView | .encoding | .native .format => "format"
   | .decodedView | .sourceEvidenceIdentity _ => "decoded_view"
   | .sourceEvidenceMeaning _ | .sourceReadout _ => "contract"
-  | .native .limit | .hierarchy .limit _ => "limit"
+  | .native .limit | .native (.sourceWorkLimit ..) | .hierarchy .limit _ => "limit"
   | .native .request | .native .equation | .hierarchy .contract _ => "contract"
   | .native (.workspaceRestoration false) => "clean_workspace"
   | .native (.workspaceRestoration true) => "dirty_workspace"

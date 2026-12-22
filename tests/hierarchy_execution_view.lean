@@ -62,7 +62,7 @@ private def gateCases (bytes : ByteArray) (description : Value) : IO Nat := do
   | _ => throw (IO.userError "malformed hierarchy view accepted")
   match (CheckedHierarchy.checkInspect bytes supplied).run 0 with
   | (.error (.native .limit),_) => pure ()
-  | (.error (.native (.arithmetic .workLimit)),_) => pure ()
+  | (.error (.native (.arithmetic (.workLimit _))),_) => pure ()
   | (.error error,_) => throw (IO.userError ("wrong exhausted-work refusal: " ++ reprStr error))
   | (.ok _,_) => throw (IO.userError "exhausted exact work accepted")
   return candidates.length

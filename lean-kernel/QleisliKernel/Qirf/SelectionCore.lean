@@ -81,6 +81,7 @@ structure Prepared {artifact owner name}
     (PureInterval.fragment interval.selected interval.slice outputs))
   entries : Witness (header.bindings.val.mapM fun binding =>
     SourceSector.readEntry artifact root.receipts binding fresh)
+  sourceBudget : SourceBudget
 
 def prepare {artifact owner name}
     {signature : SourceTypes.QuantumSignature.Checked artifact.sources owner name}
@@ -91,19 +92,19 @@ def prepare {artifact owner name}
     {inputs outputs : List Nat}
     (interval : PureInterval.Many.Checked 2 root.dependencies program
       header.request.position.start header.request.position.count inputs outputs
-      [header.event.selector,header.event.target]) :
+      [header.event.selector,header.event.target]) (budget : SourceBudget := .shared) :
     WorkM (Prepared header root fresh interval) := do
   exactWork (Exact.charge (64*(header.request.attached.inputs.length+
     header.request.attached.outputs.length+1)))
   if inputPorts : interval.selected = header.request.attached.inputs.map (·.port) then
     if outputPorts : interval.returned = header.request.attached.outputs.map (·.port) then
-      let codes ← SourceFrameSector.readCodes header.ports
+      let (codes,budget) ← budget.run (SourceFrameSector.readCodes header.ports)
       let restriction ← SourceTypes.NaturalAffine.witness (QleisliKernel.Raw.Sector.read root.dependencies
         [.bits codes.selectorLayout.val.bits] [.bits codes.targetLayout.val.bits]
         (PureInterval.fragment interval.selected interval.slice outputs))
-      let entries ← SourceTypes.NaturalAffine.witness (header.bindings.val.mapM fun binding =>
+      let (entries,budget) ← budget.run <| SourceTypes.NaturalAffine.witness (header.bindings.val.mapM fun binding =>
         SourceSector.readEntry artifact root.receipts binding fresh)
-      return ⟨inputPorts,outputPorts,codes,restriction,entries⟩
+      return ⟨inputPorts,outputPorts,codes,restriction,entries,budget⟩
     else throw .request
   else throw .request
 
@@ -175,9 +176,9 @@ def check {artifact owner name}
     {inputs outputs : List Nat}
     (interval : PureInterval.Many.Checked 2 root.dependencies program
       header.request.position.start header.request.position.count inputs outputs
-      [header.event.selector,header.event.target]) :
+      [header.event.selector,header.event.target]) (budget : SourceBudget := .shared) :
     WorkM (Checked header root fresh interval) := do
-  let prepared ← prepare header root fresh interval
+  let prepared ← prepare header root fresh interval budget
   let equations ← finish prepared
   return ⟨prepared,equations⟩
 

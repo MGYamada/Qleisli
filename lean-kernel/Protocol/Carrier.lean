@@ -114,8 +114,8 @@ def check (bytes : ByteArray) : WorkM Checked := do
   let some requestBytes := requestBytes | throw .request
   let (artifact,order) ← Protocol.Qirf.read body
   let request ← readRequest requestBytes
-  checkSources artifact.sources request
-  let result ← Qirf.Carrier.check artifact order request.attached request.required request.logical
+  let (_,budget) ← SourceBudget.start.run <| SourceTypes.NaturalAffine.witness (checkSources artifact.sources request)
+  let result ← Qirf.Carrier.check artifact order request.attached request.required request.logical budget
   return ⟨body,requestBytes,artifact,order,request,result⟩
 
 structure Binding (bytes : ByteArray) (checked : Checked) (work left : Nat) : Prop where
@@ -123,8 +123,8 @@ structure Binding (bytes : ByteArray) (checked : Checked) (work left : Nat) : Pr
   artifact : ∃ a b, (Protocol.Qirf.read checked.body).run a = (.ok (checked.artifact,checked.order),b)
   request : ∃ a b, (readRequest checked.requestBytes).run a = (.ok checked.request,b)
   sources : ∃ a b, (checkSources checked.artifact.sources checked.request).run a = (.ok (),b)
-  core : ∃ a, (Qirf.Carrier.check checked.artifact checked.order checked.request.attached
-    checked.request.required checked.request.logical).run a = (.ok checked.result,left)
+  core : ∃ a budget, (Qirf.Carrier.check checked.artifact checked.order checked.request.attached
+    checked.request.required checked.request.logical budget).run a = (.ok checked.result,left)
 
 theorem check_binding (bytes : ByteArray) (checked : Checked) (work left : Nat)
     (ok : (check bytes).run work = (.ok checked,left)) : Binding bytes checked work left := by
@@ -136,14 +136,15 @@ theorem check_binding (bytes : ByteArray) (checked : Checked) (work left : Nat)
     simp only [requested] at h
     obtain ⟨decoded,b,ha,h⟩ := bind_success _ _ _ _ _ h
     obtain ⟨request,c,hr,h⟩ := bind_success _ _ _ _ _ h
-    obtain ⟨_,d,hs,h⟩ := bind_success _ _ _ _ _ h
+    obtain ⟨⟨sources,budget⟩,d,_,h⟩ := bind_success _ _ _ _ _ h
     obtain ⟨result,e,hc,h⟩ := bind_success _ _ _ _ _ h
     have final := (pure_success _ _ _ _ h)
     rcases final with ⟨rfl,rfl⟩
     have parsed := (lift_success _ _ _ _ hp).1
     have packetBound : Validity.packet bytes = .ok packet := by
       cases value : Validity.packet bytes <;> simp_all [Except.mapError]
-    refine ⟨?_,⟨a,b,ha⟩,⟨b,c,hr⟩,⟨c,d,hs⟩,⟨d,hc⟩⟩
+    have unit : sources.val = () := by cases sources.val; rfl
+    refine ⟨?_,⟨a,b,ha⟩,⟨b,c,hr⟩,by simpa only [unit] using sources.property,⟨d,budget,hc⟩⟩
     exact packetBound.trans (congrArg Except.ok (Prod.ext rfl requested))
 
 end QleisliKernel.Protocol.Carrier

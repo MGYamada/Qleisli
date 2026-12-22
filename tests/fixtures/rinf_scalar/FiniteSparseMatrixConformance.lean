@@ -74,7 +74,7 @@ def boundaryValue : Scalar :=
 #guard refusal [term "1" 3 "1" 126] == some .limit
 #guard errorOf ((readMatrix (matrix [toJson [one]] 2).compress).run 8).1 == some .invalid
 #guard errorOf ((readMatrix (matrix [] 0).compress).run 8).1 == some .limit
-#guard errorOf ((readMatrix (matrix [toJson [one]]).compress).run 3).1 == some (.arithmetic .workLimit)
+#guard errorOf ((readMatrix (matrix [toJson [one]]).compress).run 3).1 == some (.arithmetic (.workLimit 4))
 #guard errorOf ((readMatrix (matrix [toJson [one]]).compress).run (exactWorkLimit + 1)).1 == some .limit
 
 private def oldWire :=

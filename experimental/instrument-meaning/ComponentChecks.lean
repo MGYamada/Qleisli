@@ -32,7 +32,7 @@ example : agrees (run 1 1 0 [{one with operator := ⟨1,1,[]⟩}] [one]).1 (.err
 example : agrees (run 1 1 0 [{one with operator := ⟨1,1,[⟨⟨0,1⟩,.integer 0,.integer 0,.integer 0⟩]⟩}]
     [one]).1 (.error .invalid) = true := by decide
 example : agrees (run 0 1 0 [one] [one]).1 (.error .limit) = true := by decide
-example : agrees ((QleisliKernel.Raw.InstrumentEquality.compare 1 1 0 [one] [one]).run 0).1
-    (.error (.arithmetic .workLimit)) = true := by decide
+example : (((QleisliKernel.Raw.InstrumentEquality.compare 1 1 0 [one] [one]).run 0).1 matches
+    .error (.arithmetic (.workLimit _))) = true := by decide
 
 end Qleisli.Experiments.InstrumentComponentChecks

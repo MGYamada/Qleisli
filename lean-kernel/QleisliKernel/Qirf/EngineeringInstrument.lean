@@ -36,7 +36,8 @@ structure Checked where
 check engineering inequalities instead of invoking exact pair equality. Full
 signature trees remain request data; source-to-IR preservation is separate. -/
 def check (request : Request) : WorkM Checked := do
-  exactWork (Exact.charge (InstrumentContract.identityCost request.identity))
+  -- This engineering request retains a single allowance across both graphs.
+  exactWork (Exact.charge (InstrumentContract.sourceCost request.actual request.expected request.identity))
   guard (Raw.Function.identityValid request.identity &&
     request.identity.sources.all Qirf.sourceValid) .limit
   exactWork (Exact.charge (InstrumentContract.signatureCost request.actualSignature +
@@ -74,8 +75,8 @@ structure Acceptance (request : Request) (checked : Checked) (work left : Nat) w
   afterExpectedReconstruction : Nat
   afterActualHistories : Nat
   afterExpectedHistories : Nat
-  identityCharge : (Exact.charge (InstrumentContract.identityCost request.identity)).run work =
-    (.ok (),afterIdentity)
+  identityCharge : (Exact.charge (InstrumentContract.sourceCost request.actual request.expected
+    request.identity)).run work = (.ok (),afterIdentity)
   identityValid : Raw.Function.identityValid request.identity = true
   sourcesValid : request.identity.sources.all Qirf.sourceValid = true
   signatureCharge : (Exact.charge (InstrumentContract.signatureCost request.actualSignature +

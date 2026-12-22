@@ -193,12 +193,12 @@ def check (target : Nat) (clauses : List (List Control)) (steps : List Step) :
 /-- A short budget fails at the field precharge, retaining the work count. -/
 theorem check_work_limit (target : Nat) (clauses : List (List Control)) (steps : List Step)
     (work : Nat) (short : work < comparisonCharge clauses steps) :
-    (check target clauses steps).run work = (.error (.arithmetic .workLimit),work) := by
+    (check target clauses steps).run work = (.error (.arithmetic (.workLimit (comparisonCharge clauses steps))),work) := by
   unfold check
   rw [Finite.bind_run]
   have unpaid :
       (Finite.exactWork (Exact.charge (comparisonCharge clauses steps))).run work =
-        (.error (.arithmetic .workLimit),work) := by
+        (.error (.arithmetic (.workLimit (comparisonCharge clauses steps))),work) := by
     let result := (Exact.charge (comparisonCharge clauses steps)).run work
     change (Finite.arithmetic result.1,result.2) = _
     dsimp only [result]

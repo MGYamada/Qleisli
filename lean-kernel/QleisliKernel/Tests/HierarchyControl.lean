@@ -79,6 +79,6 @@ private def errorIs (result : Except QleisliKernel.Finite.Error Matrix)
 #guard errorIs (checkAt 1 #[false,false]) .request
 #guard checkAt 7 #[false,false,true] #[#[.bit],#[.bit],#[.bits 0]] |>.isOk
 #guard errorIs (checkAt 7 #[false,false,true] #[#[.bit],#[.bit],#[.unit]]) .request
-#guard errorIs ((check (fun _ _ => throw .invalid) artifact ⟨1,#[#[.bit],#[.bit]],#[true,false]⟩).run 0).1 (.arithmetic .workLimit)
+#guard ((check (fun _ _ => throw .invalid) artifact ⟨1,#[#[.bit],#[.bit]],#[true,false]⟩).run 0).1 matches .error (.arithmetic (.workLimit _))
 
 end QleisliKernel.Tests.HierarchyControl

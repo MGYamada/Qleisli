@@ -201,7 +201,7 @@ open QleisliKernel.Semantics.Exact QleisliKernel.Exact Lean
 set_option maxRecDepth 20000
 set_option maxHeartbeats 4000000
 def errorName : Error → String
-  | .arithmeticCapacity => "arithmeticCapacity" | .workLimit => "workLimit"
+  | .arithmeticCapacity => "arithmeticCapacity" | .workLimit _ => "workLimit"
   | .dimension => "dimension" | .entryCount => "entryCount" | .shapeMismatch => "shapeMismatch"
 def coeff (x : Coefficient) : Json := Json.arr #[toJson (toString x.numerator), toJson x.exponent]
 def sc (x : Scalar) : Json := Json.arr #[coeff x.a, coeff x.b, coeff x.c, coeff x.d]

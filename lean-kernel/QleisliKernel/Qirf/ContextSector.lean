@@ -165,9 +165,10 @@ structure Body {artifact owner name requests} (order : Array Nat)
     (headers : Headers artifact owner name requests) (positions : List Position) where
   root : Witness (Validity.checkRootFromRoots artifact order (rows headers) (roots headers) .qmatch)
   context : Witness (RawTrace.check headers.source.val root.val.dependencies root.val.program positions)
+  sourceBudget : SourceBudget
 
 def prepare {artifact owner name requests} (order : Array Nat)
-    (headers : Headers artifact owner name requests) (positions : List Position) :
+    (headers : Headers artifact owner name requests) (positions : List Position) (budget : SourceBudget := .shared) :
     WorkM (Body order headers positions) := do
   let original := artifact.sources.toList
   let relevant := rows headers
@@ -180,13 +181,14 @@ def prepare {artifact owner name requests} (order : Array Nat)
   let comparisons := (originalBytes+original.length)*relevant.length + relevantBytes*original.length
   let references := artifact.entries.size + (artifact.entries.toList.map fun entry => entry.sources.length).sum
   let rootCount := 1+headers.sites.foldl (fun count header => count+header.roots.val.length) 0
-  exactWork (Exact.charge (2*(comparisons+references+original.length+relevant.length+1) +
+  let (_,budget) ← budget.run <| exactWork (Exact.charge (2*(comparisons+references+original.length+relevant.length+1) +
     originalBytes+relevantBytes+16*rootCount^2))
+  let budget ← reserveSources artifact budget
   let root ← SourceTypes.NaturalAffine.witness
     (Validity.checkRootFromRoots artifact order relevant (roots headers) .qmatch)
-  let context ← SourceTypes.NaturalAffine.witness
+  let (context,budget) ← budget.run <| SourceTypes.NaturalAffine.witness
     (RawTrace.check headers.source.val root.val.dependencies root.val.program positions)
-  return ⟨root,context⟩
+  return ⟨root,context,budget⟩
 
 /-- This is an actual dependent member of the original RawTrace.Sites list,
 not a separately decoded event or an interval reconstructed by another reader. -/
@@ -247,16 +249,17 @@ def readLocal {artifact owner name requests order positions}
     {headers : Headers artifact owner name requests}
     (body : Body order headers positions)
     (pair : SelectionCore.Header artifact headers.source.val.signature ×
-      SelectionSite headers.source.val body.root.val.dependencies body.root.val.program body.context.val.whole) :
+      SelectionSite headers.source.val body.root.val.dependencies body.root.val.program body.context.val.whole)
+    (budget : SourceBudget := .shared) :
     WorkM (Local body) := do
   let header := pair.1
   let bound := pair.2
-  exactWork (Exact.charge (64*(SourceSequence.eventFields header.event+
+  let (_,budget) ← budget.run <| exactWork (Exact.charge (64*(SourceSequence.eventFields header.event+
     SourceSequence.eventFields bound.event+1)))
   if event : header.event = bound.event then
     if position : header.request.position = bound.position then
       let checked ← SelectionCore.check header body.root.val (SelectionContract.rootFresh body.root)
-        (interval body header bound event position)
+        (interval body header bound event position) budget
       return ⟨header,bound,event,position,checked⟩
     else throw .request
   else throw .request
@@ -268,18 +271,22 @@ structure Checked (artifact : Artifact) (order : Array Nat) (owner name : String
   locals : List (Local body)
   everyEvent : locals.map (·.bound.event) = headers.source.val.result.events.filterMap selection
   everyRequest : locals.map (·.header.request) = requests
+  sourceBudget : SourceBudget
 
 def check (artifact : Artifact) (order : Array Nat) (owner name : String)
-    (positions : List Position) (requests : List Request) :
+    (positions : List Position) (requests : List Request) (budget : SourceBudget := .shared) :
     WorkM (Checked artifact order owner name positions requests) := do
-  let headers ← readHeaders artifact owner name requests
-  let body ← prepare order headers positions
+  let (headers,budget) ← budget.run (readHeaders artifact owner name requests)
+  let body ← prepare order headers positions budget
   let selected ← collect body.context.val.sites
   guard (headers.sites.length == selected.length) .request
-  let locals ← (headers.sites.zip selected).mapM (readLocal body)
+  let (reverse,budget) ← (headers.sites.zip selected).foldlM (fun (locals,budget) pair => do
+    let item ← readLocal body pair budget
+    return (item :: locals,item.checked.prepared.sourceBudget)) (([] : List (Local body)),body.sourceBudget)
+  let locals := reverse.reverse
   if everyEvent : locals.map (·.bound.event) = headers.source.val.result.events.filterMap selection then
     if everyRequest : locals.map (·.header.request) = requests then
-      return ⟨headers,body,locals,everyEvent,everyRequest⟩
+      return ⟨headers,body,locals,everyEvent,everyRequest,budget⟩
     else throw .request
   else throw .request
 

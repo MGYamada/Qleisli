@@ -89,7 +89,7 @@ def sourceRows (request : Request) {sources : SourceTypes.Sources}
       | .enumeration origin _ | .record origin _ => some (origin.moduleName,origin.source)
       | _ => none
 
-private def sourceRoot (artifact : Artifact) (order : Array Nat) (request : Request)
+private def sourceRoot (artifact : Artifact) (order : Array Nat) (request : Request) (budget : SourceBudget)
     (entry : SourceTypes.StaticRuntimeSignature.Checked artifact.sources request.moduleName request.declarationName request.staticArguments) :
     WorkM (Σ root, TypedSourceRoot.Binding artifact order request.moduleName request.declarationName
       request.staticArguments (sourceRows request entry) root) := do
@@ -108,9 +108,9 @@ private def sourceRoot (artifact : Artifact) (order : Array Nat) (request : Requ
   -- allocating rows, then charge actual byte comparisons at the common root.
   let actualNodes := (request.staticArguments.bases.map (fun argument =>
     argument.1.utf8ByteSize+argument.2.length+1)).sum
-  exactWork (Exact.charge (8*(nodes+actualNodes)+5))
+  let (_,budget) ← budget.run (exactWork (Exact.charge (8*(nodes+actualNodes)+5)))
   TypedSourceRoot.read artifact order request.moduleName request.declarationName
-    request.staticArguments (sourceRows request entry)
+    request.staticArguments (sourceRows request entry) none budget
 
 inductive Outputs (bases : List Basis) (stores : List Storage) : List Raw.Instrument.History → Type
   | nil : Outputs bases stores []
@@ -144,19 +144,19 @@ inductive Rows (root : Validity.Root) (request : Request) (inputCode outputCode 
       (tail : Rows root request inputCode outputCode rest) : Rows root request inputCode outputCode (assignment :: rest)
 
 private def readRows (root : Validity.Root) (request : Request) (inputCode outputCode : Semantics.Exact.Matrix) :
-    Nat → (assignments : List (List Bool)) → WorkM (Rows root request inputCode outputCode assignments) :=
-  Nat.rec (fun _ => throw .limit) (fun _ recurse assignments =>
+    Nat → SourceBudget → (assignments : List (List Bool)) → WorkM (Rows root request inputCode outputCode assignments × SourceBudget) :=
+  Nat.rec (fun _ _ => throw .limit) (fun _ recurse budget assignments =>
     match assignments with
-    | [] => pure .nil
+    | [] => pure (.nil,budget)
     | first :: rest => do
-      let inputs ← OrdinaryFamily.readStores (root.program.classicalInputs.zip first)
+      let (inputs,budget) ← budget.run <| OrdinaryFamily.readStores (root.program.classicalInputs.zip first)
         ((inputValues request).map (·.1)) ((inputValues request).map (·.2))
       let instrument ← perform (Raw.Instrument.reconstruct root.dependencies root.program first)
-      let outputs ← readOutputs ((outputValues request).map (·.1)) ((outputValues request).map (·.2))
+      let (outputs,budget) ← budget.run <| readOutputs ((outputValues request).map (·.1)) ((outputValues request).map (·.2))
         (instrument.result.histories.length+1) instrument.result.histories
       let code ← CodeSpace.read inputCode outputCode instrument.result.histories
-      let tail ← recurse rest
-      pure (.cons ⟨inputs,instrument.result,⟨instrument.before,instrument.after,instrument.ran⟩,outputs,code⟩ tail))
+      let (tail,budget) ← recurse budget rest
+      pure (.cons ⟨inputs,instrument.result,⟨instrument.before,instrument.after,instrument.ran⟩,outputs,code⟩ tail,budget))
 
 structure Checked (artifact : Artifact) (order : Array Nat) (request : Request) where
   entry : SourceTypes.StaticRuntimeSignature.Checked artifact.sources request.moduleName request.declarationName request.staticArguments
@@ -193,12 +193,13 @@ structure Checked (artifact : Artifact) (order : Array Nat) (request : Request) 
   domain : OrdinaryDomain.Checked ((inputValues request).map (·.1))
   suppliedRows : request.inputRows = OrdinaryDomain.assignments domain
   rows : Rows root request inputCode outputCode (OrdinaryDomain.assignments domain)
+  sourceBudget : SourceBudget
 
 /-- Inspect one exact original root. The source header supplies types and the
 public boundary; the actual Raw body supplies effects and every Kraus map.
 No producer row subset, sampled history, projected padding or physical-width
 argument may substitute for these checks. -/
-def check (artifact : Artifact) (order : Array Nat) (request : Request) :
+def check (artifact : Artifact) (order : Array Nat) (request : Request) (budget : SourceBudget := .shared) :
     WorkM (Checked artifact order request) := do
   guard (request.parameters.length ≤ 64 && request.inputStorage.length ≤ 64 &&
     (request.parameters.map List.length).sum ≤ 3*128 && request.result.length ≤ 3*128 &&
@@ -208,19 +209,19 @@ def check (artifact : Artifact) (order : Array Nat) (request : Request) :
       (QleisliKernel.RuntimeStorage.footprint request.result request.storage) +
     request.inputStorage.foldl (fun count store =>
       count+QleisliKernel.RuntimeStorage.footprint [] store) 0
-  exactWork (Exact.charge (16*(metadata+1)))
-  let original ← perform (SourceTypes.StaticRuntimeSignature.read artifact.sources request.moduleName request.declarationName request.staticArguments)
+  let (_,budget) ← budget.run (exactWork (Exact.charge (16*(metadata+1))))
+  let (original,budget) ← budget.run <| perform (SourceTypes.StaticRuntimeSignature.read artifact.sources request.moduleName request.declarationName request.staticArguments)
   let entry := original.result
   if selected : SourceTypes.OrdinarySignature.selectionAllowed request.selection entry.original = true then
     if parameters : entry.parameters.map (·.tree) = request.parameters then
       if result : entry.result.tree = request.result then
-        let inputs ← readInputs 65 request.parameters request.inputStorage
-        let output ← QleisliKernel.RuntimeStorage.read request.result request.storage
-        SourceTypes.checkMany artifact.sources
+        let (inputs,budget) ← budget.run <| readInputs 65 request.parameters request.inputStorage
+        let (output,budget) ← budget.run <| QleisliKernel.RuntimeStorage.read request.result request.storage
+        let (_,budget) ← budget.run <| SourceTypes.checkMany artifact.sources
           (request.inputStorage.flatMap Semantics.RuntimeStorage.bases ++ Semantics.RuntimeStorage.bases request.storage)
-        let ⟨root,sourceBinding⟩ ← sourceRoot artifact order request entry
-        let inputCode ← perform (Carrier.ownerCode (inputOwners request))
-        let outputCode ← perform (Carrier.ownerCode (outputOwners request))
+        let ⟨root,sourceBinding⟩ ← sourceRoot artifact order request budget entry
+        let (inputCode,budget) ← sourceBinding.sourceBudget.run <| perform (Carrier.ownerCode (inputOwners request))
+        let (outputCode,budget) ← budget.run <| perform (Carrier.ownerCode (outputOwners request))
         if actualInputs : root.program.inputs = (inputOwners request).map (·.port) then
           if actualOutputs : root.program.outputs = (outputOwners request).map (·.port.token) then
             if live : (outputOwners request).all
@@ -237,10 +238,10 @@ def check (artifact : Artifact) (order : Array Nat) (request : Request) :
                       if effects : OrdinaryFamily.effectRank
                           (logicalEffect root.program.effect inputCode.result.cols outputCode.result.cols) ≤
                             OrdinaryFamily.effectRank request.publicEffect then
-                        let domain ← OrdinaryDomain.read ((inputValues request).map (·.1))
+                        let (domain,budget) ← budget.run <| OrdinaryDomain.read ((inputValues request).map (·.1))
                         if supplied : request.inputRows = OrdinaryDomain.assignments domain then
-                          let rows ← readRows root request inputCode.result outputCode.result
-                            (domain.code.labels.length+1) (OrdinaryDomain.assignments domain)
+                          let (rows,budget) ← readRows root request inputCode.result outputCode.result
+                            (domain.code.labels.length+1) budget (OrdinaryDomain.assignments domain)
                           return {
                             entry, originalEntry := ⟨original.before,original.after,original.ran⟩,
                             selection := selected, parameterTypes := parameters, resultType := result,
@@ -252,7 +253,7 @@ def check (artifact : Artifact) (order : Array Nat) (request : Request) :
                             ordinaryInputs := ⟨ordinaryInputs.before,ordinaryInputs.after,inputIds ▸ ordinaryInputs.ran⟩,
                             ordinaryOutputs := ⟨ordinaryOutputs.before,ordinaryOutputs.after,outputIds ▸ ordinaryOutputs.ran⟩,
                             classicalBody := classical, annotation := annotated, effectBound := effects,
-                            domain, suppliedRows := supplied, rows }
+                            domain, suppliedRows := supplied, rows, sourceBudget := budget }
                         else throw .request
                       else throw .request
                     else throw .request

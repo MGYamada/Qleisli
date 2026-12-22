@@ -135,14 +135,14 @@ def check (bytes : ByteArray) : WorkM Checked := do
   let some requestBytes := requestBytes | throw .request
   let (artifact,order) ← Protocol.Qirf.read body
   let request ← readRequest requestBytes
-  let result ← Qirf.OrdinaryFamily.check artifact order request
+  let result ← Qirf.OrdinaryFamily.check artifact order request .start
   return ⟨body,requestBytes,artifact,order,request,result⟩
 
 structure Binding (bytes : ByteArray) (checked : Checked) : Prop where
   packet : Validity.packet bytes = .ok (checked.body,some checked.requestBytes)
   artifact : ∃ a b, (Protocol.Qirf.read checked.body).run a = (.ok (checked.artifact,checked.order),b)
   request : ∃ a b, (readRequest checked.requestBytes).run a = (.ok checked.request,b)
-  core : ∃ a b, (Qirf.OrdinaryFamily.check checked.artifact checked.order checked.request).run a =
+  core : ∃ a b, (Qirf.OrdinaryFamily.check checked.artifact checked.order checked.request .start).run a =
     (.ok checked.result,b)
 
 theorem check_binding (bytes : ByteArray) (checked : Checked) (work left : Nat)

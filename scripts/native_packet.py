@@ -15,12 +15,85 @@ def verification_request(product, mode, body, *, budget=20_000_000):
     return b'QLR1' + struct.pack('<3I', budget, len(version), len(selector)) + version + selector + body
 
 
-def verification_projection(output, request):
+@dataclass(frozen=True)
+class VerificationWork:
+    kind: str
+    used: int
+    limit: int
+    requested: int | None = None
+
+
+def _work_number(value):
+    if not value.isdigit() or len(value) > 256 or len(value) > 1 and value.startswith(b'0'):
+        raise ValueError('noncanonical native work amount')
+    return int(value)
+
+
+def verification_response(output, request):
+    """Check the v4 binding and retain work details beside the v3 projection.
+
+    Replay also reads earlier v4 kernels. Only those replies which carry
+    work fields need the additional framing checks here.
+    """
     identity = hashlib.sha256(request).hexdigest().encode('ascii')
     prefix = b'qleisli.native-result 4\n' + identity + b'\n'
     if not output.startswith(prefix):
         raise ValueError('native response protocol or request identity differs')
-    return b'qleisli.native-result 3\n' + output[len(prefix):]
+    body = output[len(prefix):]
+    header = b'qleisli.native-result 3\n'
+    fields = body.split(b'\n')
+    if b'source_work' not in fields and b'exact_work' not in fields:
+        return header + body, None
+    if len(request) < 16 or request[:4] != b'QLR1':
+        raise ValueError('missing work request header')
+    budget, version_size, mode_size = struct.unpack_from('<3I', request, 4)
+    start = 16 + version_size
+    if not (0 < version_size <= 64 and 0 < mode_size <= 64 and start + mode_size < len(request)):
+        raise ValueError('invalid work request selector')
+    mode = request[start:start + mode_size]
+    packet = request[start + mode_size:]
+    base = mode.partition(b'+')[0]
+    if budget > 40_000_000 or budget > 20_000_000 and not (
+            base == b'--qirf-contract' and len(packet) >= 28 and struct.unpack_from('<I', packet, 8)[0] == 1):
+        raise ValueError('invalid native allowance')
+    if fields[:2] == [b'error', b'limit']:
+        if fields[2:] == [b'exact_work', b'']:
+            return header + body, None
+        if len(fields) != 6 or fields[-1] or fields[2] not in (b'exact_work', b'source_work'):
+            raise ValueError('invalid native work refusal')
+        used, requested = map(_work_number, fields[3:5])
+        limit = budget if fields[2] == b'exact_work' else 20_000_000
+        if used > limit or not requested or (limit <= 20_000_000 and used + requested <= limit):
+            raise ValueError('inconsistent native work refusal')
+        detail = fields[2] == b'exact_work' and (
+            base == b'--qmatch-source-v5-check' or
+            base == b'--qirf-native' and len(packet) >= 40 and
+            struct.unpack_from('<I', packet, 8)[0] <= 1 and packet[36:40] == bytes(4))
+        projected = header + b'error\nlimit\n' + (b'exact_work\n' if detail else b'')
+        return projected, VerificationWork(fields[2].decode(), used, limit, requested)
+    if (len(fields) != 11 or fields[-1] or fields[0] != b'accepted' or fields[3] != mode
+            or fields[1] != b'2026' or fields[2] != request[16:start]
+            or len(packet) < 28 or packet[:4] != b'QLV3'
+            or fields[7] != b'source_work' or fields[6] not in (b'0', b'1')
+            or _work_number(fields[5]) > budget):
+        raise ValueError('invalid native source work trailer')
+    edition, scope = struct.unpack_from('<2I', packet, 4)
+    if edition != 2026 or scope > 2 or fields[4] != (b'inspection', b'execution', b'caller')[scope]:
+        raise ValueError('native work context disagrees with the request')
+    ordinary = base in (b'--qirf-native', b'--qirf-r3-check', b'--qirf-r-infty-check')
+    typed = base in (b'--carrier-pure-check', b'--ordinary-root-check', b'--runtime-root-check',
+                     b'--qmatch-source-check', b'--qmatch-source-v5-check')
+    if not (ordinary and fields[4] in (b'execution', b'caller')
+            or typed and fields[4] == b'execution' or base == b'--qirf-contract'):
+        raise ValueError('unexpected native source work scope')
+    used, limit = map(_work_number, fields[8:10])
+    if limit != 20_000_000 or used > limit:
+        raise ValueError('invalid native source work allowance')
+    return header + b'\n'.join(fields[:7]) + b'\n', VerificationWork('source_work', used, limit)
+
+
+def verification_projection(output, request):
+    return verification_response(output, request)[0]
 
 
 def run_verification(arguments, *, input, **options):

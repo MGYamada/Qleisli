@@ -46,6 +46,7 @@ structure Binding (artifact : Artifact) (order : Array Nat) (owner name : String
     (arguments : StaticTypes.Arguments) (signatureRows : Rows) (root : Validity.Root)
     (original : Option (OrdinarySignature.Original artifact.sources owner name) := none) where
   rows : Rows
+  sourceBudget : SourceBudget
   originalRows : ∃ before after,
     (provenance artifact owner name arguments signatureRows original).run before = (.ok rows,after)
   originalRoot : ∃ before after,
@@ -53,12 +54,14 @@ structure Binding (artifact : Artifact) (order : Array Nat) (owner name : String
 
 def read (artifact : Artifact) (order : Array Nat) (owner name : String)
     (arguments : StaticTypes.Arguments) (signatureRows : Rows)
-    (original : Option (OrdinarySignature.Original artifact.sources owner name) := none) :
+    (original : Option (OrdinarySignature.Original artifact.sources owner name) := none)
+    (sourceBudget : SourceBudget := .shared) :
     WorkM (Σ root, Binding artifact order owner name arguments signatureRows root original) := do
-  let rows ← NaturalAffine.witness (provenance artifact owner name arguments signatureRows original)
-  exactWork (Exact.charge (2 * (sourceBytes artifact + artifact.sources.size + 1) *
+  let (rows,budget) ← sourceBudget.run <| NaturalAffine.witness (provenance artifact owner name arguments signatureRows original)
+  let (_,budget) ← budget.run <| exactWork (Exact.charge (2 * (sourceBytes artifact + artifact.sources.size + 1) *
     (rows.val.length + 1)))
+  let budget ← reserveSources artifact budget
   let root ← NaturalAffine.witness (Validity.checkRootWithSources artifact order rows.val)
-  return ⟨root.val,⟨rows.val,rows.property,root.property⟩⟩
+  return ⟨root.val,⟨rows.val,budget,rows.property,root.property⟩⟩
 
 end QleisliKernel.Qirf.TypedSourceRoot

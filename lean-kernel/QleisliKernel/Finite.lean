@@ -12,6 +12,7 @@ inductive Error where
   | invalid | limit | notIsometric | equation | request
   | workspaceRestoration (dirty : Bool)
   | arithmetic (error : Exact.Error)
+  | sourceWorkLimit (used requested : Nat)
   | workspacePlacementRestoration (dirty : Bool) (start count : Nat)
   | readoutAssembly (owner : String) (startByte endByte : Nat)
   | format
@@ -27,6 +28,55 @@ def arithmetic {α : Type} (result : Except Exact.Error α) : Except Error α :=
 def exactWork {α : Type} (action : Exact.WorkM α) : WorkM α := fun work =>
   let (result, left) := action.run work
   (arithmetic result, left)
+
+/-- An original-source check can share its caller's work state, or run
+against a separate remaining source allowance. Neither case changes the
+state type or interpretation of an ordinary finite or exact computation. -/
+inductive SourceBudget where
+  | shared
+  | separate (remaining : Nat)
+  deriving BEq, DecidableEq, Repr
+
+def SourceBudget.start : SourceBudget := .separate QleisliKernel.exactWorkLimit
+
+def SourceBudget.run {α : Type} (budget : SourceBudget) (action : WorkM α) :
+    WorkM (α × SourceBudget) := fun entry =>
+  match budget with
+  | .shared =>
+    let (result,left) := action.run entry
+    (result.map fun value => (value,.shared),left)
+  | .separate source =>
+    match action.run source with
+    | (.error (.arithmetic (.workLimit requested)),left) =>
+      (.error (.sourceWorkLimit (QleisliKernel.exactWorkLimit - left) requested),entry)
+    | (.error error,_) => (.error error,entry)
+    | (.ok value,left) =>
+      if left ≤ source then (.ok (value,.separate left),entry)
+      else (.error .limit,entry)
+
+theorem SourceBudget.separate_success {α : Type} (action : WorkM α)
+    (source left entry after : Nat) (value : α)
+    (ok : (SourceBudget.run (.separate source) action).run entry =
+      (.ok (value,.separate left),after)) :
+    action.run source = (.ok value,left) ∧ left ≤ source ∧ after = entry := by
+  unfold SourceBudget.run at ok
+  simp only [ExceptT.run] at ok
+  split at ok
+  · cases ok
+  · cases ok
+  split at ok <;> cases ok
+  exact ⟨by assumption,by assumption,rfl⟩
+
+theorem SourceBudget.charge_failure (source amount entry : Nat) (short : source < amount) :
+    (SourceBudget.run (.separate source) (exactWork (Exact.charge amount))).run entry =
+      (.error (.sourceWorkLimit (QleisliKernel.exactWorkLimit - source) amount),entry) := by
+  have failed : (exactWork (Exact.charge amount)).run source =
+      (.error (.arithmetic (.workLimit amount)),source) := by
+    change (arithmetic ((Exact.charge amount).run source).1, ((Exact.charge amount).run source).2) = _
+    rw [Exact.charge_failure amount source short]
+    rfl
+  simp only [SourceBudget.run,ExceptT.run] at *
+  rw [failed]
 
 def guard (condition : Bool) (error : Error := .invalid) : WorkM Unit :=
   if condition then pure () else throw error

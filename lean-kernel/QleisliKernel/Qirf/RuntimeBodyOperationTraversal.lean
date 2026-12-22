@@ -171,34 +171,36 @@ structure AtRoot {artifact owner name arguments request}
   boundary : RuntimeStructuredRoot.Boundary prepared.source.body root native runtime
   boundaryRead : RuntimeInterval.Computed
     (RuntimeStructuredRoot.readBoundary prepared.source.body root native result.history.bindings runtime) boundary
+  sourceBudget : SourceBudget
 
 def readAt {artifact owner name arguments request}
-    (prepared : Prepared artifact owner name arguments request) (root : Validity.Root) (runtime : RuntimeFamily.Request) :
+    (prepared : Prepared artifact owner name arguments request) (root : Validity.Root) (runtime : RuntimeFamily.Request)
+    (sourceBudget : SourceBudget := .shared) :
     WorkM (AtRoot prepared root runtime) := do
   exactWork (Exact.charge (16*(owner.utf8ByteSize+name.utf8ByteSize+
     runtime.moduleName.utf8ByteSize+runtime.declarationName.utf8ByteSize+1)))
   if selection : runtime.moduleName = owner ∧ runtime.declarationName = name ∧ runtime.staticArguments = arguments then
     let native ← NaturalAffine.witness (RuntimeInterval.prepare root.dependencies root.program)
-    let inputs ← NaturalAffine.witness (RuntimeSourceBoundary.readInputs prepared.source.body native.val runtime.inputStorage)
-    let initial ← NaturalAffine.witness (RuntimeOrdinaryInputs.read prepared.source.body native.val runtime inputs.val)
-    let checked ← NaturalAffine.witness
+    let (inputs,budget) ← sourceBudget.run <| NaturalAffine.witness (RuntimeSourceBoundary.readInputs prepared.source.body native.val runtime.inputStorage)
+    let (initial,budget) ← budget.run <| NaturalAffine.witness (RuntimeOrdinaryInputs.read prepared.source.body native.val runtime inputs.val)
+    let (checked,budget) ← budget.run <| NaturalAffine.witness
       (RuntimePureBody.runBlockPlanned artifact root (preparation artifact prepared.source.catalogue)
       (stagedConsumption artifact prepared.source.catalogue root)
         128 .runtimeBody .rootOrder (.whole prepared.source.body) (.root prepared.source.body) root.program request prepared.planned.plan
         (initialHistory prepared native.val runtime inputs.val) initial.val.ssa native.val.block)
     let result := checked.val.1
-    let owners ← NaturalAffine.witness (RuntimeOwnerMap.check
+    let (owners,budget) ← budget.run <| NaturalAffine.witness (RuntimeOwnerMap.check
       (SourceRuntimeValues.valueOwners (RuntimeSourceBoundary.summary prepared.source.body).value) native.val.whole.state result.history.bindings)
-    let outputs ← NaturalAffine.witness (RuntimeSourceBoundary.checkOutputs prepared.source.body native.val.whole.state
+    let (outputs,budget) ← budget.run <| NaturalAffine.witness (RuntimeSourceBoundary.checkOutputs prepared.source.body native.val.whole.state
       owners.val runtime.storage root.program.outputs)
-    let ordinary ← NaturalAffine.witness (RuntimeOrdinaryHistories.read initial.val result.ordinary outputs.val)
-    let boundary ← NaturalAffine.witness
+    let (ordinary,budget) ← budget.run <| NaturalAffine.witness (RuntimeOrdinaryHistories.read initial.val result.ordinary outputs.val)
+    let (boundary,budget) ← budget.run <| NaturalAffine.witness
       (RuntimeStructuredRoot.readBoundary prepared.source.body root native.val result.history.bindings runtime)
     return ⟨selection,native.val,by with_reducible exact native.property,
       inputs.val,by with_reducible exact inputs.property,initial.val,by with_reducible exact initial.property,
       result,checked.val.2,by with_reducible exact checked.property,owners.val,by with_reducible exact owners.property,
       outputs.val,by with_reducible exact outputs.property,ordinary.val,by with_reducible exact ordinary.property,
-      boundary.val,by with_reducible exact boundary.property⟩
+      boundary.val,by with_reducible exact boundary.property,budget⟩
   else throw .request
 
 abbrev AtRoot.Written {artifact owner name arguments request prepared root runtime}
@@ -252,22 +254,26 @@ structure Traversed {artifact owner name arguments request}
   root : Validity.Root
   fresh : RuntimeInterval.Computed (Validity.checkRootFromRoots artifact order prepared.rows prepared.roots .qmatch) root
   checked : AtRoot prepared root runtime
-  consumed : RuntimeInterval.Computed (readAt prepared root runtime) checked
+  beforeBody : SourceBudget
+  consumed : RuntimeInterval.Computed (readAt prepared root runtime beforeBody) checked
   writtenLinks : List (WrittenLink checked)
   writtenLinksRead : RuntimeInterval.Computed (readWrittenLinks checked) writtenLinks
+  afterLinks : SourceBudget
 
 /-- Exactly one fresh full graph follows discovery. The typed original body,
 all local graph receipts and ordinary histories consume that same root. -/
 def traverse {artifact owner name arguments request}
-    (prepared : Prepared artifact owner name arguments request) (order : Array Nat) (runtime : RuntimeFamily.Request) :
+    (prepared : Prepared artifact owner name arguments request) (order : Array Nat) (runtime : RuntimeFamily.Request)
+    (sourceBudget : SourceBudget := .shared) :
     WorkM (Traversed prepared order runtime) := do
   let bytes := (artifact.sources.toList.map fun row => row.1.utf8ByteSize+row.2.utf8ByteSize).sum
-  exactWork (Exact.charge (8+(bytes+artifact.sources.size+1)*(prepared.rows.length+1)+
+  let (_,beforeBody) ← sourceBudget.run <| exactWork (Exact.charge (8+(bytes+artifact.sources.size+1)*(prepared.rows.length+1)+
     16*(prepared.roots.length+1)^2))
+  let beforeBody ← reserveSources artifact beforeBody
   let root ← NaturalAffine.witness (Validity.checkRootFromRoots artifact order prepared.rows prepared.roots .qmatch)
-  let checked ← NaturalAffine.witness (readAt prepared root.val runtime)
-  let written ← NaturalAffine.witness (readWrittenLinks checked.val)
-  return ⟨root.val,by with_reducible exact root.property,checked.val,by with_reducible exact checked.property,
-    written.val,by with_reducible exact written.property⟩
+  let checked ← NaturalAffine.witness (readAt prepared root.val runtime beforeBody)
+  let (written,afterLinks) ← checked.val.sourceBudget.run <| NaturalAffine.witness (readWrittenLinks checked.val)
+  return ⟨root.val,by with_reducible exact root.property,checked.val,beforeBody,by with_reducible exact checked.property,
+    written.val,by with_reducible exact written.property,afterLinks⟩
 
 end QleisliKernel.Qirf.RuntimeBodyOperations

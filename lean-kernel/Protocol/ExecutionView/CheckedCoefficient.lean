@@ -86,7 +86,7 @@ private theorem charge_ok (amount work left : Nat)
     (ok : (native (Finite.exactWork (Exact.charge amount))).run work = (.ok (), left)) :
     left + amount = work := by
   have charged := Finite.exactWork_success _ _ _ _ (native_success _ _ _ _ ok)
-  change (if amount > work then (Except.error Exact.Error.workLimit, work)
+  change (if amount > work then (Except.error (Exact.Error.workLimit amount), work)
     else (Except.ok (), work - amount) : Except Exact.Error Unit × Nat) = (.ok (), left) at charged
   split at charged
   · cases charged

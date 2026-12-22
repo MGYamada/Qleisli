@@ -123,10 +123,7 @@ def reconstructSingle (dependencies : List Dependency) (program : Program) : Wor
   let checked ← Observation.verify dependencies program
   reconstructSingleChecked dependencies checked
 
-def checkEntry (before : List Receipt) (input : Input) (binding : Binding) : WorkM Receipt := do
-  guard (same input binding) .request
-  Raw.Function.checkIdentity input.identity
-  exactWork (Exact.charge (Raw.Function.identityBytes input.identity))
+private def checkEntryBody (before : List Receipt) (input : Input) : WorkM Receipt := do
   Raw.Function.guardClassified
       (preflight input.signature input.implementation && preflight input.signature input.specification) fun _ =>
     let compatible (program : Program) :=
@@ -148,6 +145,22 @@ def checkEntry (before : List Receipt) (input : Input) (binding : Binding) : Wor
   guard (actual == specified) .equation
   wholeSpace actual
   return ⟨input,actual,height,expanded⟩
+
+def checkEntry (before : List Receipt) (input : Input) (binding : Binding) : WorkM Receipt := do
+  guard (same input binding) .request
+  Raw.Function.checkIdentity input.identity
+  exactWork (Exact.charge (Raw.Function.identityBytes input.identity))
+  checkEntryBody before input
+
+/-- QIRF reserves all referenced source bytes before walking its graph.
+The declaration names still belong to this entry. Both original identities
+are compared before checking the same implementation and specification. -/
+def checkGraphEntry (before : List Receipt) (input : Input) (binding : Binding) : WorkM Receipt := do
+  guard (same input binding) .request
+  Raw.Function.checkIdentity input.identity
+  exactWork (Exact.charge (input.identity.implementation.utf8ByteSize +
+    input.identity.specification.utf8ByteSize))
+  checkEntryBody before input
 
 def checkAll (inputs : List Input) (bindings : List Binding) : WorkM (List Receipt) := do
   guard (inputs.length == bindings.length && inputs.length ≤ 65536) .limit
@@ -192,6 +205,26 @@ private theorem chargeAt (cost work : Nat) (sufficient : cost ≤ work) :
   change (arithmetic ((Exact.charge cost).run work).1, ((Exact.charge cost).run work).2) = _
   rw [Exact.charge_success cost work sufficient]
   rfl
+
+/-- Every graph receipt is a receipt of the original standalone checker.
+The extra allowance in this witness is consumed before either body runs. -/
+theorem checkGraphEntry_original (before : List Receipt) (input : Input) (binding : Binding)
+    (receipt : Receipt) (work left : Nat)
+    (ok : (checkGraphEntry before input binding).run work = (.ok receipt,left)) :
+    ∃ original, (checkEntry before input binding).run original = (.ok receipt,left) := by
+  obtain ⟨_,_,matched,h⟩ := bind_success _ _ _ _ _ ok
+  obtain ⟨_,_,checked,h⟩ := bind_success _ _ _ _ _ h
+  obtain ⟨_,after,_,body⟩ := bind_success _ _ _ _ _ h
+  have equal := (guard_success _ _ _ _ matched).1
+  have valid : Raw.Function.identityValid input.identity = true := (guard_success _ _ _ _ checked).1
+  let total := Raw.Function.identityBytes input.identity
+  have paid : (exactWork (Exact.charge total)).run (after+total) = (.ok (),after) := by
+    simpa only [Nat.add_sub_cancel] using chargeAt total (after+total) (by omega)
+  refine ⟨after+total,?_⟩
+  simp only [checkEntry,Raw.Function.checkIdentity,Raw.Function.guardClassified,Finite.guard,equal,valid,
+    ite_true,pure_bind]
+  rw [bind_run,paid]
+  exact body
 
 private theorem chargeAt_one (work : Nat) :
     (exactWork (Exact.charge 1)).run (work+1) = (.ok (),work) := by

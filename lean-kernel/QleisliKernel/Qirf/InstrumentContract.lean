@@ -18,6 +18,11 @@ def signatureCost (signature : Signature) : Nat :=
 def identityCost (identity : Semantics.Function.Identity) : Nat :=
   identity.sources.length + Raw.Function.identityBytes identity
 
+/-- One source allowance covers both original graphs and the complete
+observing-function identity supplied by this request. -/
+def sourceCost (actual expected : Artifact) (identity : Semantics.Function.Identity) : Nat :=
+  identityCost identity + Qirf.sourceWork actual + Qirf.sourceWork expected
+
 /-- Check a complete prefix result tree before using its ordered projections.
 Product and basis bounds reuse the current structural root type domain. -/
 def project (atoms : List ResultAtom) : WorkM Projection := do
@@ -75,6 +80,7 @@ structure Checked where
   expectedInstrument : Raw.Instrument.Checked
   actualHistories : List Raw.InstrumentEquality.History
   expectedHistories : List Raw.InstrumentEquality.History
+  sourceBudget : SourceBudget
 
 /-- Both complete original graphs are freshly checked before reconstruction.
 There is no matrix, receipt or success flag input. The two selected source
@@ -83,7 +89,7 @@ def check (actual : Artifact) (actualOrder : Array Nat)
     (expected : Artifact) (expectedOrder : Array Nat)
     (actualSignature expectedSignature : Signature)
     (identity : Semantics.Function.Identity) : WorkM Checked := do
-  exactWork (Exact.charge (identityCost identity))
+  let (_,budget) ← SourceBudget.start.run <| exactWork (Exact.charge (sourceCost actual expected identity))
   guard (Raw.Function.identityValid identity && identity.sources.all Qirf.sourceValid) .limit
   exactWork (Exact.charge (signatureCost actualSignature + signatureCost expectedSignature))
   guard (actualSignature == expectedSignature) .request
@@ -101,7 +107,7 @@ def check (actual : Artifact) (actualOrder : Array Nat)
   let rows := 2^actualInstrument.structureCheck.state.quantum.frame.length
   let cols := 2^actualInstrument.structureCheck.prepared.inputBits
   Raw.InstrumentEquality.compare rows cols projection.classicalBits actualHistories expectedHistories
-  return ⟨actualRoot,expectedRoot,actualInstrument,expectedInstrument,actualHistories,expectedHistories⟩
+  return ⟨actualRoot,expectedRoot,actualInstrument,expectedInstrument,actualHistories,expectedHistories,budget⟩
 
 /-- Success facts from this checking execution, never producer certificates.
 The complete original roots, fresh dependencies, type equality, projections
@@ -122,7 +128,8 @@ structure Acceptance (actual : Artifact) (actualOrder : Array Nat)
   afterExpectedReconstruction : Nat
   afterActualHistories : Nat
   afterExpectedHistories : Nat
-  identityCharge : (Exact.charge (identityCost identity)).run work = (.ok (),afterIdentity)
+  identityCharge : (SourceBudget.start.run (exactWork (Exact.charge (sourceCost actual expected identity)))).run work =
+    (.ok ((),checked.sourceBudget),afterIdentity)
   identityValid : Raw.Function.identityValid identity = true
   sourcesValid : identity.sources.all Qirf.sourceValid = true
   signatureCharge : (Exact.charge (signatureCost actualSignature + signatureCost expectedSignature)).run
@@ -155,7 +162,7 @@ theorem check_acceptance (actual : Artifact) (actualOrder : Array Nat)
     (ok : (check actual actualOrder expected expectedOrder actualSignature expectedSignature identity).run work =
       (.ok checked,left)) :
     Nonempty (Acceptance actual actualOrder expected expectedOrder actualSignature expectedSignature identity checked work left) := by
-  obtain ⟨_,w₁,hc,h⟩ := bind_success _ _ _ _ _ ok
+  obtain ⟨⟨⟨⟩,budget⟩,w₁,hc,h⟩ := bind_success _ _ _ _ _ ok
   obtain ⟨_,w₁',hv,h⟩ := bind_success _ _ _ _ _ h
   obtain ⟨valid,same₁⟩ := guard_success _ _ _ _ hv
   subst w₁'
@@ -177,7 +184,7 @@ theorem check_acceptance (actual : Artifact) (actualOrder : Array Nat)
   have identities : Raw.Function.identityValid identity = true ∧ identity.sources.all Qirf.sourceValid = true := by
     simpa only [Bool.and_eq_true] using valid
   exact ⟨⟨projection,w₁,w₂,w₃,w₄,w₅,w₆,w₇,w₈,w₉,w₁₀,w₁₁,
-    exactWork_success _ _ _ _ hc,identities.1,identities.2,exactWork_success _ _ _ _ hsc,
+    hc,identities.1,identities.2,exactWork_success _ _ _ _ hsc,
     beq_iff_eq.mp equal,hp,har,her,hai,hei,
     Raw.Instrument.reconstructWithin_success _ _ _ _ _ _ _ ha,
     Raw.Instrument.reconstructWithin_success _ _ _ _ _ _ _ he,hah,heh,hcompare⟩⟩

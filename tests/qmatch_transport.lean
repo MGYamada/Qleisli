@@ -55,7 +55,7 @@ private def qmatchWork := Protocol.NativeContext.Mode.qmatchSource.workLimit
   mode.workLimit == 20000000 &&
     (match (Exact.charge 20000000).run mode.workLimit with | (.ok (),0) => true | _ => false) &&
     (match (do Exact.charge 19999999; Exact.charge 2).run mode.workLimit with
-      | (.error .workLimit,1) => true | _ => false)
+      | (.error (.workLimit 2),1) => true | _ => false)
 
 -- These retained inputs predate explicit prelude lookup. Add its actual empty
 -- module to the input and the expected source table. All offsets stay original.
@@ -362,7 +362,7 @@ private def study (fault : Fault) := (inspect artifactBytes requestBytes fault).
 -- must still refuse without a counter reset or an alternate checker.
 #guard [Fault.none,.heldUnit].all fun fault =>
   match (inspect artifactBytes requestBytes fault).run 1 with
-  | (.error (.arithmetic .workLimit),_) => true
+  | (.error (.arithmetic (.workLimit _)),_) => true
   | _ => false
 
 private def viewSize (fault : Fault) : WorkM Nat := do
@@ -2227,6 +2227,38 @@ private def appliedControls : IO Unit := do
     IO.println s!"passed both actual source/provider matches and both crossed unused Nat refusals; work={WorkProfile.qmatch.limit-left}"
   | _ => throw (IO.userError s!"crossed unused applied-provider Nat: {repr compared}")
 
+/-- Rebuild the view from the supplied originals. The same request must
+succeed exactly at its measured entry cost and refuse one unit below it. -/
+private def entryBoundary (body : ByteArray) : IO (Nat × Nat) := do
+  let mode := Protocol.NativeContext.Mode.qmatchSourceV5
+  let original := packet body requestBytes
+  let (.ok checked,left) := (CheckedQmatchV5.readOriginal original).run mode.workLimit
+    | throw (IO.userError "could not read original source")
+  let .separate source := checked.sourceBudget | throw (IO.userError "missing source allowance")
+  let (.ok view,remaining) := (CheckedQmatchV5.description checked).run left
+    | throw (IO.userError "could not describe original source")
+  let data := envelope original (← IO.ofExcept (encode view))
+  let product := Protocol.productVersion.toUTF8
+  let selector := mode.name.toUTF8
+  let request := fun work => "QLR1".toUTF8 ++ u32 work ++ u32 product.size ++ u32 selector.size ++
+    product ++ selector ++ data
+  let entryWork := mode.workLimit - remaining
+  let used := exactWorkLimit - source
+  let accepted := Protocol.VerificationRequest.reply (request entryWork)
+  unless accepted.success && accepted.lines == ["qleisli.native-result 4",
+      Protocol.RequestDigest.sha256 (request entryWork),"accepted","2026",Protocol.productVersion,
+      mode.name,"execution",toString entryWork,"1","source_work",toString used,toString exactWorkLimit] do
+    throw (IO.userError s!"wrong entry and source work: {repr accepted.lines}")
+  let short := entryWork - 1
+  let (.error (.native (.arithmetic (.workLimit next))),unspent) := (CheckedQmatchV5.run data).run short
+    | throw (IO.userError "missing entry refusal")
+  let denied := Protocol.VerificationRequest.reply (request short)
+  unless !denied.success && short - unspent + next == entryWork && denied.lines == [
+      "qleisli.native-result 4",Protocol.RequestDigest.sha256 (request short),"error","limit",
+      "exact_work",toString (short - unspent),toString next] do
+    throw (IO.userError s!"wrong entry refusal: {repr denied.lines}")
+  return (entryWork,used)
+
 /-- Run the common source-origin association under native execution as well
 as the kernel guards. Both original arms are covered; the one original Meaning
 duty remains pending. Wrong phase and source order retain exact refusals. -/
@@ -2242,6 +2274,11 @@ private def checkMeaningRefusalLocator : IO Unit := do
   let sources ← IO.ofExcept (parsed.getObjVal? "sources" >>= Json.getArr?)
   let #[row] := sources | throw (IO.userError "expected one original source row")
   let source ← IO.ofExcept (row.getObjValAs? String "text")
+  let sibling := row.setObjVal! "text" (.str (source ++ "unitary fn unused(q:Q<Bit>)->Q<Bit>{q}\n"))
+  let first ← entryBoundary artifactBytes
+  let second ← entryBoundary (parsed.setObjVal! "sources" (.arr #[sibling])).compress.toUTF8
+  unless first.1 == second.1 && first.2 < second.2 do
+    throw (IO.userError s!"wrong sibling accounting: {first} and {second}")
   let dormant := "unitary fn dormant(s:Q<Bit>,q:Q<Bit>)->(Q<Bit>,Q<Bit>){qmatch(s,q){0=>keep,1=>checked_op(keep,Identity)}}\n"
   let updated := row.setObjVal! "text" (.str (source ++ dormant))
   let body := (parsed.setObjVal! "sources" (.arr #[updated])).compress.toUTF8
