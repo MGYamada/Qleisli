@@ -6,6 +6,15 @@ development milestones from the scope of their evidence.
 
 ## Unreleased
 
+- Make classical records, enums and tuples containing them move by value
+  in v0.3.5, including empty and one-bit types (#1373). This is a one-time
+  patch compatibility exception. For the [migration](docs/src/reference/rust-boundary.md#migrating-v03x-classical-values),
+  read copyable fields before moving the record or return it from the helper.
+  Unit, Bit, Bits and tuples made entirely of copyable values remain reusable.
+  Project and named checks identify the offending use and the original move.
+  Selected-source Rust errors expose `move_span()` and `move_location()`.
+  No quantum disposal or native acceptance rule changes.
+
 - Add an independent Lean 4.35 source audit for the executable kernel,
   transport and tests. It checks headers before loading dependencies and
   reviews each parsed command before elaboration. CI retains both policy
