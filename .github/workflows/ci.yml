@@ -245,6 +245,43 @@ jobs:
           python3 replay.py --commit "$GITHUB_SHA" --record "$RUNNER_TEMP/qptl-record.json"
           python3 replay.py --commit "$GITHUB_SHA" --replay "$RUNNER_TEMP/qptl-record.json"
 
+  check-source-audit:
+    name: check-source-audit
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: leanprover/lean-action@ba3fdfe5c4476c925da13bf11a005ddb47e47aee # v1.7.1
+        with:
+          lake-package-directory: lean-kernel
+          auto-config: 'false'
+          use-github-cache: 'false'
+          use-mathlib-cache: 'false'
+          build: 'false'
+          test: 'false'
+      - name: Record the existing source policy on this checkout
+        shell: bash
+        run: |
+          mkdir "$RUNNER_TEMP/source-audit"
+          python3 scripts/check_lean_kernel.py 2>&1 | tee "$RUNNER_TEMP/source-audit/python.log"
+      - name: Compare policy decisions and run parser regressions
+        if: ${{ !cancelled() }}
+        run: python3 scripts/test_lean_source_audit.py --comparison "$RUNNER_TEMP/source-audit/comparison.json"
+      - name: Parse, review and elaborate each kernel command in a fresh build
+        if: ${{ !cancelled() }}
+        run: python3 scripts/lean_source_audit.py --report "$RUNNER_TEMP/source-audit/lean.json"
+      - name: Retain the policy comparison for review
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: lean-source-audit
+          path: ${{ runner.temp }}/source-audit
+          if-no-files-found: error
+
   check-lean-kernel:
     name: lean-kernel
     runs-on: ubuntu-latest

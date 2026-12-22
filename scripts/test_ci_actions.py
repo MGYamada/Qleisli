@@ -24,7 +24,7 @@ def action(name):
 
 
 # Lanes outside the eight smoke checks, with their own minute budgets.
-INDEPENDENT_LANES = {'check-qleisli': 20}
+INDEPENDENT_LANES = {'check-qleisli': 20, 'check-source-audit': 20}
 
 
 def job(name):
@@ -126,7 +126,8 @@ class CIActions(unittest.TestCase):
         self.assertIn('--smoke', job('changes'))
         self.assertNotIn('continue-on-error:', workflow)
         jobs = re.findall(r'(?m)^  ([a-z][a-z0-9-]*):$', workflow.split('\njobs:\n')[1])
-        self.assertEqual(len(jobs), 10)
+        self.assertEqual(len(jobs), 11)
+        self.assertTrue(INDEPENDENT_LANES.keys() <= set(jobs))
         paths = {}
         checks = set()
         for name in jobs:
@@ -149,6 +150,22 @@ class CIActions(unittest.TestCase):
             paths[name] = timeout
         self.assertEqual(checks, {'rust', 'rust-msrv', 'macos-source', 'interop', 'lean',
                                   'lean-kernel', 'distribution', 'docs'})
+
+    def test_source_policies_run_on_the_same_checkout_without_replacing_the_compiled_audit(self):
+        source = job('check-source-audit')
+        self.assertIn('permissions:\n      contents: read', source)
+        self.assertIn('persist-credentials: false', source)
+        self.assertIn("build: 'false'", source)
+        self.assertIn("use-github-cache: 'false'", source)
+        self.assertIn('python3 scripts/check_lean_kernel.py', source)
+        self.assertIn('python3 scripts/test_lean_source_audit.py --comparison', source)
+        self.assertIn('python3 scripts/lean_source_audit.py --report', source)
+        self.assertIn('if: always()', source)
+        self.assertIn('if-no-files-found: error', source)
+        self.assertNotRegex(source, r'(?:secrets\.|environment:|: write|continue-on-error)')
+        kernel = job('check-lean-kernel')
+        self.assertLess(kernel.index('python3 scripts/check_lean_kernel.py'), kernel.index('lake build '))
+        self.assertIn('lake env lean -DwarningAsError=true Audit.lean', kernel)
 
     def test_v034_reviews_keep_the_read_only_source_and_artifact_controls(self):
         for task in ("macos-inputs", "site-rehearsal"):

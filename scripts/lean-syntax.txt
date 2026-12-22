@@ -1,0 +1,340 @@
+DerivingHelpers.tacticDeriving_ReflEq_tactic deriving_ReflEq_tactic
+Lean.Parser.Attr.simp simp
+Lean.Parser.Attr.simple
+Lean.Parser.Command.abbrev abbrev
+Lean.Parser.Command.check #check
+Lean.Parser.Command.ctor |
+Lean.Parser.Command.declId
+Lean.Parser.Command.declModifiers
+Lean.Parser.Command.declSig
+Lean.Parser.Command.declValEqns
+Lean.Parser.Command.declValSimple :=
+Lean.Parser.Command.declaration
+Lean.Parser.Command.definition def
+Lean.Parser.Command.deriving deriving for instance
+Lean.Parser.Command.derivingClass
+Lean.Parser.Command.docComment
+Lean.Parser.Command.end end
+Lean.Parser.Command.example example
+Lean.Parser.Command.export ( ) export
+Lean.Parser.Command.extends extends
+Lean.Parser.Command.guardCmd #guard
+Lean.Parser.Command.in in
+Lean.Parser.Command.inductive inductive
+Lean.Parser.Command.instance instance
+Lean.Parser.Command.moduleDoc
+Lean.Parser.Command.mutual end mutual
+Lean.Parser.Command.namespace namespace
+Lean.Parser.Command.open open
+Lean.Parser.Command.openOnly ( )
+Lean.Parser.Command.openSimple
+Lean.Parser.Command.optDeclSig
+Lean.Parser.Command.optDeriving
+Lean.Parser.Command.print #print
+Lean.Parser.Command.printAxioms #print axioms
+Lean.Parser.Command.private private
+Lean.Parser.Command.section section
+Lean.Parser.Command.sectionHeader
+Lean.Parser.Command.set_option false set_option
+Lean.Parser.Command.structCtor ::
+Lean.Parser.Command.structFields
+Lean.Parser.Command.structParent
+Lean.Parser.Command.structSimpleBinder
+Lean.Parser.Command.structure
+Lean.Parser.Command.structureTk structure
+Lean.Parser.Command.theorem theorem
+Lean.Parser.Command.variable variable
+Lean.Parser.Command.whereStructInst where
+Lean.Parser.Level.hole _
+Lean.Parser.Tactic.Conv.conv => conv
+Lean.Parser.Tactic.Conv.convRw__ rw
+Lean.Parser.Tactic.Conv.convSeq
+Lean.Parser.Tactic.Conv.convSeq1Indented
+Lean.Parser.Tactic.Conv.lhs lhs
+Lean.Parser.Tactic.Conv.rhs rhs
+Lean.Parser.Tactic.Conv.unfold unfold
+Lean.Parser.Tactic.acRfl ac_rfl
+Lean.Parser.Tactic.allGoals all_goals
+Lean.Parser.Tactic.apply apply
+Lean.Parser.Tactic.assumption assumption
+Lean.Parser.Tactic.case => case
+Lean.Parser.Tactic.caseArg
+Lean.Parser.Tactic.cases cases
+Lean.Parser.Tactic.cbv cbv
+Lean.Parser.Tactic.change change
+Lean.Parser.Tactic.clear clear
+Lean.Parser.Tactic.configItem
+Lean.Parser.Tactic.congr congr
+Lean.Parser.Tactic.constructor constructor
+Lean.Parser.Tactic.contradiction contradiction
+Lean.Parser.Tactic.decide decide
+Lean.Parser.Tactic.decide_cbv decide_cbv
+Lean.Parser.Tactic.done done
+Lean.Parser.Tactic.dsimp dsimp
+Lean.Parser.Tactic.elimTarget
+Lean.Parser.Tactic.exact exact
+Lean.Parser.Tactic.failIfSuccess fail_if_success
+Lean.Parser.Tactic.first first
+Lean.Parser.Tactic.generalize generalize
+Lean.Parser.Tactic.generalizeArg =
+Lean.Parser.Tactic.grind grind
+Lean.Parser.Tactic.induction induction
+Lean.Parser.Tactic.inductionAlt
+Lean.Parser.Tactic.inductionAltLHS |
+Lean.Parser.Tactic.inductionAlts with
+Lean.Parser.Tactic.injection injection
+Lean.Parser.Tactic.intro intro
+Lean.Parser.Tactic.intros intros
+Lean.Parser.Tactic.location at
+Lean.Parser.Tactic.locationHyp
+Lean.Parser.Tactic.locationType
+Lean.Parser.Tactic.locationWildcard *
+Lean.Parser.Tactic.match match with
+Lean.Parser.Tactic.obtain obtain
+Lean.Parser.Tactic.omega omega
+Lean.Parser.Tactic.optConfig
+Lean.Parser.Tactic.paren ( )
+Lean.Parser.Tactic.posConfigItem +
+Lean.Parser.Tactic.rcases rcases
+Lean.Parser.Tactic.rcasesPat.ignore _
+Lean.Parser.Tactic.rcasesPat.one
+Lean.Parser.Tactic.rcasesPat.paren ( )
+Lean.Parser.Tactic.rcasesPat.tuple ⟨ ⟩
+Lean.Parser.Tactic.rcasesPatLo
+Lean.Parser.Tactic.rcasesPatMed
+Lean.Parser.Tactic.refine refine
+Lean.Parser.Tactic.renameI rename_i
+Lean.Parser.Tactic.repeat' repeat'
+Lean.Parser.Tactic.revert revert
+Lean.Parser.Tactic.right right
+Lean.Parser.Tactic.rintro rintro
+Lean.Parser.Tactic.rintroPat.one
+Lean.Parser.Tactic.rwRule
+Lean.Parser.Tactic.rwRuleSeq [ ]
+Lean.Parser.Tactic.rwSeq rw
+Lean.Parser.Tactic.rwa rwa
+Lean.Parser.Tactic.rwaAt at rwa
+Lean.Parser.Tactic.show show
+Lean.Parser.Tactic.simp simp
+Lean.Parser.Tactic.simpAll simp_all
+Lean.Parser.Tactic.simpArgs [ ]
+Lean.Parser.Tactic.simpErase -
+Lean.Parser.Tactic.simpLemma
+Lean.Parser.Tactic.simpPre ↓
+Lean.Parser.Tactic.simpa simpa
+Lean.Parser.Tactic.simpaArgsRest
+Lean.Parser.Tactic.split split
+Lean.Parser.Tactic.subst subst
+Lean.Parser.Tactic.substVars subst_vars
+Lean.Parser.Tactic.symm symm
+Lean.Parser.Tactic.tacDepIfThenElse : else if then
+Lean.Parser.Tactic.tacticErw___ erw
+Lean.Parser.Tactic.tacticExfalso exfalso
+Lean.Parser.Tactic.tacticHave__ have
+Lean.Parser.Tactic.tacticInfer_instance infer_instance
+Lean.Parser.Tactic.tacticLet__ let
+Lean.Parser.Tactic.tacticRepeat_ repeat
+Lean.Parser.Tactic.tacticRfl rfl
+Lean.Parser.Tactic.tacticSeq
+Lean.Parser.Tactic.tacticSeq1Indented
+Lean.Parser.Tactic.tacticSeqBracketed { }
+Lean.Parser.Tactic.tacticSuffices_ suffices
+Lean.Parser.Tactic.tacticTrivial trivial
+Lean.Parser.Tactic.tacticTry_ try
+Lean.Parser.Tactic.unfold unfold
+Lean.Parser.Tactic.valConfigItem ( ) :=
+Lean.Parser.Tactic.withReducible with_reducible
+Lean.Parser.Tactic.«tacticNext_=>_» => next
+Lean.Parser.Tactic.«tactic_<;>_» <;>
+Lean.Parser.Term.anonymousCtor ⟨ ⟩
+Lean.Parser.Term.app
+Lean.Parser.Term.arrow →
+Lean.Parser.Term.attrInstance
+Lean.Parser.Term.attrKind
+Lean.Parser.Term.attributes @[ ]
+Lean.Parser.Term.basicFun =>
+Lean.Parser.Term.binderDefault :=
+Lean.Parser.Term.byTactic by
+Lean.Parser.Term.byTactic' by
+Lean.Parser.Term.cdot ·
+Lean.Parser.Term.depArrow →
+Lean.Parser.Term.do do
+Lean.Parser.Term.doCatch => catch
+Lean.Parser.Term.doCatchMatch catch
+Lean.Parser.Term.doExpr
+Lean.Parser.Term.doFor do for
+Lean.Parser.Term.doForDecl in
+Lean.Parser.Term.doHave have
+Lean.Parser.Term.doIdDecl ←
+Lean.Parser.Term.doIf if then
+Lean.Parser.Term.doIfLet let
+Lean.Parser.Term.doIfLetBind ←
+Lean.Parser.Term.doIfLetPure :=
+Lean.Parser.Term.doIfProp
+Lean.Parser.Term.doLet let
+Lean.Parser.Term.doLetArrow let
+Lean.Parser.Term.doLetElse := let |
+Lean.Parser.Term.doMatch match with
+Lean.Parser.Term.doNested do
+Lean.Parser.Term.doPatDecl ←
+Lean.Parser.Term.doReassign
+Lean.Parser.Term.doReassignArrow
+Lean.Parser.Term.doReturn return
+Lean.Parser.Term.doSeqIndent
+Lean.Parser.Term.doSeqItem
+Lean.Parser.Term.doTry try
+Lean.Parser.Term.doUnless do unless
+Lean.Parser.Term.dotIdent .
+Lean.Parser.Term.ellipsis ..
+Lean.Parser.Term.explicit @
+Lean.Parser.Term.explicitBinder ( )
+Lean.Parser.Term.forall , ∀
+Lean.Parser.Term.fromTerm from
+Lean.Parser.Term.fun fun
+Lean.Parser.Term.have have
+Lean.Parser.Term.hole _
+Lean.Parser.Term.hygienicLParen (
+Lean.Parser.Term.implicitBinder { }
+Lean.Parser.Term.inferInstanceAs inferInstanceAs
+Lean.Parser.Term.instBinder [ ]
+Lean.Parser.Term.let ; let
+Lean.Parser.Term.letConfig
+Lean.Parser.Term.letDecl
+Lean.Parser.Term.letI letI
+Lean.Parser.Term.letId
+Lean.Parser.Term.letIdDecl :=
+Lean.Parser.Term.letIdDeclNoBinders :=
+Lean.Parser.Term.letPatDecl :=
+Lean.Parser.Term.letRecDecl
+Lean.Parser.Term.local local
+Lean.Parser.Term.match match with
+Lean.Parser.Term.matchAlt => |
+Lean.Parser.Term.matchAlts
+Lean.Parser.Term.matchAltsWhereDecls
+Lean.Parser.Term.matchDiscr
+Lean.Parser.Term.namedArgument ( ) :=
+Lean.Parser.Term.namedPattern @
+Lean.Parser.Term.nestedAction ←
+Lean.Parser.Term.nomatch nomatch
+Lean.Parser.Term.optEllipsis
+Lean.Parser.Term.paren )
+Lean.Parser.Term.pipeProj |>.
+Lean.Parser.Term.proj .
+Lean.Parser.Term.prop Prop
+Lean.Parser.Term.show show
+Lean.Parser.Term.structInst { }
+Lean.Parser.Term.structInstField
+Lean.Parser.Term.structInstFieldDef :=
+Lean.Parser.Term.structInstFieldEqns
+Lean.Parser.Term.structInstFields
+Lean.Parser.Term.structInstLVal
+Lean.Parser.Term.subst ▸
+Lean.Parser.Term.sufficesDecl
+Lean.Parser.Term.syntheticHole ? _
+Lean.Parser.Term.termReturn return
+Lean.Parser.Term.termTry try
+Lean.Parser.Term.tuple )
+Lean.Parser.Term.type Type
+Lean.Parser.Term.typeAscription ) :
+Lean.Parser.Term.typeSpec :
+Lean.Parser.Term.whereDecls where
+Lean.Parser.Termination.decreasingBy decreasing_by
+Lean.Parser.Termination.suffix
+Lean.Parser.Termination.terminationBy termination_by
+Lean.binderIdent
+Lean.bracketedExplicitBinders ( ) :
+Lean.calcFirstStep
+Lean.calcStep :=
+Lean.calcSteps
+Lean.calcTactic calc
+Lean.cdot
+Lean.cdotTk ·
+Lean.explicitBinders
+Lean.guardMsgsCmd #guard_msgs in
+Lean.includeStr include_str
+Lean.unbracketedExplicitBinders
+Lean.«binderPred<_» <
+Lean.«binderPred∈_» ∈
+Lean.«binderPred≤_» ≤
+Lean.«term_Matches_|» matches
+Lean.«term∀__,_» , ∀
+Lean.«term∃__,_» , ∃
+Std.Legacy.Range.«term[:_]» : [ ]
+Std.Legacy.Range.«term[_:_]» : [ ]
+Vector.«term#v[_,]» #v[ ]
+char
+choice
+fieldIdx
+group : else if then |
+hygieneInfo
+interpolatedStrKind
+interpolatedStrLitKind
+null , .. : := ; => @ [ ] deriving else generalizing mut only structural using where with | ←
+num
+patternIgnore
+str
+tacticDecreasing_tactic decreasing_tactic
+tacticDeriving_LawfulEq_tactic deriving_LawfulEq_tactic
+tacticFunext___ funext
+term!_ !
+termDepIfThenElse : else if then
+termIfLet := else if let then
+termIfThenElse else if then
+termMax_prec max_prec
+termS!_ s!
+token.«⊢» ⊢
+«tacticBy_cases_:_» by_cases
+«term#[_,]» #[ ]
+«term-_» -
+«term[_]» [ ]
+«term_!=_» !=
+«term_%_» %
+«term_&&&_» &&&
+«term_&&_» &&
+«term_*>_» *>
+«term_*_» *
+«term_++_» ++
+«term_+_» +
+«term_-_» -
+«term_/_» /
+«term_::_» ::
+«term_<$>_» <$>
+«term_<<<_» <<<
+«term_<_» <
+«term_<|_» <|
+«term_==_» ==
+«term_=_» =
+«term_>>=_» >>=
+«term_>>>_» >>>
+«term_>_» >
+«term_^^^_» ^^^
+«term_^_» ^
+«term__[_]'_» [ ]'
+«term__[_]_!» ! [ ]
+«term__[_]_?» ? [ ]
+«term__[_]» [ ]
+«term_|>_» |>
+«term_||_» ||
+«term_|||_» |||
+«term_×__1» ×
+«term_×_» ×
+«term_↔_» ↔
+«term_∈_» ∈
+«term_∉_» ∉
+«term_∘_» ∘
+«term_∣_» ∣
+«term_∧_» ∧
+«term_∨_» ∨
+«term_≠_» ≠
+«term_≤_» ≤
+«term_≥_» >= ≥
+«term_⊆_» ⊆
+«term{_:_//_}» // { }
+«term{_}» { }
+«term{}» { }
+«term~~~_» ~~~
+«term¬_» ¬
+«termΣ_,_» , Σ
+«term‹_›» ‹ ›
+«term∃_,_» , ∃
+«term∅» ∅
