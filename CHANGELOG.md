@@ -71,10 +71,14 @@ development milestones from the scope of their evidence.
   Selected-source Rust errors expose `move_span()` and `move_location()`.
   No quantum disposal or native acceptance rule changes.
 
-- Add an independent Lean 4.35 source audit for the executable kernel,
-  transport and tests. It checks headers before loading dependencies and
-  reviews each parsed command before elaboration. CI retains both policy
-  results and exercises the v0.3.3 and v0.3.4 regressions (#1368).
+- Require Lean 4.35.0’s parser to check imports before loading dependencies
+  and review each command before elaboration in the executable kernel,
+  transport and tests. This replaces the Python source scanner. CI and proof
+  record generation check package metadata before asking Lake for the Lean
+  version. Staged builds verify the original sources, policy and fixtures.
+  Keep the v0.3.3 and v0.3.4 regression tests, the compiled declaration audit
+  and independent `leanchecker --fresh` replays of `QleisliKernel` and `Main`
+  ([#1368](https://github.com/MGYamada/Qleisli/issues/1368)).
 
 - Specify source-bound edit previews for review tools. An explicit repair
   binds the original bytes and requires a fresh source check.
