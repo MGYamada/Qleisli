@@ -229,8 +229,8 @@ Validate the candidate with the ordinary checker and lint rules. Recheck
 the file identity and contents immediately before replacing the file.
 Refuse stale input, unsupported repairs and any validation failure without
 writing. After applying, rerun the ordinary checks and lint on the resulting
-input and report their outcomes. Only the ordinary checker can issue a new
-accepted handle.
+input and report their outcomes. Only the ordinary checker can issue an
+accepted handle for the revised input.
 
 ## Codes
 

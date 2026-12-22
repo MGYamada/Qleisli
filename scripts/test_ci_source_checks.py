@@ -71,6 +71,7 @@ class SourceChecksTests(unittest.TestCase):
         commands = checks.plan('ci-preflight')
         expected = [['python3', 'scripts/' + name + '.py'] for name in (
             'check_whitespace', 'test_check_whitespace', 'test_check_pr_size',
+            'test_source_edit_contract',
             'test_check_fixture_budget', 'test_check_fixture_references',
             'test_ci_profiles', 'test_ci_source_checks', 'test_check_qleisli_sources',
             'test_stage_stdlib_api', 'test_assemble_release_site', 'test_v032_pages_replay',
