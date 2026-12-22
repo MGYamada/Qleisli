@@ -218,9 +218,16 @@ fn process(
     compiler.classify_classical_definitions(Some(&closure))?;
     compiler.plan_original_tables(Some(&closure))?;
     prepare_evidence_dependencies(&mut compiler, &closure, &module, span)?;
-    let instance = named_instance(&mut compiler, selected, entry, &module, span)?;
-    let program =
-        lower::lower_instance_function(&mut compiler, instance, requires_operation_closure, None)?;
+    let program = named_instance(&mut compiler, selected, entry, &module, span)
+        .and_then(|instance| {
+            lower::lower_instance_function(
+                &mut compiler,
+                instance,
+                requires_operation_closure,
+                None,
+            )
+        })
+        .map_err(|error| explain_word_limit(&compiler, &closure, error))?;
     if compiler.declarations[&entry].static_params.is_empty() {
         compiler.checked.insert(entry, program.clone());
     }
@@ -244,6 +251,53 @@ fn process(
         program,
         parameters,
     })
+}
+
+/// A runtime if selects typed checking even when the failing capacity is
+/// reached in a constructor or in final result storage. Report the original
+/// failure site too. Never infer an execution route or retry from diagnostics.
+fn explain_word_limit(
+    compiler: &Compiler<'_>,
+    closure: &BTreeSet<Key>,
+    mut error: CompileError,
+) -> CompileError {
+    use crate::frontend::diagnostic::{CARRIER_WIDTH, SELECTED_WORD_WIDTH};
+    if error.code != ErrorCode::Limit {
+        return error;
+    }
+    let limit = if error.message == SELECTED_WORD_WIDTH {
+        8
+    } else if error.message.starts_with(CARRIER_WIDTH) {
+        6
+    } else {
+        return error;
+    };
+    // Do not attribute a refusal to an unrelated helper or arbitrarily
+    // choose between several possible triggers.
+    let mut candidates = compiler
+        .source
+        .quantum_word_ifs
+        .iter()
+        .filter(|(key, _, bits)| *bits > limit && closure.contains(key));
+    let Some(&(key, span, bits)) = candidates.next() else {
+        return error;
+    };
+    if candidates.next().is_some() {
+        return error;
+    }
+    let module = &compiler.source.resolution.declaration(key).name.0;
+    let origin = compiler.error(module, span, error.code, "");
+    // QLT and doc tests may have captured the source in a private directory.
+    let file = error.path.file_name().unwrap_or_default().to_string_lossy();
+    error.message = format!(
+        "{}. This runtime `if` returns Q<Bits<{bits}>> and selects the typed profile. Width checked at {file}:{}:{}.",
+        error.message, error.line, error.column
+    );
+    error.path = origin.path;
+    error.span = origin.span;
+    error.line = origin.line;
+    error.column = origin.column;
+    error
 }
 
 fn named_instance(
@@ -557,7 +611,7 @@ pub(super) fn check_type_capacity(
                     module,
                     span,
                     ErrorCode::Limit,
-                    "selected ordinary words exceed eight bits",
+                    crate::frontend::diagnostic::SELECTED_WORD_WIDTH,
                 ));
             }
             Kind::Q(basis) => {

@@ -38,6 +38,83 @@ fn selected(action: &str, path: &Path, entry: &str) -> Command {
     command
 }
 
+#[cfg_attr(
+    not(qleisli_native_tests),
+    ignore = "native-kernel gate: requires QLEISLI_KERNEL"
+)]
+#[test]
+fn selected_word_limits_report_the_quantum_branch_and_retain_the_failed_site() {
+    let eight = include_str!("fixtures/authoring_sessions/command-routes-v035/word8.qli");
+    let nine = include_str!("fixtures/authoring_sessions/command-routes-v035/word9.qli");
+    let branch = "if flag { x(excl reg[0]); reg } else { reg }";
+    let refusal = |text: &str| {
+        let root = SourceRoot::new(text);
+        let output = selected("run", &root.0.join("main.qli"), "main::main")
+            .arg(format!("--lean-kernel={}", kernel().display()))
+            .output()
+            .unwrap();
+        assert_eq!(output.status.code(), Some(1));
+        let json = result(output, "run", false);
+        assert!(json.contains(r#""code":"limit""#), "{json}");
+        assert!(!json.contains("<source>:0..0"), "{json}");
+        json
+    };
+    for (source, width, limit, original) in [
+        (eight, 8, "six physical bits", "19:1"),
+        (nine, 9, "exceed eight bits", "4:24"),
+    ] {
+        let start = source.find(branch).unwrap();
+        let end = start + branch.len();
+        let diagnostic = refusal(source);
+        for needle in [
+            format!(
+                r#""start":{start},"end":{end},"line":{},"column":5"#,
+                width + 8
+            ),
+            format!("runtime `if` returns Q<Bits<{width}>>"),
+            format!("Width checked at main.qli:{original}"),
+            limit.into(),
+        ] {
+            assert!(diagnostic.contains(&needle), "{diagnostic}");
+        }
+        // The smaller reported reproducer passes a literal flag to the same
+        // function. The source if is still a runtime conditional.
+        let literal = SourceRoot::new(&source.replace("measure_z(h(init0()))", "1"));
+        let output = Command::new(env!("CARGO_BIN_EXE_qleisli"))
+            .args(["run", "--entry=main::main"])
+            .arg(format!(
+                "--module=main={}",
+                literal.0.join("main.qli").display()
+            ))
+            .arg(format!("--lean-kernel={}", kernel().display()))
+            .output()
+            .unwrap();
+        assert_eq!(output.status.code(), Some(1));
+        let text = String::from_utf8(output.stderr).unwrap();
+        assert!(
+            text.contains(&format!("main.qli:{}:5: limit:", width + 8)),
+            "{text}"
+        );
+        assert!(
+            text.contains(limit) && !text.contains("<source>:0..0"),
+            "{text}"
+        );
+    }
+    // The uncalled quantum if has the same width. The reachable classical
+    // one cannot supply the source position of a quantum word selection.
+    let unrelated = nine.replace(branch, "let b = if flag { 1 } else { 0 }; reg")
+        + "\nunitary fn unused(q: Q<Bits<9>>, b: Bit) -> Q<Bits<9>> { if b { q } else { q } }\n";
+    let diagnostic = refusal(&unrelated);
+    assert!(
+        diagnostic.contains(r#""line":4,"column":24"#),
+        "{diagnostic}"
+    );
+    assert!(!diagnostic.contains("runtime `if`"), "{diagnostic}");
+    let ambiguous = nine.replace(branch, &format!("let reg = {branch}; {branch}"));
+    let diagnostic = refusal(&ambiguous);
+    assert!(!diagnostic.contains("runtime `if`"), "{diagnostic}");
+}
+
 #[cfg(all(unix, not(feature = "packaged-kernel")))]
 #[test]
 fn incomplete_native_decisions_are_io_for_raw_hierarchy_and_coefficients() {

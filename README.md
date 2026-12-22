@@ -99,6 +99,8 @@ cargo run --locked --bin qleisli -- profile "$cases/first-source" --entry=main::
 
 The [standalone commands](qdb/PLAN.md#development-cargo-environments)
 `qlt` and `qcp` run the same [bounded profiles](docs/src/reference/packages-and-artifacts.md#development-commands).
+The [command support matrix](docs/src/reference/command-support.md) compares
+the same programs across project, named, test, profiling and documentation commands.
 QPTL provides [exact Lean circuit equations](qptl/README.md#ordered-finite-circuit-equations).
 
 ## Experimental adapters

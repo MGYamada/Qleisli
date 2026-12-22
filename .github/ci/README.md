@@ -216,6 +216,45 @@ earlier commit carry no credit toward those checks. Push and PR jobs use the
 same executable smoke workloads. See
 [GitHub's required-status-check rules](https://docs.github.com/en/pull-requests/how-tos/merge-and-close-pull-requests/troubleshooting-required-status-checks).
 
+## Command support
+
+The [Book](../../docs/src/reference/command-support.md) and
+[machine-readable comparison](route-matrix.json) cover one shared corpus.
+The preflight compares source and wrapper digests, expectations, applicability,
+commands, budgets and outcomes against the event base. It prints the diff.
+Keep old cases and profiles when adding new ones. A lost passing cell fails
+even when another improves.
+
+The independent `check-qleisli` job runs the commands with its own compiler,
+native checker and support-linked qlirgo. The job summary lists affected cells
+and counts. The `maintained-support` artifact retains `route-matrix.json`
+with every measurement and the tool hashes. Wrong observations, missing
+commands and unsupported required cases always fail. Full and release local
+validation run this comparison too.
+
+The record separates unsupported operations from exhausted work budgets.
+The analysis adapters also report fixed width limits as `work_limit`.
+The matrix records those refusals as `capacity` and checks the original
+diagnostic against the declared width. Unknown failures cannot become
+supported outcomes or exclusions.
+
+For a focused rerun after building the compiler and running
+`check_maintained_support.py`, set `WORK` to its work directory,
+`QLEISLI_KERNEL` to the same checker and `BASE_SHA` to the full reviewed
+commit ID. From the repository root run
+
+```sh
+python3 scripts/test_check_route_matrix.py
+python3 scripts/check_route_matrix.py --check-scope --base-ref "$BASE_SHA"
+python3 scripts/check_route_matrix.py --base-ref "$BASE_SHA" \
+  --compiler target/debug/qleisli --qlirgo "$WORK/target/release/qlirgo" \
+  --report "$WORK/route-matrix.json"
+```
+
+When a mismatch is fixed, append `--write` to the last command locally.
+Review and commit both generated changes with the fix. The count and exact
+set must decrease together. No historical command in a fixture is executed.
+
 ## Local validation
 
 Use a clean checkout with full history. The following commands run from the

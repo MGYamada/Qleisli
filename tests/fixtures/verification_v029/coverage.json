@@ -110,11 +110,13 @@
         "tests/cli_json.rs",
         "tests/fixtures/authoring_sessions/affine-ownership-v035/README.md",
         "tests/check_scope_cli.rs",
-        "tests/check_scope_cli/work.rs"
+        "tests/check_scope_cli/work.rs",
+        "tests/fixtures/authoring_sessions/command-routes-v035/README.md",
+        "scripts/test_check_route_matrix.py"
       ],
       "proof_gates": ["S05-C1","S05-C2","S05-C3","S05-C4","S05-C5"],
       "cutover_gates": ["MIG-1","MIG-2","MIG-3","MIG-4","MIG-5"],
-      "surface_sha256": "d8a51b20fe26a9aea646780792cfbaef01ccd4559194afbdb5c3bd0c447708b9"
+      "surface_sha256": "b6caa37a6f7ecc6ac3104609d15f59ddcd31d91bdd0922d77a48059529583fd7"
     },
     {"id":"foreign","status":"mixed-boundary","blocker":"Full-profile Soundness, source/native/decoder/runtime correspondence and independent specification review remain open; release checks are separate from implementation authority.","evidence":["tests/interop.rs"],"proof_gates":["S05-C1","S05-C2","S05-C3","S05-C4","S05-C5"],"cutover_gates":["MIG-1","MIG-2","MIG-3","MIG-4","MIG-5"],"surface_sha256":"589ec0662b80063f8e1d09b0dd4648981e363e1546a268a59a351b7c5a1ffffc"},
     {"id":"hierarchy","status":"mixed-boundary","blocker":"Full-profile Soundness, source/native/decoder/runtime correspondence and independent specification review remain open; release checks are separate from implementation authority.","evidence":["tests/hierarchical_host.rs"],"proof_gates":["S05-C1","S05-C2","S05-C3","S05-C4","S05-C5"],"cutover_gates":["MIG-1","MIG-2","MIG-3","MIG-4","MIG-5"],"surface_sha256":"bfdd4101d2215d28ff1b464315ca0ee5d60f7cac9a086cb56ee0b45c620bcd3d"},
@@ -305,7 +307,9 @@
         "docs/src/reference/prelude.md",
         "tests/selected_ordinary_execution.rs",
         "tests/check_scope_cli.rs",
-        "tests/check_scope_cli/work.rs"
+        "tests/check_scope_cli/work.rs",
+        "tests/fixtures/authoring_sessions/command-routes-v035/README.md",
+        "scripts/test_check_route_matrix.py"
       ],
       "proof_gates": ["S05-C1","S05-C2","S05-C3","S05-C4","S05-C5"],
       "cutover_gates": ["MIG-1","MIG-2","MIG-3","MIG-4","MIG-5"],
@@ -556,10 +560,10 @@
       "id": "analysis-observation",
       "status": "untrusted-host",
       "blocker": "Public evidence profiles, full-profile Soundness and source/native/runtime correspondence remain open.",
-      "evidence": ["tests/analysis_prototypes.rs","tests/fixtures/authoring_sessions/analysis-v032/README.md","tests/analysis_cli.rs","tests/fixtures/authoring_sessions/analysis-v033/README.md","tests/check_scope_cli.rs","tests/check_scope_cli/work.rs"],
+      "evidence": ["tests/analysis_prototypes.rs","tests/fixtures/authoring_sessions/analysis-v032/README.md","tests/analysis_cli.rs","tests/fixtures/authoring_sessions/analysis-v033/README.md","tests/check_scope_cli.rs","tests/check_scope_cli/work.rs","tests/fixtures/authoring_sessions/command-routes-v035/README.md","scripts/test_check_route_matrix.py"],
       "proof_gates": ["S05-C1","S05-C2","S05-C3","S05-C4","S05-C5"],
       "cutover_gates": ["MIG-1","MIG-2","MIG-3","MIG-4","MIG-5"],
-      "surface_sha256": "fc579880be1474ce5f2cf27811237518b02eaea05736c641832fe7bf9df7cdca"
+      "surface_sha256": "6b5f996c28a49f0609f2ee174bd187a0d5dbcd822cc2136ce8b1f7e25c338095"
     }
   ],
   "boundaries": [
@@ -2076,7 +2080,18 @@
         {"path":"src/frontend/compile/lower/mod.rs","markers":["fn note_nominal(","nominal_modules: std::rc::Rc","ordinary::has_nominal(&result.ty())","ordinary::accept(&mut lower, key, &params, input_storage, &result, &raw)"]},
         {
           "path": "src/frontend/compile/selected.rs",
-          "markers": ["pub struct SelectedRuntimeProgram","prepare_borrowed_originals(originals, SourceLimits::selected())?","let uses = compiler.source.lexical[&key].resolved_uses();","lower::lower_instance_function(&mut compiler, instance, requires_operation_closure, None)?","compiler.check_dormant_operations()?","ClosedSubstitution::named_budgeted(","named_instance(&mut compiler, selected, entry,","compiler.check_dormant_controls()?","source: selected.clone()","pub fn runtime_parameters("]
+          "markers": [
+            "pub struct SelectedRuntimeProgram",
+            "prepare_borrowed_originals(originals, SourceLimits::selected())?",
+            "let uses = compiler.source.lexical[&key].resolved_uses();",
+            "let program = named_instance(&mut compiler, selected, entry, &module, span)\n        .and_then(|instance| {\n            lower::lower_instance_function(\n                &mut compiler,\n                instance,\n                requires_operation_closure,\n                None,\n            )\n        })\n        .map_err(|error| explain_word_limit(&compiler, &closure, error))?;",
+            "compiler.check_dormant_operations()?",
+            "ClosedSubstitution::named_budgeted(",
+            "named_instance(&mut compiler, selected, entry,",
+            "compiler.check_dormant_controls()?",
+            "source: selected.clone()",
+            "pub fn runtime_parameters("
+          ]
         },
         {"path":"src/frontend/compile/selected.rs","markers":["selected_entry: Some(entry)","prepare_dormant_dependencies(","prepare_evidence_dependencies(","compiler.check_dormant_function_contracts()?","compiler.checked.insert(key, actual)"]},
         {"path":"src/frontend/compile/dormant.rs","markers":["fn check_dormant_function_contracts(","self.instrument_contract_evidence(","self.function_contract_evidence("]},
@@ -2089,7 +2104,7 @@
         {"path":"src/frontend/compile/originals.rs","markers":["enum Originals","Selected(&'a SourceCollection)","ast: source.syntax()","source: source.text()"]},
         {"path":"src/frontend/specialize.rs","markers":["pub fn instantiate_ordinary_with_types(","pub fn compile_ordinary_with_kernel(","super::compile::selected::compile("]},
         {"path":"src/bin/qleisli/source_plan.rs","markers":["program.requires_typed_runtime_transport(&options.entry)?","options.request.is_none()","options.provider.is_some()","instantiation.compile_runtime_with_kernel(","compiled.runtime_parameters() != 0","fn runtime_execute(","finite-ordinary-root-v2"]},
-        {"path":"src/frontend/specialize/runtime_selection.rs","markers":["fn roots(","index.original_nodes()","ExprKind::QuantumMatch(_)","ExprKind::Workspace(_)","index.table.resolved_uses()","roots.contains(&callee)"]},
+        {"path":"src/frontend/specialize/runtime_selection.rs","markers":["fn roots(","index.original_nodes()","ExprKind::QuantumMatch(_)","ExprKind::Workspace(_)","index.table.resolved_uses()","runtime |= roots.runtime.contains(&callee);","computed |= roots.computed.contains(&callee);"]},
         {"path":"lean-kernel/Protocol/OrdinaryRoot.lean","markers":["def check ","Qirf.OrdinaryFamily.check artifact order request","theorem check_binding "]},
         {"path":"lean-kernel/QleisliKernel/Qirf/OrdinaryFamily.lean","markers":["TypedSourceRoot.read artifact order","Raw.Instrument.reconstruct root.dependencies root.program assignment","ids.result = root.program.classicalInputs","outputs.result = root.program.classicalOutputs","request.inputRows = OrdinaryDomain.assignments domain","theorem Checked.every_canonical_input ","theorem Row.all_hidden_histories ","theorem Checked.original_safe "]},
         {"path":"lean-kernel/QleisliKernel/Qirf/TypedSourceRoot.lean","markers":["Validity.sourcesUsedWithSources artifact signatureRows","SourceRuntimeTrace.read artifact.sources owner name arguments","body.summary.staticRows","Validity.checkRootWithSources artifact order rows.val"]},

@@ -9,6 +9,9 @@ use super::ast::Span;
 use super::compile::CompileError;
 use super::types::{Stage, Type};
 
+pub(super) const CARRIER_WIDTH: &str = "carrier profile exceeds six physical bits";
+pub(super) const SELECTED_WORD_WIDTH: &str = "selected ordinary words exceed eight bits";
+
 pub(crate) const CONTROL_ACCESS_EXPLANATION: &str = "ctrl requires computational-basis sector preservation, not read-only access; phase kickback is permitted; use excl for arbitrary coherent access";
 
 pub(crate) const UNSUPPORTED_REFERENCE_EXPLANATION: &str = "Rust-style references are not supported; for quantum access, excl grants arbitrary coherent access, while ctrl requires computational-basis sector preservation, not an unchanged quantum state. Phase kickback and entanglement are permitted; do not mechanically replace & with ctrl";

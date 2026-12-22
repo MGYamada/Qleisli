@@ -2142,6 +2142,14 @@ fn root_profile(source: &ElaboratedProgram) -> Result<Effect> {
     }
 }
 
+impl SourceStep {
+    /// The hierarchy has its own transport for exact zero-basis structure
+    /// and preparation. Other coherent tables require finite checking.
+    pub(crate) fn requires_finite_table(&self) -> bool {
+        self.basis_table().is_some() && zero_basis::classify(self).is_none()
+    }
+}
+
 /// Classify only explicit profile mismatches without narrowing generic source
 /// typing. Body lowering still checks each operation and concrete capability.
 pub(super) fn hierarchy_eligibility(source: &ElaboratedProgram) -> Result<HierarchyEligibility> {
@@ -2252,7 +2260,7 @@ pub(super) fn hierarchy_eligibility(source: &ElaboratedProgram) -> Result<Hierar
                     ).in_module(step.module())));
                 }
             }
-            if step.basis_table().is_some() && zero_basis::classify(step).is_none() {
+            if step.requires_finite_table() {
                 return Ok(HierarchyEligibility::Ineligible(Error::new(
                     "unsupported", step.span(),
                     "hierarchical transport does not support coherent basis tables; select the Raw profile",

@@ -151,6 +151,10 @@ executable images.
 
 #### Development commands
 
+The [command support matrix](command-support.md) compares project and named
+entries, QLT probabilities, both QCP metrics and tested documentation on
+the same sources. It includes size limits and coefficient choices.
+
 The development build accepts `qleisli test ROOT`, `qleisli debug ROOT --entry=MODULE::FUNCTION --claim=I|Z` and
 `qleisli profile ROOT --entry=MODULE::FUNCTION [--nat=NAME=N]... [--paradigm=R_3|R_infty] [--lifetimes | --target=clifford-t]`.
 [Standalone builds](https://github.com/MGYamada/Qleisli/blob/main/qdb/PLAN.md#development-cargo-environments)
@@ -363,10 +367,25 @@ implementation, its original dependencies and the evidence they require.
 The profile needs no retained instance for an unrelated `ctrl`
 declaration. Each applicable `ctrl` requires its own checked interval. Use `qleisli check <source-root>` to check every concrete root.
 
-The default CLI profile, `hierarchy-logical-v1`, requires a pure unitary
-entry. It cannot count coherent `basis` tables or `with_computed` scopes.
-For supported computed scopes, use `--lifetimes` to examine workspace and
-depth. The profiler has no `--ir-profile` option.
+The default CLI command requires an exported pure unitary entry. Read the
+`profile` field before comparing reports. QCP selects the representation
+before native checking. A failed check ends the request. The profiler has
+no `--ir-profile` option.
+
+| Profile | When selected | Main count |
+| --- | --- | --- |
+| `hierarchy-logical-v1` | Default for compact implementations, including structural [zero-width basis conversions](coherent-basis.md#concrete-profiles-and-proof-boundary) | Expanded `primitive_operations` |
+| `finite-logical-v1` | Default for a resolved call graph containing `with_computed` or a specialized `basis` table outside the hierarchy transport | Scheduled Raw `logical_actions` |
+| `raw-workspace-v1` | Explicit `--lifetimes` | Scheduled Raw `logical_actions` |
+
+Both finite profiles use the selected runtime compiler and bind the actual
+Raw artifact and native request. The default honors the chosen coefficient
+domain. The finite emitter requires phases in multiples of one eighth
+of a turn even in `R_infty`. Explicit `--lifetimes` requires `R_3` and
+measures a straight-line unitary Raw body even when the entry declares a
+more general effect. A schedule grants no additional operation access. A
+Clifford+T target request on `finite-logical-v1` preserves the logical
+report, marks the mapping unsupported and exits 1 with a null target T count.
 
 The hierarchy counts the checked implementation.
 It summarizes each stored definition once in dependency order. Every child
@@ -413,10 +432,29 @@ one unit per input owner, input wire and Raw operation, with a ceiling of
 The target T count is unavailable without a target decomposition. The future
 QLT `cost(f)` uses these logical metric names, identity and units.
 
-Pass `--lifetimes` to select `raw-workspace-v1` instead of the hierarchy
-profile. This requests ordinary runtime checking on the original R₃
-source and binds the resulting Raw artifact and native request. It uses
-the straight-line wire rules above and supports two kinds of scope.
+The two finite CLI profiles use the straight-line wire rules above. Both
+report `data_width`, `logical_actions`, `dependency_depth`, `peak_live`,
+`peak_workspace` and scratch intervals. For `finite-logical-v1`,
+`logical_width` equals the input data width. The following rules count
+actions on the checked implementation.
+
+- A reversible `LiftBasis` table costs one action on all its input wires.
+  The zero-width identity costs zero. For example, the two-bit map
+  `(a, b) ↦ (a, a xor b)` takes one layer with two live wires and no scratch.
+- For a flat `ApplyUnitary` circuit, each Hadamard or monomial step costs
+  one action on its target axes and controls. A checked function call
+  expands its implementation circuit in the given axis order. An adjoint
+  reverses step order. Every enclosed action depends on the outer controls.
+  Thus a call of the standard CNOT uses three layers for the controlled
+  H, phase and H. Calls with internal workspace or branch operations
+  receive no schedule because circuit extraction can hide their costs.
+- The same 8,192-unit limit charges each visited circuit step, each target
+  and control axis including inherited controls, and each Raw operation
+  inspected in a called implementation. A table is charged as one operation,
+  independently of its size. The source and native checks have separate
+  limits for constructing and checking the table.
+
+Two kinds of computed scope have explicit workspace rules.
 
 - For `ComputeUseUncompute`, each forward and inverse XOR table is one
   logical action on the entire source and its fresh scratch wires.
@@ -448,7 +486,8 @@ unit for the step, one for its scratch target and one per control. Arithmetic ov
 the request.
 
 Unsupported operations, wireless scalar actions, measurement, classical
-feedback and coherent branches receive no schedule. The report leaves
+feedback and Raw `QuantumIf` branches receive no schedule. A source `qif`
+lowered to flat controlled steps uses the circuit rule above. The report leaves
 expected depth unavailable without a branch probability model. Logical
 action counts exclude synthesis, routing and device timing. For example,
 two disjoint H gates have depth one. Two H gates on one wire have depth

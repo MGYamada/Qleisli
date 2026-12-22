@@ -28,10 +28,12 @@ v0.4.0 flagship review.
 ## Development commands
 
 `qcp ROOT --entry=MODULE::FUNCTION` and `qleisli profile ROOT --entry=MODULE::FUNCTION`
-share the [compact logical profile](../docs/src/reference/packages-and-artifacts.md#qcp-metrics-and-qdb-handoff).
-It counts checked implementation nodes with multiplicity. Direct source call sites
-and target costs have separate fields. The separate `--lifetimes` option
-uses checked Raw bodies for the [bounded workspace traces](../tests/fixtures/authoring_sessions/analysis-v034/README.md).
+share the [logical profiles](../docs/src/reference/packages-and-artifacts.md#qcp-metrics-and-qdb-handoff).
+The compact profile counts checked implementation nodes with multiplicity.
+Direct source call sites and target costs have separate fields. Finite
+coherent tables and computed scopes use checked Raw actions. Explicit
+`--lifetimes` uses the same scheduling rules for the
+[bounded workspace traces](../tests/fixtures/authoring_sessions/analysis-v034/README.md).
 
 ## Release sequence
 

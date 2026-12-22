@@ -1263,7 +1263,21 @@ impl Checker<'_, '_> {
                     Some(&Ty::bit()),
                     Some(ControlFlowBoundary::IfCondition),
                 )?;
-                self.branches(None, then_branch, else_branch, scope, expected, span)?
+                let result =
+                    self.branches(None, then_branch, else_branch, scope, expected, span)?;
+                // Remember the checked result, including an if nested inside an
+                // observing function. Static branches and classical ifs never
+                // supply this diagnostic. Keep symbolic widths unguessed.
+                if let Some(Kind::Bits(width)) = result.quantum_basis().map(|ty| &ty.kind) {
+                    if width.terms.is_empty() {
+                        if let Ok(bits) = u32::try_from(width.constant) {
+                            self.program
+                                .quantum_word_ifs
+                                .push((self.definition, span, bits));
+                        }
+                    }
+                }
+                result
             }
             ExprKind::StaticIf {
                 predicate,

@@ -1,0 +1,4 @@
+classical fn predicate(b: Bit) -> Bit { b }
+pub unitary fn apply(q: Q<Bit>) -> Q<Bit> { with_computed(q, predicate) { |a| phase[1,1](a) } }
+pub unitary fn wrapped(q: Q<Bit>) -> Q<Bit> { apply(q) }
+pub observe fn main() -> Bit { measure_z(h(apply(h(init0())))) }

@@ -651,7 +651,17 @@ PATHS = {
         ('src/frontend/compile/selected.rs', ['pub struct SelectedRuntimeProgram',
             'prepare_borrowed_originals(originals, SourceLimits::selected())?',
             'let uses = compiler.source.lexical[&key].resolved_uses();',
-            'lower::lower_instance_function(&mut compiler, instance, requires_operation_closure, None)?', 'compiler.check_dormant_operations()?',
+            'let program = named_instance(&mut compiler, selected, entry, &module, span)\n'
+            '        .and_then(|instance| {\n'
+            '            lower::lower_instance_function(\n'
+            '                &mut compiler,\n'
+            '                instance,\n'
+            '                requires_operation_closure,\n'
+            '                None,\n'
+            '            )\n'
+            '        })\n'
+            '        .map_err(|error| explain_word_limit(&compiler, &closure, error))?;',
+            'compiler.check_dormant_operations()?',
             'ClosedSubstitution::named_budgeted(', 'named_instance(&mut compiler, selected, entry,',
             'compiler.check_dormant_controls()?', 'source: selected.clone()', 'pub fn runtime_parameters(']),
         ('src/frontend/compile/selected.rs', ['selected_entry: Some(entry)',
@@ -679,7 +689,8 @@ PATHS = {
             'fn runtime_execute(', 'finite-ordinary-root-v2']),
         ('src/frontend/specialize/runtime_selection.rs', ['fn roots(', 'index.original_nodes()',
             'ExprKind::QuantumMatch(_)', 'ExprKind::Workspace(_)',
-            'index.table.resolved_uses()', 'roots.contains(&callee)']),
+            'index.table.resolved_uses()', 'runtime |= roots.runtime.contains(&callee);',
+            'computed |= roots.computed.contains(&callee);']),
         ('lean-kernel/Protocol/OrdinaryRoot.lean', ['def check ', 'Qirf.OrdinaryFamily.check artifact order request',
             'theorem check_binding ']),
         ('lean-kernel/QleisliKernel/Qirf/OrdinaryFamily.lean', ['TypedSourceRoot.read artifact order',

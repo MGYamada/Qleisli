@@ -559,8 +559,13 @@ Rules:
 | Aggregate identity bytes | 1 MiB |
 | Depth of a result tree | 64 |
 | Nodes of a result tree | 4,096 |
-| Dense reconstruction | Six bits, with the shared work and JSON limits |
+| Dense reconstruction | Seven quantum bits for the input, residual output and each event matrix, subject to the shared work and JSON limits |
 | Transport | 16 MiB |
+
+The [native boundary test](https://github.com/MGYamada/Qleisli/blob/main/scripts/test_native_verification.py)
+discards a one-bit input and prepares fresh output bits in the zero state.
+Comparing the two original graphs succeeds with six or seven output bits.
+Eight exceed this contract's limit.
 
 > **Implementation note.** The private Rust instrument handle retains both
 > original accepted artifacts, the complete signature, the source identity and
@@ -718,7 +723,10 @@ Rules:
 - An invalid enum code, a changed nominal identity, a reordered field or axis,
   or a hidden Observe under a pure label refuses.
 - A declared public Observe bound is retained even for a pure implementation.
-- The six-bit instrument limit and the carrier and work limits apply.
+- Ordinary input and result carriers each hold at most six physical bits.
+  Internal Raw instrument reconstruction has its own eight-bit dense ceiling.
+  Work and operation-specific limits can stop reconstruction earlier. See
+  [the measured correction examples](command-support.md#choosing-a-route).
 
 Rules for source rows:
 
@@ -824,7 +832,9 @@ Rules:
 - Physical padding may not leak into a logical result.
 - Observation stays Observe, and a Unitary label requires equal logical
   dimensions.
-- The six-bit dense component limit and the work limits apply.
+- The input and output codes each have a six-physical-bit limit. The
+  separate eight-bit ceiling for dense Raw instrument reconstruction and
+  the operation-specific and work limits also apply.
 - QLV3 uses the `finite-runtime-root-evidence-v2` QDV view. In order, it
   compares a SHA-256 digest of the original QIRF bytes, a SHA-256 digest of
   the original request bytes, the actual retained graph and all typed request

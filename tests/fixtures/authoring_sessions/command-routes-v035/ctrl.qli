@@ -1,0 +1,10 @@
+pub unitary fn apply(c: Q<Bit>, t: Q<Bit>) -> (Q<Bit>, Q<Bit>) {
+    cnot(ctrl c, excl t);
+    (c,t)
+}
+
+pub observe fn main() -> (Bit, Bit, Bit) {
+    let (reference, control) = cnot(h(init0()), init0());
+    let (control, target) = apply(control, init0());
+    (measure_z(reference), measure_z(control), measure_z(target))
+}

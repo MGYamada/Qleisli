@@ -6,6 +6,10 @@ one at a time on a single small program. At the end you will know what each
 command reports, and which questions the report leaves for the next part of
 the book.
 
+The [command support matrix](../reference/command-support.md) shows when
+one example can also run by name, in QLT or in a documentation test, and
+which part of it you can profile.
+
 ## A program to work on
 
 Replace `bit-lab/main.qli` with a coin flip. The lines that begin with `//!`

@@ -1,0 +1,6 @@
+pub observe fn main() -> (Bit,Bit) {
+    let flag = measure_z(h(init0()));
+    let q = init0();
+    let q = if flag { x(q) } else { q };
+    (flag, measure_z(q))
+}

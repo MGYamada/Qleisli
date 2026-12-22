@@ -1,0 +1,31 @@
+use std::gate::x;
+use std::structure::{consume_empty, empty};
+
+isometry fn fresh() -> Q<Bits<8>> {
+    let reg = put_bit[1, 0](init0(), empty());
+    let reg = put_bit[2, 1](init0(), reg);
+    let reg = put_bit[3, 2](init0(), reg);
+    let reg = put_bit[4, 3](init0(), reg);
+    let reg = put_bit[5, 4](init0(), reg);
+    let reg = put_bit[6, 5](init0(), reg);
+    let reg = put_bit[7, 6](init0(), reg);
+    put_bit[8, 7](init0(), reg)
+}
+
+unitary fn flip_if(reg: Q<Bits<8>>, flag: Bit) -> Q<Bits<8>> {
+    if flag { x(excl reg[0]); reg } else { reg }
+}
+
+pub observe fn main() -> (Bit, Bit, Bit, Bit, Bit, Bit, Bit, Bit) {
+    let reg = flip_if(fresh(), measure_z(h(init0())));
+    let (q7, reg) = take_bit[8, 7](reg);
+    let (q6, reg) = take_bit[7, 6](reg);
+    let (q5, reg) = take_bit[6, 5](reg);
+    let (q4, reg) = take_bit[5, 4](reg);
+    let (q3, reg) = take_bit[4, 3](reg);
+    let (q2, reg) = take_bit[3, 2](reg);
+    let (q1, reg) = take_bit[2, 1](reg);
+    let (q0, reg) = take_bit[1, 0](reg);
+    consume_empty(reg);
+    (measure_z(q0), measure_z(q1), measure_z(q2), measure_z(q3), measure_z(q4), measure_z(q5), measure_z(q6), measure_z(q7))
+}

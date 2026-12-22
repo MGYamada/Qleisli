@@ -62,7 +62,7 @@ impl Tool {
             Tool::Profile => [
                 "Usage: qcp <source-root> --entry=MODULE::FUNCTION [--nat=NAME=N]... [--paradigm=R_3|R_infty] [--lifetimes | --target=clifford-t] [--format=json] [--work]",
                 checker,
-                "\n       qleisli profile <source-root> --entry=MODULE::FUNCTION [options]\nCount operations in the checked logical hierarchy. The default coefficient domain is R_3. Use --lifetimes for bounded Raw workspace scheduling.",
+                "\n       qleisli profile <source-root> --entry=MODULE::FUNCTION [options]\nCount logical operations in a checked hierarchy or finite Raw implementation. The default coefficient domain is R_3. Use --lifetimes for bounded Raw workspace scheduling.",
             ].concat(),
         }
     }
@@ -303,52 +303,62 @@ fn execute(args: &[OsString], tool: Tool) -> Result<Report, Failure> {
         Tool::Profile => {
             let entry = entry.ok_or_else(usage)?;
             let path = Kernel::select_executable(checker.as_deref())?;
-            if lifetimes {
-                if paradigm == Some(CoefficientParadigm::RInfinity) {
-                    return Err(Error::Unsupported("workspace analysis requires R_3").into());
-                }
-                let kernel = Kernel::new(&path, program.edition())
-                    .with_coefficient_paradigm(CoefficientParadigm::R3);
-                let selection = program
-                    .instantiate_runtime_with_types(
-                        entry,
-                        BTreeMap::new(),
-                        naturals,
-                        BTreeMap::new(),
-                    )
-                    .map_err(|e| Failure::source(e, &program, &project.root))?;
-                let compiled =
-                    selection
-                        .compile_runtime_with_kernel(&kernel)
-                        .map_err(|mut diagnostic| {
-                            let primary = diagnostic.primary.take();
-                            Failure::from(diagnostic).located(&project.root, primary.as_ref())
-                        })?;
-                let checked = compiled.program();
-                let identity = super::identify(
-                    &selection,
-                    selection.entry(),
-                    checked.artifact(),
-                    checked.request(),
-                    checked.coefficient_paradigm(),
-                )?;
-                let subject = CheckedSubject {
-                    identity,
-                    program: checked.clone(),
-                };
-                return workspace_report(&subject);
+            let paradigm = paradigm.unwrap_or(CoefficientParadigm::R3);
+            if lifetimes && paradigm == CoefficientParadigm::RInfinity {
+                return Err(Error::Unsupported("workspace analysis requires R_3").into());
             }
-            program
-                .instantiate(entry, naturals, BTreeMap::new())
-                .map_err(|e| Failure::source(e, &program, &project.root))
+            // Choose one representation from source facts before checking it.
+            // Never retry an unsuccessful native decision with another profile.
+            let runtime = lifetimes || program.has_computed_scope(entry);
+            let selection = if runtime {
+                program.instantiate_runtime_with_types(
+                    entry,
+                    BTreeMap::new(),
+                    naturals,
+                    BTreeMap::new(),
+                )
+            } else {
+                program.instantiate(entry, naturals, BTreeMap::new())
+            };
+            let diagnostic = |e| Failure::source(e, &program, &project.root);
+            selection
+                .map_err(diagnostic)
                 .and_then(|selection| {
-                    hierarchy::profile(
-                        &selection,
-                        &path,
-                        &project.root,
-                        paradigm.unwrap_or(CoefficientParadigm::R3),
-                        target,
-                    )
+                    if !runtime {
+                        let source = selection
+                            .elaborate_with_sparse_phases()
+                            .map_err(diagnostic)?;
+                        if !source
+                            .definitions()
+                            .iter()
+                            .flat_map(|d| d.steps())
+                            .any(compile::SourceStep::requires_finite_table)
+                        {
+                            return hierarchy::profile(
+                                &source,
+                                &path,
+                                &project.root,
+                                paradigm,
+                                target,
+                            );
+                        }
+                    }
+                    if !lifetimes && !target {
+                        crate::frontend::work::profile(qcp::FINITE_PROFILE);
+                    }
+                    let kernel =
+                        Kernel::new(&path, program.edition()).with_coefficient_paradigm(paradigm);
+                    let mut report = finite_profile(&selection, &kernel, &project.root, lifetimes)?;
+                    if target {
+                        super::target::refuse(
+                            &mut report,
+                            Failure(
+                                "unsupported",
+                                "no Clifford+T mapping for finite logical actions".into(),
+                            ),
+                        );
+                    }
+                    Ok(report)
                 })
                 .map_err(|mut failure| {
                     if failure.0 == "unsupported" {
@@ -356,9 +366,10 @@ fn execute(args: &[OsString], tool: Tool) -> Result<Report, Failure> {
                         if let Some(message) = failure.1.strip_suffix("; select the Raw profile") {
                             failure.1 = message.to_owned();
                         }
-                        if program
-                            .public_function_effect(entry)
-                            .is_some_and(|effect| effect != crate::ir::Effect::Unitary)
+                        if !lifetimes
+                            && program
+                                .public_function_effect(entry)
+                                .is_some_and(|effect| effect != crate::ir::Effect::Unitary)
                             && !failure.1.contains("pure unitary")
                         {
                             failure
@@ -390,8 +401,47 @@ fn qrate_test_hint(project: &Project) -> Option<String> {
     ))
 }
 
-fn workspace_report(subject: &CheckedSubject) -> Result<Report, Failure> {
-    let result = qcp::lifetimes(subject, subject.identity(), qcp::MAX_WORK)?;
+fn finite_profile(
+    selection: &compile::Instantiation,
+    kernel: &Kernel,
+    root: &Path,
+    lifetimes: bool,
+) -> Result<Report, Failure> {
+    let entry = selection.entry();
+    // The default profile requires the exported permission. Explicit
+    // --lifetimes measures the actual body under its checked public bound.
+    if !lifetimes
+        && selection.program().public_function_effect(entry) != Some(crate::ir::Effect::Unitary)
+    {
+        return Err(Error::Unsupported("expected a pure unitary entry").into());
+    }
+    let compiled = selection
+        .compile_runtime_with_kernel(kernel)
+        .map_err(|mut diagnostic| {
+            let primary = diagnostic.primary.take();
+            Failure::from(diagnostic).located(root, primary.as_ref())
+        })?;
+    let checked = compiled.program();
+    let subject = CheckedSubject {
+        identity: super::identify(
+            selection,
+            entry,
+            checked.artifact(),
+            checked.request(),
+            checked.coefficient_paradigm(),
+        )?,
+        program: checked.clone(),
+    };
+    workspace_report(&subject, lifetimes)
+}
+
+fn workspace_report(subject: &CheckedSubject, lifetimes: bool) -> Result<Report, Failure> {
+    let measure = if lifetimes {
+        qcp::lifetimes
+    } else {
+        qcp::finite_logical
+    };
+    let result = measure(subject, subject.identity(), qcp::MAX_WORK)?;
     let m = result.result;
     let scope_form = |index: usize| match &subject.program.raw().operations[index] {
         crate::ir::RawOp::StructuralCompute { .. } => "structural_xor",
@@ -412,13 +462,24 @@ fn workspace_report(subject: &CheckedSubject) -> Result<Report, Failure> {
             ])
         })
         .collect();
+    let domain = result.subject.coefficient_paradigm.ok_or_else(|| {
+        Failure(
+            "artifact_error",
+            "missing finite coefficient paradigm".into(),
+        )
+    })?;
     let mut summary = format!(
-        "{} ({})\npeak live qubits: {}\npeak workspace: {}\ndependency depth: {}\n",
+        "{} ({})\ncoefficient paradigm: {}\nlogical width: {}\nlogical actions: {}\npeak live qubits: {}\npeak workspace: {}\ndependency depth: {}\nanalysis work: {}/{}\n",
         result.subject.entry,
         result.analysis_profile,
+        domain.as_str(),
+        m.data_width,
+        m.logical_actions,
         m.peak_live,
         m.peak_workspace,
-        m.dependency_depth
+        m.dependency_depth,
+        result.work_used,
+        result.work_limit
     );
     for life in &m.lifetimes {
         use std::fmt::Write as _;
@@ -434,7 +495,7 @@ fn workspace_report(subject: &CheckedSubject) -> Result<Report, Failure> {
         )
         .expect("string formatting");
     }
-    let data = Value::object([
+    let mut data = Value::object([
         ("profile", string(result.analysis_profile)),
         ("subject", identity(&result.subject)),
         ("assurance", string("structural_measurement")),
@@ -452,6 +513,18 @@ fn workspace_report(subject: &CheckedSubject) -> Result<Report, Failure> {
         ("work_used", Value::Number(result.work_used as u64)),
         ("work_limit", Value::Number(result.work_limit as u64)),
     ]);
+    if !lifetimes {
+        let Value::Object(fields) = &mut data else {
+            unreachable!()
+        };
+        fields.insert("logical_width".into(), Value::Number(m.data_width as u64));
+        fields.insert("target_t_count".into(), Value::Null);
+        fields.insert(
+            "target_t_count_reason".into(),
+            string("no target decomposition"),
+        );
+        summary.push_str("target T count: unavailable without decomposition\n");
+    }
     Ok(Report {
         ok: true,
         summary,

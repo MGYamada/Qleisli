@@ -1,0 +1,3 @@
+pub unitary fn apply(q: Q<Bit>) -> Q<Bit> { h(q) }
+
+pub observe fn main() -> Bit { measure_z(apply(init0())) }

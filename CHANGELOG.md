@@ -6,6 +6,18 @@ development milestones from the scope of their evidence.
 
 ## Unreleased
 
+- Added a [tested command support matrix](docs/src/reference/command-support.md)
+  for projects, named entries, QLT probabilities, QCP logical and lifetime
+  measurements, and documentation examples. CI compares the same source and
+  expected observations across routes and protects every passing case. Named
+  execution supports the sixteenth-turn example under `R_infty`. The two
+  project checks and project run still refuse it. Selected word and carrier
+  limit diagnostics now point to the unique applicable quantum `if` and
+  retain the original width-check location. Corrected the documented
+  seven-bit observing contract limit and tested both sides of it (#1366).
+
+- QCP profiles reversible `basis` tables and direct or wrapped `with_computed` scopes on the selected native-checked Raw implementation. The default `finite-logical-v1` report and `--lifetimes` share wire, workspace and depth rules. Controlled calls expand their checked implementation with control dependencies. Unsupported target mappings retain the logical report and leave the T count unavailable. [#1366](https://github.com/MGYamada/Qleisli/issues/1366)
+
 - Project execution and emission now specialize the resolved dependencies of
   `main::main`. Use `qleisli check . --entry-only` to check that selection
   without running it. Plain `qleisli check .` keeps whole-project checking
