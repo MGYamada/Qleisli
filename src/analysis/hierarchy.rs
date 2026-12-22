@@ -269,7 +269,7 @@ pub(super) fn profile(
     target: bool,
 ) -> Result<Report, Failure> {
     let (checked, id, steps, call_sites) = checked_source(selection, path, root_dir, paradigm)?;
-    let mut budget = Budget::new(qcp::MAX_WORK);
+    let mut budget = Budget::new(qcp::MAX_WORK).observed("qcp_logical");
     let m = measure(&checked, &mut budget)?;
     charge(&mut budget, steps)?;
 

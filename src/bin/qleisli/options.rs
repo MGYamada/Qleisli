@@ -56,6 +56,7 @@ source-options: --source-bytes=N --project-bytes=N, or --legacy-source-limits; -
   Packaged builds select their bundled native Lean verifier automatically.
   Source builds select an audited verifier with --lean-kernel=PATH or QLEISLI_KERNEL.
   --entry-only checks concrete dependencies of main after the common project source checks.
+  --work reports budgets for check, run, sample, emit-ir, emit-proposal, test and profile.
   Plain project check validates all concrete roots and also accepts libraries without main.
   --paradigm=R_3|R_infty selects exact coefficients for project checks and execution (default: R_infty).
   Project checks and execution use the finite Raw phase profile, in multiples of one eighth.
@@ -174,6 +175,7 @@ impl Options {
                 Some("--legacy-source-limits") => legacy = true,
                 Some("--qrate") => qrate = true,
                 Some("--entry-only") => entry_only = true,
+                Some("--work") => {}
                 Some("--show-exact-zeros") if !json => show_exact_zeros = true,
                 Some("--show-exact-zeros") => {
                     return Err("--show-exact-zeros conflicts with --format=json".into());
@@ -239,6 +241,10 @@ impl Options {
             ("--legacy-source-limits", legacy && command == "verify-ir"),
             ("--qrate", qrate && matches!(command, "verify-ir" | "doc")),
             ("--entry-only", entry_only && command != "check"),
+            (
+                "--work",
+                seen.contains("--work") && matches!(command, "verify-ir" | "doc"),
+            ),
             ("--lean-kernel", lean_kernel.is_some() && command == "doc"),
             ("--paradigm", paradigm.is_some() && command == "doc"),
             ("--edition", edition.is_some() && command != "verify-ir"),

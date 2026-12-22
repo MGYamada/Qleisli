@@ -271,7 +271,9 @@ Limits that apply to these profiles:
 - Selected roots and ordinary project roots can use coherent basis maps over
   nominal labels, as the [type model](type-model.md) describes.
 - `Bits<0>` is never replaced by Unit, and its quantum owner stays linear.
-- Every concrete unused finite declaration requires checking.
+- A [whole-project check](work.md#checking-the-budget) includes unused
+  concrete finite declarations. Checking one entry retains the common
+  source judgment and the concrete checks required by that entry.
 - A lowering failure or a native failure cannot fall back to a weaker
   acceptance route.
 

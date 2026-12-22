@@ -185,6 +185,13 @@ pub(super) fn dispatch(args: &[OsString], json: bool) -> Outcome {
         }
     };
     let mut root = options.path.clone();
+    let whole = options.command == "check" && !options.entry_only;
+    qleisli::frontend::work::begin(
+        &format!("project {}", options.command),
+        if whole { "all" } else { "main::main" },
+        "finite-raw",
+        if whole { "project" } else { "entry" },
+    );
     let mut warnings = Vec::new();
     let result = (|| {
         let input = Input::select(&options).inspect_err(|_| {

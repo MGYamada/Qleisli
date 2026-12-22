@@ -321,6 +321,9 @@ pub(super) fn invoke_reply_with_work<T>(
             let body = bytes.strip_prefix(frame.as_bytes()).ok_or_else(|| {
                 Error::format("native response protocol or request identity differs")
             })?;
+            if let Some(failure) = work_refusal(body, work as usize)? {
+                return Ok(Err(failure));
+            }
             let mut projected = Vec::with_capacity(inner.len() + body.len());
             projected.extend_from_slice(inner);
             projected.extend_from_slice(body);
@@ -336,6 +339,71 @@ pub(super) fn invoke_reply_with_work<T>(
         super::verification_trace::finish(trace, error);
     }
     result
+}
+
+// Counts are diagnostics in a negative, request-bound reply. The process
+// status, protocol, digest and every affirmative profile field are still
+// checked independently. Never manufacture a charge from a bare limit.
+fn work_refusal(body: &[u8], allowance: usize) -> Result<Option<Rejection>> {
+    let Some(rest) = body.strip_prefix(b"error\nlimit\n") else {
+        return Ok(None);
+    };
+    let invalid = || Error::format("malformed native work refusal");
+    let mut fields = std::str::from_utf8(rest)
+        .map_err(|_| invalid())?
+        .split('\n');
+    let (name, limit, diagnostic, source) = match fields.next() {
+        Some("exact_work") if rest != b"exact_work\n" => (
+            "native_exact",
+            allowance,
+            "native exact matrix work budget exhausted",
+            false,
+        ),
+        Some("source_work") => (
+            "native_source",
+            crate::contract::DEFAULT_EXACT_WORK,
+            "native project source work budget exhausted",
+            true,
+        ),
+        _ => return Ok(None),
+    };
+    let decimal = |text: &str| {
+        !text.is_empty()
+            && text.bytes().all(|b| b.is_ascii_digit())
+            && (text.len() == 1 || !text.starts_with('0'))
+    };
+    let used = fields
+        .next()
+        .filter(|text| decimal(text))
+        .and_then(|text| text.parse::<usize>().ok())
+        .filter(|n| *n <= limit)
+        .ok_or_else(invalid)?;
+    let requested = fields
+        .next()
+        .filter(|text| decimal(text))
+        .ok_or_else(invalid)?;
+    // Lean Nat is unbounded. A request larger than usize is certainly over
+    // this allowance. Preserve the refusal and leave that field unknown.
+    let next = requested.parse::<usize>().ok();
+    // A wide pure-leaf contract additionally checks its ordinary root with
+    // the smaller default allowance. A nested refusal need not exhaust the
+    // outer request. The reply does not expose that separate root subtotal.
+    if fields.next() != Some("")
+        || fields.next().is_some()
+        || next == Some(0)
+        || limit != crate::contract::WIDE_PURE_LEAF_EXACT_WORK
+            && next.is_some_and(|amount| amount <= limit - used)
+    {
+        return Err(invalid());
+    }
+    crate::frontend::work::request(name, "work_units", limit, used, Some(next), source);
+    if source {
+        let requested = next.map_or_else(|| "unknown".to_owned(), |n| n.to_string());
+        return Ok(Some(Rejection::unlocated(Error::limit(format!(
+            "{diagnostic}. Used {used} of {limit} source work units, next requested {requested}"
+        )))));
+    }
+    Ok(Some(Rejection::unlocated(Error::limit(diagnostic))))
 }
 
 fn invoke_verification<T>(
@@ -650,6 +718,32 @@ mod tests {
         record_failure(&checker, &transport);
         assert!(outer.transport_error().is_none());
         outer.finish().unwrap();
+    }
+
+    #[test]
+    fn work_refusals_are_canonical_bounded_and_never_positive() {
+        let frame = |suffix: &str| work_refusal(format!("error\nlimit\n{suffix}").as_bytes(), 8);
+        for invalid in [
+            "exact_work\n8\n0\n",
+            "exact_work\n0\n8\n",
+            "exact_work\n9\n1\n",
+            "exact_work\n08\n1\n",
+            "exact_work\n8\n01\n",
+            "exact_work\n8\n1",
+            "exact_work\n8\n1\ntrailing\n",
+            "source_work\n7\n2\n",
+        ] {
+            assert!(frame(invalid).is_err(), "{invalid:?}");
+        }
+        for valid in [
+            "exact_work\n8\n1\n",
+            "exact_work\n7\n2\n",
+            "exact_work\n0\n99999999999999999999999999999\n",
+            "source_work\n20000000\n1\n",
+        ] {
+            assert_eq!(frame(valid).unwrap().unwrap().code, "limit");
+        }
+        assert!(frame("").unwrap().is_none());
     }
 
     #[test]

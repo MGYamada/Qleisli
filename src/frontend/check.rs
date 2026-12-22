@@ -233,6 +233,13 @@ pub(in crate::frontend) struct Budget {
 }
 impl Budget {
     pub fn charge(&self, span: Span, cells: usize) -> Result<()> {
+        super::work::shared(
+            "source_judgment",
+            "work_units",
+            self.limits.work,
+            self.limits.work.saturating_sub(self.remaining.get()),
+            cells,
+        );
         let remaining = self.remaining.get().checked_sub(cells).ok_or_else(|| {
             SourceError::new(
                 "limit",
@@ -902,12 +909,12 @@ pub(super) fn nominal_metadata(
 /// Concrete adapters retain this refusal until their actual nominal transport
 /// is integrated. Complete original source preparation is a separate judgment.
 pub(super) fn require_nominal_transport<'a>(
-    modules: impl IntoIterator<Item = (&'a str, &'a ast::Module)>,
+    modules: impl IntoIterator<Item = (&'a str, Span, &'a [ast::TypeDecl])>,
     mut charge: impl FnMut(Span, usize) -> Result<()>,
 ) -> Result<()> {
-    for (name, module) in modules {
-        charge(module.span, module.type_decls.len() + 1)?;
-        if let Some(declaration) = module.type_decls.first() {
+    for (name, span, types) in modules {
+        charge(span, types.len() + 1)?;
+        if let Some(declaration) = types.first() {
             return Err(SourceError::new(
                 "unsupported",
                 declaration.span,

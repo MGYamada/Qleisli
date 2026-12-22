@@ -51,6 +51,7 @@ impl Error for ExactError {}
 #[derive(Clone)]
 pub struct Budget {
     remaining: usize,
+    observation: Option<(&'static str, usize)>,
     source_remaining: Option<usize>,
     source_storage: Vec<Arc<Vec<(String, String)>>>,
     source_rows: Vec<Arc<(String, String)>>,
@@ -69,6 +70,7 @@ impl Budget {
     pub fn new(limit: usize) -> Self {
         Self {
             remaining: limit,
+            observation: None,
             source_remaining: None,
             source_storage: Vec::new(),
             source_rows: Vec::new(),
@@ -81,19 +83,45 @@ impl Budget {
         if entry_only && self.source_remaining.is_none() {
             self.source_remaining = Some(self.remaining);
         }
+        self.observed("exact_work")
+    }
+
+    pub(crate) fn observed(mut self, name: &'static str) -> Self {
+        self.observation = Some((name, self.remaining));
+        crate::frontend::work::charge(name, "work_units", self.remaining, 0, 0);
         self
     }
 
-    pub(crate) fn charge_source(&mut self, amount: usize) -> Result<(), ExactError> {
+    pub(crate) fn charge_source(&mut self, amount: usize) -> Result<(), super::ContractError> {
         if let Some(left) = &mut self.source_remaining {
-            *left = left.checked_sub(amount).ok_or(ExactError::WorkLimit)?;
+            if let Some((_, limit)) = self.observation {
+                crate::frontend::work::shared(
+                    "source_identity",
+                    "work_units",
+                    limit,
+                    limit.saturating_sub(*left),
+                    amount,
+                );
+            }
+            *left = left.checked_sub(amount).ok_or(super::ContractError::Limit(
+                "project source identity work budget exhausted",
+            ))?;
             Ok(())
         } else {
-            self.charge(amount)
+            self.charge(amount).map_err(Into::into)
         }
     }
 
     pub fn charge(&mut self, amount: usize) -> Result<(), ExactError> {
+        if let Some((name, limit)) = self.observation {
+            crate::frontend::work::charge(
+                name,
+                "work_units",
+                limit,
+                limit.saturating_sub(self.remaining),
+                amount,
+            );
+        }
         self.remaining = self
             .remaining
             .checked_sub(amount)
@@ -108,7 +136,7 @@ impl Budget {
     pub(crate) fn charge_source_row(
         &mut self,
         row: &Arc<(String, String)>,
-    ) -> Result<(), ExactError> {
+    ) -> Result<(), super::ContractError> {
         self.charge_source(self.source_rows.len() + 1)?;
         if !self.source_rows.iter().any(|seen| Arc::ptr_eq(seen, row)) {
             self.charge_source(row.0.len() + row.1.len())?;
@@ -124,7 +152,7 @@ impl Budget {
         &mut self,
         sources: &Arc<Vec<(String, String)>>,
         bytes: usize,
-    ) -> Result<(), ExactError> {
+    ) -> Result<(), super::ContractError> {
         self.charge_source(self.source_storage.len() + 1)?;
         if !self
             .source_storage

@@ -4,7 +4,6 @@ use std::path::Path;
 use std::time::{Duration, Instant};
 
 use super::{AdmissionFailure, AdmissionResult, Error, Result, source_evidence::Locator};
-#[cfg(test)]
 use crate::contract::DEFAULT_EXACT_WORK;
 use crate::edition::Edition;
 use crate::interchange::native_context::{Mode, VerificationMode};
@@ -164,9 +163,46 @@ fn response_with_work(
         }
         Reply::Checked { context, payload } => (context, payload),
     };
-    let [work, flag] = payload.as_slice() else {
-        return Err(Error::format("malformed/trailing native response"));
+    let (work, flag, source) = match payload.as_slice() {
+        [work, flag] => (*work, *flag, None),
+        [work, flag, "source_work", used, bound]
+            if mode.base == Mode::Contract
+                || scope != Scope::Inspection
+                    && (mode.base.supports_finite_selection()
+                        || matches!(mode.base, Mode::FiniteCoefficient(_))) =>
+        {
+            let used = work_count(used)?;
+            if work_count(bound)? != DEFAULT_EXACT_WORK || used > DEFAULT_EXACT_WORK {
+                return Err(Error::format("native source work bound disagrees"));
+            }
+            (*work, *flag, Some(used))
+        }
+        _ => return Err(Error::format("malformed/trailing native response")),
     };
+    let work = work_count(work)?;
+    if work > work_limit || flag != if requested { "1" } else { "0" } {
+        return Err(Error::format(
+            "native work bound or request coverage disagrees",
+        ));
+    }
+    if let Some(used) = source {
+        crate::frontend::work::request(
+            "native_source",
+            "work_units",
+            DEFAULT_EXACT_WORK,
+            used,
+            None,
+            true,
+        );
+    }
+    crate::frontend::work::request("native_exact", "work_units", work_limit, work, None, false);
+    Ok(Ok(Decision {
+        context,
+        exact_work: work,
+    }))
+}
+
+fn work_count(work: &str) -> Result<usize> {
     if work.is_empty()
         || work.len() > 8
         || !work.bytes().all(|b| b.is_ascii_digit())
@@ -174,18 +210,8 @@ fn response_with_work(
     {
         return Err(Error::format("noncanonical native work count"));
     }
-    let work: usize = work
-        .parse()
-        .map_err(|_| Error::format("invalid native work count"))?;
-    if work > work_limit || *flag != if requested { "1" } else { "0" } {
-        return Err(Error::format(
-            "native work bound or request coverage disagrees",
-        ));
-    }
-    Ok(Ok(Decision {
-        context,
-        exact_work: work,
-    }))
+    work.parse()
+        .map_err(|_| Error::format("invalid native work count"))
 }
 
 pub(super) fn check_mode(
@@ -451,6 +477,60 @@ mod tests {
                 assert_eq!(result.is_ok(), allowed, "{} {work}", mode.argument());
             }
         }
+    }
+
+    #[test]
+    fn source_work_is_a_separate_bounded_field_of_typed_responses() {
+        let decode = |mode: Mode, suffix: &str| {
+            let reply = format!(
+                "qleisli.native-result 3\naccepted\n2026\n{}\n{}\nexecution\n42\n1\n{suffix}",
+                env!("CARGO_PKG_VERSION"),
+                mode.argument()
+            );
+            response_bound(
+                reply.as_bytes(),
+                true,
+                Scope::Execution,
+                Edition::E2026,
+                mode,
+            )
+        };
+        let correct = "source_work\n20000000\n20000000\n";
+        for mode in [
+            Mode::Ordinary,
+            Mode::Contract,
+            Mode::CarrierPure,
+            Mode::QmatchSource,
+            Mode::QmatchSourceV5,
+            Mode::OrdinaryRoot,
+            Mode::RuntimeRoot,
+        ] {
+            let decoded = decode(mode, correct).unwrap().ok().unwrap();
+            assert_eq!(decoded.exact_work, 42);
+            for malformed in [
+                "source_work\n00\n20000000\n",
+                "source_work\n0\n20000001\n",
+                "source_work\n20000001\n20000000\n",
+                "source_work\n0\n20000000\n0\n",
+            ] {
+                assert!(decode(mode, malformed).is_err());
+            }
+        }
+        let inspected = format!(
+            "qleisli.native-result 3\naccepted\n2026\n{}\n{}\ninspection\n42\n0\n{correct}",
+            env!("CARGO_PKG_VERSION"),
+            Mode::Ordinary.argument()
+        );
+        assert!(
+            response_bound(
+                inspected.as_bytes(),
+                false,
+                Scope::Inspection,
+                Edition::E2026,
+                Mode::Ordinary
+            )
+            .is_err()
+        );
     }
 
     #[test]

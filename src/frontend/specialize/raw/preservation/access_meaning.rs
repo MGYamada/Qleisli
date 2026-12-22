@@ -13,7 +13,7 @@ use crate::ir::{
 use std::collections::{BTreeMap, BTreeSet};
 
 fn charge(cells: &mut usize, amount: usize, site: Site<'_>) -> Result<()> {
-    *cells = cells.saturating_add(amount);
+    super::charge_cells(cells, amount);
     if *cells > MAX_CELLS {
         return Err(site.error(
             "limit",

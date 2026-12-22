@@ -1077,7 +1077,7 @@ pub(super) fn with_control_roots(
     let span = source.definitions[source.root].span;
     let mut cells = 0;
     let mut charge = |at, amount| {
-        charge_retained_cells(&mut cells, amount, at)?;
+        charge_cells_for("control_dependencies", &mut cells, amount, at)?;
         budget
             .charge(amount)
             .map_err(|e| error("limit", at, e.to_string()))
@@ -1144,24 +1144,31 @@ fn build_profile(
     phase_limit: u32,
 ) -> Result<(ElaboratedProgram, usize)> {
     let mut cells = 0;
-    if !carrier
-        && instance
-            .closure
-            .as_ref()
-            .is_none_or(|scope| !scope.types.is_empty())
-    {
-        crate::frontend::check::require_nominal_transport(
-            instance
-                .program
-                .sources
-                .iter()
-                .map(|(name, source)| (name, source.syntax())),
-            |span, amount| {
-                charge_retained_cells(&mut cells, amount, span)
-                    .map_err(crate::frontend::check::SourceError::from)
-            },
-        )
-        .map_err(Error::from)?;
+    if !carrier {
+        let charge = |span, amount| {
+            charge_retained_cells(&mut cells, amount, span)
+                .map_err(crate::frontend::check::SourceError::from)
+        };
+        if let Some(scope) = &instance.closure {
+            let selected = scope.types.iter().map(|&id| {
+                let record = instance.program.checked.resolution.type_declaration(id);
+                let name = &record.name.0;
+                let module = instance.program.syntax(name).expect("original type owner");
+                let declaration = &module.type_decls[record.ast_index];
+                (
+                    name.as_str(),
+                    declaration.span,
+                    std::slice::from_ref(declaration),
+                )
+            });
+            crate::frontend::check::require_nominal_transport(selected, charge)?;
+        } else {
+            let all = instance.program.sources.iter().map(|(name, source)| {
+                let module = source.syntax();
+                (name, module.span, module.type_decls.as_slice())
+            });
+            crate::frontend::check::require_nominal_transport(all, charge)?;
+        }
     }
     let mut builder = Builder {
         program: &instance.program,
@@ -1294,6 +1301,7 @@ fn natural(
             template,
             arguments,
         } => {
+            crate::frontend::work::charge("selected_calls", "calls", MAX_CALLS, *calls, 1);
             *calls = calls
                 .checked_add(1)
                 .ok_or_else(|| error("limit", n.span, "static helper call accounting overflow"))?;
@@ -1563,6 +1571,11 @@ fn expected(value: &SourceValue, ty: &SourceType, span: Span) -> Result<()> {
 }
 
 fn charge_retained_cells(cells: &mut usize, n: usize, span: Span) -> Result<()> {
+    charge_cells_for("source_expansion", cells, n, span)
+}
+
+fn charge_cells_for(name: &'static str, cells: &mut usize, n: usize, span: Span) -> Result<()> {
+    crate::frontend::work::charge(name, "retained_cells", MAX_CELLS, *cells, n);
     *cells = cells
         .checked_add(n)
         .ok_or_else(|| error("limit", span, "source value accounting overflow"))?;
@@ -1644,6 +1657,7 @@ impl Builder<'_> {
         depth: usize,
     ) -> Result<usize> {
         self.enter(Span::default())?;
+        let _frame = self.program.work_frame(definition);
         let result = self.function_inner(definition, types, naturals, operations, depth);
         self.active_frames -= 1;
         result
@@ -1656,6 +1670,7 @@ impl Builder<'_> {
         operations: BTreeMap<String, SourceOperation>,
         depth: usize,
     ) -> Result<usize> {
+        crate::frontend::work::charge("selected_calls", "calls", MAX_CALLS, self.calls, 1);
         self.calls = self
             .calls
             .checked_add(1)
@@ -3085,6 +3100,13 @@ impl Builder<'_> {
                 let count = end
                     .checked_sub(start)
                     .ok_or_else(|| error("size", span, "negative concrete fold range"))?;
+                crate::frontend::work::charge(
+                    "fold_iterations",
+                    "iterations",
+                    MAX_FOLDS,
+                    self.folds,
+                    count as usize,
+                );
                 self.folds = self
                     .folds
                     .checked_add(count as usize)
@@ -3289,6 +3311,7 @@ impl Builder<'_> {
                 }
             }
         }
+        crate::frontend::work::charge("source_steps", "steps", MAX_STEPS, self.steps, 1);
         self.steps = self
             .steps
             .checked_add(1)

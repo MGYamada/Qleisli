@@ -52,7 +52,7 @@ pub(super) fn charge(steps: &[CircuitStep], cells: &mut usize, span: Span) -> Re
                     indices, evidence, ..
                 } => indices.len() + evidence.expanded_steps(),
             };
-        *cells = cells.saturating_add(size);
+        super::charge_lowering_cells(cells, size);
         if *cells > MAX_CELLS {
             return Err(Error::new(
                 "limit",
@@ -213,7 +213,7 @@ pub(super) fn flatten(
                     ));
                 }
                 // The table and zero phases are charged before either copy.
-                *cells = cells.saturating_add(257 + wires.len() + 2 * table.len());
+                super::charge_lowering_cells(cells, 257 + wires.len() + 2 * table.len());
                 if *cells > MAX_CELLS || steps.len() >= MAX_OPERATIONS {
                     return Err(Error::new(
                         "limit",

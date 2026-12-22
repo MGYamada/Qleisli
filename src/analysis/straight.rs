@@ -87,7 +87,21 @@ impl Circuit {
     fn append(&mut self, c: &Self, offset: usize, remaining: &mut usize) -> Result<()> {
         let end = offset + c.layout.len();
         let wires = self.layout.get_mut(offset..end).ok_or_else(bad)?;
+        crate::frontend::work::charge(
+            "target_expansion",
+            "copy_units",
+            LIMIT * 32,
+            LIMIT * 32 - *remaining,
+            1 + c.gates.len(),
+        );
         *remaining = remaining.checked_sub(1 + c.gates.len()).ok_or_else(limit)?;
+        crate::frontend::work::peak(
+            "target_gates",
+            "gates",
+            LIMIT,
+            self.gates.len(),
+            c.gates.len(),
+        );
         if self.gates.len() + c.gates.len() > LIMIT {
             return Err(limit());
         }
@@ -126,6 +140,7 @@ impl Circuit {
     pub(super) fn decode(checked: &NativeChecked, proof: bool) -> Result<Self> {
         let graph = json::parse(checked.payload())?;
         let defs = graph.field("definitions")?.array()?;
+        crate::frontend::work::charge("target_definitions", "definitions", LIMIT, 0, defs.len());
         if defs.len() > LIMIT {
             return Err(limit());
         }
@@ -133,6 +148,7 @@ impl Circuit {
         let mut table: Vec<Circuit> = Vec::new();
         // Bound aggregate copying across shared nodes separately from final gates.
         let mut remaining = LIMIT * 32;
+        crate::frontend::work::charge("target_expansion", "copy_units", remaining, 0, 0);
         for node in defs {
             let intf = node.field("interface")?;
             let inputs = intf.field("inputs")?;
@@ -200,6 +216,13 @@ impl Circuit {
                         c.inverse()?;
                     } else {
                         let times = at(body.field("count")?)?;
+                        crate::frontend::work::peak(
+                            "target_repetitions",
+                            "iterations",
+                            LIMIT,
+                            0,
+                            times,
+                        );
                         if times > LIMIT {
                             return Err(limit());
                         }
@@ -227,7 +250,17 @@ impl Circuit {
                         .get(at(raw.field("root")?)?)
                         .ok_or_else(bad)?;
                     for op in p.field("operations")?.array()? {
-                        if op.field("tag")?.text()? != "gate" || c.gates.len() >= LIMIT {
+                        if op.field("tag")?.text()? != "gate" {
+                            return Err(bad());
+                        }
+                        crate::frontend::work::peak(
+                            "target_gates",
+                            "gates",
+                            LIMIT,
+                            c.gates.len(),
+                            1,
+                        );
+                        if c.gates.len() >= LIMIT {
                             return Err(bad());
                         }
                         let k = match op.field("gate")?.text()? {

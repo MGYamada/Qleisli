@@ -227,6 +227,7 @@ fn bind_name(
                     .ok_or_else(|| SourceError::new("limit", span, "scope type count overflow"))?;
             }
         }
+        crate::frontend::work::shared("retained_scope", "type_cells", limit, cells, size);
         if cells.checked_add(size).is_none_or(|n| n > limit) {
             return Err(SourceError::new(
                 "limit",

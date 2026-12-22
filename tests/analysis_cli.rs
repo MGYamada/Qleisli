@@ -839,6 +839,34 @@ fn distribution_reference_and_suite_allowance_are_checked() {
         10
     );
     assert!(result.contains("\"outcome\":\"work_limit\""));
+    let measured = run_cli_report(
+        Command::new(env!("CARGO_BIN_EXE_qleisli"))
+            .arg("test")
+            .arg(&root.0)
+            .args(["--format=json", "--work"]),
+        1,
+    );
+    let (prefix, work) = measured.split_once(",\"work\":").unwrap();
+    assert_eq!(result, format!("{prefix}}}\n\n"));
+    assert_eq!(work.matches("\"assertion\":").count(), 11);
+    assert_eq!(work.matches("\"name\":\"simulation\"").count(), 10);
+    assert_eq!(work.matches("\"name\":\"suite_reservations\"").count(), 1);
+    let shared = work
+        .split_once("\"name\":\"suite_reservations\"")
+        .unwrap()
+        .1
+        .split_once('}')
+        .unwrap()
+        .0;
+    for field in [
+        "\"scope\":\"suite\"",
+        "\"state\":\"refused\"",
+        "\"used\":10000000",
+        "\"remaining\":0",
+        "\"next_requested\":1000000",
+    ] {
+        assert!(shared.contains(field), "{shared}");
+    }
     assert!(
         result.contains("1000000")
             && result.contains("10000000")

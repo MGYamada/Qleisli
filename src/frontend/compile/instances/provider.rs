@@ -429,7 +429,7 @@ impl Compiler<'_> {
                 // identities, so compare the complete canonical accepted Raw
                 // graph and retained dependency source bytes before reuse.
                 let cost = cached.comparison_work(&body);
-                self.charge(module, span, cost)?;
+                self.charge_snapshot(module, span, cost)?;
                 let cached = &self.providers[&cache];
                 if !cached.same_artifact(&body) {
                     return Err(self.error(

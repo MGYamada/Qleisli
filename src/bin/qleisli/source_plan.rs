@@ -466,6 +466,7 @@ fn prepare(options: &Options, program: &ParsedProgram) -> Result<PreparedIr> {
         && options.request.is_none()
         && options.provider.is_none();
     let instantiation = if typed {
+        qleisli::frontend::work::profile("typed-raw");
         program.instantiate_runtime_with_types(
             &options.entry,
             types,
@@ -533,6 +534,7 @@ fn prepare(options: &Options, program: &ParsedProgram) -> Result<PreparedIr> {
             },
         }
     };
+    qleisli::frontend::work::profile(if hierarchy { "hierarchy" } else { "raw" });
     let executing = matches!(options.command.as_str(), "run" | "sample");
     if !hierarchy {
         if options.basis.is_some() {
@@ -919,6 +921,16 @@ fn fields(mut object: String, extra: &str) -> String {
     object
 }
 fn execute(options: &Options) -> Result<String> {
+    qleisli::frontend::work::begin(
+        &format!("selected {}", options.command),
+        &options.entry,
+        match options.ir_profile {
+            IrProfile::Auto => "auto",
+            IrProfile::Raw => "raw",
+            IrProfile::Hierarchy => "hierarchy",
+        },
+        "entry",
+    );
     let program = ParsedProgram::load(options.modules.clone())?.for_entry_checks();
     execute_loaded(options, &program).map_err(|mut error| {
         error.locate(&program);
@@ -978,27 +990,39 @@ pub(super) fn run(args: &[OsString]) -> ExitCode {
         .and_then(|arg| arg.to_str())
         .unwrap_or("");
     let json = args.iter().any(|arg| arg == "--format=json");
-    let result = match &options {
-        Ok(options) => execute(options),
-        Err(reason) => Err(Failure::new("usage", reason)),
-    };
+    let (result, work) = qleisli::frontend::work::capture(
+        args.iter().any(|arg| arg == "--work"),
+        || match &options {
+            Ok(options) => execute(options),
+            Err(reason) => Err(Failure::new("usage", reason)),
+        },
+    );
+    if let Some(work) = work.as_ref().filter(|_| !json) {
+        work.print(result.is_ok());
+    }
     match result {
         Ok(result) => {
-            let document = if json {
+            let mut document = if json {
                 super::json::envelope(command, None, &result)
             } else {
                 format!("{result}\n")
             };
+            if let Some(work) = work.as_ref().filter(|_| json) {
+                work.append_json(&mut document, true);
+            }
             super::write_stdout(document.as_bytes(), "selected source result")
         }
         Err(error) => {
             let status = ExitCode::from(if error.code == "usage" { 2 } else { 1 });
             if json {
-                let document = super::json::envelope(
+                let mut document = super::json::envelope(
                     command,
                     Some(&error.diagnostic(options.as_ref().ok())),
                     "null",
                 );
+                if let Some(work) = &work {
+                    work.append_json(&mut document, false);
+                }
                 if super::write_stdout(document.as_bytes(), "selected source diagnostic")
                     != ExitCode::SUCCESS
                 {

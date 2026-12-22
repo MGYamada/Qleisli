@@ -1745,6 +1745,14 @@ A nine-bit dense dimension returns `limit` before allocating matrix entries.
   counter.
 - Rust charges native receipts against the unspent exact work of the caller,
   across all sites and calls.
+- Finite requests with source evidence also bound original-source work at
+  20,000,000 units per request. The checker validates the original bytes,
+  declarations and required identities before acceptance. These costs use
+  a separate project counter. Source-only differences can exhaust that
+  counter while leaving the selected entry's exact work unchanged.
+  Whole-project validation retains its aggregate Rust allowances.
+  [Work reports](work.md#checking-the-budget) distinguish the per-request
+  values from the enclosing Rust budget.
 
 ### CLI success reports
 

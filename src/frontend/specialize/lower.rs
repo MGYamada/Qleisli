@@ -378,6 +378,7 @@ impl Graph {
         }
     }
     fn charge(&mut self, n: usize) -> Result<()> {
+        crate::frontend::work::charge("hierarchy_proposal", "bytes", 16 << 20, self.bytes, n);
         self.bytes = self
             .bytes
             .checked_add(n)
@@ -2315,7 +2316,8 @@ pub(super) fn lower_with_checked_operation(
         .operation()
         .ok_or_else(|| fail("hierarchy binding requires an original source operation binding"))?;
     let witness = if operation_needs_source_witness(proposal.source(), op)? {
-        let mut budget = crate::contract::exact::Budget::new(crate::contract::DEFAULT_EXACT_WORK);
+        let mut budget = crate::contract::exact::Budget::new(crate::contract::DEFAULT_EXACT_WORK)
+            .observed("hierarchy_witness");
         let mut cells = 0;
         Some(check.source_witness(&mut budget, &mut cells)?)
     } else {
@@ -2332,7 +2334,8 @@ pub(super) fn lower_with_checked_operation(
 pub(super) fn lower_with_checked_meanings(
     check: &super::CheckedSourceMeanings<'_>,
 ) -> Result<HierarchyProposal> {
-    let mut budget = crate::contract::exact::Budget::new(crate::contract::DEFAULT_EXACT_WORK);
+    let mut budget = crate::contract::exact::Budget::new(crate::contract::DEFAULT_EXACT_WORK)
+        .observed("hierarchy_witness");
     let operations = check
         .leaves
         .iter()

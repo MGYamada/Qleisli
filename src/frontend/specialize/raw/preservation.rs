@@ -26,6 +26,18 @@ const MAX_STEPS: usize = 10_000;
 const MAX_CELLS: usize = 100_000;
 const MAX_LIVE: usize = 16;
 
+// Access traces and their Meaning checks borrow these same counters from
+// Replay. Keep increments and their observations together across helpers.
+fn charge_cells(cells: &mut usize, count: usize) {
+    crate::frontend::work::charge("raw_replay", "value_cells", MAX_CELLS, *cells, count);
+    *cells = cells.saturating_add(count);
+}
+
+fn charge_call(calls: &mut usize) {
+    crate::frontend::work::charge("raw_replay_calls", "calls", MAX_CALLS, *calls, 1);
+    *calls = calls.saturating_add(1);
+}
+
 #[derive(Clone, Copy)]
 struct Site<'a> {
     module: &'a str,
@@ -535,7 +547,7 @@ impl Replay<'_, '_> {
         )
     }
     fn charge(&mut self, count: usize, site: Site<'_>) -> Result<()> {
-        self.cells = self.cells.saturating_add(count);
+        charge_cells(&mut self.cells, count);
         if self.cells > MAX_CELLS {
             return Err(site.error("limit", "Raw replay exceeds 100000 value cells"));
         }
@@ -1632,7 +1644,7 @@ impl Replay<'_, '_> {
             }
             return self.function(id, arguments, depth, site);
         }
-        self.calls += 1;
+        charge_call(&mut self.calls);
         if self.calls > MAX_CALLS || depth > MAX_DEPTH {
             return Err(site.error("limit", "Raw operation replay exceeds call/depth bounds"));
         }
@@ -1842,7 +1854,7 @@ impl Replay<'_, '_> {
         depth: usize,
         call_site: Site<'_>,
     ) -> Result<Vec<Atom>> {
-        self.calls += 1;
+        charge_call(&mut self.calls);
         if self.calls > MAX_CALLS || depth > MAX_DEPTH {
             return Err(call_site.error("limit", "Raw replay exceeds its call/depth bound"));
         }
@@ -1851,6 +1863,10 @@ impl Replay<'_, '_> {
             .definitions()
             .get(id)
             .ok_or_else(|| call_site.invalid("source call refers to a missing definition"))?;
+        let _frame = source
+            .instantiation()
+            .program
+            .work_frame(definition.original);
         let site = Site::definition(definition);
         let declared = effect(definition.effect(), site)?;
         if arguments.len() != definition.inputs().len() {
@@ -1874,6 +1890,7 @@ impl Replay<'_, '_> {
             .collect();
         for step in definition.steps() {
             step.check_access_shape()?;
+            crate::frontend::work::charge("raw_replay_steps", "steps", MAX_STEPS, self.steps, 1);
             self.steps += 1;
             let site = Site {
                 module: step.module(),
@@ -2167,6 +2184,8 @@ pub(super) fn check_subject_with_meanings(
     {
         return Err(site.error("limit", "Raw proposal exceeds replay bounds"));
     }
+    let _pass =
+        crate::frontend::work::pass(&["raw_replay", "raw_replay_calls", "raw_replay_steps"]);
     let mut replay = Replay {
         source,
         raw,

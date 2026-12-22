@@ -874,7 +874,7 @@ fn json_usage_is_atomic_and_keeps_the_usage_exit_code() {
         )
         .replace(
             "  --qrate selects",
-            "  --entry-only checks concrete dependencies of main after the common project source checks.\n  Plain project check validates all concrete roots and also accepts libraries without main.\n  --qrate selects",
+            "  --entry-only checks concrete dependencies of main after the common project source checks.\n  --work reports budgets for check, run, sample, emit-ir, emit-proposal, test and profile.\n  Plain project check validates all concrete roots and also accepts libraries without main.\n  --qrate selects",
         )
         .replace(
             "  qleisli help ecosystem\n",

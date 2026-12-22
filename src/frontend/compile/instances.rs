@@ -138,6 +138,7 @@ pub(super) enum Expansion {
     Suspended,
 }
 pub(super) struct Frame {
+    _observation: Option<crate::frontend::work::Frame>,
     project_library_call: Option<(Arc<str>, Span)>,
     checking: Option<Key>,
     owner: Option<Key>,
@@ -455,7 +456,12 @@ impl Compiler<'_> {
                 arguments.push(match &formal.kind {
                     StaticKind::Basis => {
                         let basis = &closed.bases[&formal.key];
-                        self.charge_at(&mut work, module, span, operations::port_nodes(basis))?;
+                        self.charge_type_at(
+                            &mut work,
+                            module,
+                            span,
+                            operations::port_nodes(basis),
+                        )?;
                         Argument::Basis(basis.clone())
                     }
                     StaticKind::Natural => Argument::Natural(closed.naturals[&formal.key]),
@@ -613,6 +619,7 @@ impl Compiler<'_> {
         let depth = self.concrete_context.depth;
         self.concrete_context.depth += usize::from(!decreasing);
         Ok(Frame {
+            _observation: self.work_frame(instance.definition),
             project_library_call: std::mem::replace(
                 &mut self.concrete_context.project_library_call,
                 library_call,
@@ -679,6 +686,7 @@ impl Compiler<'_> {
             ));
         }
         Ok(Frame {
+            _observation: self.work_frame(owner),
             project_library_call: self.concrete_context.project_library_call.clone(),
             depth: self.concrete_context.depth,
             conditional_naturals: std::mem::replace(
@@ -729,6 +737,7 @@ impl Compiler<'_> {
             result?;
         }
         let frame = Frame {
+            _observation: self.work_frame(owner),
             project_library_call: self.concrete_context.project_library_call.clone(),
             checking: self.checking,
             owner: self.concrete_context.owner,
@@ -945,7 +954,7 @@ impl Compiler<'_> {
             &instance.interface.bases,
             span,
             &mut |span, cells| {
-                self.charge_at(&mut work, &module, span, cells)
+                self.charge_type_at(&mut work, &module, span, cells)
                     .map_err(|error| {
                         charge_error = Some(error);
                         SourceError::new("limit", span, "closed body type work limit")

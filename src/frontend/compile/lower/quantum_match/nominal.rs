@@ -1373,9 +1373,9 @@ pub(super) fn emit<'a>(
     let selector_bits = lower.raw.registers[&selector_slot].wires.len();
     lower
         .compiler
-        .charge(module, span, Value::nominal_type_work(basis) + count)?;
+        .charge_with_identity(module, span, count, Value::nominal_type_work(basis))?;
     let basis = lower.raw.registers[&selector_slot].basis.clone();
-    lower.compiler.charge(
+    lower.compiler.charge_snapshot(
         module,
         span,
         Value::nominal_type_work(&lower.raw.registers[&target_slot].basis),

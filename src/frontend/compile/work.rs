@@ -43,9 +43,24 @@ struct ComputedCharge {
 }
 
 impl BodyWork {
-    pub(super) fn record_exact(&mut self, compiler: &Compiler<'_>, key: Key, before: usize) {
+    pub(super) fn record_exact(
+        &mut self,
+        compiler: &Compiler<'_>,
+        key: Key,
+        before: usize,
+        complete: bool,
+    ) {
         if let Originals::Project(project) = compiler.originals {
             let units = before.saturating_sub(compiler.exact_work.remaining());
+            if let Some((owner, start)) = compiler.concrete_context.body_work.active {
+                debug_assert_eq!(owner, key);
+                crate::frontend::work::root(
+                    key,
+                    compiler.work.saturating_sub(start),
+                    units,
+                    complete,
+                );
+            }
             self.record(&compiler.source, project, key, units);
         }
     }
@@ -83,7 +98,8 @@ impl BodyWork {
             .message
             .strip_prefix("native ")
             .unwrap_or(&error.message);
-        if !message.starts_with(&exhausted) {
+        let source_limit = message.starts_with("project source work budget exhausted");
+        if !source_limit && !message.starts_with(&exhausted) {
             return;
         }
         let Some((_, largest)) = self.largest[0] else {
@@ -92,6 +108,11 @@ impl BodyWork {
         let resolution = &compiler.source.resolution;
         let remaining = compiler.exact_work.remaining();
         let used = crate::contract::DEFAULT_EXACT_WORK.saturating_sub(remaining);
+        if source_limit {
+            error
+                .message
+                .push_str(". The entry's exact allowance is separate");
+        }
         write!(
             error.message,
             ". The project was charged {used} of {} exact work units before refusal. \
@@ -140,6 +161,9 @@ impl BodyWork {
                 .push_str(" Native root checks cover the whole body and are not split by site.");
         }
 
+        if source_limit {
+            return;
+        }
         // Retain a local operation if the verifier could identify one.
         // Otherwise preserve the bundled location in the message and make
         // the largest local contributor directly navigable.

@@ -335,6 +335,20 @@ impl<'a> Compiler<'a> {
         self.charge(module, span, 1)
     }
 
+    fn work_frame(&self, key: Key) -> Option<super::work::Frame> {
+        super::work::enter(key, || {
+            let name = &self.source.resolution.declaration(key).name;
+            (
+                name,
+                self.originals
+                    .module(&name.0)
+                    .expect("original module")
+                    .source,
+                self.declarations[&key].span,
+            )
+        })
+    }
+
     fn charge(&mut self, module: &str, span: Span, amount: usize) -> Result<(), CompileError> {
         let mut work = self.work;
         self.charge_at(&mut work, module, span, amount)?;
@@ -373,6 +387,12 @@ impl<'a> Compiler<'a> {
             .selected_work
             .filter(|_| self.force_typed_root)
             .unwrap_or(MAX_WORK);
+        let name = if self.selected_work.is_some() && !self.force_typed_root {
+            "source_snapshot_with_evidence"
+        } else {
+            "source_snapshot"
+        };
+        super::work::shared(name, "work_units", ceiling, used, amount);
         if amount > ceiling.saturating_sub(used) {
             return Err(self.error(
                 module, span, ErrorCode::Limit,
@@ -381,6 +401,38 @@ impl<'a> Compiler<'a> {
         }
         meter.set(used + amount);
         Ok(())
+    }
+
+    // The type and interface callbacks include complete original byte
+    // comparisons for source-bound types. Those validations are part of
+    // the source snapshot. Built-in types have no source identity.
+    fn charge_type_at(
+        &self,
+        work: &mut usize,
+        module: &str,
+        span: Span,
+        amount: usize,
+    ) -> Result<(), CompileError> {
+        if self.source.nominals.is_empty() {
+            self.charge_at(work, module, span, amount)
+        } else {
+            self.charge_snapshot_at(work, module, span, amount)
+        }
+    }
+
+    fn charge_with_identity(
+        &mut self,
+        module: &str,
+        span: Span,
+        nodes: usize,
+        identity: usize,
+    ) -> Result<(), CompileError> {
+        if self.concrete_context.entry_only && identity != 0 {
+            self.charge_snapshot(module, span, identity)?;
+            self.charge(module, span, nodes)
+        } else {
+            self.charge(module, span, nodes.saturating_add(identity))
+        }
     }
 
     fn charge_at(
@@ -395,6 +447,12 @@ impl<'a> Compiler<'a> {
             None if self.concrete_context.entry_only => ("entry", MAX_WORK),
             None => ("project-wide", MAX_WORK),
         };
+        let name = if self.selected_work.is_some() && !self.force_typed_root {
+            "source_with_evidence"
+        } else {
+            "source_expansion"
+        };
+        super::work::charge(name, "work_units", ceiling, *work, amount);
         if amount > ceiling.saturating_sub(*work) {
             let root = self
                 .concrete_context
@@ -671,7 +729,7 @@ impl<'a> Compiler<'a> {
             let charge = |span, cells| {
                 let mut used = work.get();
                 let result = self
-                    .charge_at(&mut used, &module, span, cells)
+                    .charge_type_at(&mut used, &module, span, cells)
                     .map_err(|error| {
                         *charge_error.borrow_mut() = Some(error);
                         SourceError::new("limit", span, "finite closed-interface work limit")
@@ -1497,11 +1555,12 @@ fn check_project_bodies(
     for ordinal in 0..compiler.source.dependency_order.len() {
         let key = compiler.source.dependency_order[ordinal];
         compiler.checking = Some(key);
+        let _frame = compiler.work_frame(key);
         if compiler.declarations[&key].kind == FnKind::Meaning {
             compiler.concrete_context.body_work.active = Some((key, compiler.work));
             let before = compiler.exact_work.remaining();
             let result = compiler.compile_meaning(&key);
-            exact_checks.record_exact(compiler, key, before);
+            exact_checks.record_exact(compiler, key, before, result.is_ok());
             compiler.concrete_context.body_work.finish(compiler.work);
             result?;
             continue;
@@ -1515,7 +1574,7 @@ fn check_project_bodies(
             compiler.concrete_context.body_work.active = Some((key, compiler.work));
             let before = compiler.exact_work.remaining();
             let result = lower::lower_function(compiler, &key);
-            exact_checks.record_exact(compiler, key, before);
+            exact_checks.record_exact(compiler, key, before, result.is_ok());
             compiler.concrete_context.body_work.finish(compiler.work);
             let program = result?;
             if Some(key) == entry {

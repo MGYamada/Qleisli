@@ -241,6 +241,13 @@ impl<'a> Parser<'a> {
                     }
                     continue;
                 }
+                crate::frontend::work::shared(
+                    "suite_assertions",
+                    "assertions",
+                    MAX_ASSERTIONS,
+                    cases.len(),
+                    1,
+                );
                 if cases.len() >= MAX_ASSERTIONS {
                     return Err(Failure("work_limit", "suite exceeds 256 assertions".into()));
                 }
@@ -389,6 +396,8 @@ impl Case<'_> {
                 simulation::LIMITS.max_execution_steps,
             ),
         };
+        crate::frontend::work::begin("qlt", &self.entry, profile, "entry");
+        crate::frontend::work::assertion(self.file, self.name, self.ordinal);
         let mut probabilities = Value::Null;
         let previous = *remaining;
         let mut key = Identity::new("qleisli.qlt.case.v1");
@@ -458,6 +467,7 @@ impl Case<'_> {
                 ))),
             }
         });
+        crate::frontend::work::finish(result.is_ok());
         let (outcome, message) = match result {
             Ok(None) => ("passed", String::new()),
             Ok(Some((message, witness))) => {

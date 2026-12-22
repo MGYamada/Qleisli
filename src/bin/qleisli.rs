@@ -164,10 +164,16 @@ fn run(args: &[std::ffi::OsString], trace: &mut verification_trace::Command) -> 
         return source_plan::run(args);
     }
     let json = args.iter().any(|arg| arg == "--format=json");
-    let outcome = source_commands::dispatch(args, json);
+    let (outcome, work) =
+        qleisli::frontend::work::capture(args.iter().any(|arg| arg == "--work"), || {
+            source_commands::dispatch(args, json)
+        });
     trace.source(&outcome);
     if json {
-        return json::render(outcome);
+        return json::render(outcome, work.as_ref());
+    }
+    if let Some(work) = work {
+        work.print(outcome.result.is_ok());
     }
     render_text(outcome)
 }

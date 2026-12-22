@@ -2230,14 +2230,13 @@ fn named_compute_and_inline_predicates_fit_the_shared_budget_independently() {
             .unwrap_err();
         assert_eq!(error.code, "contract", "{case}: {error}");
     }
-    let exhausted = compile_project(&controls.join("more")).unwrap_err();
-    assert_eq!(exhausted.code, qleisli::frontend::compile::ErrorCode::Limit);
-    assert!(
-        exhausted
-            .message
-            .contains("exact matrix work budget exhausted"),
-        "{exhausted}"
-    );
+    // The extra uncalled wrapper requires a fresh check in this project
+    // API. Its full source snapshot now has a distinct native allowance.
+    let additional = compile_project(&controls.join("more")).unwrap();
+    assert_eq!(additional.source_body_scope(), named.source_body_scope());
+    let probabilities = run_closed(&additional, SimulationLimits::default()).unwrap();
+    assert_eq!(probabilities.len(), 1);
+    assert!((probabilities[&Vec::new()] - 1.0).abs() < 1e-12);
 }
 
 // Audit the retained comparison separately from the live budget and contract tests.

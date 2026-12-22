@@ -123,7 +123,7 @@ impl Lowerer<'_, '_> {
         }
         self.effect = self.effect.max(then_effect);
         self.contract_effect = self.contract_effect.max(then_contract_effect);
-        self.compiler.charge(
+        self.compiler.charge_snapshot(
             module,
             span,
             total_size(
@@ -143,14 +143,15 @@ impl Lowerer<'_, '_> {
             ));
         }
         *env = then_env;
-        self.compiler.charge(
+        self.compiler.charge_with_identity(
             module,
             span,
             then_result
                 .tree_size()
                 .nodes
-                .saturating_add(else_result.tree_size().nodes)
-                .saturating_add(then_result.nominal_equality_work())
+                .saturating_add(else_result.tree_size().nodes),
+            then_result
+                .nominal_equality_work()
                 .saturating_add(else_result.nominal_equality_work()),
         )?;
         if then_result.ty() != else_result.ty() {
@@ -329,7 +330,7 @@ impl Lowerer<'_, '_> {
                 .merge_classical_word(module, span, a, b, classical)
                 .map(Value::bits),
             (Value::Enumeration(ty, a), Value::Enumeration(other, b)) => {
-                self.compiler.charge(
+                self.compiler.charge_snapshot(
                     module,
                     span,
                     Value::nominal_type_work(&ty).saturating_add(Value::nominal_type_work(&other)),

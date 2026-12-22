@@ -124,7 +124,7 @@ fn measure(
     if work_limit > MAX_WORK {
         return Err(Error::WorkLimit);
     }
-    let mut budget = Budget::new(work_limit);
+    let mut budget = Budget::new(work_limit).observed("qcp_logical");
     budget
         .charge(raw.quantum_inputs.len())
         .map_err(|_| Error::WorkLimit)?;

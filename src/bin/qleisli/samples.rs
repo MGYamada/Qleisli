@@ -35,6 +35,11 @@ fn collect_with_budget(
             max_execution_steps: remaining.min(per_shot_steps) as usize,
             ..per_shot
         };
+        let _shot = qleisli::frontend::work::shot(
+            max_steps as usize,
+            total as usize,
+            Some(per_shot.max_execution_steps),
+        );
         let sample = sample_closed(program, &mut random, limits).map_err(|error| {
             let code = match &error {
                 SampleError::Limit(_) => "limit",

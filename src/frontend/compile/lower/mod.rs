@@ -454,8 +454,12 @@ impl Lowerer<'_, '_> {
                             "ordinary nominal input exceeds the six-bit finite carrier profile",
                         )
                     })? as usize;
-                self.compiler
-                    .charge(module, span, Value::nominal_type_work(ty) + width + 1)?;
+                self.compiler.charge_with_identity(
+                    module,
+                    span,
+                    width + 1,
+                    Value::nominal_type_work(ty),
+                )?;
                 match &nominal.body {
                     Body::Enum(_) => {
                         let ids = (0..width).map(|_| self.classical()).collect::<Vec<_>>();
@@ -605,6 +609,13 @@ impl Lowerer<'_, '_> {
             )));
         }
         if self.compiler.force_typed_root {
+            crate::frontend::work::charge(
+                "selected_calls",
+                "calls",
+                1024,
+                self.compiler.selected_calls,
+                1,
+            );
             if self.compiler.selected_calls >= 1024 {
                 return Err(expansion_limit(
                     "selected ordinary expansion exceeds 1024 calls",
@@ -1051,7 +1062,7 @@ impl Lowerer<'_, '_> {
         {
             self.compiler.charge(module, block.span, env_size(&entry))?;
         }
-        self.compiler.charge(
+        self.compiler.charge_snapshot(
             module,
             block.span,
             total_size(
@@ -1078,7 +1089,7 @@ impl Lowerer<'_, '_> {
         names: &mut BTreeSet<String>,
     ) -> Result<(), CompileError> {
         self.compiler
-            .charge(module, pattern.span, value.nominal_equality_work())?;
+            .charge_snapshot(module, pattern.span, value.nominal_equality_work())?;
         pattern::bind(
             pattern,
             value,
@@ -2761,14 +2772,11 @@ fn lower_function_in_context(
     // Retain the original argument forest before call expansion consumes it.
     // Ordinary zero-width arguments still contribute their complete storage node.
     let input_storage = if quantum_inputs.is_empty() {
-        lower.compiler.charge(
+        lower.compiler.charge_with_identity(
             &key_name.0,
             decl.span,
-            total_size(args.iter().map(|arg| {
-                arg.tree_size()
-                    .nodes
-                    .saturating_add(arg.nominal_equality_work())
-            })),
+            total_size(args.iter().map(|arg| arg.tree_size().nodes)),
+            total_size(args.iter().map(Value::nominal_equality_work)),
         )?;
         args.iter()
             .map(ordinary::storage)
@@ -2908,10 +2916,14 @@ fn lower_function_in_context(
             ordinary::accept(&mut lower, key, &params, input_storage, &result, &raw)
         }
     } else {
-        lower
-            .compiler
-            .kernel
-            .accept_raw_with_budget(raw, &mut lower.compiler.exact_work)
+        // As for ordinary and typed runtime roots, debit the fresh receipt
+        // before returning the program and keep the refused increment.
+        lower.compiler.kernel.accept_raw(raw).and_then(|checked| {
+            lower
+                .compiler
+                .charge_native_root(checked.native_exact_work())?;
+            Ok(checked)
+        })
     };
     let program = accepted.map_err(|failure| {
         let limit = failure.code == "limit";

@@ -258,7 +258,7 @@ pub(super) fn with_coefficient_paradigm(
     result
 }
 
-pub(super) fn render(outcome: Outcome) -> ExitCode {
+pub(super) fn render(outcome: Outcome, work: Option<&qleisli::frontend::work::Report>) -> ExitCode {
     let Outcome {
         root,
         command,
@@ -307,7 +307,7 @@ pub(super) fn render(outcome: Outcome) -> ExitCode {
         .map(|warning| located_diagnostic_json(&root, warning, "warning", None))
         .collect::<Vec<_>>()
         .join(",");
-    let (document, status) = match result {
+    let (mut document, status) = match result {
         Ok(result) => {
             let document = format!(
                 "{{\"format\":\"qleisli.result\",\"version\":1,\"command\":{},\"outcome\":\"ok\",\"diagnostics\":[{warnings}],\"result\":{result}}}\n",
@@ -336,6 +336,9 @@ pub(super) fn render(outcome: Outcome) -> ExitCode {
             )
         }
     };
+    if let Some(work) = work {
+        work.append_json(&mut document, status == ExitCode::SUCCESS);
+    }
     match std::io::stdout().lock().write_all(document.as_bytes()) {
         Ok(()) => status,
         Err(error) => {

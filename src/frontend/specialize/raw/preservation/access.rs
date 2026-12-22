@@ -43,7 +43,7 @@ struct Trace<'a, 'b, 's> {
 }
 impl Trace<'_, '_, '_> {
     fn charge(&mut self, n: usize) -> Result<()> {
-        *self.cells = self.cells.saturating_add(n);
+        super::charge_cells(self.cells, n);
         if *self.cells > MAX_CELLS {
             return Err(self
                 .site
@@ -52,7 +52,7 @@ impl Trace<'_, '_, '_> {
         Ok(())
     }
     fn call(&mut self, depth: usize) -> Result<()> {
-        *self.calls = self.calls.saturating_add(1);
+        super::charge_call(self.calls);
         if *self.calls > MAX_CALLS || depth > MAX_DEPTH {
             return Err(self
                 .site
@@ -75,6 +75,13 @@ impl Trace<'_, '_, '_> {
                 } => indices.len() + evidence.expanded_steps(),
             };
         self.charge(count)?;
+        crate::frontend::work::peak(
+            "raw_access_steps",
+            "circuit_steps",
+            MAX_STEPS,
+            self.steps.len(),
+            1,
+        );
         if self.steps.len() >= MAX_STEPS {
             return Err(self
                 .site
@@ -442,6 +449,10 @@ impl Trace<'_, '_, '_> {
             self.site
                 .invalid("source access calls a missing definition")
         })?;
+        let _frame = source
+            .instantiation()
+            .program
+            .work_frame(definition.original);
         if definition.effect() != "unitary" || arguments.len() != definition.inputs().len() {
             return Err(self
                 .site

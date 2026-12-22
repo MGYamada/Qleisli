@@ -936,8 +936,9 @@ Rules:
 - Exact scalar phase on `Q<Unit>` is retained.
 - Control axes follow the original argument order and owner wire order. They
   do not follow sorted wire identifiers.
-- The checker checks each occurrence of a call, including nested calls and
-  unused concrete declarations.
+- Every call occurrence in the [selected dependencies](work.md#checking-the-budget)
+  requires checking, including nested calls. A whole-project check also
+  covers unused concrete declarations.
 - The end of an access neither restores the old state nor releases workspace.
 - The checker rejects overlapping arguments (`ownership`).
 - A fresh native decision must succeed before the updated owners are retained.

@@ -46,6 +46,7 @@ version-1 object:
 | `outcome` | `"ok"` or `"error"` |
 | `diagnostics` | An array of diagnostic records |
 | `result` | The command's result, or `null` when `outcome` is `"error"` |
+| `work` | Present with [`--work`](work.md#checking-the-budget) on source commands. Contains per-entry and shared counters. |
 
 Rules:
 

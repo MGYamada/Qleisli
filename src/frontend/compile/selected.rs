@@ -173,6 +173,7 @@ fn process(
             .for_entry_checks(selected.entry_only()),
         closed_meanings: BTreeMap::new(),
     };
+    let _frame = compiler.work_frame(entry);
     let module = compiler.source.resolution.declaration(entry).name.0.clone();
     let span = compiler.declarations[&entry].span;
     // All siblings already underwent the complete source judgment. Concrete

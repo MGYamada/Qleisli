@@ -90,6 +90,18 @@ pub struct ParsedProgram {
     runtime_roots: Arc<std::collections::BTreeSet<DefId>>,
 }
 impl ParsedProgram {
+    fn work_frame(&self, id: DefId) -> Option<super::work::Frame> {
+        super::work::enter(id, || {
+            let record = self.checked.resolution.declaration(id);
+            let source = self.sources.get(&record.name.0).expect("original module");
+            (
+                &record.name,
+                source.text(),
+                source.syntax().decls[record.ast_index].span,
+            )
+        })
+    }
+
     /// Select concrete work by entry and actual arguments. The original source
     /// judgment still covers every declaration. No unrelated declaration can
     /// supply a contract, provider, control obligation or execution handle.

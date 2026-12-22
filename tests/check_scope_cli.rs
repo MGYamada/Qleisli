@@ -1,6 +1,8 @@
 //! CLI success describes the exact native scope without claiming source proof.
 // Copyright 2026 Qleisli Project Contributors. SPDX-License-Identifier: Apache-2.0
 mod common;
+#[path = "check_scope_cli/work.rs"]
+mod work;
 
 use common::SourceRoot;
 use qleisli::contract::BasisType;

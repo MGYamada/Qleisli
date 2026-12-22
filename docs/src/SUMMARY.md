@@ -46,6 +46,7 @@
 
 - [Source text and lexical boundary](reference/source-text.md)
 - [Diagnostics and recovery](reference/diagnostics.md)
+- [Entry checks and work limits](reference/work.md)
 - [Prelude, imports and qualified names](reference/prelude.md)
 - [Qrates, source identity and external artifacts](reference/packages-and-artifacts.md)
 - [Surface-to-core elaboration](reference/elaboration.md)

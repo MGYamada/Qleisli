@@ -864,7 +864,7 @@ impl Compiler<'_> {
         let cache = (key, mkey, effect, ProviderRoot::of(program));
         if let Some(op) = self.providers.get(&cache) {
             let cost = op.comparison_work(program);
-            self.charge(module, name.span, cost)?;
+            self.charge_snapshot(module, name.span, cost)?;
             if !self.providers[&cache].same_artifact(&self.checked[&key]) {
                 return Err(self.error(
                     module,

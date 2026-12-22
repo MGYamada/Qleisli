@@ -850,6 +850,12 @@ struct Emitter<'a> {
     calls: usize,
     cells: usize,
 }
+
+fn charge_lowering_cells(cells: &mut usize, amount: usize) {
+    crate::frontend::work::charge("raw_lowering", "value_cells", MAX_CELLS, *cells, amount);
+    *cells = cells.saturating_add(amount);
+}
+
 impl Emitter<'_> {
     fn access(
         &mut self,
@@ -881,7 +887,7 @@ impl Emitter<'_> {
                 ));
             }
             if !operation.children().is_empty() {
-                self.cells = self.cells.saturating_add(1);
+                charge_lowering_cells(&mut self.cells, 1);
                 if self.cells > MAX_CELLS {
                     return Err(Error::new(
                         "limit",
@@ -911,6 +917,7 @@ impl Emitter<'_> {
         // Compile the actual retained provider in an isolated canonical frame.
         // The shared counters carry through nested transforms, never resetting
         // the work/depth budget for a new temporary state.
+        let child_operations = crate::frontend::work::pass(&["raw_operations"]);
         let mut child = Emitter {
             source: self.source,
             meanings: self.meanings,
@@ -940,6 +947,7 @@ impl Emitter<'_> {
         )?;
         self.calls = child.calls;
         self.cells = child.cells;
+        drop(child_operations);
         if controlled {
             steps = circuit::controlled(steps);
         } else {
@@ -1009,7 +1017,7 @@ impl Emitter<'_> {
                 .input
                 .quantum_basis()
                 .ok_or_else(|| invalid(span, "inverse output is not a quantum owner"))?;
-            self.cells = self.cells.saturating_add(basis.tree_size().nodes);
+            charge_lowering_cells(&mut self.cells, basis.tree_size().nodes);
             if self.cells > MAX_CELLS {
                 return Err(Error::new(
                     "limit",
@@ -1079,6 +1087,7 @@ impl Emitter<'_> {
         if let Some(id) = op.definition() {
             return self.invoke(id, arguments, depth, op.span());
         }
+        crate::frontend::work::charge("raw_calls", "calls", MAX_CALLS, self.calls, 1);
         self.calls += 1;
         if self.calls > MAX_CALLS || depth > MAX_DEPTH {
             return Err(Error::new(
@@ -1162,9 +1171,10 @@ impl Emitter<'_> {
             .tuple_fields()
             .filter(|fields| fields.len() == 2)
             .ok_or_else(|| invalid(span, "constructor requires a binary packed basis"))?;
-        self.cells = self
-            .cells
-            .saturating_add(register.basis.tree_size().nodes + register.wires.len() + 2);
+        charge_lowering_cells(
+            &mut self.cells,
+            register.basis.tree_size().nodes + register.wires.len() + 2,
+        );
         if self.cells > MAX_CELLS {
             return Err(Error::new(
                 "limit",
@@ -1208,9 +1218,7 @@ impl Emitter<'_> {
             .registers
             .remove(&right)
             .ok_or_else(|| invalid(span, "constructor right owner is absent"))?;
-        self.cells = self
-            .cells
-            .saturating_add(1 + left.wires.len() + right.wires.len());
+        charge_lowering_cells(&mut self.cells, 1 + left.wires.len() + right.wires.len());
         if self.cells > MAX_CELLS {
             return Err(Error::new(
                 "limit",
@@ -1282,9 +1290,10 @@ impl Emitter<'_> {
             ));
         }
         // Precharge both wire copies, complete table, and exact result tree.
-        self.cells = self
-            .cells
-            .saturating_add(8 + 2 * width + table.len() + basis.owner_shape_size().nodes);
+        charge_lowering_cells(
+            &mut self.cells,
+            8 + 2 * width + table.len() + basis.owner_shape_size().nodes,
+        );
         if self.cells > MAX_CELLS {
             return Err(Error::new(
                 "limit",
@@ -1319,14 +1328,15 @@ impl Emitter<'_> {
         // Ordinary register elements occupy transport storage even when the
         // type has only one node. Bound every allocation before emission.
         let mut pending = vec![ty];
+        let mut amount = ty.owner_shape_size().nodes;
         while let Some(ty) = pending.pop() {
             match &ty.kind {
-                Kind::Bits(width) => self.cells = self.cells.saturating_add(*width as usize),
+                Kind::Bits(width) => amount = amount.saturating_add(*width as usize),
                 Kind::Tuple(fields) => pending.extend(fields),
                 _ => {}
             }
         }
-        self.cells = self.cells.saturating_add(ty.owner_shape_size().nodes);
+        charge_lowering_cells(&mut self.cells, amount);
         if self.cells > MAX_CELLS {
             return Err(Error::new(
                 "limit",
@@ -1337,6 +1347,13 @@ impl Emitter<'_> {
         Ok(())
     }
     fn reserve_operations(&self, n: usize, span: Span) -> Result<()> {
+        crate::frontend::work::charge(
+            "raw_operations",
+            "operations",
+            MAX_OPERATIONS,
+            self.raw.operations.len(),
+            n,
+        );
         if self.raw.operations.len().saturating_add(n) > MAX_OPERATIONS {
             return Err(Error::new(
                 "limit",
@@ -1424,7 +1441,7 @@ impl Emitter<'_> {
         let width = n as usize;
         let position = p.start as usize;
         self.reserve_operations(3, span)?;
-        self.cells = self.cells.saturating_add(12 + width * 3);
+        charge_lowering_cells(&mut self.cells, 12 + width * 3);
         if self.cells > MAX_CELLS {
             return Err(Error::new(
                 "limit",
@@ -1494,7 +1511,7 @@ impl Emitter<'_> {
             )]),
             Kind::Q(basis) => {
                 let width = basis.basis_width().expect("preflighted finite basis") as usize;
-                self.cells = self.cells.saturating_add(basis.tree_size().nodes + width);
+                charge_lowering_cells(&mut self.cells, basis.tree_size().nodes + width);
                 if self.cells > MAX_CELLS {
                     return Err(Error::new(
                         "limit",
@@ -1544,6 +1561,12 @@ impl Emitter<'_> {
         depth: usize,
         call_span: Span,
     ) -> Result<Vec<Atom>> {
+        let _frame = self
+            .source
+            .instantiation()
+            .program
+            .work_frame(self.source.definitions()[id].original);
+        crate::frontend::work::charge("raw_calls", "calls", MAX_CALLS, self.calls, 1);
         self.calls += 1;
         if self.calls > MAX_CALLS || depth > MAX_DEPTH {
             return Err(Error::new(
@@ -1749,7 +1772,8 @@ impl Emitter<'_> {
                                 let left_bits =
                                     fields[0].basis_width().expect("finite split basis") as usize;
                                 self.reserve_operations(1, span)?;
-                                self.cells = self.cells.saturating_add(
+                                charge_lowering_cells(
+                                    &mut self.cells,
                                     fields.iter().map(|f| f.tree_size().nodes).sum::<usize>(),
                                 );
                                 if self.cells > MAX_CELLS {
@@ -1799,7 +1823,8 @@ impl Emitter<'_> {
                                     .ty()
                                     .quantum_basis()
                                     .expect("checked exact join result");
-                                self.cells = self.cells.saturating_add(
+                                charge_lowering_cells(
+                                    &mut self.cells,
                                     basis.tree_size().nodes + left.wires.len() + right.wires.len(),
                                 );
                                 if self.cells > MAX_CELLS {
@@ -2142,6 +2167,7 @@ fn lower_operation_site(
     let mut cells = 0usize;
     let mut operations = vec![(op, 0usize)];
     while let Some((operation, depth)) = operations.pop() {
+        crate::frontend::work::peak("raw_dependencies", "value_cells", MAX_CELLS, cells, 1);
         cells = cells.saturating_add(1);
         if depth > MAX_DEPTH || cells > MAX_CELLS {
             return Err(Error::new(
@@ -2167,6 +2193,20 @@ fn lower_operation_site(
                 "operation subject is absent from its original source graph",
             )
         })?;
+        crate::frontend::work::peak(
+            "raw_dependencies",
+            "value_cells",
+            MAX_CELLS,
+            cells,
+            1 + definition.steps().len(),
+        );
+        crate::frontend::work::peak(
+            "raw_definitions",
+            "definitions",
+            MAX_CALLS,
+            selected.len() - 1,
+            1,
+        );
         cells = cells.saturating_add(1 + definition.steps().len());
         if cells > MAX_CELLS || selected.len() > MAX_CALLS {
             return Err(Error::new(
@@ -2195,6 +2235,7 @@ fn lower_operation_site(
         {
             let mut pending_operations = vec![(operation, 0usize)];
             while let Some((operation, depth)) = pending_operations.pop() {
+                crate::frontend::work::peak("raw_dependencies", "value_cells", MAX_CELLS, cells, 1);
                 cells = cells.saturating_add(1);
                 if cells > MAX_CELLS || depth > MAX_DEPTH {
                     return Err(Error::new(
@@ -2253,6 +2294,8 @@ fn lower_inner_profile(
 ) -> Result<RawSourceProposal> {
     check_profile_for(source, selected, checking.is_some(), carrier.is_some())?;
     let root = &source.definitions()[subject];
+    let _pass = crate::frontend::work::pass(&["raw_calls", "raw_lowering", "raw_operations"]);
+    let _frame = source.instantiation().program.work_frame(root.original);
     let mut emitter = Emitter {
         source,
         meanings: checking.as_ref().map_or(&[], |(_, _, meanings)| *meanings),
