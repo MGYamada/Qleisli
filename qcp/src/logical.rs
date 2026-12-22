@@ -11,6 +11,7 @@ use crate::ir::{
 };
 
 pub const LIFETIME_PROFILE: &str = "raw-workspace-v1";
+pub(super) const FINITE_PROFILE: &str = "finite-logical-v1";
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct Lifetime {
@@ -83,12 +84,31 @@ pub fn lifetimes(
     expected: &SubjectIdentity,
     work_limit: usize,
 ) -> Result<Observation<WorkspaceMetrics>, Error> {
+    scheduled(subject, expected, work_limit, LIFETIME_PROFILE)
+}
+
+/// A finite implementation has logical actions instead of compact hierarchy
+/// nodes. Keep the same wire schedule, including every scratch interval.
+pub(super) fn finite_logical(
+    subject: &CheckedSubject,
+    expected: &SubjectIdentity,
+    work_limit: usize,
+) -> Result<Observation<WorkspaceMetrics>, Error> {
+    scheduled(subject, expected, work_limit, FINITE_PROFILE)
+}
+
+fn scheduled(
+    subject: &CheckedSubject,
+    expected: &SubjectIdentity,
+    work_limit: usize,
+    profile: &'static str,
+) -> Result<Observation<WorkspaceMetrics>, Error> {
     let (state, work_used) = measure(subject, expected, work_limit, true)?;
     Ok(Observation {
         draft_version: DRAFT_REPORT_VERSION,
         subject: subject.identity().clone(),
         tool_id: "qcp",
-        analysis_profile: LIFETIME_PROFILE,
+        analysis_profile: profile,
         assurance: Assurance::StructuralMeasurement,
         reference_sha256: None,
         work_limit,
@@ -157,6 +177,31 @@ fn measure(
     }
     for (index, operation) in raw.operations.iter().enumerate() {
         match operation {
+            RawOp::LiftBasis {
+                input,
+                output,
+                output_wires,
+                ..
+            } if workspace => {
+                let data = state.take(*input);
+                if data.len() != output_wires.len() {
+                    return Err(Error::Unsupported("expected a width-preserving basis map"));
+                }
+                // The only reversible zero-width table is the identity.
+                if !data.is_empty() {
+                    state.schedule(&data)?;
+                }
+                state.registers.insert(*output, data);
+            }
+            RawOp::ApplyUnitary {
+                input,
+                output,
+                steps,
+            } if workspace => {
+                let data = state.take(*input);
+                state.circuit(&data, &[], steps, false, &mut budget)?;
+                state.registers.insert(*output, data);
+            }
             RawOp::ComputeUseUncompute {
                 source,
                 source_out,
@@ -238,6 +283,72 @@ impl LogicalLayers {
         let registers = inputs.map(|input| self.take(input));
         self.schedule(&registers.iter().flatten().copied().collect::<Vec<_>>())?;
         self.registers.extend(outputs.into_iter().zip(registers));
+        Ok(())
+    }
+
+    // The native-bound implementation circuit uses local coordinates. Every
+    // gate in a controlled call depends on the enclosing controls. Adjoint
+    // reverses the order at each level, without changing the touched wires.
+    fn circuit(
+        &mut self,
+        data: &[usize],
+        outer: &[usize],
+        steps: &[CircuitStep],
+        inverse: bool,
+        budget: &mut Budget,
+    ) -> Result<(), Error> {
+        budget.charge(steps.len()).map_err(|_| Error::WorkLimit)?;
+        for i in 0..steps.len() {
+            let step = &steps[if inverse { steps.len() - 1 - i } else { i }];
+            let indices = match &step.action {
+                CircuitAction::Hadamard { target } => std::slice::from_ref(target),
+                CircuitAction::Monomial { indices, .. }
+                | CircuitAction::Contract { indices, .. } => indices.as_slice(),
+            };
+            budget
+                .charge(outer.len() + step.controls.len() + indices.len())
+                .map_err(|_| Error::WorkLimit)?;
+            let mut touched = outer.to_vec();
+            touched.extend(step.controls.iter().map(|c| data[c.index]));
+            let targets = indices.iter().map(|&axis| data[axis]);
+            if let CircuitAction::Contract {
+                evidence, adjoint, ..
+            } = &step.action
+            {
+                // Circuit extraction can replace a compute scope with its
+                // logical action. Never use that to report zero workspace.
+                let body = &evidence.implementation().operations;
+                budget.charge(body.len()).map_err(|_| Error::WorkLimit)?;
+                if !body.iter().all(|op| {
+                    matches!(
+                        op,
+                        RawOp::Gate { .. }
+                            | RawOp::Cnot { .. }
+                            | RawOp::Toffoli { .. }
+                            | RawOp::LiftBasis { .. }
+                            | RawOp::ApplyUnitary { .. }
+                            | RawOp::Split { .. }
+                            | RawOp::Join { .. }
+                            | RawOp::PackUnit { .. }
+                            | RawOp::UnpackUnit { .. }
+                    )
+                }) {
+                    return Err(Error::Unsupported(
+                        "contract scheduling requires a straight-line body without workspace",
+                    ));
+                }
+                self.circuit(
+                    &targets.collect::<Vec<_>>(),
+                    &touched,
+                    evidence.circuit().steps(),
+                    inverse ^ adjoint,
+                    budget,
+                )?;
+            } else {
+                touched.extend(targets);
+                self.schedule(&touched)?;
+            }
+        }
         Ok(())
     }
 
@@ -478,6 +589,37 @@ mod tests {
             state.xor_layers(&data, &[toggle(0), toggle(1)], &mut Budget::new(5)),
             Err(Error::WorkLimit)
         ));
+    }
+
+    #[test]
+    fn circuit_charges_remapped_and_enclosing_controls_before_scheduling() {
+        let mut state = LogicalLayers {
+            width: 4,
+            registers: BTreeMap::new(),
+            last_layer: vec![3, 15, 4, 7],
+            gates: 0,
+            lifetimes: vec![],
+        };
+        let step = CircuitStep {
+            controls: vec![crate::ir::BitControl {
+                index: 1,
+                when_one: false,
+            }],
+            action: CircuitAction::Hadamard { target: 0 },
+        };
+        let steps = std::slice::from_ref(&step);
+        assert!(matches!(
+            state.circuit(&[2, 0], &[3], steps, false, &mut Budget::new(3)),
+            Err(Error::WorkLimit)
+        ));
+        assert_eq!(state.gates, 0);
+        let mut budget = Budget::new(4);
+        state
+            .circuit(&[2, 0], &[3], steps, false, &mut budget)
+            .unwrap();
+        assert_eq!(budget.remaining(), 0);
+        assert_eq!(state.gates, 1);
+        assert_eq!(state.last_layer, [8, 15, 8, 8]);
     }
 
     #[test]

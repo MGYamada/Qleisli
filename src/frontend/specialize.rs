@@ -87,7 +87,7 @@ pub struct ParsedProgram {
     meaning_targets: Arc<BTreeMap<DefId, meaning::TargetTable>>,
     // Original source features requiring the shared runtime emitter, including
     // their lexical callers. Selection is eligibility, never acceptance.
-    runtime_roots: Arc<std::collections::BTreeSet<DefId>>,
+    runtime_roots: Arc<runtime_selection::Roots>,
 }
 impl ParsedProgram {
     fn work_frame(&self, id: DefId) -> Option<super::work::Frame> {
@@ -652,9 +652,18 @@ impl ParsedProgram {
                 kind,
             })
         })?;
-        Ok(self.runtime_roots.contains(&id)
+        Ok(self.runtime_roots.runtime.contains(&id)
             || self.requires_typed_ordinary_transport()
                 && (!self.entry_only || !self.checked.entry_closure([id], []).types.is_empty()))
+    }
+
+    /// A computed scope in the original resolved call graph cannot be
+    /// projected into a hierarchy. This selects an emitter before checking.
+    pub(crate) fn has_computed_scope(&self, entry: &str) -> bool {
+        self.checked
+            .resolution
+            .qualified(entry)
+            .is_ok_and(|id| self.runtime_roots.computed.contains(&id))
     }
 
     /// Check all host bindings without requiring the legacy body projection.

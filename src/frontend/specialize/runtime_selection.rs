@@ -11,13 +11,19 @@ use crate::frontend::{
 };
 use std::collections::{BTreeMap, BTreeSet};
 
+#[derive(Debug, Default)]
+pub(super) struct Roots {
+    pub(super) runtime: BTreeSet<DefId>,
+    pub(super) computed: BTreeSet<DefId>,
+}
+
 pub(super) fn roots(
     dependency_order: &[DefId],
     interfaces: &BTreeMap<DefId, Interface>,
     indices: &BTreeMap<DefId, Index<'_>>,
     budget: &Budget,
-) -> Result<BTreeSet<DefId>, SourceError> {
-    let mut roots = BTreeSet::new();
+) -> Result<Roots, SourceError> {
+    let mut roots = Roots::default();
     // The common judgment supplies a dependency-first acyclic order. Borrow
     // its original occurrence table while it still owns the same AST indices.
     for id in dependency_order {
@@ -25,19 +31,24 @@ pub(super) fn roots(
         let nodes = index.original_nodes();
         let uses = index.table.resolved_uses();
         budget.charge(Default::default(), nodes.len() + uses.len() + 2)?;
-        let mut direct = interfaces[id].declares_access || index.table.reads_word_coordinate();
+        let mut runtime = interfaces[id].declares_access || index.table.reads_word_coordinate();
+        let mut computed = false;
         for node in nodes {
-            if direct {
-                break;
-            }
             let OriginalNode::Expression(expr) = node else {
                 continue;
             };
-            direct = match &expr.kind {
-                ExprKind::If { .. }
-                | ExprKind::QuantumMatch(_)
-                | ExprKind::WithComputed { .. }
-                | ExprKind::Workspace(_) => true,
+            // Keep the finite-only scope distinct from other runtime features
+            // (some have a compact hierarchy). Reuse this bounded traversal.
+            if matches!(expr.kind, ExprKind::WithComputed { .. }) {
+                runtime = true;
+                computed = true;
+                break;
+            }
+            if runtime {
+                continue;
+            }
+            runtime = match &expr.kind {
+                ExprKind::If { .. } | ExprKind::QuantumMatch(_) | ExprKind::Workspace(_) => true,
                 ExprKind::QuantumIf { zero, one, .. } => [zero, one]
                     .iter()
                     .any(|arm| matches!(arm, CoherentArm::Block(_))),
@@ -48,12 +59,17 @@ pub(super) fn roots(
                 _ => false,
             };
         }
-        let dependency = uses.iter().any(|usage| {
-            matches!(usage.target,
-            ResolvedUse::Global(Target::Declaration(callee)) if roots.contains(&callee))
-        });
-        if direct || dependency {
-            roots.insert(*id);
+        for usage in uses {
+            if let ResolvedUse::Global(Target::Declaration(callee)) = usage.target {
+                runtime |= roots.runtime.contains(&callee);
+                computed |= roots.computed.contains(&callee);
+            }
+        }
+        if runtime {
+            roots.runtime.insert(*id);
+        }
+        if computed {
+            roots.computed.insert(*id);
         }
     }
     Ok(roots)

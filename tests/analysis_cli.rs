@@ -1028,12 +1028,15 @@ fn workspace_schedule_matches_hand_traces() {
              qif(c, q) { 0 => keep, 1 => h }
          }",
     );
-    let output = profile(&coherent.0, "choose", &["--lifetimes"], 1);
-    assert!(output.contains("\"code\":\"unsupported\""), "{output}");
-    assert!(
-        output.contains("operation has no prototype depth rule"),
-        "{output}"
-    );
+    let output = profile(&coherent.0, "choose", &["--lifetimes"], 0);
+    for field in [
+        "\"logical_actions\":1,",
+        "\"dependency_depth\":1,",
+        "\"peak_live\":2,",
+        "\"peak_workspace\":0,",
+    ] {
+        assert!(output.contains(field), "{field}: {output}");
+    }
     for (entry, flags) in [
         ("branch", vec!["--lifetimes"]),
         ("work", vec!["--lifetimes", "--paradigm=R_infty"]),
@@ -1071,9 +1074,11 @@ fn structural_compute_profiles_the_literal_words_and_keeps_source_errors() {
             assert!(output.contains(&field), "{case}, {field}: {output}");
         }
     }
-    let refused = profile(&study.join("direct-phase"), "work", &["--lifetimes"], 1);
-    assert!(refused.contains("\"code\":\"source_error\""), "{refused}");
-    assert!(refused.contains("no fallback") && !refused.contains("dependency_depth"));
+    for flags in [&[][..], &["--lifetimes"]] {
+        let refused = profile(&study.join("direct-phase"), "work", flags, 1);
+        assert!(refused.contains("\"code\":\"source_error\""), "{refused}");
+        assert!(refused.contains("no fallback") && !refused.contains("dependency_depth"));
+    }
 }
 
 #[test]
@@ -1168,29 +1173,26 @@ fn lifetime_profile_keeps_the_raw_refusal_location() {
     not(qleisli_native_tests),
     ignore = "native-kernel gate: requires QLEISLI_KERNEL"
 )]
-fn workspace_reports_the_actual_computed_form_in_both_entry_shapes() {
+fn both_profiles_report_the_actual_computed_form_in_both_entry_shapes() {
     let root = project(
         "use std::gate::z;
 classical fn marked(((a, b), c): ((Bit, Bit), Bit)) -> Bit { a and not b and c }
 pub unitary fn oracle(q: Q<((Bit, Bit), Bit)>) -> Q<((Bit, Bit), Bit)> {
     with_computed(q, marked) { |flag| z(flag) }
 }
-pub unitary fn wrapped(q: Q<((Bit, Bit), Bit)>) -> Q<((Bit, Bit), Bit)> { oracle(q) }",
+pub unitary fn wrapped(q: Q<((Bit, Bit), Bit)>) -> Q<((Bit, Bit), Bit)> { oracle(q) }
+pub unitary fn unrelated(q: Q<Bit>) -> Q<Bit> { h(q) }",
+    );
+    let plain = profile(&root.0, "unrelated", &[], 0);
+    assert!(
+        plain.contains("\"profile\":\"hierarchy-logical-v1\""),
+        "{plain}"
     );
     for (entry, form, depth) in [("oracle", "structural_xor", 5), ("wrapped", "xor_table", 3)] {
-        let refused = profile(&root.0, entry, &[], 1);
+        let report = finite_schedule(&root.0, entry, 3, 1, depth, depth);
         assert!(
-            refused.contains("main.qli:4:5:") && refused.contains("with_computed"),
-            "{refused}"
-        );
-        let workspace = profile(&root.0, entry, &["--lifetimes"], 0);
-        assert!(
-            workspace.contains(&format!("\"scope_form\":\"{form}\"")),
-            "{workspace}"
-        );
-        assert!(
-            workspace.contains(&format!("\"dependency_depth\":{depth},")),
-            "{workspace}"
+            report.contains(&format!("\"scope_form\":\"{form}\"")),
+            "{report}"
         );
         let text = run_cli_report(
             Command::new(env!("CARGO_BIN_EXE_qleisli"))
@@ -1204,33 +1206,200 @@ pub unitary fn wrapped(q: Q<((Bit, Bit), Bit)>) -> Q<((Bit, Bit), Bit)> { oracle
     }
 }
 
+fn finite_schedule(
+    root: &Path,
+    entry: &str,
+    width: usize,
+    scratch: usize,
+    actions: usize,
+    depth: usize,
+) -> String {
+    let logical = profile(root, entry, &[], 0);
+    let lifetime = profile(root, entry, &["--lifetimes"], 0);
+    assert!(
+        logical.contains("\"profile\":\"finite-logical-v1\""),
+        "{logical}"
+    );
+    assert!(
+        logical.contains(&format!("\"logical_width\":{width},")),
+        "{logical}"
+    );
+    assert!(logical.contains("\"target_t_count\":null"), "{logical}");
+    assert!(
+        lifetime.contains("\"profile\":\"raw-workspace-v1\""),
+        "{lifetime}"
+    );
+    for report in [&logical, &lifetime] {
+        for field in [
+            format!("\"data_width\":{width},"),
+            format!("\"peak_workspace\":{scratch},"),
+            format!("\"peak_live\":{},", width + scratch),
+            format!("\"logical_actions\":{actions},"),
+            format!("\"dependency_depth\":{depth},"),
+            "\"native_request_sha256\":\"".into(),
+            "\"coefficient_paradigm\":\"R_3\"".into(),
+        ] {
+            assert!(report.contains(&field), "{field}: {report}");
+        }
+    }
+    fn subject(report: &str) -> &str {
+        report
+            .split_once("\"subject\":{")
+            .unwrap()
+            .1
+            .split_once('}')
+            .unwrap()
+            .0
+    }
+    assert_eq!(subject(&logical), subject(&lifetime));
+    logical
+}
+
 #[test]
 #[cfg_attr(
     not(qleisli_native_tests),
     ignore = "native-kernel gate: requires QLEISLI_KERNEL"
 )]
-fn hierarchy_refusals_explain_supported_entries_without_invalid_flags() {
+fn reversible_table_counts_one_layer_and_preserves_the_other_profile_boundaries() {
     let root = project(
         "classical fn add_low((a,b): (Bit,Bit)) -> (Bit,Bit) { (a, a xor b) }
 pub unitary fn table(q: Q<(Bit,Bit)>) -> Q<(Bit,Bit)> {
     basis q as z { add_low(z) }
 }
+pub unitary fn wrapped(q: Q<(Bit,Bit)>) -> Q<(Bit,Bit)> {
+    let (a,b) = split(q);
+    let (a,b) = split(table(join(h(a),b)));
+    join(a,h(b))
+}
+pub unitary fn empty(q: Q<Unit>) -> Q<Unit> { basis q as z { z } }
+pub isometry fn conservative(q: Q<(Bit,Bit)>) -> Q<(Bit,Bit)> { table(q) }
 pub observe fn drop_work() -> Bit { discard(init0()); measure_z(init0()) }
 pub observe fn read() -> Bit { measure_z(init0()) }",
     );
-    let table = profile(&root.0, "table", &[], 1);
+    let table = finite_schedule(&root.0, "table", 2, 0, 1, 1);
+    assert!(table.contains("\"lifetimes\":[]"), "{table}");
+    finite_schedule(&root.0, "wrapped", 2, 0, 3, 3);
+    let wide = profile(&root.0, "table", &["--paradigm=R_infty"], 0);
     assert!(
-        table.contains("basis table")
-            && table.contains("main.qli:3:5:")
-            && !table.contains("select the Raw"),
-        "{table}"
+        wide.contains("\"coefficient_paradigm\":\"R_infty\""),
+        "{wide}"
     );
-    for entry in ["drop_work", "read"] {
+    let target = profile(&root.0, "table", &["--target=clifford-t"], 1);
+    for field in [
+        "\"outcome\":\"failed\"",
+        "\"outcome\":\"unsupported\"",
+        "\"target_t_count\":null",
+        "\"logical_actions\":1,",
+    ] {
+        assert!(target.contains(field), "{field}: {target}");
+    }
+    let plain = profile(&root.0, "empty", &[], 0);
+    assert!(
+        plain.contains("\"profile\":\"hierarchy-logical-v1\""),
+        "{plain}"
+    );
+    let zero = profile(&root.0, "empty", &["--lifetimes"], 0);
+    assert!(zero.contains("\"logical_actions\":0,") && zero.contains("\"data_width\":0,"));
+    let actual = profile(&root.0, "conservative", &["--lifetimes"], 0);
+    assert!(actual.contains("\"logical_actions\":1,"), "{actual}");
+    for entry in ["drop_work", "read", "conservative"] {
         let result = profile(&root.0, entry, &[], 1);
         assert!(
             result.contains("pure unitary") && result.contains("\"code\":\"unsupported\""),
             "{result}"
         );
+    }
+    if !cfg!(feature = "packaged-kernel") {
+        let missing = format!("--lean-kernel={}", root.0.join("absent").display());
+        for flags in [&[missing.as_str()][..], &["--lifetimes", &missing]] {
+            let failed = profile(&root.0, "table", flags, 1);
+            assert!(failed.contains("cannot resolve Lean checker"), "{failed}");
+            assert!(!failed.contains("logical_actions"));
+        }
+    }
+}
+
+#[test]
+#[cfg_attr(
+    not(qleisli_native_tests),
+    ignore = "native-kernel gate: requires QLEISLI_KERNEL"
+)]
+fn raw_schedule_expands_the_checked_control_and_tracks_both_owners() {
+    let root = project(
+        "pub unitary fn cx(c: Q<Bit>, t: Q<Bit>) -> (Q<Bit>, Q<Bit>) {
+            cnot(ctrl c, excl t);
+            (c,t)
+        }
+        pub unitary fn linked(c: Q<Bit>, t: Q<Bit>) -> (Q<Bit>, Q<Bit>) {
+            let (c,t) = cx(h(c),t);
+            (h(c),phase[1,3](t))
+        }
+        unitary fn pair(q: Q<(Bit,Bit)>) -> Q<(Bit,Bit)> {
+            let (a,b) = split(q);
+            let (a,b) = cnot(a,b);
+            join(a,h(b))
+        }
+        pub unitary fn reversed(q: Q<(Bit,Bit)>) -> Q<(Bit,Bit)> {
+            let (a,b) = split(q);
+            adjoint(pair)(join(h(a),b))
+        }",
+    );
+    // The control's first H precedes the controlled H/phase/H. Afterwards
+    // the final two operations can run in parallel on the returned owners.
+    // The adjoint moves the final target H before the CNOT. Only that order
+    // allows the two H gates on opposite wires to share the first layer.
+    for (entry, actions, depth) in [("cx", 3, 3), ("linked", 6, 5), ("reversed", 5, 4)] {
+        let report = profile(&root.0, entry, &["--lifetimes"], 0);
+        for field in [
+            format!("\"logical_actions\":{actions},"),
+            format!("\"dependency_depth\":{depth},"),
+            "\"peak_live\":2,".into(),
+            "\"peak_workspace\":0,".into(),
+        ] {
+            assert!(report.contains(&field), "{field}: {report}");
+        }
+    }
+}
+
+#[test]
+#[cfg_attr(
+    not(qleisli_native_tests),
+    ignore = "native-kernel gate: requires QLEISLI_KERNEL"
+)]
+fn finite_profiles_keep_native_and_resource_refusals() {
+    let collision = project(
+        "classical fn collapse((a,b): (Bit,Bit)) -> (Bit,Bit) { (a,a) }
+         pub unitary fn test(q: Q<(Bit,Bit)>) -> Q<(Bit,Bit)> { basis q as z { collapse(z) } }",
+    );
+    let hidden = project(
+        "classical fn mark(b: Bit) -> Bit { b }
+         unitary fn oracle(q: Q<Bit>) -> Q<Bit> {
+             with_computed(q, mark) { |a| phase[1,1](a) }
+         }
+         pub unitary fn test(c: Q<Bit>, t: Q<Bit>) -> (Q<Bit>, Q<Bit>) {
+             controlled(oracle)(c,t)
+         }",
+    );
+    let fine = project(
+        "classical fn mark(b: Bit) -> Bit { b }
+         pub unitary fn test(q: Q<Bit>) -> Q<Bit> {
+             let q = with_computed(q, mark) { |a| phase[1,1](a) };
+             phase[1,4](q)
+         }",
+    );
+    for (root, reason) in [
+        (collision, "not injective"),
+        (
+            hidden,
+            "contract scheduling requires a straight-line body without workspace",
+        ),
+        (fine, "finite Raw phase"),
+    ] {
+        for flags in [&[][..], &["--lifetimes"], &["--paradigm=R_infty"]] {
+            let refusal = profile(&root.0, "test", flags, 1);
+            assert!(refusal.contains(reason), "{refusal}");
+            assert!(!refusal.contains("logical_actions") && !refusal.contains("peak_live"));
+        }
     }
 }
 

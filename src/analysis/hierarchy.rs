@@ -8,7 +8,7 @@ use super::{
 };
 use crate::{
     contract::{DEFAULT_EXACT_WORK, exact::Budget},
-    frontend::compile::Instantiation,
+    frontend::compile::{ElaboratedProgram, Instantiation},
     interchange::{
         hierarchical,
         json::{self, Value},
@@ -194,35 +194,43 @@ fn measure(checked: &hierarchical::NativeChecked, budget: &mut Budget) -> Result
     })
 }
 
+type Checked = (
+    hierarchical::NativeChecked,
+    super::SubjectIdentity,
+    usize,
+    usize,
+);
+
 pub(super) fn checked_source(
     selection: &Instantiation,
     path: &Path,
     root_dir: &Path,
     paradigm: CoefficientParadigm,
-) -> Result<
-    (
-        hierarchical::NativeChecked,
-        super::SubjectIdentity,
-        usize,
-        usize,
-    ),
-    Failure,
-> {
+) -> Result<Checked, Failure> {
+    let source = selection
+        .elaborate_with_sparse_phases()
+        .map_err(|e| Failure::source(e, selection.program(), root_dir))?;
+    check_elaborated(&source, path, root_dir, paradigm)
+}
+
+fn check_elaborated(
+    source: &ElaboratedProgram,
+    path: &Path,
+    root_dir: &Path,
+    paradigm: CoefficientParadigm,
+) -> Result<Checked, Failure> {
+    let selection = source.instantiation();
     let kernel =
         Kernel::new(path, selection.program().edition()).with_coefficient_paradigm(paradigm);
     let diagnostic = |e| Failure::source(e, selection.program(), root_dir);
-    let source = selection
-        .elaborate_with_sparse_phases()
-        .map_err(diagnostic)?;
     let mut source_budget =
         Budget::new(DEFAULT_EXACT_WORK).for_entry_checks(selection.entry_only());
-    let source = if source.has_function_contracts() {
-        source
-            .check_function_contracts(&kernel, &mut source_budget)
-            .map_err(diagnostic)?
-    } else {
-        source
-    };
+    let contracted = source
+        .has_function_contracts()
+        .then(|| source.check_function_contracts(&kernel, &mut source_budget))
+        .transpose()
+        .map_err(diagnostic)?;
+    let source = contracted.as_ref().unwrap_or(source);
     let root = &source.definitions()[source.root()];
     if root.effect() != "unitary" {
         return Err(Error::Unsupported("expected a pure unitary hierarchy").into());
@@ -262,13 +270,13 @@ pub(super) fn checked_source(
 }
 
 pub(super) fn profile(
-    selection: &Instantiation,
+    source: &ElaboratedProgram,
     path: &Path,
     root_dir: &Path,
     paradigm: CoefficientParadigm,
     target: bool,
 ) -> Result<Report, Failure> {
-    let (checked, id, steps, call_sites) = checked_source(selection, path, root_dir, paradigm)?;
+    let (checked, id, steps, call_sites) = check_elaborated(source, path, root_dir, paradigm)?;
     let mut budget = Budget::new(qcp::MAX_WORK).observed("qcp_logical");
     let m = measure(&checked, &mut budget)?;
     charge(&mut budget, steps)?;

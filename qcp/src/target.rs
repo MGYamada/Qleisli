@@ -14,25 +14,32 @@ use crate::{
 
 const MODEL: &str = "qcp.clifford-t.fully-connected.unit-latency.v1";
 
+pub(super) fn refuse(report: &mut Report, Failure(reason, why): Failure) {
+    let Value::Object(data) = &mut report.data else {
+        unreachable!()
+    };
+    report
+        .summary
+        .push_str(&format!("target {reason}: {why}\n"));
+    data.insert(
+        "target".into(),
+        Value::object([
+            ("model", string(MODEL)),
+            ("outcome", string(reason)),
+            ("capability", string(&why)),
+        ]),
+    );
+    data.insert("target_t_count_reason".into(), string(why));
+    report.ok = false;
+}
+
 pub(super) fn attach(report: &mut Report, checked: &NativeChecked) -> Result<(), Failure> {
     let Value::Object(data) = &mut report.data else {
         unreachable!()
     };
     let c = match Circuit::decode(checked, false) {
-        Err(Failure(reason, why)) => {
-            report
-                .summary
-                .push_str(&format!("target {reason}: {why}\n"));
-            data.insert(
-                "target".into(),
-                Value::object([
-                    ("model", string(MODEL)),
-                    ("outcome", string(reason)),
-                    ("capability", string(&why)),
-                ]),
-            );
-            data.insert("target_t_count_reason".into(), string(why));
-            report.ok = false;
+        Err(failure) => {
+            refuse(report, failure);
             return Ok(());
         }
         Ok(c) => c,
