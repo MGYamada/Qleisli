@@ -1223,6 +1223,54 @@ const V035: &str = "tests/fixtures/authoring_sessions/analysis-v035/first-source
     not(qleisli_native_tests),
     ignore = "native-kernel gate: requires QLEISLI_KERNEL"
 )]
+fn debug_tracks_reordered_wires_and_stops_unsupported_thinking_before_launch() {
+    const SOURCE: &str = "tests/fixtures/authoring_sessions/analysis-v035/survey/source";
+    for (entry, expected) in [
+        ("low", r#"["ZI"]"#),
+        ("high", r#"["IZ"]"#),
+        ("back", r#"["HZ","HZ"]"#),
+        ("turned_phase", r#"["IZ","HZ","HZ"]"#),
+        ("uncompute", r#"["X","H","Z","Z","H","X"]"#),
+    ] {
+        let report = run_cli_report(
+            Command::new(env!("CARGO_BIN_EXE_qleisli")).args([
+                "debug",
+                SOURCE,
+                &format!("--entry=main::{entry}"),
+                "--claim=I",
+                "--format=json",
+            ]),
+            0,
+        );
+        assert!(
+            report.contains(&format!(r#""matrix_product":{expected}"#)),
+            "{report}"
+        );
+    }
+    for entry in ["turn", "control", "eighth"] {
+        let report = run_cli_report(
+            Command::new(env!("CARGO_BIN_EXE_qleisli")).args([
+                "debug",
+                SOURCE,
+                &format!("--entry=main::{entry}"),
+                "--claim=I",
+                "--format=json",
+                "--thinking",
+                "--qptl=/not-configured",
+                "--codex=/not-configured",
+            ]),
+            1,
+        );
+        assert!(report.contains(r#""code":"unsupported""#), "{report}");
+        assert!(!report.contains(r#""api":"#));
+    }
+}
+
+#[test]
+#[cfg_attr(
+    not(qleisli_native_tests),
+    ignore = "native-kernel gate: requires QLEISLI_KERNEL"
+)]
 fn clifford_t_uses_the_emitted_schedule_and_preserves_unsupported_logical_results() {
     let target = ["--target=clifford-t"];
     let output = profile(Path::new(V035), "hct", &target, 0);

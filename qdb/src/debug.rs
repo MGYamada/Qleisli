@@ -285,12 +285,22 @@ pub(super) fn execute(args: &[OsString]) -> Result<Report, Failure> {
             },
         ),
     ]);
-    let data = worker(input)?;
+    let data = worker(&input)?;
     if data.field("obligation_sha256")?.text()? != digest {
         return Err(super::Error::StaleSubject.into());
     }
     let status = data.field("status")?.text()?;
     let reason = data.field("reason")?.text()?;
+    let ok = matches!(status, "proved" | "counterexample");
+    // The independent entry check can find a witness even after the
+    // proposal decoder refused a malformed selection. It cannot certify
+    // that the requested replay took place.
+    if ok && mode == "replay" && !reproduced(input.field("replay")?, &data) {
+        return Err(Failure(
+            "invalid_replay",
+            format!("could not reconstruct the recorded proposal ({reason})"),
+        ));
+    }
     let mut summary = format!("Experimental QDB {mode}: {status} ({reason}, {digest})\n");
     if let Ok(w) = data.field("witness") {
         summary.push_str(&format!(
@@ -301,11 +311,14 @@ pub(super) fn execute(args: &[OsString]) -> Result<Report, Failure> {
             w.field("expected")?.text()?
         ));
     }
-    Ok(Report {
-        ok: matches!(status, "proved" | "counterexample"),
-        summary,
-        data,
-    })
+    Ok(Report { ok, summary, data })
+}
+
+fn reproduced(prior: &Value, result: &Value) -> bool {
+    let Ok(expected) = prior.field("result").and_then(|r| r.field("evidence")) else {
+        return false;
+    };
+    matches!(expected, Value::Object(_)) && result.field("evidence").is_ok_and(|v| v == expected)
 }
 
 const WORKER: &str = concat!(
@@ -319,7 +332,7 @@ const WORKER: &str = concat!(
     "\n",
     include_str!("../worker.py")
 );
-fn worker(input: Value) -> Result<Value, Failure> {
+fn worker(input: &Value) -> Result<Value, Failure> {
     let mut child = Command::new("python3")
         .args(["-I", "-S", "-c", WORKER])
         .env_remove("CODEX_API_KEY")
@@ -332,7 +345,7 @@ fn worker(input: Value) -> Result<Value, Failure> {
         .stdin
         .take()
         .unwrap()
-        .write_all(&json::encode(&input)?)
+        .write_all(&json::encode(input)?)
         .map_err(io)?;
     let result = child.wait_with_output().map_err(io)?;
     if !result.status.success() {
@@ -342,4 +355,22 @@ fn worker(input: Value) -> Result<Value, Failure> {
         ));
     }
     Ok(json::parse(&result.stdout)?)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn an_independent_counterexample_cannot_complete_a_rejected_replay() {
+        let prior = json::parse(br#"{"result":{"evidence":{"proposal":"abstain"}}}"#).unwrap();
+        let rejected = json::parse(
+            br#"{"status":"counterexample","reason":"invalid_proposal","witness":{"row":0}}"#,
+        )
+        .unwrap();
+        let changed = json::parse(br#"{"evidence":{"proposal":"unitary_equiv"}}"#).unwrap();
+        assert!(!reproduced(&prior, &rejected));
+        assert!(!reproduced(&prior, &changed));
+        assert!(reproduced(&prior, prior.field("result").unwrap()));
+    }
 }

@@ -1,14 +1,19 @@
 """Offline regressions for the same module embedded by the Rust QDB driver."""
 # Copyright 2026 Qleisli Project Contributors. SPDX-License-Identifier: Apache-2.0.
 from copy import deepcopy
+from itertools import product
 import json
 from pathlib import Path
 import subprocess
+import sys
 import types
 import unittest
 from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parent
+sys.path.insert(0, str(ROOT/"experiments"))
+import survey
+
 FIX = ROOT.parent/"tests/fixtures/authoring_sessions/analysis-v035"
 PARTS = ("environment", "search", "proof", "provider", "worker")
 worker = types.ModuleType("embedded_qdb")
@@ -28,6 +33,14 @@ def stats():
 
 
 class TestWorker(unittest.TestCase):
+    def test_short_products_against_basis_vector_evolution(self):
+        for width, bound in [(1, 6), (2, 3)]:
+            alphabet = ["".join(p) for p in product("IHXZ", repeat=width)]
+            for length in range(1, bound+1):
+                for rows in product(alphabet, repeat=length):
+                    wires = ["".join(w) for w in zip(*rows, strict=True)]
+                    self.assertEqual(worker.matrix(rows), survey.reference(wires), rows)
+
     def test_low_first_witness_coordinates(self):
         for layer, index in [("ZI", 1), ("IZ", 2)]:
             with self.subTest(layer=layer):
@@ -121,12 +134,61 @@ class TestWorker(unittest.TestCase):
             for field in ["obligation", "status", "reason", "environment", "evidence", "witness"]:
                 self.assertEqual(checked.get(field), result.get(field))
             self.assertNotIn("api", checked)
-            evidence = worker.replay(checked, prior)
+            # The original wire format did not carry the factored selection.
+            # Reconstruct its direct proof and prompt as historical data only.
+            with self.assertRaisesRegex(worker.Refusal, "stale_trace"):
+                worker.replay(checked, prior)
+            evidence = result["evidence"]
             goal = checked["obligation"]
             rendered = worker.render(goal, evidence["proposal"], stats())
             self.assertEqual(worker.digest(rendered), evidence["lean_sha256"])
-            self.assertEqual(worker.digest(worker.prompt(goal)), result["api"]["prompt_sha256"])
             self.assertEqual(worker.digest(worker.canonical(goal)), result["obligation_sha256"])
+
+    def test_reconstruct_discovered_proof_without_enumeration(self):
+        report = json.loads((FIX/"discovery/positive-live-1.json").read_bytes())["result"]
+        goal, api, evidence = report["obligation"], report["api"], report["evidence"]
+        summary = stats()
+        with patch.object(worker, "enumerate_plans", side_effect=AssertionError), \
+                patch.object(worker, "invoke", side_effect=AssertionError):
+            self.assertEqual(worker.digest(worker.prompt(goal, summary)), api["prompt_sha256"])
+            schema = worker.canonical(worker.schema(goal["width"]))
+            self.assertEqual(worker.digest(schema), api["schema_sha256"])
+            chosen = evidence["selection"]
+            plan = worker.expand_selection(len(goal["matrix_product"]), chosen)
+            self.assertEqual(plan, evidence["proposal"])
+            source = worker.render(goal, plan, summary)
+            self.assertEqual(worker.digest(source), evidence["lean_sha256"])
+            for field in ("lemmas", "applications", "reuse", "tactic_calls_reserved", "work"):
+                self.assertEqual(summary[field], report["stats"][field])
+            # Independently check the local equations and the final residual
+            # using exact arithmetic, even on hosts without QPTL installed.
+            for lemma in plan["lemmas"]:
+                self.assertEqual(worker.matrix(lemma["lhs"]), worker.matrix(lemma["rhs"]))
+            _, prefix, core, suffix = worker.decode(goal["matrix_product"], plan, stats())
+            self.assertEqual(worker.matrix(prefix + core + suffix), worker.matrix(["II"]))
+            mutant = trace("negative-direct")["result"]["obligation"]
+            with self.assertRaisesRegex(worker.Refusal, "wrong_site"):
+                worker.render(mutant, plan, stats())
+            self.assertNotEqual(worker.matrix(["IH", *core, "IH"]), worker.matrix(core))
+
+    def test_high_effort_selection_and_prompt(self):
+        first = None
+        for index in range(1, 4):
+            path = FIX / "high-effort" / f"positive-live-{index}.json"
+            r = json.loads(path.read_bytes())["result"]
+            api, goal, evidence = r["api"], r["obligation"], r["evidence"]
+            self.assertEqual((api["effort"], api["timeout_seconds"]),
+                             (worker.EFFORT, worker.PROVIDER_TIMEOUT))
+            summary = stats()
+            self.assertEqual(worker.digest(worker.prompt(goal, summary)), api["prompt_sha256"])
+            choice = evidence["selection"]
+            plan = worker.expand_selection(len(goal["matrix_product"]), choice)
+            self.assertEqual(plan, evidence["proposal"])
+            self.assertEqual(worker.digest(worker.render(goal, plan, summary)), evidence["lean_sha256"])
+            self.assertEqual(summary["work"], r["stats"]["work"])
+            if first is None:
+                first = evidence
+            self.assertEqual(evidence, first)
 
     def test_stale_trace_fails_before_proof(self):
         original = trace("hh-live-1")
@@ -157,7 +219,7 @@ class TestWorker(unittest.TestCase):
 
     def test_provider_receipts(self):
         api = {}
-        proposal = worker.simple("unitary_equiv")
+        proposal = dict(action="unitary_equiv", prefix=0, suffix=0, rhs=[], pairs=[])
         msg = dict(type="item.completed", item=dict(type="agent_message", text=json.dumps(proposal)))
         usage = dict(type="turn.completed", usage=dict(input_tokens=20, cached_input_tokens=10, output_tokens=5))
         self.assertEqual(worker.receipt([msg, usage], api), proposal)
@@ -168,6 +230,89 @@ class TestWorker(unittest.TestCase):
             worker.receipt([dict(type="item.completed", item=dict(type="command_execution"))], {})
         with self.assertRaises(worker.Refusal):
             worker.unique([("action", "abstain"), ("action", "unitary_equiv")])
+
+    def test_discovery_input_contains_only_indexed_word_and_goal(self):
+        instructions = None
+        for case in ("hh", "four", "positive", "negative"):
+            goal = trace(f"{case}-direct")["result"]["obligation"]
+            summary = stats()
+            with patch.object(worker, "enumerate_plans", side_effect=AssertionError), \
+                    patch.object(worker, "matrix", side_effect=AssertionError):
+                text = worker.prompt(goal, summary)
+            header, encoded = text.rstrip().rsplit("\n", 1)
+            if instructions is None:
+                instructions = header
+            self.assertEqual(instructions, header)
+            data = json.loads(encoded)
+            rows = goal["matrix_product"]
+            profiles = []
+            for shift in range(-4, 5):
+                axis = len(rows)-1+shift
+                pairs = [(a, rows[axis-i]) for i, a in enumerate(rows) if i < axis-i < len(rows)]
+                if pairs:
+                    profiles.append(dict(shift=shift, pairs=len(pairs), distinct=len(set(pairs)),
+                                         unequal=sum(a != b for a, b in pairs)))
+            self.assertEqual(summary["work"], len(rows)+2*sum(a["pairs"] for a in profiles))
+            self.assertEqual(data, dict(basis=["Bit"]*goal["width"], assumptions=[],
+                                        target=goal["claim"]*goal["width"], length=len(rows),
+                                        alignments=profiles,
+                                        frequencies={x: rows.count(x) for x in set(rows)},
+                                        product=[dict(offset=i, layers=" ".join(rows[i:i+16]))
+                                                 for i in range(0, len(rows), 16)]))
+        with self.assertRaisesRegex(worker.Refusal, "work_limit"):
+            worker.prompt(goal, dict(work=worker.MAX_WORK-len(rows)))
+
+    def test_selection_is_checked_for_asymmetric_pairs_and_margins(self):
+        # H X H = Z gives X H Z = H. Leave a prefix H to finish at I.
+        rows = list("HXHZ")
+        pair = dict(left="X", right="Z")
+        selection = dict(action="reduce", prefix=1, suffix=0, rhs=["H"], pairs=[pair])
+
+        def unfold(data):
+            plan = worker.expand_selection(len(rows), data)
+            return worker.decode(rows, plan, stats())
+
+        self.assertEqual(unfold(selection), ([0], ["H"], ["H"], []))
+        for edit in [dict(prefix=True), dict(suffix=-1), dict(prefix=0), dict(prefix=5),
+                     dict(rhs=["Z"]), dict(pairs=[]), dict(pairs=[pair, pair]),
+                     dict(pairs=[dict(left="Z", right="X")]), dict(action="unitary_equiv"),
+                     dict(assumptions=[]), dict(pairs=[dict(pair, tactic="sorry")]),
+                     dict(pairs=[dict(pair, right="sorry")])]:
+            with self.subTest(edit=edit), self.assertRaises(worker.Refusal):
+                unfold(dict(selection, **edit))
+        for action in ("unitary_equiv", "abstain"):
+            data = dict(action=action, prefix=0, suffix=0, rhs=[], pairs=[])
+            self.assertEqual(worker.expand_selection(2, data), worker.simple(action))
+
+    def test_live_requires_the_proposed_lemmas_even_if_enumeration_could_succeed(self):
+        ref = trace("four-direct")["result"]
+        goal = ref["obligation"]
+        job = dict(mode="live", obligation=goal, worker_sha256=worker.digest(SOURCE),
+                   obligation_sha256=ref["obligation_sha256"], qptl="", native="", codex="",
+                   pin=ref["environment"])
+        selection = dict(action="reduce", prefix=0, suffix=2, rhs=["XX", "ZZ"],
+                         pairs=[dict(left=g, right=g) for g in ["XZ", "ZZ", "HZ"]])
+        with patch.object(worker, "inventory", return_value=(job["pin"], None, "")), \
+                patch.object(worker, "enumerate_plans", side_effect=AssertionError), \
+                patch.object(worker, "invoke", return_value=selection) as invoke, \
+                patch.object(worker, "verify", return_value=[]) as verify:
+            result = worker.execute(job)
+            self.assertEqual(result["status"], "proved")
+            self.assertEqual(result["evidence"]["selection"], selection)
+            self.assertEqual(result["stats"]["reuse"], 1)
+            stored = dict(tool="qdb", result=deepcopy(result))
+            replay = dict(job, mode="replay", replay=stored)
+            self.assertEqual(worker.execute(replay)["evidence"], result["evidence"])
+            invoke.assert_called_once()
+            verify.reset_mock()
+            stored["result"]["evidence"]["proposal"]["count"] -= 1
+            self.assertEqual(worker.execute(replay)["reason"], "stale_trace")
+            for edit in [dict(pairs=selection["pairs"][1:]), dict(rhs=["ZZ", "XX"])]:
+                invoke.return_value = dict(selection, **edit)
+                rejected = worker.execute(job)
+                self.assertEqual(rejected["reason"], "wrong_site")
+                self.assertNotIn("evidence", rejected)
+            verify.assert_not_called()
 
 
 if __name__ == "__main__":

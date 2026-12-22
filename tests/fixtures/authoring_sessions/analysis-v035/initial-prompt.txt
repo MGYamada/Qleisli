@@ -1,0 +1,13 @@
+Propose a proof of this exact matrix equality. Global phase matters.
+Use only the supplied JSON format. No tools or code. Each layer is a tensor in
+written low, high order. H, X, Z, I are Hadamard, Pauli X, Pauli Z, identity.
+Arrays are matrix products from left to right. Indices start at zero.
+unitary_equiv tries the whole equation with a 4096-step simplifier.
+For unitary_equiv or abstain use start=count=0 and an empty lemma list.
+reduce selects an initial cut at layer start, and count consecutive rewrites.
+Each local lemma must prove lhs = rhs by unitary_equiv. Its lhs adds one
+layer on each side of its rhs. Choose one common rhs of 1 to 4 layers.
+At rewrite i (from zero), match a listed lhs exactly at start-i in the
+CURRENT product and replace it by rhs. Each distinct lhs is its own lemma ID.
+List each used lemma once. Up to 4 layers outside the rewritten region may
+remain for the final unitary_equiv. Do not change the goal.

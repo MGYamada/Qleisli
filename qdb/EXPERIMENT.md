@@ -87,7 +87,8 @@ prefix. It uses exact local matrix comparisons to filter candidates.
 The model and enumeration share the same restricted grammar and checker.
 Each reduction selects a zero-based initial left edge, a count, and up to
 16 distinct equalities. Each left side extends a common one-to-four-layer
-right side by one layer at each end. The model supplies both sides.
+right side by one layer at each end. The model supplies both sides in
+factored form, as described below.
 At step i the current match at `start-i` selects its unique lemma by
 left side. QDB rejects unused, duplicate, missing and mismatched lemmas.
 At most four layers remain outside the region. The proof builds the
@@ -104,11 +105,72 @@ The simplifier separately allows at most 4,096 steps per call.
 Replay uses `--replay=REPORT` with the same subject and proof environment.
 Only the proposal is reused. QDB reconstructs the goal and proof, compares
 their identities, and reruns Lean. A receipt does not authenticate authorship.
-Replay requires the same worker digest. The retained live trials and
+Replay requires the same worker digest. The initial four live trials and
 their matching replays were produced by the worker in commit
 `a570d4f943235fd0ad97546d2beda6d51f4cb885`. The low-first coordinate fix
 changed that digest. The offline tests inspect those historical proposals
 and verify that the current worker rejects the stale binding.
+
+For `--replay`, success requires the worker to reproduce the recorded
+evidence, including the exact proposal. An independent inequality witness
+cannot make a rejected proposal a successful replay. This case reports
+`invalid_replay` and exits with code 1. A validated abstention accompanied
+by an exact witness can still be replayed.
+
+## Searching for reusable lemmas
+
+The provider receives every layer in order, in blocks of 16 with zero-based
+offsets, the target, the basis and the empty assumption list. QDB counts
+layer frequencies and, for every offset `d` from −4 to 4, all pairs of
+positions `i < j` with `i+j = N-1+d` in the length-`N` product. The summary
+gives the total, the number of distinct ordered pairs of symbols and the
+number of positions where the symbols differ. It includes pairs inside any
+potential middle block. QDB does no algebra or cut selection in this pass.
+It charges one work unit per frequency input and two per inspected pair.
+
+For `reduce`, the model chooses the untouched prefix and suffix lengths
+`p, s` with `p+s <= 4`, a literal `rhs` of length `k` from 1 to 4, and
+up to 16 ordered `left, right` pairs. Each pair specifies a lemma
+`[left] ++ rhs ++ [right] = rhs`. From the length alone QDB converts the
+selection to `count = (N-p-s-k)/2` and `start = p+count-1`. The count must
+be a positive integer. The shared decoder checks every match, including
+the literal middle block. It never fills in missing pairs. Direct attempts
+and abstentions use zero margins and empty lists. A validated report records
+both the selection and the expanded proposal. Replay expands it again and
+checks the proof against the original obligation without invoking a model.
+
+The [repeated 768-layer trials](../tests/fixtures/authoring_sessions/analysis-v035/README.md#repeated-high-effort-trials)
+include captured proposals from the high-effort worker. The earlier medium
+effort report has a different worker digest. To replay a current trial
+offline with the matching build, use a fresh directory for the reports.
+
+```sh
+work=$(mktemp -d)
+python3 qdb/experiments/circuits.py "$work/input"
+mkdir "$work/reports"
+cp tests/fixtures/authoring_sessions/analysis-v035/high-effort/positive-live-1.json "$work/reports/"
+python3 qdb/experiments/compare.py "$work/input" "$work/reports" --replay
+```
+
+## Source circuit survey
+
+The [source survey](../tests/fixtures/authoring_sessions/analysis-v035/README.md#source-circuit-survey)
+captures 22 live proposals and their replays. A separate exact reference
+propagates each basis vector according to hand-written single-wire words.
+It checks the reconstructed matrix, the target and the first differing
+entry. The proof worker and the provider receive none of these references.
+
+To replay all supported entries offline from the repository root, use the
+matching build and a new report directory. Replace `--survey` with
+`--case many` or another entry to select one circuit. These cases load
+the fixed source project directly and need no generated IR directory.
+
+```sh
+survey=tests/fixtures/authoring_sessions/analysis-v035/survey
+out=$(mktemp -d)
+cp "$survey"/reports/*-live-1.json "$out/"
+python3 qdb/experiments/compare.py "$survey/source" "$out" --survey --replay
+```
 
 ## Explicit paid search
 
@@ -118,17 +180,34 @@ enables live search. The fixed provider is Codex CLI 0.179.0 with
 with service `qleisli-qdb` and account `qdb-dev-mac`. The key is passed
 only to the isolated CLI process via its environment. There is no login
 fallback. The CLI has a temporary home and empty work directory, read-only
-sandbox, no tools or subagents and a 60 second timeout. The user prompt
+sandbox, no tools or subagents and a 240 second provider timeout.
+The 120 second Lean timeout and proof budgets are unchanged. The user prompt
 contains the ordered circuit, typed target and proposal rules. Only
 validated structured data, digests and usage metadata enter reports.
 
-For the comparison harness, append `--thinking` to the comparison command
-after running the offline controls. Use `--replay` separately to check
-saved live proposals offline. Output files are exclusive. Each direct CLI
-invocation launches at most one session. The harness shares two additional
-launches among four inputs, with at most three per input, for transient
-transport failures with known usage only. It stops on unknown usage,
-provider unavailability or a cumulative estimate of USD 0.05.
+Each explicit live CLI invocation launches at most one session. The
+comparison harness accepts `--case` for each desired input. By default
+it selects all four. Run the offline controls before any live comparison.
+Output files are exclusive. Keep the reports from different runs separate.
+
+For example, the following commands cover the two long inputs. Only the
+command with `--thinking` spends money. It requests six independent sessions. No
+session receives previous proposals, outcomes or feedback.
+
+```sh
+work=$(mktemp -d)
+python3 qdb/experiments/circuits.py "$work/input"
+python3 qdb/experiments/compare.py "$work/input" "$work/runs" --case positive --case negative
+python3 qdb/experiments/compare.py "$work/input" "$work/runs" --case positive --case negative --thinking --samples 3
+python3 qdb/experiments/compare.py "$work/input" "$work/runs" --replay
+```
+
+The default single sample allows two shared retries for transient
+transport failures with confirmed usage, up to three launches per input.
+With `--thinking --samples N` for N from 2 to 10 the harness makes at most
+N launches per input with no additional retries. It stops on unknown usage,
+provider unavailability, changed binding or a cumulative estimate of
+USD 0.05 times N across the whole run (USD 0.15 for this example).
 CLI transport retries are internal. This is a launch budget and a soft
 spending threshold, with no hard billing cap. The recorded
 [standard text prices](https://developers.openai.com/api/docs/models/gpt-6-luna)

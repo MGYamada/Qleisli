@@ -1,0 +1,37 @@
+use std::gate::{x, z, t, cnot};
+
+pub unitary fn idle(q: Q<Bit>) -> Q<Bit> { q }
+pub unitary fn phase(q: Q<Bit>) -> Q<Bit> { z(q) }
+pub unitary fn radical(q: Q<Bit>) -> Q<Bit> { h(q) }
+pub unitary fn conjugate(q: Q<Bit>) -> Q<Bit> { h(x(h(q))) }
+pub unitary fn skew(q: Q<Bit>) -> Q<Bit> { h(x(h(z(q)))) }
+pub unitary fn minus_z(q: Q<Bit>) -> Q<Bit> { x(z(x(q))) }
+pub unitary fn minus_i(q: Q<Bit>) -> Q<Bit> { z(x(z(x(q)))) }
+pub unitary fn cycle(q: Q<Bit>) -> Q<Bit> { minus_i(minus_i(q)) }
+
+unitary fn tilted(q: Q<Bit>) -> Q<Bit> { z(h(x(q))) }
+pub unitary fn uncompute(q: Q<Bit>) -> Q<Bit> { adjoint(tilted)(tilted(q)) }
+pub unitary fn residual(q: Q<Bit>) -> Q<Bit> { adjoint(tilted)(h(x(q))) }
+
+pub unitary fn idle_pair(a: Q<Bit>, b: Q<Bit>) -> (Q<Bit>, Q<Bit>) { (a, b) }
+pub unitary fn low(a: Q<Bit>, b: Q<Bit>) -> (Q<Bit>, Q<Bit>) { (z(a), b) }
+pub unitary fn high(a: Q<Bit>, b: Q<Bit>) -> (Q<Bit>, Q<Bit>) { (a, z(b)) }
+pub unitary fn uneven(a: Q<Bit>, b: Q<Bit>) -> (Q<Bit>, Q<Bit>) { (h(a), x(z(b))) }
+pub unitary fn signs(a: Q<Bit>, b: Q<Bit>) -> (Q<Bit>, Q<Bit>) {
+    (minus_i(a), minus_i(b))
+}
+pub unitary fn one_sign(a: Q<Bit>, b: Q<Bit>) -> (Q<Bit>, Q<Bit>) { (minus_i(a), b) }
+pub unitary fn cross(a: Q<Bit>, b: Q<Bit>) -> (Q<Bit>, Q<Bit>) {
+    (skew(a), z(h(x(h(b)))))
+}
+pub unitary fn turn(a: Q<Bit>, b: Q<Bit>) -> (Q<Bit>, Q<Bit>) { (z(b), h(a)) }
+pub unitary fn back(a: Q<Bit>, b: Q<Bit>) -> (Q<Bit>, Q<Bit>) {
+    let (a, b) = turn(a, b);
+    adjoint(turn)(a, b)
+}
+pub unitary fn turned_phase(a: Q<Bit>, b: Q<Bit>) -> (Q<Bit>, Q<Bit>) {
+    let (a, b) = turn(a, b);
+    adjoint(turn)(z(a), b)
+}
+pub unitary fn control(a: Q<Bit>, b: Q<Bit>) -> (Q<Bit>, Q<Bit>) { cnot(a, b) }
+pub unitary fn eighth(q: Q<Bit>) -> Q<Bit> { t(q) }
