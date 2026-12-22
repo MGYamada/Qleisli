@@ -106,8 +106,13 @@ class Auditor:
         source = Path(__file__).with_name("SourceAudit.lean").resolve(strict=True)
         invoke([lean, "-DwarningAsError=true", "--root=" + str(source.parent),
                 "-c", generated, source], directory, env)
-        invoke([prefix / "bin/leanc", "-leanshared", "-Wl,-rpath," + str(prefix / "lib/lean"),
-                "-O1", "-o", self.binary, generated], directory, env)
+        # -leanshared selects leanc's shared mode. Name Lean's libraries
+        # explicitly after the object, in Lake's leanSharedDynlibs order.
+        # The frontend needs their initializers when elaborating tactics.
+        invoke([prefix / "bin/leanc", "-O1", "-o", self.binary, generated,
+                "-leanshared", "-Wl,-rpath," + str(prefix / "lib/lean"),
+                "-lleanshared", "-lleanshared_2", "-lleanshared_1", "-lInit_shared"],
+               directory, env)
         self.env = env
 
     def plan(self, root):
