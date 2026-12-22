@@ -33,7 +33,7 @@ class NumstatPolicy(unittest.TestCase):
                 size.completion_pr("MGYamada/Qleisli", 307)
 
     def test_exact_threshold_sums_additions_and_deletions(self):
-        threshold = 75_000
+        threshold = 50_000
         for total, status in [(threshold - 1, "allowed"), (threshold, "forbidden"),
                               (threshold + 1, "forbidden")]:
             half = total // 2
