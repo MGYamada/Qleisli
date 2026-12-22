@@ -10,7 +10,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from check_lean_kernel import (CHECKER_FIXTURES, POLICY, ROOT, Auditor, audit, policy_snapshot,
+from check_lean_kernel import (CHECKER_FIXTURES, POLICY, ROOT, Auditor, audit, invoke, policy_snapshot,
                                snapshot, source_paths, verify_inputs)
 
 # These strings have different readings in tactic, term, projection and
@@ -53,7 +53,10 @@ class StructuralPolicy(unittest.TestCase):
     def setUpClass(cls):
         workspace = tempfile.TemporaryDirectory(prefix="qleisli-parser-tests-")
         cls.addClassCleanup(workspace.cleanup)
-        cls.checker = Auditor(ROOT, Path(workspace.name).resolve() / "tool")
+        with patch("check_lean_kernel.invoke", wraps=invoke) as calls:
+            cls.checker = Auditor(ROOT, Path(workspace.name).resolve() / "tool")
+        cls.link_commands = [call.args[0] for call in calls.call_args_list
+                             if Path(call.args[0][0]).name == "leanc"]
 
     def setUp(self):
         workspace = tempfile.TemporaryDirectory(prefix="qleisli-parser-case-")
@@ -99,6 +102,21 @@ class StructuralPolicy(unittest.TestCase):
         self.assertIsNone(error, f"accepted {text}")
         self.assertGreater(count, 0)
         return fixtures
+
+    def test_explicit_shared_libraries_and_elaborator_initializers(self):
+        # Darwin can resolve these symbols indirectly through Lake. Check
+        # the actual invocation there too, then exercise deriving and tactics.
+        prefix = self.checker.toolchain
+        self.assertEqual(self.link_commands, [[
+            prefix / "bin/leanc", "-O1", "-o", self.checker.binary, self.checker.directory / "SourceAudit.c",
+            "-leanshared", "-Wl,-rpath," + str(prefix / "lib/lean"),
+            "-lleanshared", "-lleanshared_2", "-lleanshared_1", "-lInit_shared"]])
+        self.check("""inductive Choice where
+  | left | right
+  deriving DecidableEq, Repr
+example (x : Nat) : x + 1 > 0 := by omega
+example : Choice.left ≠ Choice.right := by decide
+""")
 
     def test_reviewed_migration_cases(self):
         cases = [
