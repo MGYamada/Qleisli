@@ -367,7 +367,7 @@ The comparison admits up to 64 programs, 64 evidence entries, 96 nested
 expression and call levels and 64 iterations per fold. It allows at most
 512 visits, events and instructions combined. Each consumes 4,096 units
 from the work left after stage 3. Each provider's original dependency
-traversal has a 512-step cap and consumes the same remaining allowance,
+traversal has a 512-step cap and draws on the same allowance,
 rounded up to a multiple of 4,096. The original native and catalogue
 limits also apply. Unsupported forms and exhausted budgets refuse.
 
@@ -382,7 +382,7 @@ On a mismatch, the diagnostic context contains only the initial events
 that agree with the independently checked intervals. Earlier failures
 supply no links. The comparison issues no execution handle and enables
 no public stack trace. Stage 5 separately checks ownership and capability.
-Exact Meaning, observation and full preservation proofs remain separate.
+Exact Meaning, observation and full preservation require separate proofs.
 
 ## Stage 5 usage and executable access
 
@@ -422,8 +422,9 @@ structural checks, then compares four ordered groups of rows.
    start with the argument ordinal and output paths start at the
    result root. Descending a tuple adds a component ordinal. Each quantum
    leaf carries the original basis and the actual token. In particular,
-   `Q<Unit>` contributes one leaf and zero axes. A controlled scalar still
-   has a control and a target owner, and retains its exact phase.
+   `Q<Unit>` contributes one leaf and zero axes. A controlled scalar has
+   a control and a target owner, and retains its exact phase.
+
    The checker reads the instructions in the actual branch interval and
    checks their effects against the original caller and callee. Active
    providers bind the formal demand and the original supplier to the
@@ -437,7 +438,7 @@ original expression visits and ownership actions together at 2,048.
 Given `S` source rows and `E` structural events, it reserves
 `512 * 4096 + 1024 * (S + 1) + 4096 * (E + 1)` work units from the
 stage 3 remainder, including the full stage 4 allowance. Each original
-visit or action consumes 4,096 remaining units. Invalid, duplicated or
+visit or action consumes 4,096 units from that budget. Invalid, duplicated or
 reordered rows fail. A strict ordered omission reports missing evidence.
 
 The [source sessions](https://github.com/MGYamada/Qleisli/tree/main/tests/fixtures/authoring_sessions/source-usage-v035)
@@ -448,9 +449,9 @@ The [affine helper](https://github.com/MGYamada/Qleisli/tree/main/tests/fixtures
 has a pre-fix negative caller whose native and structural checks succeed.
 Stage 5 rejects the field read through the moved binding.
 
-This internal comparison creates no execution handle, new operation,
-register-view syntax or automatic cleanup rule. Mandatory source admission
-and the source-preservation theorem remain later work.
+This internal comparison issues no execution handle and adds no operation,
+register-view syntax or automatic cleanup rule. Its scope excludes mandatory
+source admission and the source-preservation theorem.
 
 ## History
 
