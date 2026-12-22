@@ -38,7 +38,7 @@
             const path_to_root = "../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../searchindex-217dddd5.js";
+            window.path_to_searchindex_js = "../searchindex-27a2ecac.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../toc-184f35fc.js"></script>
@@ -427,6 +427,13 @@ Pass <code>--basis=N</code> to <code>run</code> to supply its input basis index.
 <code>--entry=fourier::forward4 --basis=5</code> selects the four-bit transform on
 input index 5 when the module exports that function. A measured entry
 cannot lower this access on the hierarchy route.</p>
+<p>The hierarchy route has no lowering for a coherent <code>basis</code> table over a
+register. It carries only a table whose input has width zero. A selected
+entry carries a register table with <code>--ir-profile=raw</code>, which admits the same
+multiples of one eighth as the project route. A program that combines a
+register table with a finer phase fits none of these routes. When a project
+contains a <code>basis</code> table, the refusal of a finer phase says so after the
+hierarchy guidance.</p>
 <h3 id="global_phase_eighth"><a class="header" href="#global_phase_eighth"><code>global_phase_eighth</code></a></h3>
 <p>Let <code>ζ = exp(i*pi/4)</code>. <code>global_phase_eighth</code> multiplies the state of one owner
 by the scalar ζ. Its action is <code>ζ I_A</code>.</p>
