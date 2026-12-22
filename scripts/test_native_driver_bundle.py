@@ -33,8 +33,8 @@ ORIGINAL = {
 
 CURRENT = {
     **ORIGINAL,
-    # Eight-bit matrix capacity and nine-bit refusals introduced by #620.
-    'lean-exact': '557438a824c904ea78e218c42335efb7f2014eb02a964186e433fec9d7d7bd6d',
+    # Matrix capacity cases from #620 and the refused request size from #1367.
+    'lean-exact': '82f65b64dcdfc9483785334b8aa3a94ef20f073df6b3b7a12474f5cf5d7cbb96',
 }
 
 
