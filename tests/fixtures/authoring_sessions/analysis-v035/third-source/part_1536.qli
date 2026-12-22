@@ -1,0 +1,15 @@
+use gates::layer_hh;
+use gates::layer_hx;
+use gates::layer_hz;
+use gates::layer_xh;
+use gates::layer_xx;
+use gates::layer_xz;
+use gates::layer_zh;
+use gates::layer_zx;
+use gates::layer_zz;
+pub unitary fn chunk_1536(a: Q<Bit>, b: Q<Bit>) -> (Q<Bit>, Q<Bit>) {
+    let (a, b) = layer_xx(a, b);
+    let (a, b) = layer_zz(a, b);
+    let (a, b) = layer_xz(a, b);
+    layer_hz(a, b)
+}

@@ -7,6 +7,9 @@ description = "Development executable for the Qleisli Debugger"
 license = "Apache-2.0"
 publish = false
 
+[dependencies]
+qleisli = { path = "../.." }
+
 [workspace]
 resolver = "3"
 

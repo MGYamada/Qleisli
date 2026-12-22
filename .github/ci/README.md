@@ -782,12 +782,12 @@ official distribution required the published registry dependency and
 supported-host installation.
 
 Build the [standalone analysis commands](../../qdb/PLAN.md#development-cargo-environments)
-with their locked manifests. Copy `qlt` and `qcp` to the Git-ignored repository-root
+with their locked manifests. Copy `qlt`, `qdb` and `qcp` to the Git-ignored repository-root
 `bin/` directory and compare their JSON output with the integrated commands
 on the same source and selected native checker. Use explicit paths with
 the driver absent from `PATH`. Run `python3 scripts/check_analysis_commands.py`
 with `QLEISLI_KERNEL` set. The script uses `QLEISLI_BIN` or `target/debug/qleisli`
-as the reference driver. QDB currently provides help and version discovery.
+as the reference driver. Set `QLEISLI_ANALYSIS_BIN` to select a separate directory for all three binaries. This comparison runs offline without the optional QPTL worker.
 
 
 Local distribution checks use the exact package from the checked candidate

@@ -188,6 +188,16 @@
         [
           "python3",
           "scripts/test_run_kernel_tests.py"
+        ],
+        [
+          "python3",
+          "scripts/test_qdb_experiment.py"
+        ],
+        [
+          "python3",
+          "-I",
+          "-S",
+          "qdb/test_worker.py"
         ]
       ],
       "prepare": []

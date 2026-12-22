@@ -1,0 +1,15 @@
+use std::gate::{x, z, t, cnot, id};
+pub unitary fn hh(q: Q<Bit>) -> Q<Bit> { h(h(q)) }
+pub unitary fn hx(q: Q<Bit>) -> Q<Bit> { h(x(h(q))) }
+pub unitary fn neg(q: Q<Bit>) -> Q<Bit> { z(x(z(x(q)))) }
+pub unitary fn hct(a: Q<Bit>, b: Q<Bit>) -> (Q<Bit>, Q<Bit>) {
+    let (a, b) = cnot(h(a), b);
+    (a, t(b))
+}
+unitary fn hz(a: Q<Bit>, b: Q<Bit>) -> (Q<Bit>, Q<Bit>) { (h(a), z(b)) }
+unitary fn xx(a: Q<Bit>, b: Q<Bit>) -> (Q<Bit>, Q<Bit>) { (x(a), x(b)) }
+pub unitary fn pair(a: Q<Bit>, b: Q<Bit>) -> (Q<Bit>, Q<Bit>) {
+    let (a, b) = hz(a, b);
+    let (a, b) = xx(a, b);
+    hz(a, b)
+}

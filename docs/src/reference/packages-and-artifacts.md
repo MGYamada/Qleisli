@@ -151,10 +151,10 @@ executable images.
 
 #### Development commands
 
-The development build accepts `qleisli test ROOT` and
-`qleisli profile ROOT --entry=MODULE::FUNCTION [--nat=NAME=N]... [--paradigm=R_3|R_infty] [--lifetimes]`.
+The development build accepts `qleisli test ROOT`, `qleisli debug ROOT --entry=MODULE::FUNCTION --claim=I|Z` and
+`qleisli profile ROOT --entry=MODULE::FUNCTION [--nat=NAME=N]... [--paradigm=R_3|R_infty] [--lifetimes | --target=clifford-t]`.
 [Standalone builds](https://github.com/MGYamada/Qleisli/blob/main/qdb/PLAN.md#development-cargo-environments)
-provide `qlt ROOT` and `qcp ROOT --entry=MODULE::FUNCTION` with the same
+provide `qlt ROOT`, `qdb ROOT --entry=MODULE::FUNCTION --claim=I|Z` and `qcp ROOT --entry=MODULE::FUNCTION` with the same
 options. Choose a source directory with the ordinary edition manifest.
 For source builds, set `QLEISLI_KERNEL` to the matching native checker or use
 `--lean-kernel=PATH`. Packaged builds use their bundled checker and reject
@@ -348,6 +348,15 @@ profiler does not retry the request. For example, the
 requires the wider domain. Its logical width is four. The profile supplies
 no exact target decomposition or target T count.
 
+With `--target=clifford-t`, QCP schedules H, X, Z, T and positive CNOT on
+a fully connected target with at most four wires and 8,192 emitted gates.
+The identity layout reserves no ancillas. The earliest free layer on every
+operand determines the unit-duration gate's layer. The JSON artifact records
+the output permutation and schedule. Its digest covers the compact sorted
+UTF-8 JSON plus one LF. The target binding includes the logical subject.
+Unsupported mapping exits 1 and preserves the logical report. A null T count
+is distinct from zero. No synthesis, approximation or target proof is implied.
+
 Counts refer to the selected implementation. Source checking includes
 the whole loaded project. In particular, every original `ctrl` access
 requires its own checked interval. A declaration outside the selected
@@ -451,8 +460,20 @@ coefficients for the checked artifact. QDB can later start from that observation
 and its assertion identity. A source location requires a map tied to the
 same captured bytes and IR node. The [QPTL finite circuit model](https://github.com/MGYamada/Qleisli/blob/main/qptl/README.md#ordered-finite-circuit-equations)
 has separate kernel-checked examples with exact phase and tensor axis order.
-Linking an obligation from an actual artifact to a Lean proposition is part
-of the planned QDB integration.
+The [experimental debugger](https://github.com/MGYamada/Qleisli/blob/main/qdb/EXPERIMENT.md)
+reconstructs a bounded operator claim from a native-checked hierarchy.
+Inspection without `--qptl` exits 0 with an inconclusive proof status.
+An explicitly selected proof run exits 0 on a checked proof or exact
+counterexample. Only explicit `--thinking` can contact a model.
+
+For numerical mismatches, save the QLT JSON report. Run
+`qleisli debug ROOT --qlt-report=FILE --case=ID` with the original source
+and tests, adding `--qrate` for the same qrate layout. QDB reruns the suite
+and compares the complete case, including the written output order,
+measurement weights and tolerance. QDB reports a reproduced difference as a
+numerical observation.
+The handoff retains the original artifact and request inline up to a combined
+512 KiB. Larger inputs are identified by digest and reconstructed from source.
 
 ### Generated source
 
@@ -1104,7 +1125,7 @@ The linter uses the name `qlilint` starting with v0.3.1. Earlier companion
 bundles used `qlinties` or `qlippy` for the linter and `qargo` for the project
 tool. The current Qleisli release inventory comprises the compiler, the
 checker and std. The [development commands](#development-commands) are
-available in source builds. The QDB executable provides help and version output.
+available in source builds. QDB proof checking requires a separately provisioned development environment.
 
 A supported official install, update or rollback selects a complete snapshot
 of a product. Verify the inventory of that snapshot before switching the
@@ -1230,8 +1251,8 @@ Scope:
 
 Limits of the implementation:
 
-- QLT and QCP support the bounded development profiles above. The QDB
-  executable does not yet connect these observations to Lean obligations.
+- QLT and QCP support the bounded development profiles above. QDB checks a
+  restricted one- or two-wire exact fragment and replays numerical mismatches.
 - The preferred in-language generator is a typed static and meta layer. The
   [bounded static fragment](static-language.md) does not implement that
   general system.

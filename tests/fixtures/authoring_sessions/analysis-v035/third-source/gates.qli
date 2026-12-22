@@ -1,0 +1,28 @@
+use std::gate::{x, z, id};
+pub unitary fn layer_hh(a: Q<Bit>, b: Q<Bit>) -> (Q<Bit>, Q<Bit>) {
+    (h(a), h(b))
+}
+pub unitary fn layer_hx(a: Q<Bit>, b: Q<Bit>) -> (Q<Bit>, Q<Bit>) {
+    (h(a), x(b))
+}
+pub unitary fn layer_hz(a: Q<Bit>, b: Q<Bit>) -> (Q<Bit>, Q<Bit>) {
+    (h(a), z(b))
+}
+pub unitary fn layer_xh(a: Q<Bit>, b: Q<Bit>) -> (Q<Bit>, Q<Bit>) {
+    (x(a), h(b))
+}
+pub unitary fn layer_xx(a: Q<Bit>, b: Q<Bit>) -> (Q<Bit>, Q<Bit>) {
+    (x(a), x(b))
+}
+pub unitary fn layer_xz(a: Q<Bit>, b: Q<Bit>) -> (Q<Bit>, Q<Bit>) {
+    (x(a), z(b))
+}
+pub unitary fn layer_zh(a: Q<Bit>, b: Q<Bit>) -> (Q<Bit>, Q<Bit>) {
+    (z(a), h(b))
+}
+pub unitary fn layer_zx(a: Q<Bit>, b: Q<Bit>) -> (Q<Bit>, Q<Bit>) {
+    (z(a), x(b))
+}
+pub unitary fn layer_zz(a: Q<Bit>, b: Q<Bit>) -> (Q<Bit>, Q<Bit>) {
+    (z(a), z(b))
+}

@@ -60,7 +60,10 @@ class ProductionCoverage(unittest.TestCase):
         self.assertEqual({row['path'] for row in self.inventory['sources'] if row['group'] == group},
                          {'src/analysis.rs', 'src/analysis/commands.rs', 'src/analysis/hierarchy.rs',
                           'src/analysis/simulation.rs', 'src/analysis/suite.rs',
-                          'qcp/src/logical.rs', 'qlt/src/permutation.rs'})
+                          'src/analysis/straight.rs', 'qcp/src/logical.rs', 'qcp/src/target.rs',
+                          'qdb/src/debug.rs', 'qdb/macos-arm64.json', 'qdb/environment.py',
+                          'qdb/search.py', 'qdb/proof.py', 'qdb/provider.py', 'qdb/worker.py',
+                          'qlt/src/permutation.rs'})
         row = next(row for row in self.data['groups'] if row['id'] == group)
         self.assertEqual(row['status'], 'untrusted-host')
         row['status'] = 'lean-component'

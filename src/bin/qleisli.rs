@@ -107,6 +107,10 @@ fn run(args: &[std::ffi::OsString], trace: &mut verification_trace::Command) -> 
         trace.route = "help";
         return write_stdout(options::ECOSYSTEM_HELP.as_bytes(), "ecosystem introduction");
     }
+    if args.first().is_some_and(|arg| arg == "debug") {
+        trace.route = "debug";
+        return qleisli::analysis::commands::debug(&args[1..]);
+    }
     if args
         .first()
         .is_some_and(|arg| arg == "test" || arg == "profile")

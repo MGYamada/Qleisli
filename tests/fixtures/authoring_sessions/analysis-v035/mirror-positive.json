@@ -1,0 +1,1 @@
+{"draft_version":1,"outcome":"error","result":{"code":"work_limit","message":"main.qli:109:1: limit: Lean composition-request checking: a checking capacity was exceeded; aggregate structural-work allowance is 2000000 and shared exact-work allowance is 20000000; required work is unavailable in the native failure reply"},"tool":"qcp"}

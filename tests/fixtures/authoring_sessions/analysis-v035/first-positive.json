@@ -1,0 +1,1 @@
+{"draft_version":1,"outcome":"error","result":{"code":"work_limit","message":"main:23321..23322: limit: source exceeds 10000 tokens"},"tool":"qcp"}
