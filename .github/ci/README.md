@@ -21,6 +21,7 @@ the compatibility matrix against the pinned v0.3.1 checkers from
 | lean-kernel | Compile Lean library and Main, audit declarations, run scalar, wide scalar and diagnostic fixtures | 13 |
 | docs | Pinned mdBook and KaTeX build, link and math checks | 5 |
 | check-qleisli | Same-run native checker, Rust–Lean wide codec comparison, native R∞ scalar, selected-source and CLI phase checks, verified support crate and maintained-source audit | 20 |
+| check-source-audit | Compare the existing source policy with the [Lean parser policy](../../scripts/lean-source-audit.md), exercise both and retain the discrepancy report | 20 |
 
 The Rust and maintained-source jobs build the same compiler against the
 pinned native GMP archive. See the [source build setup](../../docs/src/learn/install.md#build-from-source)
@@ -28,8 +29,8 @@ for the equivalent Cargo environment.
 
 The checks start in parallel. Pages on main requires distribution and docs,
 then has six minutes to assemble and deploy the checked Book. The longest
-smoke path has 13 minutes and the Pages path has 15. The independently
-scheduled source audit has 20 minutes.
+smoke path has 13 minutes and the Pages path has 15. The two independent
+source checks have 20 minutes each.
 Runner queues, environment approvals and service delays can extend elapsed
 time. A timeout fails the check. There is no successful timeout fallback.
 

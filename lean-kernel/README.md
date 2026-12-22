@@ -206,6 +206,9 @@ When syntax depends on the context or imports, the check rejects a string
 if its ordinary and interpolated readings disagree on the closing quote.
 It rejects custom syntax, elaborator hooks, tactic execution hooks, simplifier
 procedures and delaborator attributes in production and transport sources.
+During migration, CI also runs the [structural source audit](../scripts/lean-source-audit.md)
+in a separate build. Its pinned Lean parser checks the actual syntax tree
+before each elaboration. Review both results before changing enforcement.
 Every native bundle lane and paired build
 uses the bundled `leanchecker` to replay `QleisliKernel` and `Main` through
 Lean's kernel. The replay complements the declaration and import audit.
@@ -216,6 +219,8 @@ From the repository root:
 
 ```sh
 python3 scripts/check_lean_kernel.py
+python3 scripts/test_lean_source_audit.py
+python3 scripts/lean_source_audit.py
 python3 scripts/test_check_lean_kernel.py --compiled
 python3 scripts/test_lean_hierarchy.py
 python3 scripts/test_lean_layout.py

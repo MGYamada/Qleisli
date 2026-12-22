@@ -6,6 +6,11 @@ development milestones from the scope of their evidence.
 
 ## Unreleased
 
+- Add an independent Lean 4.35 source audit for the executable kernel,
+  transport and tests. It checks headers before loading dependencies and
+  reviews each parsed command before elaboration. CI retains both policy
+  results and exercises the v0.3.3 and v0.3.4 regressions (#1368).
+
 - Specify source-bound edit previews for review tools. An explicit repair
   binds the original bytes and requires a fresh source check.
 

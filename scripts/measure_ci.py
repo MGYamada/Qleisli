@@ -22,7 +22,7 @@ def timestamp(value: str) -> datetime:
 
 SMOKE_JOBS = {
     "distribution", "rust", "rust-msrv", "macos-source", "interop", "lean",
-    "lean-kernel", "docs", "check-qleisli",
+    "lean-kernel", "docs", "check-qleisli", "check-source-audit",
 }
 
 
