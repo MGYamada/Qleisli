@@ -380,10 +380,10 @@ no `--ir-profile` option.
 
 Both finite profiles use the selected runtime compiler and bind the actual
 Raw artifact and native request. The default honors the chosen coefficient
-domain. The finite emitter still requires phases in multiples of one eighth
+domain. The finite emitter requires phases in multiples of one eighth
 of a turn even in `R_infty`. Explicit `--lifetimes` requires `R_3` and
 measures a straight-line unitary Raw body even when the entry declares a
-more general effect. A schedule grants no new operation access. A
+more general effect. A schedule grants no additional operation access. A
 Clifford+T target request on `finite-logical-v1` preserves the logical
 report, marks the mapping unsupported and exits 1 with a null target T count.
 

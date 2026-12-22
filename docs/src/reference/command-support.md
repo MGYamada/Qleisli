@@ -1,6 +1,6 @@
 # Command support by example
 
-A program that runs in its project may still hit a size limit in an
+A program that runs in its project may hit a size limit in an
 example or require a different exact coefficient domain. The tables below
 use the same source file on every command. Follow a fixture link to see the
 complete input, including its readout.
@@ -14,7 +14,7 @@ complete input, including its readout.
 - **U** means the operation is in scope and the implementation refuses it.
 - **B** would indicate an exhausted budget in scope.
 - **N** means the requested operation, domain or declared capacity excludes
-  the case. CI still runs that command and checks its refusal.
+  the case. CI runs that command and checks its refusal.
 - **R** marks the required ownership error in the invalid `double-move` control.
 
 Project check and run use `qleisli check .` and `qleisli run .`. Entry only
@@ -90,7 +90,7 @@ a half turn before the final Hadamard. A correct run observes `1`. The
 eighth-turn example needs four applications and the sixteenth needs eight.
 The latter cannot run exactly in `R_3`. No tested QLT, lifetime or
 documentation profile supports that finer phase. Project checking and
-execution still require eighth-turn Raw phases even under `R_infty`.
+execution require eighth-turn Raw phases even under `R_infty`.
 Those refusals count as gaps because the named route accepts the same
 source in the wider domain.
 
@@ -108,6 +108,7 @@ qleisli profile . --entry=main::apply --paradigm=R_infty --format=json
 **Measured control.** The `if` example measures the flag and the selected
 qubit. Only `00` and `11` occur, each with probability one half. In the
 word examples the first measured output bit varies and the rest stay zero.
+
 The selected ordinary carrier holds at most six result bits. A typed word
 can have at most eight bits. `word8` hits the carrier limit and `word9` hits
 the word limit. The `narrow7` fixture uses seven qubits internally but
@@ -116,7 +117,7 @@ full-readout cases the message points to the selecting `if`
 and retains the location where checking reached the limit. The same files
 run with `qleisli run . --paradigm=R_infty --format=json`. For these full
 readouts there is no tested named, QLT or documentation route above six.
-A smaller result can still exhaust other budgets.
+A smaller result can exhaust other work budgets.
 
 **Profiling measurement.** None of the selected QCP metrics describes
 the measurement-dependent arms, or the observing ownership example.
