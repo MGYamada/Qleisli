@@ -6,6 +6,8 @@ development milestones from the scope of their evidence.
 
 ## Unreleased
 
+- Added Mathlib-free Lean proofs of `init_zero[n]` and `flip_all[n]` for all widths. CI checks fresh Raw substitutions and independent exact matrices at widths zero through three. The prototype leaves production admission unchanged (#750).
+
 - Added a source-only experimental CUDA-Q simulator in `experimental/cudaq/`.
   It consumes `emit-ir` files, requires an explicit simulator and makes no
   compatibility or trust claims. Remove it when the
