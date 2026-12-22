@@ -20,5 +20,29 @@
         "attempt-01-run.json"
       ]
     }
+  ],
+  "source_records": [
+    {
+      "id": "caller",
+      "reason": "Test the full four-qubit residual output under a source-level apply_contract call.",
+      "sha256": {
+        "tests/fixtures/authoring_sessions/surface-d3-v035/caller/main.qli": "0916e65ecff99e0154558c99ae00c829828bfdf3e5bd145f386a66055386a847",
+        "tests/fixtures/authoring_sessions/surface-d3-v035/caller/Qlirgo.toml": "680bb4c9356ba638c4fe2dbeba1bd53c0dff644a3b7a5a985fc4cb89eec63b37"
+      },
+      "reports": [
+        "caller-run.json"
+      ]
+    },
+    {
+      "id": "decoded",
+      "reason": "Probe the separate three-qubit residual interface after a second parity measurement.",
+      "sha256": {
+        "tests/fixtures/authoring_sessions/surface-d3-v035/decoded/main.qli": "cb390e07344b3b1330af77e7240a0226a637583f6881c5770540093890a3e81b",
+        "tests/fixtures/authoring_sessions/surface-d3-v035/decoded/Qlirgo.toml": "680bb4c9356ba638c4fe2dbeba1bd53c0dff644a3b7a5a985fc4cb89eec63b37"
+      },
+      "reports": [
+        "decoded-run.json"
+      ]
+    }
   ]
 }
