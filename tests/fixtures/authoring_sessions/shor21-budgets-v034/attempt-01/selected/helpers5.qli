@@ -1,0 +1,57 @@
+//! A 5-bit basis map that swaps bits 0 and 1 when the top two bits are set,
+//! written with small helper functions.
+
+use std::gate::x;
+
+classical fn choose(flag: Bit, yes: Bit, no: Bit) -> Bit {
+    no xor (flag and (yes xor no))
+}
+
+classical fn choose_word(
+        flag: Bit,
+        (a0, (a1, (a2, (a3, a4)))): (Bit, (Bit, (Bit, (Bit, Bit)))),
+        (c0, (c1, (c2, (c3, c4)))): (Bit, (Bit, (Bit, (Bit, Bit))))
+) -> (Bit, (Bit, (Bit, (Bit, Bit)))) {
+    (choose(flag, a0, c0), (choose(flag, a1, c1), (choose(flag, a2, c2), (choose(flag, a3, c3),
+        choose(flag, a4, c4)))))
+}
+
+classical fn top_set((_b0, (_b1, (_b2, (b3, b4)))): (Bit, (Bit, (Bit, (Bit, Bit))))) -> Bit {
+    b3 and b4
+}
+
+classical fn swap_low((b0, (b1, (b2, (b3, b4)))): (Bit, (Bit, (Bit, (Bit, Bit)))))
+        -> (Bit, (Bit, (Bit, (Bit, Bit)))) {
+    (b1, (b0, (b2, (b3, b4))))
+}
+
+classical fn controlled_swap((b0, (b1, (b2, (b3, b4)))): (Bit, (Bit, (Bit, (Bit, Bit)))))
+        -> (Bit, (Bit, (Bit, (Bit, Bit)))) {
+    choose_word(
+        top_set((b0, (b1, (b2, (b3, b4))))),
+        swap_low((b0, (b1, (b2, (b3, b4))))),
+        (b0, (b1, (b2, (b3, b4))))
+    )
+}
+
+unitary fn apply(q: Q<(Bit, (Bit, (Bit, (Bit, Bit))))>) -> Q<(Bit, (Bit, (Bit, (Bit, Bit))))> {
+    basis q as z {
+        controlled_swap(z)
+    }
+}
+
+/// Start from |1…1>, so the swap fires, and read bit 0.
+pub observe fn run() -> Bit {
+    let q = apply(
+        join(x(init0()), join(x(init0()), join(x(init0()), join(x(init0()), x(init0())))))
+    );
+    let (b0, r0) = split(q);
+    let (b1, r1) = split(r0);
+    let _ = measure_z(b1);
+    let (b2, r2) = split(r1);
+    let _ = measure_z(b2);
+    let (b3, r3) = split(r2);
+    let _ = measure_z(b3);
+    let _ = measure_z(r3);
+    measure_z(b0)
+}

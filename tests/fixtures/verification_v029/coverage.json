@@ -109,7 +109,7 @@
       ],
       "proof_gates": ["S05-C1","S05-C2","S05-C3","S05-C4","S05-C5"],
       "cutover_gates": ["MIG-1","MIG-2","MIG-3","MIG-4","MIG-5"],
-      "surface_sha256": "99c0cf44a3165337e93801da5136bc4f920b0c6e08bba10d31049ad2b09a5ffd"
+      "surface_sha256": "f8d21c6684ef3c53b2037c26b0e32a69cd8ec3ac02bdffe9cc1d9cc5d120c700"
     },
     {"id":"foreign","status":"mixed-boundary","blocker":"Full-profile Soundness, source/native/decoder/runtime correspondence and independent specification review remain open; release checks are separate from implementation authority.","evidence":["tests/interop.rs"],"proof_gates":["S05-C1","S05-C2","S05-C3","S05-C4","S05-C5"],"cutover_gates":["MIG-1","MIG-2","MIG-3","MIG-4","MIG-5"],"surface_sha256":"56242004192cb9ae41b9b1d4d1ad199258e0d05b6f4d823d03c256da821b61b4"},
     {"id":"hierarchy","status":"mixed-boundary","blocker":"Full-profile Soundness, source/native/decoder/runtime correspondence and independent specification review remain open; release checks are separate from implementation authority.","evidence":["tests/hierarchical_host.rs"],"proof_gates":["S05-C1","S05-C2","S05-C3","S05-C4","S05-C5"],"cutover_gates":["MIG-1","MIG-2","MIG-3","MIG-4","MIG-5"],"surface_sha256":"4c329499be9b465139b6e6bac2d3ca770d78538a814600380adfa240863975e1"},
@@ -302,7 +302,7 @@
       ],
       "proof_gates": ["S05-C1","S05-C2","S05-C3","S05-C4","S05-C5"],
       "cutover_gates": ["MIG-1","MIG-2","MIG-3","MIG-4","MIG-5"],
-      "surface_sha256": "f663db473a07d3c4047488a35643f49777735fe36fd953d09589943bf77d94ae"
+      "surface_sha256": "26a0432b8a3c53d0c3a23c6f9274d3bd90b08c9b6bcd6bab00128b0288afdab2"
     },
     {
       "id": "named-qpe-host",
@@ -552,7 +552,7 @@
       "evidence": ["tests/analysis_prototypes.rs","tests/fixtures/authoring_sessions/analysis-v032/README.md","tests/analysis_cli.rs","tests/fixtures/authoring_sessions/analysis-v033/README.md"],
       "proof_gates": ["S05-C1","S05-C2","S05-C3","S05-C4","S05-C5"],
       "cutover_gates": ["MIG-1","MIG-2","MIG-3","MIG-4","MIG-5"],
-      "surface_sha256": "aabc2de96c475fafdb1875b8a7552133ee37c2448a3ee28d2b6b87dab238d6a9"
+      "surface_sha256": "70d5af104c0c18681c427179d5d30feccb9058c61decb8c1f4bf623f2a90ff15"
     }
   ],
   "boundaries": [

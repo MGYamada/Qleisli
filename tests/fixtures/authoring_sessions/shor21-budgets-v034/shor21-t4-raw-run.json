@@ -1,0 +1,14 @@
+{
+  "recorded_utc": "2026-12-21T23:56:35+00:00",
+  "cwd": "attempt-01",
+  "command": [
+    "qleisli",
+    "run",
+    "--entry=main::run",
+    "--module=main=selected/shor21_t4.qli",
+    "--module=mod21anf=shor21/mod21anf.qli",
+    "--ir-profile=raw"
+  ],
+  "exit_code": 1,
+  "transcript": "shor21/mod21anf.qli:29:69: limit: basis evaluation exceeds existing work/depth bounds\n"
+}

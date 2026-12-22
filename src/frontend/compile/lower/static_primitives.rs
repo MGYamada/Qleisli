@@ -188,28 +188,40 @@ impl Lowerer<'_, '_> {
             self.compiler
                 .charge(module, span, self.compiler.source.obligations.len() + 1)?;
             let checked = &self.compiler.source;
+            let local = |obligation: &check::Obligation| {
+                project.modules[&checked.resolution.declaration(obligation.definition).name.0]
+                    .origin
+                    == crate::frontend::project::ModuleOrigin::Local
+            };
             let uses_ctrl = checked.obligations.iter().any(|obligation| {
                 matches!(obligation.kind, check::ObligationKind::ControlSectors)
-                    && project.modules
-                        [&checked.resolution.declaration(obligation.definition).name.0]
-                        .origin
-                        == crate::frontend::project::ModuleOrigin::Local
+                    && local(obligation)
             });
             let control = if uses_ctrl {
                 " For ctrl access, select a public unitary entry and run with --basis=N. The measured hierarchy route cannot lower ctrl access (#727)."
             } else {
                 ""
             };
+            // Every `basis` expression records one injectivity obligation.
+            let uses_basis = checked.obligations.iter().any(|obligation| {
+                matches!(obligation.kind, check::ObligationKind::Injectivity { .. })
+                    && local(obligation)
+            });
+            let basis = if uses_basis {
+                " The hierarchy route cannot carry a `basis` table over a register. A selected entry carries one with --ir-profile=raw, which also admits only multiples of one eighth (#1286)."
+            } else {
+                ""
+            };
             self.compiler.charge(
                 module,
                 span,
-                message.len() + sites.len() + guidance.len() + control.len() + 2,
+                message.len() + sites.len() + guidance.len() + control.len() + basis.len() + 2,
             )?;
             return Ok(self.error(
                 module,
                 span,
                 ErrorCode::Unsupported,
-                format!("{message}{sites}. {guidance}{control}"),
+                format!("{message}{sites}. {guidance}{control}{basis}"),
             ));
         }
         self.primitive_refusal(module, span, ErrorCode::Unsupported, message)

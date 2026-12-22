@@ -1,0 +1,12 @@
+{
+  "recorded_utc": "2026-12-21T23:56:35+00:00",
+  "cwd": "attempt-01",
+  "command": [
+    "qleisli",
+    "run",
+    "--entry=main::run",
+    "--module=main=selected/helpers5.qli"
+  ],
+  "exit_code": 1,
+  "transcript": "selected/helpers5.qli:32:23: limit: source proposal exceeds 100000 retained value cells\n"
+}

@@ -119,15 +119,28 @@ impl Builder<'_> {
         Ok(width)
     }
     fn basis_tick(&mut self, span: Span, depth: usize) -> Result<()> {
-        self.basis_work = self
-            .basis_work
-            .checked_add(1)
-            .ok_or_else(|| error("limit", span, "basis work accounting overflow"))?;
-        if self.basis_work > MAX_STEPS || depth > MAX_DEPTH {
+        let overflow = || error("limit", span, "basis work accounting overflow");
+        self.basis_work = self.basis_work.checked_add(1).ok_or_else(overflow)?;
+        self.basis_total = self.basis_total.checked_add(1).ok_or_else(overflow)?;
+        if depth > MAX_DEPTH {
             return Err(error(
                 "limit",
                 span,
-                "basis evaluation exceeds existing work/depth bounds",
+                "basis evaluation exceeds nesting depth 16",
+            ));
+        }
+        if self.basis_work > MAX_STEPS {
+            return Err(error(
+                "limit",
+                span,
+                "basis evaluation exceeds 10000 steps for one table row",
+            ));
+        }
+        if self.basis_total > MAX_BASIS_STEPS {
+            return Err(error(
+                "limit",
+                span,
+                "basis evaluation exceeds 1000000 steps across all tables of the selected entry",
             ));
         }
         self.charge_cells(1, span)
@@ -449,12 +462,28 @@ impl Builder<'_> {
         let mut seen = vec![false; 256];
         let mut result_type = None;
         for label in 0..count {
+            // A row has its own step allowance. Its labels, closed interfaces
+            // and type walks are dropped before the next row, so their cells
+            // and calls count toward the proposal only while the row is evaluated.
+            self.basis_work = 0;
+            let retained = self.cells;
+            let expanded = self.calls;
             let mut labels = Labels::new();
             let value = u16::try_from(label)
                 .map_err(|_| error("limit", span, "basis label conversion overflow"))?;
             self.label_pattern(pattern, input, value, &mut labels, 0)?;
             let output = self.label_expression(body, &labels, lexical, 0)?;
-            if self.basis_width(&output.ty, span)? < input_width {
+            let output_width = self.basis_width(&output.ty, span)?;
+            // The table keeps one copy of its result tree.
+            let kept = if result_type.is_none() {
+                self.basis_cells(&output.ty, span)?
+            } else {
+                0
+            };
+            self.cells = retained;
+            self.calls = expanded;
+            self.charge_cells(kept, span)?;
+            if output_width < input_width {
                 return Err(error(
                     "type",
                     span,
@@ -492,6 +521,38 @@ impl Builder<'_> {
 mod tests {
     use super::*;
 
+    fn builder(program: &ParsedProgram) -> Builder<'_> {
+        Builder {
+            program,
+            phase_limit: 8,
+            definitions: vec![],
+            cache: BTreeMap::new(),
+            active: BTreeSet::new(),
+            calls: 0,
+            folds: 0,
+            steps: 0,
+            cells: 0,
+            active_frames: 0,
+            active_call: None,
+            basis_work: 0,
+            basis_total: 0,
+        }
+    }
+
+    fn table(
+        builder: &mut Builder<'_>,
+        path: &str,
+        input: &SourceType,
+    ) -> Result<(SourceType, Vec<u16>)> {
+        let program = builder.program;
+        let id = program.checked.resolution.qualified(path).unwrap();
+        let (_, function) = program.definition(id).unwrap();
+        let ExprKind::CoherentLift { pattern, body, .. } = &function.body.result.kind else {
+            panic!("original projected lift");
+        };
+        builder.basis_table(input, pattern, body, &function.lexical, function.span)
+    }
+
     #[test]
     fn coherent_table_precharges_storage_and_combined_label_work() {
         let program = ParsedProgram::parse(
@@ -502,45 +563,97 @@ mod tests {
             )]),
         )
         .unwrap();
-        let id = program.checked.resolution.qualified("main::f").unwrap();
-        let (_, function) = program.definition(id).unwrap();
-        let ExprKind::CoherentLift { pattern, body, .. } = &function.body.result.kind else {
-            panic!("original projected lift");
-        };
-        for (cells, work, frames) in [
+        for (cells, total, frames) in [
             (MAX_CELLS - 256, 0, 0),
-            (0, MAX_STEPS, 0),
+            (0, MAX_BASIS_STEPS, 0),
             (0, 0, 63),
             (0, 0, 64),
         ] {
-            let mut builder = Builder {
-                program: &program,
-                phase_limit: 8,
-                definitions: vec![],
-                cache: BTreeMap::new(),
-                active: BTreeSet::new(),
-                calls: 0,
-                folds: 0,
-                steps: 0,
-                cells,
-                active_frames: frames,
-                active_call: None,
-                basis_work: work,
-            };
-            let error = builder
-                .basis_table(
-                    &SourceType::bit(),
-                    pattern,
-                    body,
-                    &function.lexical,
-                    function.span,
-                )
-                .unwrap_err();
+            let mut builder = builder(&program);
+            builder.cells = cells;
+            builder.basis_total = total;
+            builder.active_frames = frames;
+            let error = table(&mut builder, "main::f", &SourceType::bit()).unwrap_err();
             assert_eq!(error.code(), "limit");
             assert_eq!(
                 builder.active_frames, frames,
                 "basis failure restores the suspended caller depth"
             );
         }
+    }
+
+    // Different five-bit maps once shared one 10000-step allowance, and the
+    // calls and type walks of their 32 rows stayed charged to the proposal (#1286).
+    #[test]
+    fn each_table_row_has_its_own_steps_and_releases_its_evaluation_cells() {
+        let word = "(Bit,(Bit,(Bit,(Bit,Bit))))";
+        let z = "(a,(b,(c,(d,e))))";
+        let source = format!(
+            "classical fn choose(f:Bit,y:Bit,n:Bit)->Bit{{n xor (f and (y xor n))}}
+            classical fn pick(f:Bit,{z}:{word},(v,(w,(x,(y,t)))):{word})->{word}{{
+                (choose(f,a,v),(choose(f,b,w),(choose(f,c,x),(choose(f,d,y),choose(f,e,t)))))}}
+            classical fn top({z}:{word})->Bit{{d and e}}
+            classical fn low({z}:{word})->{word}{{(b,(a,(c,(d,e))))}}
+            classical fn mid({z}:{word})->{word}{{(a,(c,(b,(d,e))))}}
+            classical fn high({z}:{word})->{word}{{(a,(b,(c,(e,d))))}}
+            classical fn first({z}:{word})->{word}{{pick(top({z}),low({z}),{z})}}
+            classical fn second({z}:{word})->{word}{{pick(top({z}),mid({z}),{z})}}
+            classical fn third({z}:{word})->{word}{{pick(top({z}),{z},high({z}))}}
+            classical fn fourth({z}:{word})->{word}{{pick(top({z}),{z},mid({z}))}}
+            pub unitary fn f(q:Q<{word}>)->Q<{word}>{{basis q as z {{first(z)}}}}
+            pub unitary fn g(q:Q<{word}>)->Q<{word}>{{basis q as z {{second(z)}}}}
+            pub unitary fn h(q:Q<{word}>)->Q<{word}>{{basis q as z {{third(z)}}}}
+            pub unitary fn k(q:Q<{word}>)->Q<{word}>{{basis q as z {{fourth(z)}}}}"
+        );
+        let program = ParsedProgram::parse(
+            crate::edition::Edition::E2026,
+            BTreeMap::from([("main".into(), source)]),
+        )
+        .unwrap();
+        let bit = SourceType::bit;
+        let input = [bit(), bit(), bit()]
+            .into_iter()
+            .fold(SourceType::tuple(vec![bit(), bit()]), |rest, first| {
+                SourceType::tuple(vec![first, rest])
+            });
+        // The first field of a product is the low bit of its label.
+        let exchange = |label: u16, i: u16, j: u16| {
+            let differs = (label >> i ^ label >> j) & 1;
+            label ^ (differs << i | differs << j)
+        };
+        let top = |label: u16| label >> 3 == 0b11;
+        let maps: [(&str, &dyn Fn(u16) -> u16); 4] = [
+            ("main::f", &|l| if top(l) { exchange(l, 0, 1) } else { l }),
+            ("main::g", &|l| if top(l) { exchange(l, 1, 2) } else { l }),
+            ("main::h", &|l| if top(l) { l } else { exchange(l, 3, 4) }),
+            ("main::k", &|l| if top(l) { l } else { exchange(l, 1, 2) }),
+        ];
+        let mut builder = builder(&program);
+        for (path, map) in maps {
+            let before = builder.cells;
+            let (output, rows) = table(&mut builder, path, &input).unwrap();
+            assert_eq!(output, input);
+            assert_eq!(rows, (0..32).map(map).collect::<Vec<_>>(), "{path}");
+            // The table, its seen-set and one result tree stay charged.
+            assert!(builder.cells - before < 32 + 256 + 64, "{path}");
+            assert!(builder.basis_work <= MAX_STEPS);
+            // Nine calls evaluate one row. The four tables make 1152 of them.
+            assert_eq!(builder.calls, 0, "{path}");
+        }
+        assert!(builder.basis_total > MAX_STEPS, "{}", builder.basis_total);
+
+        // One row still stops at the existing step bound.
+        builder.basis_work = MAX_STEPS;
+        let id = program.checked.resolution.qualified("main::f").unwrap();
+        let (_, function) = program.definition(id).unwrap();
+        let ExprKind::CoherentLift { body, .. } = &function.body.result.kind else {
+            panic!("original projected lift");
+        };
+        let Err(error) = builder.label_expression(body, &Labels::new(), &function.lexical, 0)
+        else {
+            panic!("a row past its step allowance");
+        };
+        assert_eq!(error.code(), "limit");
+        assert!(error.message().contains("for one table row"));
     }
 }

@@ -140,6 +140,56 @@ fn selected_entry_producer_work_names_the_limit_crossed_by_a_wrapper() {
         "{error:?}"
     );
     assert!(!error.message.contains("project-wide"), "{error:?}");
+    // #1288. The caller adds the category and the location once.
+    assert!(
+        error.message.starts_with("source expansion exceeds "),
+        "{error:?}"
+    );
+    assert_eq!(
+        error.message.matches(" while checking ").count(),
+        1,
+        "{error:?}"
+    );
+}
+
+#[test]
+#[cfg_attr(
+    not(qleisli_native_tests),
+    ignore = "native-kernel gate: requires QLEISLI_KERNEL"
+)]
+fn producer_work_refusal_at_a_declaration_names_it_once() {
+    // #1288. The shipped lesson crosses the selected producer limit while a
+    // bundled declaration is charged. Each reporting layer adds its own context.
+    let lesson = include_str!("../examples/shor15_lesson/main.qli");
+    let exported = lesson.replace("\nobserve fn main()", "\npub observe fn main()");
+    assert_ne!(exported, lesson);
+    let parsed =
+        ParsedProgram::parse(Edition::E2026, BTreeMap::from([("main".into(), exported)])).unwrap();
+    let error = parsed
+        .instantiate_ordinary_with_types(
+            "main::main",
+            Default::default(),
+            Default::default(),
+            Default::default(),
+        )
+        .unwrap()
+        .compile_ordinary_with_kernel(&kernel())
+        .err()
+        .unwrap();
+    assert_eq!(error.code, "limit", "{error:?}");
+    assert!(
+        error.message.starts_with(
+            "source expansion exceeds the selected-entry producer work limit of 100000 \
+             while checking std::transform::phase_gradient; "
+        ),
+        "{error:?}"
+    );
+    assert_eq!(
+        error.message.matches(" while checking ").count(),
+        1,
+        "{error:?}"
+    );
+    assert!(!error.message.contains("imit: "), "{error:?}");
 }
 
 fn recorded_inline_arm(project: &str, first_diagnostic: &str) -> ParsedProgram {

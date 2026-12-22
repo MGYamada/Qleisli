@@ -1,0 +1,38 @@
+{
+  "format": 1,
+  "kind": "curated_repair_replay",
+  "task": "Run two coherent five-bit tables through a selected entry and test three-bit Shor 21 with QLT (#1286, #1288).",
+  "author": "Claude (Mythos 5.2)",
+  "project_version": "0.3.4",
+  "baseline_commit": "4359bbb5221bd548e31fcfe240c4ae83e6385084",
+  "context": "README.md",
+  "attempts": [
+    {
+      "id": "attempt-01",
+      "reason": "Preserve the reported sources and the closed-form reference before running the original commands.",
+      "sha256": {
+        "selected/helpers5.qli": "27cd5c5414ba5cce8e7b1a7e340951b3c9acbeb7753153da666e34d77a00f867",
+        "selected/one_map_thrice.qli": "ac6df6cfc3cb315d36ea0a692b4336e983402590221cf69bae367c83e7fb4871",
+        "selected/shor21_t4.qli": "543768691a25b296b3bc34d37f5fb57c51a2ec39fa5efdc7cc819ea7161f2d08",
+        "selected/two_maps.qli": "d5dfdb19ef861a87d341aa29d04dff7ea937583604fed71e6e82c8cd3b027edf",
+        "shor21/main.qli": "927016bb6fae25cc5dd730ecf6ca317104af029a3fe512a8ed2d9c9d02581847",
+        "shor21/mod21anf.qli": "1be16cca1c114905a2341bb92a036b2bee7a93afa0f437c4b0f4bf26c22889bd",
+        "shor21/shor21_t3.qli": "e4c50c0def41868c703694c341e315537cb073a33ef7142b8d4e1a14369a2d0a"
+      },
+      "manifest_sha256": {
+        "attempt-01/shor21/Qlirgo.toml": "680bb4c9356ba638c4fe2dbeba1bd53c0dff644a3b7a5a985fc4cb89eec63b37"
+      },
+      "observations": [
+        "two-maps-run.json",
+        "one-map-thrice-run.json",
+        "helpers5-run.json",
+        "shor21-t4-raw-run.json",
+        "shor21-t3-run.json",
+        "shor21-t3-test.json"
+      ]
+    }
+  ],
+  "test_sha256": {
+    "attempt-01/shor21/tests/readings.qlt": "91807d0b9d8b75993433de5b8df8a0ecbf0b7eec845a8637160dd9bcbe9bea12"
+  }
+}

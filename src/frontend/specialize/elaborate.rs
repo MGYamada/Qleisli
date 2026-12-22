@@ -9,6 +9,9 @@ const MAX_FOLDS: usize = 1_024;
 const MAX_DEPTH: usize = 16;
 const MAX_STEPS: usize = 10_000;
 const MAX_CELLS: usize = 100_000;
+// Label evaluation of all coherent tables in one proposal. Each table row
+// also has its own MAX_STEPS allowance.
+const MAX_BASIS_STEPS: usize = 1_000_000;
 
 /// A call view borrows resolved source occurrences without cloning their trees.
 struct RuntimeCall<'a> {
@@ -1031,7 +1034,9 @@ struct Builder<'a> {
     // Innermost runtime call, for depth diagnostics only. The owner of
     // the original call span can be in a different module than its callee.
     active_call: Option<(DefId, DefId, Span)>,
+    // Label steps of the table row being evaluated, and of all rows so far.
     basis_work: usize,
+    basis_total: usize,
 }
 #[derive(Clone)]
 struct Binding {
@@ -1176,6 +1181,7 @@ fn build_profile(
         active_frames: 0,
         active_call: None,
         basis_work: 0,
+        basis_total: 0,
     };
     let mut operations = BTreeMap::new();
     // Eager validation prevents an unused entry operation from concealing an

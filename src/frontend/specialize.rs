@@ -792,7 +792,34 @@ impl Instantiation {
         kernel: &crate::interchange::native::Kernel,
     ) -> std::result::Result<super::compile::SelectedOrdinaryProgram, super::diagnostic::Diagnostic>
     {
-        super::compile::selected::compile(self, &self.program.sources, kernel, true)
+        use super::compile::selected::RootWork;
+        super::compile::selected::compile(
+            self,
+            &self.program.sources,
+            kernel,
+            true,
+            RootWork::Selected,
+        )
+    }
+
+    /// Compile the same ordinary root for a closed-program analysis. Lowering
+    /// the root draws on the project-wide source work budget, which it shares
+    /// with the remaining declaration checks, in place of the selected producer
+    /// ceiling. Every other selected-entry capacity and the native checks are
+    /// unchanged.
+    pub(crate) fn compile_ordinary_for_analysis(
+        &self,
+        kernel: &crate::interchange::native::Kernel,
+    ) -> std::result::Result<super::compile::SelectedOrdinaryProgram, super::diagnostic::Diagnostic>
+    {
+        use super::compile::selected::RootWork;
+        super::compile::selected::compile(
+            self,
+            &self.program.sources,
+            kernel,
+            true,
+            RootWork::Project,
+        )
     }
 
     /// Compile a selected runtime interface with closed Basis/Nat actuals, retaining ordinary
@@ -804,7 +831,14 @@ impl Instantiation {
         kernel: &crate::interchange::native::Kernel,
     ) -> std::result::Result<super::compile::SelectedRuntimeProgram, super::diagnostic::Diagnostic>
     {
-        super::compile::selected::compile(self, &self.program.sources, kernel, false)
+        use super::compile::selected::RootWork;
+        super::compile::selected::compile(
+            self,
+            &self.program.sources,
+            kernel,
+            false,
+            RootWork::Selected,
+        )
     }
 
     /// Elaborate bounded concrete source bodies into an untrusted, source-order

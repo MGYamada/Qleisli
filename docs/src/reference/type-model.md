@@ -1424,6 +1424,7 @@ source preservation.
 | Call depth | 16 | Selected-entry route |
 | Raw instructions | 10000 | Selected-entry route |
 | Producer work and preparation storage | 100000 units or cells | Selected-entry route |
+| Evaluation of a coherent `basis` table | 10000 label steps for each table row, 1,000,000 across the tables of one entry | Selected-entry preparation |
 | Live wires across whole call frames, checked before allocation | 16 | Selected Raw and structural hierarchy interfaces |
 | Carrier type profile | Six physical bits, 128 nodes, prefix depth 32 | `BasisBinding::carrier_description` and the `finite-ordinary-root-v2` request |
 | Ordinary-root domain | 64 input rows, 64 parameters, 128 total parameter nodes, 128 input storage nodes | The `finite-ordinary-root-v2` request |
@@ -1469,6 +1470,17 @@ Limits that apply to these capacities:
   once incurs both charges. Moving the same body into a helper can therefore
   take a selected entry over the ceiling. Source, metadata and native checks
   have separate limits.
+- A QLT `probabilities` assertion lowers its entry against the project-wide
+  1,000,000-unit allowance of lowering work in place of the 100,000-unit
+  ceiling. The entry shares that allowance with the checks of the other
+  declarations, as the entry of a project run does. The other selected-entry
+  capacities of this table apply unchanged.
+- Selected-entry preparation evaluates a coherent `basis` table one row at a
+  time. Each row has its own 10000 label steps. The labels, classical calls
+  and type walks of a row are released before the next row. After a row,
+  only the table and one copy of its result type count toward the function
+  expansions and the 100000-cell preparation budget. An entry can therefore
+  hold several different tables of a size that fits once.
 - Within one selected compilation the producer can retain the most recent
   closed, nongeneric unitary gate on a single `Q<Bit>` for each of the
   ordinary and finite transform representations. A matching call must name

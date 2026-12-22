@@ -1,0 +1,5 @@
+use shor21_t3::run;
+
+fn main() -> Bits<3> {
+    run()
+}

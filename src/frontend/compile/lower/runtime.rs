@@ -9,8 +9,9 @@ use crate::interchange::qmatch::ContextSubject;
 use crate::interchange::runtime_root::{Atom, Request, Storage};
 use ordinary::NativeResult;
 
+// The caller reports the refusal with its own category and location.
 fn failure(error: CompileError) -> crate::interchange::Error {
-    crate::interchange::Error::new("limit", error.to_string())
+    crate::interchange::Error::new("limit", error.message)
 }
 
 fn describe(lower: &mut Lowerer<'_, '_>, key: Key, ty: &Ty) -> NativeResult<Vec<BasisAtom>> {

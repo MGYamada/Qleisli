@@ -40,6 +40,10 @@ The [QLT ordinal replay](qlt-outcomes-v033/README.md) records #1275,
 the original simulation test, a corrected first-axis reference and a
 nested three-bit example.
 
+The [Shor 21 budget replay](shor21-budgets-v034/README.md) preserves the
+five-bit multiplier tables of #1286 and the three-phase-bit QLT test of
+#1288, with the selected-entry and QLT limits that first stopped them.
+
 The [selected-entry controls](selected-controls-v033/README.md) retain
 the two passing adjoint controls and the original runtime branch and
 computed predicate refusals for #1278 and #1280–#1282.

@@ -1,0 +1,8 @@
+use qli::shor21_t3::run;
+use qlt::sim::distribution;
+
+#[test]
+fn three_bit_readings() {
+    // (2 + cos(3 pi y / 2)) / 16 for the reading y; the first returned bit has weight one.
+    assert_close!(probabilities(run), distribution([3, 2, 1, 2, 3, 2, 1, 2], 16));
+}

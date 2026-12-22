@@ -54,7 +54,7 @@ impl Compiler<'_> {
             let atoms =
                 crate::frontend::specialize::carrier_description_budgeted(ty, &mut |_, cells| {
                     self.charge_at(&mut work, module, span, cells)
-                        .map_err(|error| Error::new("limit", span, error.to_string()))
+                        .map_err(|error| Error::new("limit", span, error.message))
                 })
                 .map_err(|error| {
                     self.error(
@@ -65,7 +65,7 @@ impl Compiler<'_> {
                         } else {
                             ErrorCode::Unsupported
                         },
-                        error.to_string(),
+                        error.message,
                     )
                 })?;
             if ty.basis_bits().is_none() {

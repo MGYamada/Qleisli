@@ -6,6 +6,14 @@ development milestones from the scope of their evidence.
 
 ## Unreleased
 
+- Give each row of a coherent `basis` table its own 10000 label steps in a
+  selected entry and release the row's cells and calls before the next row.
+  Several different five-bit tables fit in one entry. The project refusal
+  of a finer phase names the route that carries a `basis` table (#1286).
+- Lower the entry of a QLT `probabilities` assertion against the
+  project-wide lowering work in place of the 100,000-unit producer ceiling.
+  A lowering work refusal carries one category and one declaration (#1288).
+
 - Break down project source work by local and bundled declaration checks,
   including checks outside the entry's source dependencies (#1287).
 

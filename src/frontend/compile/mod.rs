@@ -55,6 +55,9 @@ use crate::AcceptedProgram;
 
 const MAX_BITS: usize = 12;
 const MAX_WORK: usize = 1_000_000;
+// Source work for lowering one selected root, before the remaining
+// declaration checks continue under MAX_WORK.
+const MAX_SELECTED_WORK: usize = 100_000;
 const MAX_DEPTH: usize = 64;
 const MAX_TREE_NODES: usize = 4096;
 const MAX_TREE_DEPTH: usize = 64;
@@ -233,6 +236,9 @@ struct Compiler<'a> {
     locals: Forest<'a>,
     declarations: BTreeMap<Key, &'a Decl>,
     force_typed_root: bool,
+    // The selected root's own source work ceiling. None shares MAX_WORK with
+    // the declaration checks that follow, as a project check does.
+    selected_work: Option<usize>,
     selected_entry: Option<Key>,
     selected_calls: usize,
     checked_static_calls: BTreeMap<(String, usize), BTreeSet<usize>>,
@@ -343,10 +349,9 @@ impl<'a> Compiler<'a> {
         span: Span,
         amount: usize,
     ) -> Result<(), CompileError> {
-        let (scope, ceiling) = if self.force_typed_root {
-            ("selected-entry producer", 100_000)
-        } else {
-            ("project-wide", MAX_WORK)
+        let (scope, ceiling) = match self.selected_work.filter(|_| self.force_typed_root) {
+            Some(ceiling) => ("selected-entry producer", ceiling),
+            None => ("project-wide", MAX_WORK),
         };
         if amount > ceiling.saturating_sub(*work) {
             let root = self
@@ -1273,6 +1278,7 @@ fn process_loaded_project_recording(
         interface_naturals,
         declarations,
         force_typed_root: false,
+        selected_work: None,
         selected_entry: None,
         selected_calls: 0,
         checked_static_calls: BTreeMap::new(),
@@ -1628,6 +1634,7 @@ mod snapshot_tests {
             interface_naturals,
             declarations,
             force_typed_root: false,
+            selected_work: None,
             selected_entry: None,
             selected_calls: 0,
             checked_static_calls: BTreeMap::new(),
