@@ -16,6 +16,14 @@ on:
       pages_release:
         description: Promote a checked site on main (RUN_ID:ATTEMPT or v0.3.2:COMMENT_ID)
         type: string
+      support_profile:
+        description: Compare maintained-source build times on a dedicated codex/ci-shadow-* branch
+        type: choice
+        default: normal
+        options: [normal, baseline, opt0]
+      support_commit:
+        description: Exact branch commit for a baseline or opt0 comparison only
+        type: string
 
 permissions:
   contents: read
@@ -318,6 +326,9 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - name: Validate the support build selection
+        id: support
+        run: python3 scripts/ci_support_profile.py
       - uses: ./.github/actions/rust-toolchain
         with:
           toolchain: '1.99.1'
@@ -355,10 +366,17 @@ jobs:
             > "$RUNNER_TEMP/native-runtime/sparse-matrix-gates.json"
       - name: Audit maintained source with the verified support package
         shell: bash
+        env:
+          SUPPORT_PROFILE: ${{ steps.support.outputs.profile }}
         run: |
           toolchain=$(dirname "$(rustup which --toolchain 1.99.1 rustc)")
           export PATH="$toolchain:$PATH"
-          python3 scripts/check_maintained_support.py --commit "$GITHUB_SHA" \
+          case "$SUPPORT_PROFILE" in
+            normal|baseline) build_env=(env) ;;
+            opt0) build_env=(env CARGO_PROFILE_RELEASE_OPT_LEVEL=0) ;;
+            *) echo "Unknown support build selection" >&2; exit 1 ;;
+          esac
+          "${build_env[@]}" python3 scripts/check_maintained_support.py --commit "$GITHUB_SHA" \
             --kernel "$QLEISLI_KERNEL" --kernel-report "$RUNNER_TEMP/native-runtime/results.json" \
             --work "$RUNNER_TEMP/maintained-support" --stage-stdlib
           work="$RUNNER_TEMP/maintained-support"
@@ -371,8 +389,9 @@ jobs:
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: maintained-support-${{ github.sha }}-${{ github.run_attempt }}
+          name: ${{ steps.support.outputs.profile == 'normal' && 'maintained-support' || 'support-experiment' }}-${{ github.sha }}-${{ github.run_attempt }}
           path: |
+            ${{ runner.temp }}/comparison-host.json
             ${{ runner.temp }}/maintained-support/*.json
             ${{ runner.temp }}/maintained-support/*.log
             ${{ runner.temp }}/maintained-support/package-target/package/qleisli-tooling-*.crate

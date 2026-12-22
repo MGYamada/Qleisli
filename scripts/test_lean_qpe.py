@@ -172,7 +172,7 @@ def native(cases, log, *, shadow_small=False):
         schemas=schema_cases()
         (project/"Main.lean").write_text(driver_source(cases))
         binary = native_harness.build(project, log, driver='lean-qpe', shadow_small=shadow_small)
-        run=subprocess.run(native_harness.argv(binary),capture_output=True,text=True,timeout=30)
+        run=native_harness.run_driver(binary, log, timeout=30)
         log.append(dict(command=["qpe-test"],exit=run.returncode,stderr=run.stderr,executable_sha256=hashlib.sha256(binary.read_bytes()).hexdigest()))
         assert run.returncode==0,run.stderr
         lines=run.stdout.splitlines();assert len(lines)==len(cases)+len(schemas)

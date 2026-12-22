@@ -119,6 +119,85 @@ class NativeCI(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, 'different executable'):
                 read(shared)
 
+    def test_paired_trace_binds_actual_input_stdout_stderr_and_execution(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            trace = root / 'trace'
+            trace.mkdir()
+            source = b'example generated driver'
+            (trace / 'Main.lean').write_bytes(source)
+            binary = root / 'native-test'
+            binary.write_text('#!/bin/sh\ncat\nprintf diagnostic >&2\n')
+            binary.chmod(0o755)
+            driver = dict(driver_source_sha256=shadow.bundle.digest(source),
+                          executable_sha256=shadow.native_harness.digest(binary),
+                          native_driver='lean-interference', record_sha256='bundle')
+            selected = shadow.native_harness.Driver(binary, driver['native_driver'])
+            commands = [driver]
+            with patch.dict(os.environ, {shadow.native_harness.TRACE_ENV: str(trace)}):
+                result = shadow.native_harness.run_driver(selected, commands, payload='whole packet', timeout=5)
+            self.assertEqual(result.stdout, 'whole packet')
+            self.assertEqual(result.stderr, 'diagnostic')
+            report = dict(commands=commands, source_sha256={'file': 'sha'}, joint_amplitude_comparisons=2)
+            def observe():
+                (root / 'record.json').write_text(json.dumps(report))
+                with patch.object(shadow.bundle, 'generate', return_value=source.decode()):
+                    return shadow.paired_observation(root, 'lean-interference',
+                                                     ('bundle', driver['executable_sha256']), {})
+            self.assertEqual(set(observe()['trace']), {'stdin', 'stdout', 'stderr', 'Main.lean'})
+            for path in trace.iterdir():
+                original = path.read_bytes()
+                path.write_bytes(original + b'altered')
+                with self.subTest(path.name), self.assertRaises(ValueError):
+                    observe()
+                path.write_bytes(original)
+            for key, mutation in {'exit': False, 'seconds': -1, 'executable_sha256': 'stale',
+                                  'command': [str(binary), 'other']}.items():
+                original = commands[1][key]
+                commands[1][key] = mutation
+                with self.subTest(key), self.assertRaises(ValueError):
+                    observe()
+                commands[1][key] = original
+            commands.pop()
+            with self.assertRaisesRegex(ValueError, 'trace'):
+                observe()
+
+    def test_shared_arm_builds_six_rust_clients_in_a_new_private_target_per_execution(self):
+        tasks = shadow.shadow_tasks(load_tasks(MANIFEST))
+        self.assertEqual(len(run_native_ci.RUST_CLIENTS), 6)
+        self.assertEqual(len(set(run_native_ci.RUST_CLIENTS.values())), 6)
+        observed = {}
+        def run(task, root, directory, timeout, environment):
+            observed[task['id']] = environment
+            if 'CARGO_TARGET_DIR' in environment:
+                self.assertTrue(Path(environment['CARGO_TARGET_DIR']).is_dir())
+            return dict(id=task['id'], status='passed', seconds=0, log=str(directory / 'command.log'))
+
+        with tempfile.TemporaryDirectory() as directory, patch.object(run_native_ci, 'run_task', side_effect=run):
+            targets = set()
+            for _ in range(2):
+                execute(tasks, ROOT, Path(directory), 1, 900, {}, (Path('/driver'), 'sha'), trace_drivers=True)
+                clients = {k: v['CARGO_TARGET_DIR'] for k, v in observed.items() if 'CARGO_TARGET_DIR' in v}
+                self.assertEqual(clients.keys(), run_native_ci.RUST_CLIENTS.keys())
+                target, = set(clients.values())
+                self.assertFalse(Path(target).exists())
+                self.assertNotIn(target, targets)
+                targets.add(target)
+            execute(tasks, ROOT, Path(directory), 1, 900, {})
+            self.assertTrue(all(value == {} for value in observed.values()))
+            for key in ['CARGO_TARGET_DIR', shadow.native_harness.TRACE_ENV, *shadow.bundle.ENVIRONMENT]:
+                with self.subTest(key), self.assertRaisesRegex(ValueError, 'owns'):
+                    execute(tasks, ROOT, Path(directory), 1, 900, {key: 'prior invocation'})
+
+    def test_compilation_timing_requires_both_actual_compiler_commands(self):
+        commands = [dict(command=['lake', 'env', compiler, '-c'], exit=0, seconds=i)
+                    for i, compiler in enumerate(['lean', 'leanc'], 1)]
+        self.assertEqual(shadow.compilation_times(commands, True),
+                         {'lean_compile': 1, 'c_compile_and_link': 2})
+        for rows in [commands[:1], commands * 2, [commands[0], commands[1] | {'exit': 1}]]:
+            with self.assertRaises(ValueError):
+                shadow.compilation_times(rows, True)
+
     def test_host_prebuild_and_workers_share_the_bound_native_selection(self):
         with tempfile.TemporaryDirectory() as directory:
             output = Path(directory) / 'run'
@@ -477,7 +556,7 @@ class NativeCI(unittest.TestCase):
                     command = run_native_ci.record_command(task['commands'][0], directory)
                     return dict(id=task['id'], status=status, seconds=0, log=str(log), commands=[dict(
                         command=command, executed_command=launch_command(command),
-                        exit_code=0 if status == 'passed' else -9)])
+                        status=status, exit_code=0 if status == 'passed' else -9)])
 
                 with patch.object(run_native_ci, 'run_task', side_effect=fake) as run:
                     results = execute(tasks, root, root, 2, 900, environment)

@@ -113,7 +113,7 @@ class CIActions(unittest.TestCase):
         workflows = ROOT / '.github/workflows'
         self.assertEqual(sorted(p.name for p in workflows.glob('*.y*ml')),
                          ['audit.yml', 'ci.yml', 'macos-signing-readiness.yml', 'macos-signing-rehearsal.yml',
-                          'unsigned-package-linux.yml', 'unsigned-package-macos-arm64.yml',
+                          'native-driver-shadow.yml', 'unsigned-package-linux.yml', 'unsigned-package-macos-arm64.yml',
                           'unsigned-package-macos-intel.yml', 'v033-macos-inputs.yml', 'v033-relink-rehearsal.yml',
                           'v033-site-rehearsal.yml', 'v034-macos-inputs.yml', 'v034-native-qualification.yml',
                           'v034-relink-rehearsal.yml', 'v034-site-rehearsal.yml'])
@@ -175,6 +175,61 @@ class CIActions(unittest.TestCase):
                      '--retained "$retained"', '--chromium "$chromium"', 'browser-check.log',
                      'v0.3.3/release-site.json'):
             self.assertIn(step, jobs)
+
+    def test_shadow_only_runs_by_explicit_dispatch_and_preserves_all_gates(self):
+        workflow = (ROOT / '.github/workflows/native-driver-shadow.yml').read_text()
+        header, jobs = workflow.split('\njobs:\n')
+        self.assertEqual(re.findall(r'(?m)^  ([a-z_]+):$', header), ['workflow_dispatch'])
+        self.assertEqual(header.split('\npermissions:\n')[1].strip(), 'contents: read')
+        self.assertNotRegex(workflow, r'continue-on-error|secrets[.]|: write|publish|deploy-pages')
+        for action in re.findall(r'(?m)^ +[-] uses: (\S+)', jobs):
+            self.assertTrue(action.startswith('./.github/actions/') or re.fullmatch(r'.+@[0-9a-f]{40}', action))
+        for token in ('test "$SOURCE_COMMIT" = "$GITHUB_SHA"', 'fetch-depth: 0',
+                      'persist-credentials: false', './.github/actions/native-runtime',
+                      './.github/actions/pinned-gmp', 'leanchecker --fresh QleisliKernel',
+                      'leanchecker --fresh Main', 'shadow_native_drivers.py --first "$FIRST" --workers 4',
+                      'shadow_maintained_support.py --head "$SOURCE_COMMIT" --base "$COMPARISON_BASE"',
+                      'python3 scripts/ci_experiment_host.py', '${{ runner.temp }}/comparison-host.json',
+                      'if: always()', 'if-no-files-found: error', 'driver-shadow/*/*/trace/*',
+                      'support-shadow/*/stdlib/reference.json'):
+            self.assertIn(token, jobs)
+        for body in jobs.split('        run: |\n')[1:]:
+            script = textwrap.dedent(body.split('\n      - ')[0])
+            subprocess.run(['bash', '-n'], input=script, text=True, check=True)
+
+    def test_support_comparison_override_only_reaches_the_selected_subprocess(self):
+        workflow = (ROOT / '.github/workflows/ci.yml').read_text()
+        self.assertIn('default: normal\n        options: [normal, baseline, opt0]', workflow)
+        self.assertEqual(workflow.count('CARGO_PROFILE_RELEASE_OPT_LEVEL'), 1)
+        block = job('check-qleisli')
+        self.assertLess(block.index('run: python3 scripts/ci_support_profile.py'),
+                        block.index('uses: ./.github/actions/pinned-gmp'))
+        self.assertIn('SUPPORT_PROFILE: ${{ steps.support.outputs.profile }}', block)
+        self.assertIn('${{ runner.temp }}/comparison-host.json', block)
+        audit = block.split('Audit maintained source with the verified support package\n')[1]
+        script = textwrap.dedent(audit.split('        run: |\n')[1].split('\n      - ')[0])
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / 'maintained-support').mkdir()
+            for command in ('rustup', 'cargo', 'python3'):
+                path = root / command
+                path.write_text('#!/bin/bash\n' + ('echo "$RUNNER_TEMP/rustc"\n' if command == 'rustup' else
+                                'echo "$1 ${CARGO_PROFILE_RELEASE_OPT_LEVEL-unset}" >> "$RUNNER_TEMP/log"\n'
+                                'if [[ "$1" == scripts/check_maintained_support.py ]]; then exit "$STATUS"; fi\n'))
+                path.chmod(0o755)
+            for choice, expected, status in (('normal', 'unset', 0), ('baseline', 'unset', 0), ('opt0', '0', 0),
+                                             ('opt0', '0', 7), ('', None, 1), ('other', None, 1)):
+                with self.subTest(choice=choice, status=status):
+                    log = root / 'log'
+                    log.write_text('')
+                    env = dict(PATH=tmp + os.pathsep + os.environ['PATH'], RUNNER_TEMP=tmp, GITHUB_SHA='a' * 40,
+                               QLEISLI_KERNEL='checker', SUPPORT_PROFILE=choice, STATUS=str(status))
+                    result = subprocess.run(['bash', '-euc', script], cwd=root, env=env, capture_output=True)
+                    self.assertEqual(result.returncode, status, result.stderr)
+                    lines = [] if expected is None else ['scripts/check_maintained_support.py ' + expected]
+                    if status == 0:
+                        lines += ['metadata unset', 'metadata unset', 'scripts/check_wide_dependencies.py unset']
+                    self.assertEqual(log.read_text().splitlines(), lines)
 
     def test_dependency_audit_is_read_only_pinned_and_covers_every_lockfile(self):
         workflow = (ROOT / '.github/workflows/audit.yml').read_text()
@@ -605,7 +660,8 @@ python3() {
         self.assertIn('--commit "$GITHUB_SHA"', block)
         self.assertIn('--kernel "$QLEISLI_KERNEL"', block)
         self.assertIn('--kernel-report "$RUNNER_TEMP/native-runtime/results.json"', block)
-        self.assertIn('name: maintained-support-${{ github.sha }}-${{ github.run_attempt }}', block)
+        self.assertIn("name: ${{ steps.support.outputs.profile == 'normal' && 'maintained-support' || "
+                      "'support-experiment' }}-${{ github.sha }}-${{ github.run_attempt }}", block)
         self.assertIn('/maintained-support/*.json', block)
         self.assertIn('--work "$RUNNER_TEMP/maintained-support" --stage-stdlib', block)
         stage = block.index('--work "$RUNNER_TEMP/maintained-support" --stage-stdlib')

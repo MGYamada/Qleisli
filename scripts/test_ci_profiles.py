@@ -19,6 +19,51 @@ class CIProfiles(unittest.TestCase):
     def setUp(self):
         self.policy = load_policy(ROOT)
 
+    def test_support_comparison_is_an_exact_separate_branch_dispatch(self):
+        from ci_profiles import smoke_plan
+        import ci_support_profile
+        root = Path.cwd()
+        head = "a" * 40
+        branch = "refs/heads/codex/ci-shadow-source"
+        event = dict(repository=dict(full_name="MGYamada/Qleisli"),
+                     inputs=dict(support_profile="opt0", support_commit=head))
+        with patch("check_pr_size.hosted_context", return_value={}):
+            for profile in ("baseline", "opt0"):
+                inputs = event["inputs"] | dict(support_profile=profile)
+                chosen = smoke_plan(root, "workflow_dispatch", event | dict(inputs=inputs), head, branch)
+                self.assertEqual((chosen["support_profile"], chosen["profile"], chosen["proof_lane"]),
+                                 (profile, "smoke", "source-and-qptl"))
+            for name, ref in (("push", branch), ("pull_request", branch), ("workflow_dispatch", "refs/heads/main"),
+                              ("workflow_dispatch", "refs/heads/codex/release-v035"),
+                              ("workflow_dispatch", "refs/tags/v0.3.5")):
+                with self.subTest(name=name, ref=ref), self.assertRaises(ValueError):
+                    smoke_plan(root, name, event, head, ref)
+            for change in (dict(support_profile="other"), dict(support_profile="normal"),
+                           dict(support_commit="b" * 40), dict(support_commit=""), dict(completion_pr="44"),
+                           dict(pages_release="44:1"), dict(release_base="b" * 40)):
+                with self.subTest(change=change), self.assertRaises(ValueError):
+                    smoke_plan(root, "workflow_dispatch", event | dict(inputs=event["inputs"] | change), head, branch)
+            with self.assertRaises(ValueError):
+                smoke_plan(root, "workflow_dispatch", event | dict(repository=dict(full_name="fork/repo")), head, branch)
+        with tempfile.TemporaryDirectory() as temporary, patch("subprocess.check_output", return_value=head):
+            source, output = Path(temporary) / "event", Path(temporary) / "outputs"
+            source.write_text(json.dumps(event))
+            env = dict(GITHUB_EVENT_PATH=str(source), GITHUB_OUTPUT=str(output), GITHUB_REPOSITORY="MGYamada/Qleisli",
+                       GITHUB_REF=branch, GITHUB_SHA=head, GITHUB_EVENT_NAME="workflow_dispatch")
+            for change in (dict(GITHUB_SHA="b" * 40), dict(GITHUB_REPOSITORY="fork/repo"),
+                           dict(CARGO_PROFILE_RELEASE_OPT_LEVEL="1"), dict(RUSTFLAGS="-O")):
+                with self.subTest(change=change), self.assertRaises(ValueError):
+                    ci_support_profile.main(env | change)
+                self.assertFalse(output.exists())
+            with patch("ci_experiment_host.write") as write:
+                ci_support_profile.main(env)
+                write.assert_called_once_with(env, "opt0")
+            self.assertEqual(output.read_text(), "profile=opt0\n")
+            source.write_text(json.dumps(dict(event, inputs={})))
+            with patch("ci_experiment_host.write") as write:
+                ci_support_profile.main(env | dict(GITHUB_EVENT_NAME="push", GITHUB_REF="refs/heads/main"))
+                write.assert_not_called()
+
     def test_smoke_binds_push_pr_dispatch_and_tag_without_full_validation_credit(self):
         from ci_profiles import smoke_plan
         base, head = "a" * 40, "b" * 40

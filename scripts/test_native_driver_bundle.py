@@ -39,6 +39,27 @@ CURRENT = {
 
 
 class OriginalDrivers(unittest.TestCase):
+    def test_pruned_kernel_walk_is_byte_identical_to_original_source_closure(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            package = root / 'lean-kernel'
+            for name in ['Root.lean', 'lean-toolchain', 'lakefile.toml', 'lake-manifest.json',
+                         'tests/Nested.lean', '.lake/Skipped.lean', 'src/.lake/Skipped.lean',
+                         '.lake-other/Retained.lean', 'src/Case.LEAN', 'README.md']:
+                path = package / name
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_bytes(name.encode() + b'\x00')
+            (package / 'linked.lean').symlink_to(package / 'Root.lean')
+            (package / 'dangling.lean').symlink_to(package / 'missing.lean')
+            (package / 'dir-link').symlink_to(package / 'tests', target_is_directory=True)
+            (package / 'linked-target.lean').symlink_to(package / '.lake/Skipped.lean')
+            expected = {str(path.relative_to(root)): native_harness.digest(path)
+                        for path in sorted(package.rglob('*')) if path.is_file() and '.lake' not in path.parts
+                        and (path.suffix == '.lean'
+                             or path.name in {'lakefile.toml', 'lake-manifest.json', 'lean-toolchain'})}
+            with mock.patch.multiple(native_harness, ROOT=root, PACKAGE=package):
+                self.assertEqual(json.dumps(native_harness.source_identity()), json.dumps(expected))
+
     def test_local_shadow_runs_the_comparison(self):
         local = (bundle.ROOT / 'scripts/validate_local.sh').read_text()
         self.assertIn('scripts/shadow_native_drivers.py --first shared --workers 4', local)

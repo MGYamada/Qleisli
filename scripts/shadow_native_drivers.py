@@ -5,6 +5,8 @@ Copyright 2026 Qleisli Project Contributors. SPDX-License-Identifier: Apache-2.0
 """
 import argparse
 import json
+import math
+import re
 import os
 from pathlib import Path
 import subprocess
@@ -14,7 +16,7 @@ import time
 import native_driver_bundle as bundle
 import native_harness
 from ci_runtime import execution_environment, run_task
-from run_native_ci import MANIFEST, ROOT, execute, load_tasks, source_binding, verify_coverage
+from run_native_ci import MANIFEST, ROOT, RUST_CLIENTS, execute, load_tasks, source_binding, verify_coverage
 
 
 SIDECARS = {
@@ -53,6 +55,8 @@ def shadow_tasks(tasks):
 
 def observation(directory, selector, shared_identity=None):
     report = json.loads((directory / 'record.json').read_bytes())
+    if report.get('status', 'passed') != 'passed':
+        raise ValueError(f'{selector}: failed oracle report')
     commands = report.pop('commands')
     builds = [row for row in commands if 'driver_source_sha256' in row]
     if len(builds) != 1 or builds[0].get('native_driver') != (selector if shared_identity else None):
@@ -88,7 +92,77 @@ def observation(directory, selector, shared_identity=None):
     return dict(source=build['driver_source_sha256'], oracle=report, sidecars=sidecars)
 
 
+def measured_seconds(row):
+    value = row['seconds']
+    if type(value) not in (float, int) or not math.isfinite(value) or value < 0:
+        raise ValueError('invalid command timing')
+    return value
+
+
+def compilation_times(commands, expected):
+    durations = {}
+    for compiler, phase in (('lean', 'lean_compile'), ('leanc', 'c_compile_and_link')):
+        rows = [r for r in commands if r.get('command', [])[:3] == ['lake', 'env', compiler]
+                and '--version' not in r['command']]
+        if len(rows) != int(expected) or any(r.get('exit') != 0 for r in rows):
+            raise ValueError('missing, failed or unexpected driver compilation')
+        durations[phase] = sum(measured_seconds(row) for row in rows)
+    return durations
+
+
+def paired_observation(directory, selector, shared_identity, timings):
+    """Compare actual inputs and every process outcome, including unreported cases."""
+    result = observation(directory, selector, shared_identity)
+    commands = json.loads((directory / 'record.json').read_bytes())['commands']
+    build, = [row for row in commands if 'driver_source_sha256' in row]
+    seconds = timings[selector] = compilation_times(commands, shared_identity is None)
+    traces = [row for row in commands if 'trace' in row]
+    expected = ['lean', 'rust'] if selector in RUST_CLIENTS else ['lean']
+    if [row['trace'] for row in traces] != expected:
+        raise ValueError(f'{selector}: missing, extra or out-of-order process trace')
+    trace = directory / 'trace'
+    actual = {p.name: native_harness.digest(p) for p in trace.iterdir()}
+    source = bundle.generate(selector, shadow_small=True).encode()
+    if result['source'] != bundle.digest(source) or (trace / 'Main.lean').read_bytes() != source:
+        raise ValueError(f'{selector}: original generated source differs')
+    files = {'Main.lean': result['source']}
+    bindings = json.loads((directory / 'record.json').read_bytes()).get('native_bindings', {})
+    for row in traces:
+        if type(row['exit']) is not int or row['exit'] != 0:
+            raise ValueError(f'{selector}: failed driver or oracle execution')
+        recorded = row['files']
+        if row['trace'] == 'lean':
+            if (set(recorded) != {'stdin', 'stdout', 'stderr'}
+                    or row['command'][1:] != ([selector] if shared_identity else [])
+                    or Path(row['command'][0]).name != 'native-test'
+                    or row['executable_sha256'] != build['executable_sha256']):
+                raise ValueError(f'{selector}: wrong Lean process or incomplete I/O')
+            for prefix in ('native', 'lean'):
+                for stream, key in [('stdin', 'input'), ('stdout', 'stdout'), ('stderr', 'stderr')]:
+                    if bindings.get(f'{prefix}_{key}_sha256', recorded[stream]) != recorded[stream]:
+                        raise ValueError(f'{selector}: inconsistent native {stream} binding')
+            seconds['lean_execution'] = measured_seconds(row)
+        else:
+            required = {'Cargo.toml', 'Cargo.lock', 'main.rs', 'rust.stdout', 'rust.stderr'}
+            originals = [value for key, value in result['sidecars'].items() if key.startswith('source-ir/')]
+            included = [value for key, value in recorded.items() if re.fullmatch(r'source-[0-9]+[.]qirf', key)]
+            if (row['command'] != ['cargo', 'run', '--offline', '--quiet']
+                    or row['binary'] != RUST_CLIENTS[selector] or not required <= recorded.keys()
+                    or len(recorded) != len(required) + len(included) or sorted(originals) != sorted(included)
+                    or bindings.get('rust_binary_sha256', row['executable_sha256']) != row['executable_sha256']
+                    or bindings.get('rust_stdout_sha256', recorded['rust.stdout']) != recorded['rust.stdout']):
+                raise ValueError(f'{selector}: inconsistent Rust oracle inputs or outcome')
+            seconds['cargo_build_and_run'] = measured_seconds(row)
+        files.update(recorded)
+    if files != actual:
+        raise ValueError(f'{selector}: missing, changed or extra process trace files')
+    result['trace'] = files
+    return result
+
+
 def compare(output, first, workers, report):
+    if (bundle.ENVIRONMENT | {native_harness.BUILD_ENV, native_harness.TRACE_ENV}) & os.environ.keys():
+        raise ValueError('the paired runner owns its fresh driver selection')
     environment = execution_environment() | {
         'QLEISLI_KERNEL': str((ROOT / 'lean-kernel/.lake/build/bin/qleisli-kernel').resolve())}
     expected_head = os.environ.get('GITHUB_SHA')
@@ -98,7 +172,9 @@ def compare(output, first, workers, report):
     report.update(case_profile='small-qubit', binding=binding, manifest_sha256=manifest, expected_ids=[t['id'] for t in tasks])
     build_path = output / 'native-build.json'
     report['library_commands'] = []
+    prepared = time.monotonic()
     native_harness.prepare(build_path, report['library_commands'])
+    report['library_seconds'] = time.monotonic() - prepared
     host = dict(id='host-build', commands=[['cargo', 'build', '--locked', '--bin', 'qleisli']])
     report['host_build'] = run_task(host, ROOT, output / 'host-build', 900, environment)
     if report['host_build']['status'] != 'passed':
@@ -116,15 +192,28 @@ def compare(output, first, workers, report):
             arm['preparation_commands'] = []
             drivers = bundle.prepare(directory / 'drivers', report['expected_ids'],
                                      arm['preparation_commands'], build_path, shadow_small=True)
-            binary_hash = json.loads(drivers[0].read_bytes())['binary']['sha256']
+            arm['compilation_seconds'] = compilation_times(arm['preparation_commands'], True)
+            prepared = json.loads(drivers[0].read_bytes())
+            if set(prepared['drivers']) != set(report['expected_ids']):
+                raise ValueError('incomplete prepared bundle')
+            binary_hash = prepared['binary']['sha256']
             shared_identity = (drivers[1], binary_hash)
             arm['preparation_seconds'] = time.monotonic() - started
-        arm['tasks'] = execute(tasks, ROOT, directory, workers, 900, bound_environment, drivers)
+        arm['rust_dependency_targets'] = 1 if drivers else len(RUST_CLIENTS)
+        arm['tasks'] = execute(tasks, ROOT, directory, workers, 900, bound_environment, drivers,
+                               trace_drivers=True)
         arm['elapsed_seconds'] = time.monotonic() - started
         verify_coverage(dict(binding=binding, manifest_sha256=manifest, tasks=arm['tasks']),
                         tasks, binding, manifest)
-        observations[mode] = {name: observation(directory / name, name, shared_identity)
+        arm['process_seconds'] = {}
+        observations[mode] = {name: paired_observation(directory / name, name, shared_identity,
+                                                       arm['process_seconds'])
                               for name in report['expected_ids']}
+        arm['oracle_comparisons'] = {name: observed['oracle'][ORACLE_COUNTS[name]]
+                                     for name, observed in observations[mode].items()}
+        arm['observations_sha256'] = {
+            name: bundle.digest(json.dumps(observed, sort_keys=True).encode())
+            for name, observed in observations[mode].items()}
         arm['status'] = 'executed'
     native_harness.validate(build_path)
     if (source_binding(ROOT, expected_head, environment)
@@ -147,8 +236,9 @@ def main():
     if output.is_relative_to(ROOT) or output.exists():
         parser.error('select a fresh output directory outside the checkout')
     output.mkdir(parents=True)
-    report = dict(status='failed', first=args.first, workers=args.workers, arms={},
-                  run_id=os.environ.get('GITHUB_RUN_ID'))
+    report = dict(format='qleisli.native-driver-shadow', version=2, status='failed',
+                  first=args.first, workers=args.workers, arms={},
+                  run_id=os.environ.get('GITHUB_RUN_ID'), attempt=os.environ.get('GITHUB_RUN_ATTEMPT'))
     try:
         compare(output, args.first, args.workers, report)
         report['status'] = 'matched'

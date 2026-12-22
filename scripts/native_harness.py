@@ -17,6 +17,7 @@ ROOT = Path(__file__).resolve().parents[1]
 PACKAGE = ROOT / 'lean-kernel'
 LIBRARY = PACKAGE / '.lake/build/lib/libqleisli__kernel_QleisliKernel.a'
 BUILD_ENV = 'QLEISLI_NATIVE_BUILD'
+TRACE_ENV = 'QLEISLI_NATIVE_TRACE'
 
 
 def digest(path):
@@ -24,9 +25,20 @@ def digest(path):
 
 
 def source_identity():
-    return {str(path.relative_to(ROOT)): digest(path)
-            for path in sorted(PACKAGE.rglob('*')) if path.is_file() and '.lake' not in path.parts
-            and (path.suffix == '.lean' or path.name in {'lakefile.toml', 'lake-manifest.json', 'lean-toolchain'})}
+    # The source closure has always excluded .lake. Prune it before
+    # enumerating files. validate() separately hashes every required product.
+    def fail(error):
+        raise error
+
+    paths = []
+    for base, directories, files in os.walk(PACKAGE, onerror=fail):
+        directories[:] = [name for name in directories if name != '.lake']
+        for name in files:
+            path = Path(base) / name
+            if (path.suffix == '.lean' or name in {'lakefile.toml', 'lake-manifest.json', 'lean-toolchain'}):
+                if path.is_file() and '.lake' not in path.parts:
+                    paths.append(path)
+    return {str(path.relative_to(ROOT)): digest(path) for path in sorted(paths)}
 
 
 def run(command, directory, log, timeout=600):
@@ -86,9 +98,48 @@ def argv(binary):
     return [str(binary), binary.selector] if isinstance(binary, Driver) else [str(binary)]
 
 
+def trace_directory():
+    path = Path(os.environ[TRACE_ENV])
+    if not path.is_absolute() or path.resolve().is_relative_to(ROOT):
+        raise ValueError('select a fresh trace directory outside the checkout')
+    return path
+
+
+def trace_write(name, data):
+    with (trace_directory() / name).open('xb') as stream:
+        stream.write(data)
+    return hashlib.sha256(data).hexdigest()
+
+
+def run_driver(binary, log, *, payload=None, cwd=None, timeout):
+    """Retain raw process I/O for the paired experiment before decoding it."""
+    command = argv(binary)
+    if TRACE_ENV not in os.environ:
+        return subprocess.run(command, input=payload, cwd=cwd, text=True,
+                              capture_output=True, timeout=timeout)
+    executable = Path(command[0])
+    identity = digest(executable)
+    data = None if payload is None else payload.encode()
+    files = {'stdin': trace_write('stdin', data or b'')}
+    started = time.monotonic()
+    result = subprocess.run(command, input=data, cwd=cwd, capture_output=True, timeout=timeout)
+    elapsed = time.monotonic() - started
+    files.update(stdout=trace_write('stdout', result.stdout), stderr=trace_write('stderr', result.stderr))
+    if digest(executable) != identity:
+        raise ValueError('native driver changed during execution')
+    log.append(dict(trace='lean', command=command, seconds=elapsed, exit=result.returncode,
+                    executable_sha256=identity, files=files))
+    result.stdout = result.stdout.decode()
+    result.stderr = result.stderr.decode()
+    return result
+
+
 def build(project, log, timeout=240, *, driver=None, shadow_small=False):
     """Select an explicitly bound regression driver, or compile freshly."""
     import native_driver_bundle
+    if TRACE_ENV in os.environ:
+        trace_directory().mkdir()
+        trace_write('Main.lean', (project / 'Main.lean').read_bytes())
     if native_driver_bundle.ENVIRONMENT & os.environ.keys():
         return native_driver_bundle.selected(project, log, driver, shadow_small=shadow_small)
     return compile_driver(project, log, timeout)

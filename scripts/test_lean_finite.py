@@ -357,7 +357,7 @@ def native(all_cases, log):
         (project/'Main.lean').write_text(LEAN)
         binary = native_harness.build(project, log, driver='lean-finite')
         payload='\n'.join(dumps({k:v for k,v in c.items() if k not in {'oracle','expected','name'}}) for c in all_cases)+'\n'
-        run=subprocess.run(native_harness.argv(binary),input=payload,text=True,capture_output=True,timeout=180)
+        run=native_harness.run_driver(binary, log, payload=payload, timeout=180)
         log.append(dict(command=['finite-test < original JSON requests'],exit=run.returncode,stderr=run.stderr))
         assert run.returncode==0,run.stderr
         lean=[json.loads(line) for line in run.stdout.splitlines()]

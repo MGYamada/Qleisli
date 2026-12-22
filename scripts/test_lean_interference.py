@@ -133,7 +133,7 @@ def native_normalize(words, log):
         project = Path(directory)
         (project / "Main.lean").write_text(driver_source(words))
         binary = native_harness.build(project, log, driver='lean-interference')
-        run = subprocess.run(native_harness.argv(binary), capture_output=True, text=True, timeout=15)
+        run = native_harness.run_driver(binary, log, timeout=15)
         log.append(dict(command=["interference-test"], exit=run.returncode,
                         executable_sha256=hashlib.sha256(binary.read_bytes()).hexdigest(), stderr=run.stderr))
         assert run.returncode == 0, run.stderr
