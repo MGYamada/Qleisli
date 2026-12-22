@@ -194,6 +194,34 @@ def invoke(command, cwd, kernel):
     return proc.returncode, json.loads(proc.stdout, object_pairs_hook=unique_object)
 
 
+# qlirgo emits one diagnostic for each failed example in document order.
+# A wrong or uncertain answer must fail the comparison on that example,
+# even when a neighboring example has an expected compile-time refusal.
+DOC_FAILURES = {
+    ("failed", "not_run", "not_run"): {"doc_test_compile", "doc_test_limit", "doc_test_native", "doc_test_input"},
+    ("passed", "failed", "not_run"): {"doc_test_execution"},
+    ("passed", "passed", "mismatched"): {"doc_test_mismatch"},
+    ("passed", "passed", "uncertain"): {"doc_test_uncertain"},
+}
+
+
+def doc_failure(example, stage, item):
+    require(item and item["id"] in DOC_FAILURES.get(stage, ()), f"unexpected doc diagnostic {item}")
+    fields(item["primary"], dict(path=example["document"], line=example["line"]))
+    prefix = f'Example "{example["id"]}": '
+    require(item["message"].startswith(prefix), "diagnostic belongs to a different example")
+    message = item["message"][len(prefix):]
+    require(message.strip(), "empty doc diagnostic")
+    if example["execution"] != "passed":
+        fields(example, dict(observed=None))
+    if item["id"] == "doc_test_limit":
+        return refusal("limit", message)
+    if item["id"] == "doc_test_compile":
+        match = re.search(r"\b(unsupported|coefficient_domain|limit|ownership): ", message)
+        return refusal(match[1] if match else item["id"], message)
+    return dict(status="invalid", diagnostic=message)
+
+
 def doctests(cases, doc, kernel_hash, code, data):
     """One native checker capture. No skipped, extra, mismatched or unverified example may pass."""
     fields(data, dict(format="qlirgo.result", version=2, command="doc-test", outcome="error" if code else "ok"))
@@ -209,22 +237,14 @@ def doctests(cases, doc, kernel_hash, code, data):
         fields(example, dict(document="examples.md", entry=ENTRY, id=case.name,
                              expected=dict(kind="distribution", probabilities=case.probabilities() or {"0": 1.0})))
         require(re.fullmatch("sha256:[0-9a-f]{64}", example["source_id"]), "missing example source identity")
-        if example["verification"] == "passed":
+        stage = example["verification"], example["execution"], example["comparison"]
+        if stage == ("passed", "passed", "matched"):
             try:
-                fields(example, dict(execution="passed", comparison="matched"))
                 rows[case.name] = verify_probabilities(case, example["observed"])
             except ValueError as error:
                 rows[case.name] = dict(status="invalid", diagnostic=str(error))
         else:
-            fields(example, dict(verification="failed", execution="not_run", comparison="not_run", observed=None))
-            item = next(errors, None)
-            require(item and item["id"] == "doc_test_compile", f"unexpected doc diagnostic {item}")
-            fields(item["primary"], dict(path="examples.md", line=example["line"]))
-            prefix = f'Example "{case.name}": '
-            require(item["message"].startswith(prefix), "diagnostic belongs to a different example")
-            message = item["message"][len(prefix):]
-            match = re.search(r"\b(unsupported|coefficient_domain|limit|ownership): ", message)
-            rows[case.name] = refusal(match[1] if match else item["id"], message)
+            rows[case.name] = doc_failure(example, stage, next(errors, None))
     require(len(rows) == len(cases) and next(errors, None) is None, "inconsistent doc test count")
     return rows
 

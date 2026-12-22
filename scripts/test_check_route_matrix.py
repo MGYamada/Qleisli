@@ -164,6 +164,26 @@ def sample_subject(entry=ENTRY):
                 **{f"{k}_sha256": "1" * 64 for k in ("instance", "source", "stdlib", "artifact", "native_request")})
 
 
+def doc_examples(cases):
+    return [dict(document="examples.md", entry=ENTRY, id=case.name, line=1 + i * 20,
+                 source_id="sha256:" + "a" * 64, verification="passed", execution="passed", comparison="matched",
+                 expected=dict(kind="distribution", probabilities=case.probabilities()), observed=case.probabilities())
+            for i, case in enumerate(cases)]
+
+
+def doc_report(cases, examples, diagnostics):
+    tool = Path(__file__)
+    digest = "sha256:" + sha256(tool.read_bytes())
+    summary = dict(selected=len(cases), matched=sum(item["comparison"] == "matched" for item in examples),
+                   status="failed" if diagnostics else "passed")
+    result = dict(doctest_version=1, checker_sha256=digest, limits=LIMITS["doc"],
+                  tool=dict(executable_sha256=digest, profile="finite-v0"),
+                  effective_std=dict(std=dict(edition="2026")), examples=examples, summary=summary)
+    data = dict(format="qlirgo.result", version=2, command="doc-test", outcome="error" if diagnostics else "ok",
+                result=result, diagnostics=diagnostics)
+    return doctests(cases, tool, digest[7:], int(bool(diagnostics)), data)
+
+
 class Observations(unittest.TestCase):
     def test_bad_action_lost_phase_missing_branch_and_destroyed_control(self):
         for name, outcomes in (
@@ -229,21 +249,55 @@ class Observations(unittest.TestCase):
             cli(CASES_BY_NAME["if"], COMMANDS["entry-check-R_3"], 0, data, Path("kernel"))
 
     def test_documentation_runner_cannot_skip_or_misreport(self):
-        case, tool = CASES_BY_NAME["if"], Path(__file__)
-        digest = "sha256:" + sha256(tool.read_bytes())
-        metadata = dict(executable_sha256=digest, profile="finite-v0")
-        item = dict(document="examples.md", entry=ENTRY, id=case.name, source_id=digest,
-                    verification="passed", execution="passed", comparison="matched",
-                    expected=dict(kind="distribution", probabilities=case.probabilities()), observed={"00": 1.0})
-        result = dict(doctest_version=1, checker_sha256=digest, limits=LIMITS["doc"], tool=metadata,
-                      effective_std=dict(std=dict(edition="2026")), examples=[item],
-                      summary=dict(selected=1, matched=1, status="passed"))
-        data = dict(format="qlirgo.result", version=2, command="doc-test", outcome="ok",
-                    result=result, diagnostics=[])
-        self.assertEqual(doctests([case], tool, digest[7:], 0, data)["if"]["status"], "invalid")
-        result["examples"] = []
+        cases = [CASES_BY_NAME["if"]]
+        examples = doc_examples(cases)
+        examples[0]["observed"] = {"00": 1.0}
+        self.assertEqual(doc_report(cases, examples, [])["if"]["status"], "invalid")
         with self.assertRaises(ValueError):
-            doctests([case], tool, digest[7:], 0, data)
+            doc_report(cases, [], [])
+
+    def test_documentation_mismatch_is_local_to_the_failed_example(self):
+        cases = [CASES_BY_NAME[name] for name in ("computed", "if", "word8", "wrapped")]
+        examples = doc_examples(cases)
+        examples[0].update(comparison="mismatched", observed={"0": 1.0})
+        examples[2].update(verification="failed", execution="not_run", comparison="not_run", observed=None)
+        examples[3].update(comparison="mismatched", observed={"0": 1.0})
+        mismatch = dict(id="doc_test_mismatch", primary=dict(path="examples.md", line=1),
+                        message='Example "computed": Expected 1. Observed 0.')
+        limit = dict(id="doc_test_compile", primary=dict(path="examples.md", line=41),
+                     message='Example "word8": main.qli:16:5: limit: carrier profile exceeds six physical bits')
+        wrapped = dict(id="doc_test_mismatch", primary=dict(path="examples.md", line=61),
+                       message='Example "wrapped": Missing phase.')
+        invalid = dict(status="invalid", diagnostic="Expected 1. Observed 0.")
+        self.assertEqual(doc_report(cases[:1], examples[:1], [mismatch]), {"computed": invalid})
+        rows = doc_report(cases, examples, [mismatch, limit, wrapped])
+        self.assertEqual(rows["computed"], invalid)
+        self.assertEqual(rows["if"]["status"], "accepted")
+        self.assertEqual(rows["word8"]["status"], "capacity")
+        self.assertEqual(rows["wrapped"], dict(status="invalid", diagnostic="Missing phase."))
+        for name, diagnostics in (
+                ("reordered", [wrapped, limit, mismatch]),
+                ("duplicate", [mismatch, limit, mismatch]),
+                ("trailing", [mismatch, limit, wrapped, wrapped]),
+                ("missing", [mismatch, limit]),
+                ("foreign", [dict(mismatch, message='Example "if": Wrong result.'), limit, wrapped])):
+            with self.subTest(name=name), self.assertRaises(ValueError):
+                doc_report(cases, examples, diagnostics)
+
+    def test_documentation_failure_stage_binds_the_diagnostic(self):
+        cases = [CASES_BY_NAME["if"]]
+        examples = doc_examples(cases)
+        for stage, code, expected in (
+                (("failed", "not_run", "not_run"), "doc_test_limit", "budget"),
+                (("failed", "not_run", "not_run"), "doc_test_native", "invalid"),
+                (("passed", "failed", "not_run"), "doc_test_execution", "invalid"),
+                (("passed", "passed", "uncertain"), "doc_test_uncertain", "invalid")):
+            examples[0].update(verification=stage[0], execution=stage[1], comparison=stage[2],
+                               observed=None if stage[1] != "passed" else {"00": 0.5, "11": 0.5})
+            item = dict(id=code, primary=dict(path="examples.md", line=1), message='Example "if": refusal')
+            self.assertEqual(doc_report(cases, examples, [item])["if"]["status"], expected)
+            with self.assertRaises(ValueError):
+                doc_report(cases, examples, [dict(item, id="doc_test_mismatch")])
 
 
 if __name__ == "__main__":
