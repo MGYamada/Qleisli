@@ -48,6 +48,7 @@ class CheckedLakeBuild(unittest.TestCase):
         path.write_text(text + "\n")
 
     def test_native_frontend_and_stock_lake_match(self):
+        self.write("QleisliKernel.Check", "def check := true\n#check check\n#print axioms check")
         reference = self.root / "ordinary"
         shutil.copytree(self.package, reference)
         # Keep the fixture paths identical in both temporary packages.
@@ -62,6 +63,10 @@ class CheckedLakeBuild(unittest.TestCase):
         self.assertEqual(len(calls), 7)
         self.assertEqual(set(self.report["commands"]), calls.keys() | {"Tests"})
         self.assertEqual(len(self.report["native"]["objects"]), 6)
+        trace = "lib/lean/QleisliKernel/Check.trace"
+        messages = json.loads((right / trace).read_bytes())["log"][1:]
+        self.assertEqual([m["level"] for m in messages], ["info", "info"])
+        self.assertEqual(json.loads((left / trace).read_bytes())["log"][1:], messages)
         for suffix in (".olean", ".ilean", ".c", ".c.o.export", "qleisli-kernel"):
             paths = {p.relative_to(right) for p in right.rglob("*" + suffix)}
             self.assertTrue(paths, suffix)

@@ -41,18 +41,23 @@ def reject {α : Type} (input : Parser.InputContext) (stx : Syntax) (reason : St
   let b := input.fileMap.toPosition (stx.getTailPos?.getD p)
   throw <| IO.userError s!"{input.fileName}:{a.line}:{a.column}-{b.line}:{b.column}: {reason}"
 
-def checkLog (name : Name) (step : String) (log : MessageLog) : IO Unit := do
+def checkLog (name : Name) (step : String) (log : MessageLog) (forLake := false) : IO Unit := do
   for msg in log.reportedPlusUnreported do
     if msg.severity != .information then
       throw <| IO.userError s!"{name}: {step}: {← msg.toString}"
+  -- Preserve Lean's --json stream for Lake, including #check and #print
+  -- axioms. The separate private worker uses stdout for its own reply.
+  if forLake then
+    for msg in log.unreported do
+      unless msg.isSilent do IO.println (← msg.toJson).compress
 
 /-- Review explicit imports exactly. Lean 4.35 also inserts Init and meta Init. -/
-def checkedHeader (name : Name) :
+def checkedHeader (name : Name) (forLake := false) :
     IO (Parser.InputContext × HeaderSyntax × Parser.ModuleParserState × Array Name) := do
   let file := pathFor name
   let input := Parser.mkInputContext (← IO.FS.readFile file) file.toString
   let (header, state, log) ← Parser.parseHeader input
-  checkLog name "header parse" log
+  checkLog name "header parse" log forLake
   if state.recovering || header.raw.hasMissing then
     reject input header.raw "header recovery or missing syntax"
   if HeaderSyntax.isModule header || !header.raw[1].isNone then
@@ -254,7 +259,7 @@ def checkModule (request : Request) (artifacts? : Option (String × String) := n
   let name := request.name.toName
   unless canonicalName name && request.name == name.toString && (owned name || name == `Tests) do
     throw <| IO.userError s!"invalid source target {name}"
-  let (input, header, initial, deps) ← checkedHeader name
+  let (input, header, initial, deps) ← checkedHeader name artifacts?.isSome
   unless deps.map Name.toString == request.imports do
     reject input header.raw "imports differ from checked plan"
   -- The plan proves closure and reachability. Independently recheck the
@@ -273,7 +278,7 @@ def checkModule (request : Request) (artifacts? : Option (String × String) := n
   let (env, messages) ← processHeaderCore header.startPos header.imports false opts {} input
     (leakEnv := true) (mainModule := name) (package? := some "qleisli_kernel")
     (headerStx? := some header)
-  checkLog name "loading approved imports" messages
+  checkLog name "loading approved imports" messages artifacts?.isSome
   let mut state := Command.mkState env {} opts
   let mut ps := initial
   let mut commands := #[]
@@ -285,7 +290,7 @@ def checkModule (request : Request) (artifacts? : Option (String × String) := n
       env := state.env, options := scope.opts
       currNamespace := scope.currNamespace, openDecls := scope.openDecls }
     let (cmd, next, log) := Parser.parseCommand input ctx ps {}
-    checkLog name "command parse" log
+    checkLog name "command parse" log artifacts?.isSome
     if next.recovering || cmd.hasMissing then reject input cmd "command recovery or missing syntax"
     let done := cmd.isOfKind ``Parser.Command.eoi
     if done then
@@ -302,10 +307,10 @@ def checkModule (request : Request) (artifacts? : Option (String × String) := n
       commandState := { state with snapshotTasks := #[], traceState := {}, messages := {} }
       parserState := next, cmdPos := ps.pos }
     state := result.commandState
-    checkLog name "command elaboration" state.messages
+    checkLog name "command elaboration" state.messages artifacts?.isSome
     for task in state.snapshotTasks do
       for snapshot in task.get.getAll do
-        checkLog name "command elaboration" snapshot.diagnostics.msgLog
+        checkLog name "command elaboration" snapshot.diagnostics.msgLog artifacts?.isSome
     if artifacts?.isSome then
       for tree in state.infoState.substituteLazy.get.trees do
         trees := trees.push tree

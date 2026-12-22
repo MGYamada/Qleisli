@@ -353,6 +353,9 @@ evaluate ''' + MARKER, "unreviewed attribute")
                    "unreviewed syntax", name="Main", imports=("Lean.Data.Json.Parser",))
 
     def test_locations_and_test_module_policy(self):
+        # Informational messages belong to the Lake stream. The standalone
+        # worker's stdout must remain one complete, machine-readable reply.
+        self.check("def visible := true\n#check visible\n#print axioms visible\n")
         for name in ["QleisliKernel.Tests.Probe", "Tests"]:
             with self.subTest(name=name):
                 error = self.check("def keep' := '\"'\n" + META, "unreviewed syntax kind", name=name)

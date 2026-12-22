@@ -112,8 +112,10 @@ accepts only the pinned ordinary module invocation, validates its paths,
 options and package, rejects plugins and checks every source command before
 elaboration. The transitive import artifacts must be the exact private
 module paths from the checked graph. Each imported module must already
-have a completed audit receipt. The frontend writes the module,
-reference data and C using Lean's own serializers and code generator.
+have a completed audit receipt. The frontend forwards Lean's ordinary
+informational messages to Lake, including `#check` and `#print axioms`.
+It writes the module, reference data and C using Lean's serializers and
+code generator.
 No auditor module, fixture, test harness or build helper enters the native
 link. The toolchain installation and the package's Lake configuration stay
 unchanged.
