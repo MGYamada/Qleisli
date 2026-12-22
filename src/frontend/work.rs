@@ -167,6 +167,7 @@ struct Entry {
     assertion: Option<String>,
     complete: Option<bool>,
     budgets: BTreeMap<Key, Meter>,
+    passes: Vec<PassMeters>,
     contributors: BTreeMap<DefId, Contributor>,
     roots: Vec<Root>,
 }
@@ -248,33 +249,39 @@ struct Key {
 /// Each Raw producer and replay has fresh counters, including the passes
 /// that check control witnesses before lowering the selected subject.
 /// Keep the contributors of the peak (or refused) pass with its total.
-pub(crate) struct Pass(Vec<(Key, Meter)>);
+pub(crate) struct Pass;
 
-pub(crate) fn pass(names: &[&str]) -> Option<Pass> {
+struct PassMeters {
+    names: &'static [&'static str],
+    budgets: BTreeMap<Key, Meter>,
+}
+
+pub(crate) fn pass(names: &'static [&'static str]) -> Option<Pass> {
     ACTIVE.with_borrow_mut(|active| {
-        let budgets = &mut active.as_mut()?.entries.last_mut()?.budgets;
-        let keys = budgets
-            .keys()
-            .filter(|key| names.contains(&key.name))
-            .copied()
-            .collect::<Vec<_>>();
-        Some(Pass(
-            keys.into_iter()
-                .filter_map(|key| budgets.remove_entry(&key))
-                .collect(),
-        ))
+        let entry = active.as_mut()?.entries.last_mut()?;
+        entry.passes.push(PassMeters {
+            names,
+            budgets: BTreeMap::new(),
+        });
+        Some(Pass)
     })
 }
 
 impl Drop for Pass {
     fn drop(&mut self) {
         observe(|report| {
-            if let Some(entry) = report.entries.last_mut() {
-                for (key, prior) in self.0.drain(..) {
-                    let current = entry.budgets.entry(key).or_default();
-                    if !current.refused && (prior.refused || prior.used > current.used) {
-                        *current = prior;
-                    }
+            let Some(entry) = report.entries.last_mut() else {
+                return;
+            };
+            let Some(pass) = entry.passes.pop() else {
+                return;
+            };
+            // Retain only completed passes here. A parent still accumulating
+            // operations keeps its own contributors until it also finishes.
+            for (key, meter) in pass.budgets {
+                let peak = entry.budgets.entry(key).or_default();
+                if meter.refused || (!peak.refused && meter.used >= peak.used) {
+                    *peak = meter;
                 }
             }
         });
@@ -333,12 +340,16 @@ pub(crate) fn charge(
     observe(|report| {
         let key = Key { name, unit, limit };
         if let Some(entry) = report.entries.last_mut() {
-            entry.budgets.entry(key).or_default().charge(
-                key,
-                used,
-                amount,
-                report.current.as_mut(),
-            );
+            let budgets = entry
+                .passes
+                .iter_mut()
+                .rev()
+                .find(|pass| pass.names.contains(&name))
+                .map_or(&mut entry.budgets, |pass| &mut pass.budgets);
+            budgets
+                .entry(key)
+                .or_default()
+                .charge(key, used, amount, report.current.as_mut());
         }
     });
 }
@@ -449,8 +460,8 @@ impl Meter {
             _ if key.name == "simulation_per_shot" => "per_shot",
             _ if key.name == "basis_row" => "per_row",
             _ if key.name.starts_with("raw_") => "per_pass",
+            _ if self.requests != 0 => "per_request",
             None => "project",
-            Some(_) if self.requests != 0 => "per_request",
             Some(entry) => entry.scope,
         }
     }
@@ -500,8 +511,9 @@ impl Meter {
             );
         }
         text.push('\n');
-        let nested = self.next.is_some_and(|amount| amount <= remaining)
-            && key.limit == crate::contract::WIDE_PURE_LEAF_EXACT_WORK;
+        let nested = key.name == "native_exact"
+            && key.limit > crate::contract::DEFAULT_EXACT_WORK
+            && self.next.is_some_and(|amount| amount <= remaining);
         if nested {
             text.push_str("    nested exact limit applies, sublimit usage unavailable\n");
         }
@@ -678,6 +690,30 @@ mod tests {
             let shared = json.field("shared").unwrap().array().unwrap();
             assert_eq!(shared[0].field("used").unwrap(), &number(4));
         }
+    }
+
+    #[test]
+    fn native_work_reports_partial_wide_allowances_without_guessing_root_usage() {
+        let left = crate::contract::WIDE_PURE_LEAF_EXACT_WORK - 1;
+        let used = crate::contract::DEFAULT_EXACT_WORK - 1;
+        let (_, report) = capture(true, || {
+            begin("check", "main::main", "finite-raw", "entry");
+            request(
+                "native_exact",
+                "work_units",
+                left,
+                used,
+                Some(Some(2)),
+                false,
+            );
+        });
+        let (human, json) = report.unwrap().render(false);
+        let entry = &json.field("entries").unwrap().array().unwrap()[0];
+        let meter = &entry.field("budgets").unwrap().array().unwrap()[0];
+        assert_eq!(meter.field("nested_limit").unwrap(), &Value::Bool(true));
+        assert_eq!(meter.field("remaining").unwrap(), &number(left - used));
+        assert_eq!(meter.field("next_requested").unwrap(), &number(2));
+        assert!(human.contains("sublimit usage unavailable"));
     }
 
     #[test]

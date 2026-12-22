@@ -9,7 +9,7 @@ use std::process::{Child, ChildStdin, ChildStdout, Command, ExitStatus, Stdio};
 use std::rc::Rc;
 use std::time::{Duration, Instant};
 
-use super::{Error, Result};
+use super::{Error, Result, native_context::Mode};
 
 mod limits;
 pub(crate) use limits::TransportLimits;
@@ -321,7 +321,7 @@ pub(super) fn invoke_reply_with_work<T>(
             let body = bytes.strip_prefix(frame.as_bytes()).ok_or_else(|| {
                 Error::format("native response protocol or request identity differs")
             })?;
-            if let Some(failure) = work_refusal(body, work as usize)? {
+            if let Some(failure) = work_refusal(body, work as usize, obligation.base)? {
                 return Ok(Err(failure));
             }
             let mut projected = Vec::with_capacity(inner.len() + body.len());
@@ -344,7 +344,7 @@ pub(super) fn invoke_reply_with_work<T>(
 // Counts are diagnostics in a negative, request-bound reply. The process
 // status, protocol, digest and every affirmative profile field are still
 // checked independently. Never manufacture a charge from a bare limit.
-fn work_refusal(body: &[u8], allowance: usize) -> Result<Option<Rejection>> {
+fn work_refusal(body: &[u8], allowance: usize, mode: Mode) -> Result<Option<Rejection>> {
     let Some(rest) = body.strip_prefix(b"error\nlimit\n") else {
         return Ok(None);
     };
@@ -353,12 +353,17 @@ fn work_refusal(body: &[u8], allowance: usize) -> Result<Option<Rejection>> {
         .map_err(|_| invalid())?
         .split('\n');
     let (name, limit, diagnostic, source) = match fields.next() {
-        Some("exact_work") if rest != b"exact_work\n" => (
+        Some("exact_work") => (
             "native_exact",
             allowance,
             "native exact matrix work budget exhausted",
             false,
         ),
+        Some("source_work")
+            if !mode.supports_finite_selection() && !matches!(mode, Mode::FiniteCoefficient(_)) =>
+        {
+            return Err(invalid());
+        }
         Some("source_work") => (
             "native_source",
             crate::contract::DEFAULT_EXACT_WORK,
@@ -388,11 +393,15 @@ fn work_refusal(body: &[u8], allowance: usize) -> Result<Option<Rejection>> {
     // A wide pure-leaf contract additionally checks its ordinary root with
     // the smaller default allowance. A nested refusal need not exhaust the
     // outer request. The reply does not expose that separate root subtotal.
+    let minimum = if mode == Mode::Contract {
+        limit.min(crate::contract::DEFAULT_EXACT_WORK)
+    } else {
+        limit
+    };
     if fields.next() != Some("")
         || fields.next().is_some()
         || next == Some(0)
-        || limit != crate::contract::WIDE_PURE_LEAF_EXACT_WORK
-            && next.is_some_and(|amount| amount <= limit - used)
+        || next.is_some_and(|amount| amount <= minimum.saturating_sub(used))
     {
         return Err(invalid());
     }
@@ -722,8 +731,15 @@ mod tests {
 
     #[test]
     fn work_refusals_are_canonical_bounded_and_never_positive() {
-        let frame = |suffix: &str| work_refusal(format!("error\nlimit\n{suffix}").as_bytes(), 8);
+        let frame = |suffix: &str| {
+            work_refusal(
+                format!("error\nlimit\n{suffix}").as_bytes(),
+                8,
+                Mode::Ordinary,
+            )
+        };
         for invalid in [
+            "exact_work\n",
             "exact_work\n8\n0\n",
             "exact_work\n0\n8\n",
             "exact_work\n9\n1\n",
@@ -744,6 +760,23 @@ mod tests {
             assert_eq!(frame(valid).unwrap().unwrap().code, "limit");
         }
         assert!(frame("").unwrap().is_none());
+        let refusal = b"error\nlimit\nexact_work\n19999999\n2\n";
+        let wide = crate::contract::WIDE_PURE_LEAF_EXACT_WORK;
+        assert!(
+            work_refusal(refusal, wide - 1, Mode::Contract)
+                .unwrap()
+                .is_some()
+        );
+        assert!(work_refusal(refusal, wide - 1, Mode::Hierarchy).is_err());
+        assert!(work_refusal(b"error\nlimit\nexact_work\n1\n1\n", wide, Mode::Contract).is_err());
+        assert!(
+            work_refusal(
+                b"error\nlimit\nsource_work\n20000000\n1\n",
+                8,
+                Mode::Hierarchy
+            )
+            .is_err()
+        );
     }
 
     #[test]
