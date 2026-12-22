@@ -493,14 +493,31 @@ individual logs, traces and disagreements. Driver wall time includes bundle
 preparation. Per-command times can overlap. Cargo run timings include
 compilation and execution. The independent support interval includes
 fetching, packaging, all four workspace builds and the source audit.
-The optional drivers are outside routine hosted smoke CI. Measure actual
-whole-workflow feedback and total runner wall time separately, using the
-run and all jobs for one exact attempt.
+The optional drivers are outside routine hosted smoke CI. To measure the
+complete smoke workflow, use a dedicated `codex/ci-shadow-<case>` branch in
+`MGYamada/Qleisli` with a lower-case alphanumeric suffix and optional hyphens.
+Dispatch the same commit twice, then repeat in reverse order. Leave the
+completion, release and site inputs empty. Wait for each run to finish
+before starting the next one.
+
+```sh
+gh workflow run ci.yml --ref "$branch" -f support_profile=baseline -f support_commit="$head"
+gh workflow run ci.yml --ref "$branch" -f support_profile=opt0 -f support_commit="$head"
+```
+
+Both invocations retain every smoke check. The only override in `opt0` is
+`CARGO_PROFILE_RELEASE_OPT_LEVEL=0` for the maintained-source subprocess.
+Neither comparison arm produces the normal `maintained-support` artifact.
+The workflow uses the `support-experiment` prefix for both. Omitting both
+inputs leaves normal behavior unchanged. Measure the run and all jobs for
+one exact attempt. Pass the corresponding `ci-selection.json` from the
+preflight artifact to bind the support profile to the run and attempt.
 
 ```sh
 gh api "repos/MGYamada/Qleisli/actions/runs/$run/attempts/$attempt" > "$out/run.json"
 gh api "repos/MGYamada/Qleisli/actions/runs/$run/attempts/$attempt/jobs?per_page=100" > "$out/jobs.json"
-python3 scripts/measure_ci.py "$out/run.json" "$out/jobs.json" --smoke --output "$out/summary.json"
+python3 scripts/measure_ci.py "$out/run.json" "$out/jobs.json" --smoke \
+  --validation "$out/ci-selection.json" --output "$out/summary.json"
 ```
 
 Omit `--smoke` when measuring the separate experiment. The summary keeps

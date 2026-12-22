@@ -74,7 +74,7 @@ class Measurements(unittest.TestCase):
 
     def test_smoke_needs_complete_success_and_separates_observed_phases(self):
         run = self.run | dict(path='.github/workflows/ci.yml')
-        rows = [self.jobs['jobs'][0] | dict(name=name) for name in sorted(SMOKE_JOBS)]
+        rows = [self.jobs['jobs'][0] | dict(name=name, run_id=1, run_attempt=1) for name in sorted(SMOKE_JOBS)]
         rows[0].update(created_at='2026-10-02T00:00:04Z',
                        steps=[dict(name='Run ./.github/actions/native-runtime', conclusion='success',
                                    started_at='2026-10-02T00:00:12Z', completed_at='2026-10-02T00:00:44Z')])
@@ -94,6 +94,24 @@ class Measurements(unittest.TestCase):
                 changed['jobs'][0]['conclusion'] = 'failure'
             with self.subTest(mutation), self.assertRaises(ValueError):
                 summarize(run, changed, smoke=True)
+        rows[0].pop("run_id")
+        with self.assertRaises(ValueError):
+            summarize(run, jobs, smoke=True)
+
+    def test_same_commit_smoke_comparisons_cannot_swap_attempts(self):
+        branch = "codex/ci-shadow-case"
+        run = self.run | dict(event="workflow_dispatch", path=".github/workflows/ci.yml", head_branch=branch,
+                              run_attempt=1)
+        rows = [self.jobs["jobs"][0] | dict(name=name, run_id=1, run_attempt=1) for name in SMOKE_JOBS]
+        jobs = dict(total_count=len(rows), jobs=rows)
+        source = dict(event=run["event"], profile="smoke", proof_lane="source-and-qptl",
+                      head=run["head_sha"], support_profile="baseline", ref="refs/heads/" + branch,
+                      run_id="1", attempt="1")
+        self.assertEqual(summarize(run, jobs, source, smoke=True)["support_profile"], "baseline")
+        for mutation in (dict(run_id="2"), dict(attempt="2"), dict(ref="refs/heads/main"),
+                         dict(support_profile="unknown"), dict(head="b" * 40)):
+            with self.subTest(mutation=mutation), self.assertRaises(ValueError):
+                summarize(run, jobs, source | mutation, smoke=True)
 
     def test_shadow_requires_representative_impact_and_bound_ancestor(self):
         head, base = 'a' * 40, 'b' * 40

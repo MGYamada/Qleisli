@@ -227,6 +227,8 @@ def plan(root: Path, event_name: str, event: dict, expected_sha: str, ref: str) 
 def smoke_plan(root, event_name, event, expected_sha, ref):
     """Bind the lightweight run to the same exact checkout and PR as the size gates."""
     from check_pr_size import hosted_context
+    import ci_support_profile
+    support = ci_support_profile.select(event_name, event, expected_sha, ref)
     context = hosted_context(root, event_name, event, expected_sha, ref, event["repository"]["full_name"])
     inputs = event.get("inputs") or {}
     base = context.get("base")
@@ -254,7 +256,7 @@ def smoke_plan(root, event_name, event, expected_sha, ref):
         if ref != f"refs/tags/v{version}":
             raise ValueError("release tag and product version differ")
     return dict(format=1, head=expected_sha, event=event_name, ref=ref, base=base,
-                profile="smoke", proof_lane="source-and-qptl", paths=[],
+                profile="smoke", proof_lane="source-and-qptl", paths=[], support_profile=support,
                 reason="Hosted checks only. Full local validation and release review remain separate.")
 
 
@@ -331,6 +333,8 @@ def main() -> int:
         event = json.loads(Path(os.environ["GITHUB_EVENT_PATH"]).read_text(encoding="utf-8"))
         select = smoke_plan if args.smoke else plan
         result = select(ROOT, os.environ["GITHUB_EVENT_NAME"], event, os.environ["GITHUB_SHA"], os.environ["GITHUB_REF"])
+        if args.smoke and result["support_profile"] != "normal":
+            result.update(run_id=os.environ["GITHUB_RUN_ID"], attempt=os.environ["GITHUB_RUN_ATTEMPT"])
         encoded = json.dumps(result, indent=2) + "\n"
         if args.report:
             args.report.write_text(encoded, encoding="utf-8")

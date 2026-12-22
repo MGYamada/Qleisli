@@ -13,6 +13,8 @@ import json
 from pathlib import Path
 import sys
 
+from ci_support_profile import EXPERIMENT_BRANCH
+
 
 def timestamp(value: str) -> datetime:
     return datetime.fromisoformat(value.replace("Z", "+00:00"))
@@ -63,6 +65,8 @@ def summarize(run: dict, jobs: dict, validation: dict | None = None, *, smoke=Fa
         names = [job["name"] for job in entries]
         if (run.get("path") != ".github/workflows/ci.yml" or run.get("conclusion") != "success"
                 or jobs.get("total_count") != len(entries) or len(set(names)) != len(entries)
+                or any(job.get("run_id") != run["id"] or job.get("run_attempt") != run.get("run_attempt", 1)
+                       for job in entries)
                 or not SMOKE_JOBS <= set(names)
                 or any(job.get("conclusion") != "success" for job in entries if job["name"] != "deploy-pages")):
             raise ValueError("expected a complete successful hosted smoke workflow")
@@ -121,12 +125,21 @@ def summarize(run: dict, jobs: dict, validation: dict | None = None, *, smoke=Fa
     if smoke:
         result["profile"] = "smoke"
         if validation is not None:
+            profile = validation.get("support_profile", "unavailable")
+            if profile not in ("normal", "unavailable"):
+                ref = validation.get("ref", "")
+                if (profile not in ("baseline", "opt0") or run["event"] != "workflow_dispatch"
+                        or not EXPERIMENT_BRANCH.fullmatch(ref) or ref != "refs/heads/" + run["head_branch"]
+                        or validation.get("run_id") != str(run["id"])
+                        or validation.get("attempt") != str(run["run_attempt"])):
+                    raise ValueError("support comparison selection is not bound to this attempt")
             if (validation.get("profile") != "smoke" or validation.get("event") != run["event"]
                     or validation.get("proof_lane") != "source-and-qptl"
                     or (run["event"] != "pull_request" and validation.get("head") != run["head_sha"])):
                 raise ValueError("smoke selection is not bound to this run")
             result.update(validated_sha=validation["head"], base=validation.get("base"),
-                          proof_lane=validation["proof_lane"])
+                          proof_lane=validation["proof_lane"],
+                          support_profile=profile)
     elif validation:
         # PR run.head_sha is the author branch, while jobs validate GitHub's merge
         # commit. Retain both identities rather than claiming they are identical.
