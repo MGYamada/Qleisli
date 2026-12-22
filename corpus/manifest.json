@@ -2037,6 +2037,109 @@
         0,
         0
       ]
+    },
+    {
+      "id": "quantum_katas/dj_preparation3",
+      "source": "quantum_katas",
+      "upstream_path": "DeutschJozsaAlgorithm/ReferenceImplementation.qs",
+      "symbol": "DJ_StatePrep_Reference",
+      "license": "MIT",
+      "qubits": 3,
+      "kind": "unitary",
+      "contract": "Apply H to both query wires and HX to the answer. The answer starts in the negative X eigenstate for a zero input. A set answer input prepares the positive eigenstate.",
+      "limitations": "The static fold accepts a query width. Only width two is exercised here. The oracle and the final decision are excluded.",
+      "project": "quantum_katas/dj_preparation3",
+      "default_input": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "quantum_katas/grover_iteration2",
+      "source": "quantum_katas",
+      "upstream_path": "GroversAlgorithm/ReferenceImplementation.qs",
+      "symbol": "GroverIteration_Reference",
+      "license": "MIT",
+      "qubits": 2,
+      "kind": "unitary",
+      "contract": "Negate label (1,0), then reflect about the uniform vector with eigenvalue +1 on that vector and −1 on its orthogonal complement.",
+      "limitations": "The operation parameter supplies one phase oracle. The fixed two-wire instance excludes initial preparation, oracle conversion and repeated search.",
+      "project": "quantum_katas/grover_iteration2",
+      "default_input": [
+        1,
+        0
+      ]
+    },
+    {
+      "id": "qualtran/comparison_flags4",
+      "source": "qualtran",
+      "upstream_path": "qualtran/bloqs/arithmetic/comparison.py",
+      "symbol": "SingleQubitCompare",
+      "license": "Apache-2.0",
+      "qubits": 4,
+      "kind": "unitary",
+      "contract": "Return a, replace b with the equality bit and XOR the two strict unsigned comparisons into less and greater. For zero targets the final three bits are one-hot.",
+      "limitations": "A phase-free reversible extension defines the action on nonzero targets. It uses a Toffoli in place of the upstream zero-target AND. Measurement-based cleanup and resource costs are excluded.",
+      "project": "qualtran/comparison_flags4",
+      "default_input": [
+        0,
+        1,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "qualtran/signed_control4",
+      "source": "qualtran",
+      "upstream_path": "qualtran/bloqs/arithmetic/comparison.py",
+      "symbol": "CLinearDepthGreaterThan",
+      "license": "Apache-2.0",
+      "qubits": 4,
+      "kind": "unitary",
+      "contract": "When control is zero, XOR the signed comparison a > b into target. Each one-bit two’s complement input encodes 0 or −1. All three input wires are preserved.",
+      "limitations": "This instance specializes the classical action to QInt(1) and cv=0. It uses a coherent branch and excludes wider arithmetic and gate-count claims.",
+      "project": "qualtran/signed_control4",
+      "default_input": [
+        0,
+        0,
+        1,
+        1
+      ]
+    },
+    {
+      "id": "pennylane_demos/lcu_y_projector2",
+      "source": "pennylane_demos",
+      "upstream_path": "demonstrations_v2/tutorial_lcu_blockencoding/demo.py",
+      "symbol": "lcu_circuit (projector application)",
+      "license": "Apache-2.0",
+      "qubits": 2,
+      "kind": "unitary",
+      "contract": "Use equal weights on I and Y. The two diagonal selector blocks are (I + Y)/2 and the off-diagonal blocks are (I − Y)/2. The zero selector block projects onto (|0⟩ + i|1⟩)/√2.",
+      "limitations": "Specialize the demo’s general projector construction to the positive Y eigenstate and use H for preparation. Return the selector, including the complementary block. No postselection or clean return is assumed.",
+      "project": "pennylane_demos/lcu_y_projector2",
+      "default_input": [
+        0,
+        0
+      ]
+    },
+    {
+      "id": "pennylane_demos/vqe_half_excitation4",
+      "source": "pennylane_demos",
+      "upstream_path": "demonstrations_v2/tutorial_vqe/demo.py",
+      "symbol": "circuit / DoubleExcitation",
+      "license": "Apache-2.0",
+      "qubits": 4,
+      "kind": "unitary",
+      "contract": "At θ = π/2, map 1100 to (1100 − 0011)/√2 and 0011 to (1100 + 0011)/√2. Fix the other fourteen labels with coefficient +1.",
+      "limitations": "The Hartree–Fock label is the driver input. The kernel specifies the entire real two-level rotation. It excludes molecular data, energy estimation and optimization.",
+      "project": "pennylane_demos/vqe_half_excitation4",
+      "default_input": [
+        1,
+        1,
+        0,
+        0
+      ]
     }
   ],
   "authoring_sessions": [
@@ -2053,7 +2156,8 @@
     "authoring/v031-measurements/session.json",
     "authoring/qmatch-qrom/session.json",
     "authoring/coherent-kernels/session.json",
-    "authoring/returned-wires/session.json"
+    "authoring/returned-wires/session.json",
+    "authoring/finite-controls/session.json"
   ],
   "sized_experiments": [
     {
@@ -2446,6 +2550,42 @@
       "reference": "pennylane_demos/maxcut_two_rounds2",
       "project": "semantic_faults/maxcut_missing_round",
       "reason": "Apply the shared layer only once."
+    },
+    {
+      "id": "dj_reversed_answer",
+      "reference": "quantum_katas/dj_preparation3",
+      "project": "semantic_faults/dj_reversed_answer",
+      "reason": "Reverse the X and H gates on the answer."
+    },
+    {
+      "id": "grover_reversed_iteration",
+      "reference": "quantum_katas/grover_iteration2",
+      "project": "semantic_faults/grover_reversed_iteration",
+      "reason": "Reflect before applying the oracle."
+    },
+    {
+      "id": "compare_inherited_less",
+      "reference": "qualtran/comparison_flags4",
+      "project": "semantic_faults/compare_inherited_less",
+      "reason": "Let the incoming less flag leak into the greater result."
+    },
+    {
+      "id": "signed_wrong_polarity",
+      "reference": "qualtran/signed_control4",
+      "project": "semantic_faults/signed_wrong_polarity",
+      "reason": "Enable the signed comparison on one instead of zero."
+    },
+    {
+      "id": "projector_conjugate_y",
+      "reference": "pennylane_demos/lcu_y_projector2",
+      "project": "semantic_faults/projector_conjugate_y",
+      "reason": "Conjugate the projector and exchange its two eigenspaces."
+    },
+    {
+      "id": "excitation_reversed_angle",
+      "reference": "pennylane_demos/vqe_half_excitation4",
+      "project": "semantic_faults/excitation_reversed_angle",
+      "reason": "Reverse the rotation angle while keeping the Z probabilities."
     }
   ]
 }

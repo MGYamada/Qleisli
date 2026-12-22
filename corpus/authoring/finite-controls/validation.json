@@ -1,0 +1,174 @@
+{
+  "format": 1,
+  "status": "passed",
+  "cases": [
+    {
+      "id": "pennylane_demos/lcu_y_projector2",
+      "semantic_probes": 36,
+      "shipped_main": "passed",
+      "host_observables": {
+        "Z0": 0.0,
+        "zero_selector_probability": 0.5000000000000002
+      }
+    },
+    {
+      "id": "pennylane_demos/vqe_half_excitation4",
+      "semantic_probes": 528,
+      "shipped_main": "passed",
+      "host_observables": {
+        "Z0": 0.0
+      }
+    },
+    {
+      "id": "qualtran/comparison_flags4",
+      "semantic_probes": 528,
+      "shipped_main": "passed",
+      "host_observables": {}
+    },
+    {
+      "id": "qualtran/signed_control4",
+      "semantic_probes": 528,
+      "shipped_main": "passed",
+      "host_observables": {}
+    },
+    {
+      "id": "quantum_katas/dj_preparation3",
+      "semantic_probes": 136,
+      "shipped_main": "passed",
+      "host_observables": {}
+    },
+    {
+      "id": "quantum_katas/grover_iteration2",
+      "semantic_probes": 36,
+      "shipped_main": "passed",
+      "host_observables": {}
+    }
+  ],
+  "semantic_faults": [
+    {
+      "id": "compare_inherited_less",
+      "reference": "qualtran/comparison_flags4",
+      "typecheck": "passed",
+      "semantic_mismatch": "qualtran/comparison_flags4 column 4: (False, True, True, True): 1 != 0.0"
+    },
+    {
+      "id": "dj_reversed_answer",
+      "reference": "quantum_katas/dj_preparation3",
+      "typecheck": "passed",
+      "semantic_mismatch": "quantum_katas/dj_preparation3 entry 7,0 x: (False, True, True, True): 0.45802669529663714 != 0.10447330470336305"
+    },
+    {
+      "id": "excitation_reversed_angle",
+      "reference": "pennylane_demos/vqe_half_excitation4",
+      "typecheck": "passed",
+      "semantic_mismatch": "pennylane_demos/vqe_half_excitation4 entry 12,3 x: (False, False, False, True, True): 0.7285533905932743 != 0.02144660940672623"
+    },
+    {
+      "id": "grover_reversed_iteration",
+      "reference": "quantum_katas/grover_iteration2",
+      "typecheck": "passed",
+      "semantic_mismatch": "quantum_katas/grover_iteration2 entry 0,1 x: (False, False, False): 0.5625000000000002 != 0.06249999999999997"
+    },
+    {
+      "id": "projector_conjugate_y",
+      "reference": "pennylane_demos/lcu_y_projector2",
+      "typecheck": "passed",
+      "semantic_mismatch": "pennylane_demos/lcu_y_projector2 entry 3,0 y: (True, True, True): 0.06250000000000003 != 0.5624999999999997"
+    },
+    {
+      "id": "signed_wrong_polarity",
+      "reference": "qualtran/signed_control4",
+      "typecheck": "passed",
+      "semantic_mismatch": "qualtran/signed_control4 column 4: (False, False, True, False): 1 != 0.0"
+    }
+  ],
+  "negative_cases": [],
+  "failures": [],
+  "created_utc": "2026-12-22T03:21:33.165502+00:00",
+  "exhaustive_unitary_entries": true,
+  "upstream_frameworks_executed": false,
+  "tolerance": 1e-11,
+  "project_version": "0.3.4",
+  "checker_sha256": "88043cc3035d13d373881e7065515d2fc6a480ed34550c020957a11d340d9223",
+  "expected_ids": {
+    "cases": [
+      "quantum_katas/dj_preparation3",
+      "quantum_katas/grover_iteration2",
+      "qualtran/comparison_flags4",
+      "qualtran/signed_control4",
+      "pennylane_demos/lcu_y_projector2",
+      "pennylane_demos/vqe_half_excitation4"
+    ],
+    "semantic_faults": [
+      "dj_reversed_answer",
+      "grover_reversed_iteration",
+      "compare_inherited_less",
+      "signed_wrong_polarity",
+      "projector_conjugate_y",
+      "excitation_reversed_angle"
+    ],
+    "negative_cases": []
+  },
+  "compiler_sha256": "dc26a3535922cf6114be4b1727173f89b6f1069b84507d70dea9258a0ebebb64",
+  "oracle_script_sha256": "83c21babbc6430308497db07eede00bc57c54126be9fe29c480df88fd3de0b86",
+  "manifest_sha256": "225414ab7fc507fb022873284c594dcab435c07fa8ab80a86d757bfcf5652ab2",
+  "source_sha256": {
+    "quantum_katas/dj_preparation3/kernel.qli": "231c134e3272164bf654fa023f78db36ed9a27077bdcb0095cde5a4551f16326",
+    "quantum_katas/dj_preparation3/main.qli": "96ac78f87a1a0d7aa1acd1811638fa8742e803e1027197b7f88c50fe867f9b8c",
+    "quantum_katas/grover_iteration2/kernel.qli": "912ffbc7da9edcb67a1267bbc4e040568f0a0d17bd1a9ae713afdddf6e6e7741",
+    "quantum_katas/grover_iteration2/main.qli": "417189cb87c86a4597088ebdf94dfe00d9e2979e6322e2ebb4528ee239631bf8",
+    "qualtran/comparison_flags4/kernel.qli": "555a9f3f2a0598f8141f9b3443a80873fd0ff7b67b5dc8b982937e76dbc075a4",
+    "qualtran/comparison_flags4/main.qli": "ae18976a2172161286b290aded09b729f635b64b3fa5cad0ce8493ca1c7bfdae",
+    "qualtran/signed_control4/kernel.qli": "6f9460ae7568dc701c4e935d0cce85941052a519850229ee62042f971fc7fa76",
+    "qualtran/signed_control4/main.qli": "8dfc8ffb7ff5aac9fb636d4d73e038821171c72155c865e3bf11bfedd3bde68e",
+    "pennylane_demos/lcu_y_projector2/kernel.qli": "f80554f81ebb2ab4a7a7a25862c35358b52ba1b13694b467ddf2db91faa7fd52",
+    "pennylane_demos/lcu_y_projector2/main.qli": "574c5d0389d181ebe0087d65e72fc0a2d4ede046205f98c89c433d26b628ae6d",
+    "pennylane_demos/vqe_half_excitation4/kernel.qli": "ddae99a8b740f8ab30c9dddbca03abeefc5454ff8b9112909921dfad9c205a17",
+    "pennylane_demos/vqe_half_excitation4/main.qli": "44b3342385bfcb4e7fe14cf6721b5eced9c17205f28466a5c4b867203cf5fb0e",
+    "semantic_faults/dj_reversed_answer/kernel.qli": "1947725f1c74d3fe55e91cdd66c487fa716fa1438867009643859e5a1e7722bf",
+    "semantic_faults/dj_reversed_answer/main.qli": "c7eb404dd2f32bae2634c5b7e580bff68a614f8030878efdc95333d72b479fc3",
+    "semantic_faults/grover_reversed_iteration/kernel.qli": "85e10f828fba698859b8d631f3b77dfb6a0bdfbb246e3949c850826d2e047665",
+    "semantic_faults/grover_reversed_iteration/main.qli": "003ab1a5ce81045383ef5b3d26dafc8f8691aa1f9bdbb7fcc1796aed65dc2cd3",
+    "semantic_faults/compare_inherited_less/kernel.qli": "0211f5eae32f3b0dc8fb7e36f26d474148ee88d18d6ad0d11ca1bf2aeec9fe51",
+    "semantic_faults/compare_inherited_less/main.qli": "c7d19adc6c5fb64c10b967bd4a61d6b7e5a36ebe2fb4943d233c6b7763439427",
+    "semantic_faults/signed_wrong_polarity/kernel.qli": "142fcc46fb0926da194597540dc2f5de53b8560e42a8e5e01c4544d2b5a20a2d",
+    "semantic_faults/signed_wrong_polarity/main.qli": "7ea9ac705a86ed69eff57ab82b89341674d64cf95d2dcc67012703e48c080482",
+    "semantic_faults/projector_conjugate_y/kernel.qli": "3c850b5d0d5d4c5f50ae90b397e2974a634596ea8813b68286b1664a7a9c3e54",
+    "semantic_faults/projector_conjugate_y/main.qli": "86a124ab0bfd541b020d5bebb3cc1dff52283257d60a8ca7331de1b8a80ba077",
+    "semantic_faults/excitation_reversed_angle/kernel.qli": "7e69861593a81190167a7b19fee0f0ed3a3f0be06a79a351c954c7461f3fe4be",
+    "semantic_faults/excitation_reversed_angle/main.qli": "811b3724cf86ea0b8a7aca99fa3edad0fe1a4e207dcbd5fbea2b71d17f4ca1d5"
+  },
+  "source_migration_sha256": {
+    "migrations/predicate-domain-v030/migration.json": "184cacf740cff5d348d5e82930d4606b28b53d08adbe44528f5dd33b53f11099",
+    "migrations/ordinary-type-v030/migration.json": "265e9ae62be9ff93847c6e9cf55300b3cf6e1f55f10aedd011e7897c2629c538",
+    "migrations/semantic-namespace-v030/migration.json": "c54ea7bab2666d92a79ffcae59231757d4229ae2e3e467973f3305fc01dfea9b",
+    "migrations/coherent-basis-v030/migration.json": "e361f862196c8f05e82ae877aa70e112c9bd163844dd7e5de57f97ec0694c0bb",
+    "migrations/classical-functions-v030/migration.json": "b7715a54a7d6c19183b0a05cc5e440d30811701b03e30f0f8e940779a301a0a2",
+    "migrations/operation-application-v030/migration.json": "4de13d10337afcc219c2faab7a2de12bbcc906c70190962a47ac120e8cb8b520",
+    "migrations/capability-naming-v030/migration.json": "097338fc7ac5ec604412175033e2d96a5854402e2ee055f91e9acab213e83de7",
+    "migrations/language-primitives-v030/migration.json": "9db4f3aa9c6999b84e4470bdeba0cc480ad877eebeb343ec735c17a6bffe7711"
+  },
+  "counterexample_source_migration_sha256": {
+    "migrations/classical-functions-v030/counterexamples.json": "594dd565b7dff61d6a874e886e58a4765d0d340ecb3d2b055bf83057c90babac",
+    "migrations/operation-counterexamples-v030/counterexamples.json": "3c87964b123da954eb8ed13d56498acd29a9a2927bc1f0bfa327bdb92841c1c2",
+    "migrations/capability-naming-v030/counterexamples.json": "13ddc9867aee8631f4634f469b0882ce77c109f2042fafefec115a168308f8ac",
+    "migrations/language-primitives-v030/counterexamples.json": "27b79738018a90083935816d0dde030a302672ae984d55c7a7fa99b139ebe3bf"
+  },
+  "semantic_fault_manifest_sha256": "ae1ec1f10ceb3457a82a1e99f11d62608f7cc466e1270e9ec6b4a7d861567c3e",
+  "negative_manifest_sha256": "43869bbf8656055d4e7dd500a8fed9edc5eb49c6d94542d4f4ccea1712426f29",
+  "current_negative_manifest_sha256": "5bc85b9c8a230fc08e1fcc5ee9bb16f2cadf959653c0bc2da532ee4ae21810d4",
+  "semantic_fault_source_sha256": {
+    "semantic_faults/dj_reversed_answer/kernel.qli": "1947725f1c74d3fe55e91cdd66c487fa716fa1438867009643859e5a1e7722bf",
+    "semantic_faults/dj_reversed_answer/main.qli": "c7eb404dd2f32bae2634c5b7e580bff68a614f8030878efdc95333d72b479fc3",
+    "semantic_faults/grover_reversed_iteration/kernel.qli": "85e10f828fba698859b8d631f3b77dfb6a0bdfbb246e3949c850826d2e047665",
+    "semantic_faults/grover_reversed_iteration/main.qli": "003ab1a5ce81045383ef5b3d26dafc8f8691aa1f9bdbb7fcc1796aed65dc2cd3",
+    "semantic_faults/compare_inherited_less/kernel.qli": "0211f5eae32f3b0dc8fb7e36f26d474148ee88d18d6ad0d11ca1bf2aeec9fe51",
+    "semantic_faults/compare_inherited_less/main.qli": "c7d19adc6c5fb64c10b967bd4a61d6b7e5a36ebe2fb4943d233c6b7763439427",
+    "semantic_faults/signed_wrong_polarity/kernel.qli": "142fcc46fb0926da194597540dc2f5de53b8560e42a8e5e01c4544d2b5a20a2d",
+    "semantic_faults/signed_wrong_polarity/main.qli": "7ea9ac705a86ed69eff57ab82b89341674d64cf95d2dcc67012703e48c080482",
+    "semantic_faults/projector_conjugate_y/kernel.qli": "3c850b5d0d5d4c5f50ae90b397e2974a634596ea8813b68286b1664a7a9c3e54",
+    "semantic_faults/projector_conjugate_y/main.qli": "86a124ab0bfd541b020d5bebb3cc1dff52283257d60a8ca7331de1b8a80ba077",
+    "semantic_faults/excitation_reversed_angle/kernel.qli": "7e69861593a81190167a7b19fee0f0ed3a3f0be06a79a351c954c7461f3fe4be",
+    "semantic_faults/excitation_reversed_angle/main.qli": "811b3724cf86ea0b8a7aca99fa3edad0fe1a4e207dcbd5fbea2b71d17f4ca1d5"
+  }
+}

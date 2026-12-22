@@ -1,0 +1,18 @@
+// Copyright 2023 Google LLC
+// QLI translation/modifications: Copyright 2026 Qleisli Project Contributors
+// SPDX-License-Identifier: Apache-2.0
+// Modified from https://github.com/quantumlib/Qualtran/blob/8db02b8b3fb39d69d2900dcc7b52d9d6a36834c3/qualtran/bloqs/arithmetic/comparison.py
+// Selected symbol(s): CLinearDepthGreaterThan
+// Deliberate semantic fault: Enable the signed comparison on one instead of zero.
+
+use kernel::kernel;
+use std::gate::x;
+use std::state::init0;
+
+observe fn main() -> (((Bit, Bit), Bit), Bit) {
+    let q = kernel(join(join(join(init0(), init0()), x(init0())), x(init0())));
+    let (triple, target) = split(q);
+    let (pair, b) = split(triple);
+    let (control, a) = split(pair);
+    (((measure_z(control), measure_z(a)), measure_z(b)), measure_z(target))
+}

@@ -1,0 +1,15 @@
+// Upstream authors (repository usernames): ixfoduap, Diego, Jay. See upstream metadata.
+// QLI translation/modifications: Copyright 2026 Qleisli Project Contributors
+// SPDX-License-Identifier: Apache-2.0
+// Modified from https://github.com/PennyLaneAI/demos/blob/3a04df83a16af3a2f0fd9398c0b5cc2c060ebedd/demonstrations_v2/tutorial_lcu_blockencoding/demo.py
+// Selected symbol(s): lcu_circuit (projector application)
+// Deliberate semantic fault: Conjugate the projector and exchange its two eigenspaces.
+
+use kernel::kernel;
+use std::state::init0;
+
+observe fn main() -> (Bit, Bit) {
+    let q = kernel(join(init0(), init0()));
+    let (selector, data) = split(q);
+    (measure_z(selector), measure_z(data))
+}

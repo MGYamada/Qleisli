@@ -736,11 +736,11 @@ different evidence and must be reported separately.
 Local Rust, full and release validation use `--quick`. Exhaustive corpus
 execution remains opt-in. The hosted smoke profile omits corpus execution.
 
-The representative corpus run checks all 109
+The representative corpus run checks all 115
 shipped entries, both X/Y measurements of 20 deterministic representative entries
 stratified by source and existing qubit width, nine selected type-correct semantic
 faults and all rejection cases. It omits the other matrix entries, all additional
-protocol probes and 75 semantic faults. The report explicitly names this reduced
+protocol probes and 81 semantic faults. The report explicitly names this reduced
 mode, selected entries and omitted faults; its success is not exhaustive coverage.
 Each actual execution still checks source declarations and obtains fresh native
 acceptance. The standalone oracle's explicit `--exhaustive` option remains

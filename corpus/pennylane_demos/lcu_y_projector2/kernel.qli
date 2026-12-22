@@ -1,0 +1,21 @@
+// Upstream authors (repository usernames): ixfoduap, Diego, Jay. See upstream metadata.
+// QLI translation/modifications: Copyright 2026 Qleisli Project Contributors
+// SPDX-License-Identifier: Apache-2.0
+// Modified from https://github.com/PennyLaneAI/demos/blob/3a04df83a16af3a2f0fd9398c0b5cc2c060ebedd/demonstrations_v2/tutorial_lcu_blockencoding/demo.py
+// Selected symbol(s): lcu_circuit (projector application)
+
+use std::gate::{s, sdg, x};
+
+unitary fn reflect(q: Q<Bit>) -> Q<Bit> { s(x(sdg(q))) }
+
+pub unitary fn encode[const R: Op<Bit>](selector: Q<Bit>, data: Q<Bit>)
+        -> (Q<Bit>, Q<Bit>) requires Controllable(R) {
+    let (selector, data) = controlled(R)(h(selector), data);
+    (h(selector), data)
+}
+
+pub unitary fn kernel(q: Q<(Bit, Bit)>) -> Q<(Bit, Bit)> {
+    let (selector, data) = split(q);
+    let (selector, data) = encode[reflect](selector, data);
+    join(selector, data)
+}

@@ -1,0 +1,33 @@
+// Upstream authors (repository usernames): adgran. See upstream metadata.
+// QLI translation/modifications: Copyright 2026 Qleisli Project Contributors
+// SPDX-License-Identifier: Apache-2.0
+// Modified from https://github.com/PennyLaneAI/demos/blob/3a04df83a16af3a2f0fd9398c0b5cc2c060ebedd/demonstrations_v2/tutorial_vqe/demo.py
+// Selected symbol(s): circuit / DoubleExcitation
+
+use std::gate::{cnot, id, z};
+use std::structure::{consume_empty, empty};
+
+unitary fn rotate(q: Q<Bit>) -> Q<Bit> { h(z(q)) }
+
+pub unitary fn kernel(q: Q<(((Bit, Bit), Bit), Bit)>) -> Q<(((Bit, Bit), Bit), Bit)> {
+    let (triple, d) = split(q);
+    let (pair, c) = split(triple);
+    let (a, b) = split(pair);
+    // Both active labels have (b xor a, c xor a, d xor a) = (0, 1, 1).
+    let (a, b) = cnot(a, b);
+    let (a, c) = cnot(a, c);
+    let (a, d) = cnot(a, d);
+    let tag = put_bit[3, 0](b, put_bit[2, 0](c, put_bit[1, 0](d, empty())));
+    let (tag, a) = qmatch(tag, a) {
+        0 => id, 1 => id, 2 => id, 3 => id,
+        4 => id, 5 => id, 6 => rotate, 7 => id
+    };
+    let (b, rest) = take_bit[3, 0](tag);
+    let (c, rest) = take_bit[2, 0](rest);
+    let (d, tail) = take_bit[1, 0](rest);
+    consume_empty(tail);
+    let (a, d) = cnot(a, d);
+    let (a, c) = cnot(a, c);
+    let (a, b) = cnot(a, b);
+    join(join(join(a, b), c), d)
+}

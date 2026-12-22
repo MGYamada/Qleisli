@@ -1,0 +1,19 @@
+// Copyright 2023 Google LLC
+// QLI translation/modifications: Copyright 2026 Qleisli Project Contributors
+// SPDX-License-Identifier: Apache-2.0
+// Modified from https://github.com/quantumlib/Qualtran/blob/8db02b8b3fb39d69d2900dcc7b52d9d6a36834c3/qualtran/bloqs/arithmetic/comparison.py
+// Selected symbol(s): SingleQubitCompare
+// Deliberate semantic fault: Let the incoming less flag leak into the greater result.
+
+use std::gate::{cnot, toffoli, x};
+
+pub unitary fn kernel(q: Q<(((Bit, Bit), Bit), Bit)>) -> Q<(((Bit, Bit), Bit), Bit)> {
+    let (triple, greater) = split(q);
+    let (pair, less) = split(triple);
+    let (a, b) = split(pair);
+    let (less, greater) = cnot(less, greater);
+    let ((a, b), less) = toffoli(x(a), b, less);
+    let ((a, b), greater) = toffoli(x(a), x(b), greater);
+    let (a, equal) = cnot(a, b);
+    join(join(join(a, equal), less), greater)
+}

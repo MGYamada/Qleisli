@@ -6,6 +6,11 @@ algorithm contract. They are curated semantic tests, not external translations,
 failed first attempts or a fourth input source. Upstream-derived source retains
 its original license and attribution; the QuantumKatas variants are MIT.
 
+The [finite control study](../authoring/finite-controls/README.md) adds six
+faults. Two change classical flags. Four preserve every Z distribution on
+basis inputs. One of those, [reversing the excitation angle](excitation_reversed_angle/kernel.qli),
+requires testing a transition between two internal rows of the matrix.
+
 The [original manifest](manifest.json) and the `additional_semantic_faults`
 list in the [intake manifest](../manifest.json) state each mutation and its
 reference case. The [coherent kernels](../authoring/coherent-kernels/README.md)

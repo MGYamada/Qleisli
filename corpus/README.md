@@ -1,5 +1,11 @@
 # Three-source QLI input corpus
 
+The [six new kernels](authoring/finite-controls/README.md) exercise
+state preparation, phase oracles, comparison flags and controlled rotations.
+Try the [double excitation](pennylane_demos/vqe_half_excitation4/README.md).
+Reversing its angle preserves every basis measurement probability while
+changing the sign of two off-diagonal matrix entries.
+
 The [register output study](authoring/returned-wires/README.md) adds nine
 finite kernels. Eight exercise quantum registers and classical readout.
 Try the [half adder](qualtran/half_adder4/README.md) for low-bit-first sums,
@@ -156,7 +162,9 @@ cases. Its report identifies selected entries and omitted faults; it does not
 claim full matrix or instrument coverage. Exhaustive corpus execution is no
 longer a CI or release requirement. The standalone `--exhaustive` option remains
 available for focused historical replay. Without either flag, execution uses
-all computational inputs plus selected interference entries.
+all computational inputs plus selected interference entries. The selection
+includes the first, last and diagonal rows. For a column with at most two
+amplitudes above the comparison tolerance it also covers those amplitudes.
 A single case can be selected with `--case qualtran/add2`.
 
 Language migrations retain the original authoring sessions and observations.
@@ -280,8 +288,8 @@ replacing a corpus source requires an explicit user-approved policy amendment.
 | pennylane_demos | [qaoa_negative_mixer2](pennylane_demos/qaoa_negative_mixer2/README.md) | U_B(-pi/4)=RX(-pi/2) tensor RX(-pi/2); U[y,x]=i^popcount(x xor y)/2. |
 | pennylane_demos | [qaoa_path_layer3](pennylane_demos/qaoa_path_layer3/README.md) | RX(pi/2)^tensor3 exp(-i*pi*(Z0 Z1+Z1 Z2)/4), gamma=pi/2, beta=pi/4, cost then mixer. The middle wire belongs to both edges. |
 
-The VQE example is the four-orbital excitation at angle pi, not molecular
-energy minimization. The original QAOA examples keep the four-node graphs and
+The VQE examples use the four-orbital excitation at angles π and π/2.
+They exclude molecular energy minimization. The original QAOA examples keep the four-node graphs and
 fix one layer and its angles. The two-round example uses one edge.
 PennyLane QPE changes the original 1/5 phase to
 3/8 explicitly; it does not claim an approximation of the original circuit.
@@ -299,10 +307,12 @@ not passed checks or proved theorems.
 
 | Finite examples | Unitary examples | Observing examples | Semantic faults |
 | --- | --- | --- | --- |
-| 109 | 102 | 7 | 84 |
+| 115 | 108 | 7 | 90 |
 
 <!-- corpus-inventory:end -->
 
+The [finite control report](authoring/finite-controls/validation.json)
+covers six translations and their paired faults.
 The [register output report](authoring/returned-wires/validation.json) covers
 the nine translations and their paired faults.
 The [coherent kernel report](authoring/coherent-kernels/validation.json)
