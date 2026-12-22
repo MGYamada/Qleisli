@@ -6,6 +6,9 @@ development milestones from the scope of their evidence.
 
 ## Unreleased
 
+- Specify source-bound edit previews for review tools. An explicit repair
+  binds the original bytes and requires a fresh source check.
+
 - Give QDB Thinking an indexed circuit and counts of repeated gate pairs.
   The model selects the shared subcircuit, local equalities and their
   application range. Replay checks that selection and the expanded plan.
