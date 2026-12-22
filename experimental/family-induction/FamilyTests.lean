@@ -107,7 +107,7 @@ def minusFlip : Program :=
 -- A family theorem is no authority to bypass a real work refusal.
 #guard decide (IsInstance oneFlip flipAll 1)
 #guard match ((QleisliKernel.Raw.inspect [] oneFlip (complement 1)).run 0).1 with
-  | .error (.arithmetic .workLimit) => true
+  | .error (.arithmetic (.workLimit 16)) => true  -- Four units per entry of the 2×2 matrix.
   | _ => false
 
 end FamilyInduction.Tests
