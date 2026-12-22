@@ -25,6 +25,8 @@ runs:
         test "$EXPECTED_COMMIT" = "$GITHUB_WORKFLOW_SHA"
         test "$EXPECTED_COMMIT" = "$(git rev-parse HEAD)"
         test -z "$(git status --porcelain)"
+        version=$(python3 -I -B scripts/check_host_source.py --unsigned --commit "$EXPECTED_COMMIT")
+        printf 'REHEARSAL_VERSION=%s\n' "$version" >> "$GITHUB_ENV"
         host=$(PYTHONPATH=scripts python3 -c 'from build_pinned_gmp import host_target; print(host_target())')
         test "$host" = "$REHEARSAL_TARGET"
         if [[ "$INTEL_HANDOFF" != false ]]; then
@@ -83,7 +85,7 @@ runs:
           --checker-output "$work/stage/bin/qleisli-kernel" \
           --cli-output "$work/stage/bin/qleisli"
         python3 scripts/check_paired_checker.py --cli "$work/stage/bin/qleisli" \
-          --checker "$work/stage/bin/qleisli-kernel"
+          --checker "$work/stage/bin/qleisli-kernel" --report "$work/evidence/checker-selection.json"
 
     - name: Verify the Linux archive from its extracted payload offline
       if: runner.os == 'Linux'
@@ -165,7 +167,8 @@ runs:
         cli_sha256=$(jq -er '.wide_phase.executables.qleisli' "$receipt")
         checker_sha256=$(jq -er '.wide_phase.executables["qleisli-kernel"]' "$receipt")
         version=$(python3 -c 'import tomllib; print(tomllib.load(open("Cargo.toml", "rb"))["package"]["version"])')
-        if [[ "$version" == 0.3.3 || "$version" == 0.3.4 ]]; then
+        test "$version" = "$REHEARSAL_VERSION"
+        if [[ "$version" != 0.3.2 ]]; then
           python3 scripts/check_packaged_qft.py --payload "$work/stage" \
             --cli-sha256 "$cli_sha256" --kernel-sha256 "$checker_sha256" \
             --evidence "$work/evidence/book-qft"
@@ -234,7 +237,8 @@ runs:
         set -euo pipefail
         work="$QLEISLI_REHEARSAL"
         version=$(python3 -c 'import tomllib; print(tomllib.load(open("Cargo.toml", "rb"))["package"]["version"])')
-        if [[ "$version" == 0.3.3 || "$version" == 0.3.4 ]]; then
+        test "$version" = "$REHEARSAL_VERSION"
+        if [[ "$version" != 0.3.2 ]]; then
           if [[ "$REHEARSAL_TARGET" == x86_64-unknown-linux-gnu ]]; then
             rustup target add --toolchain 1.99.1 x86_64-unknown-linux-musl
             if ! command -v musl-gcc >/dev/null; then

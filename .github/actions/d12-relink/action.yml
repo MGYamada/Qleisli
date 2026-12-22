@@ -15,6 +15,14 @@ inputs:
     description: Exact v0.3.4 source tree at the workflow commit
     required: false
     default: ''
+  candidate-version:
+    description: Selected product for a versioned candidate rehearsal
+    required: false
+    default: ''
+  candidate-tree:
+    description: Exact Git tree required with candidate-version
+    required: false
+    default: ''
 runs:
   using: composite
   steps:
@@ -24,13 +32,20 @@ runs:
         EXPECTED: ${{ inputs.workflow-commit }}
         V033_TREE: ${{ inputs.v033-tree }}
         V034_TREE: ${{ inputs.v034-tree }}
+        VERSION: ${{ inputs.candidate-version }}
+        TREE: ${{ inputs.candidate-tree }}
         TARGET: ${{ inputs.target }}
       run: |
         set -euo pipefail
         test "$EXPECTED" = "$GITHUB_SHA"
         test "$EXPECTED" = "$GITHUB_WORKFLOW_SHA"
         test "$EXPECTED" = "$(git rev-parse HEAD)"
-        if [[ -n "$V033_TREE" ]]; then
+        if [[ -n "$VERSION" || -n "$TREE" ]]; then
+          test -z "$V033_TREE$V034_TREE"
+          [[ "$VERSION" == 0.3.4 || "$VERSION" == 0.3.5 ]]
+          [[ "$TREE" =~ ^[0-9a-f]{40}$ ]]
+          test "$TREE" = "$(git --no-replace-objects rev-parse HEAD^{tree})"
+        elif [[ -n "$V033_TREE" ]]; then
           test -z "$V034_TREE"
           [[ "$V033_TREE" =~ ^[0-9a-f]{40}$ ]]
           test "$V033_TREE" = "$(git --no-replace-objects rev-parse HEAD^{tree})"
@@ -47,13 +62,13 @@ runs:
           "$EXPECTED" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" "$TARGET" > "$work/context.txt"
 
     - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      if: inputs.v033-tree == '' && inputs.v034-tree == ''
+      if: inputs.v033-tree == '' && inputs.v034-tree == '' && inputs.candidate-version == ''
       with:
         ref: c194dfdaf36dbdab44288ec7dcc4bb57a3679150
         path: d12-source
         persist-credentials: false
     - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      if: inputs.v033-tree != '' || inputs.v034-tree != ''
+      if: inputs.v033-tree != '' || inputs.v034-tree != '' || inputs.candidate-version != ''
       with:
         ref: ${{ github.sha }}
         path: d12-source
@@ -76,10 +91,15 @@ runs:
         TARGET: ${{ inputs.target }}
         V033_TREE: ${{ inputs.v033-tree }}
         V034_TREE: ${{ inputs.v034-tree }}
+        VERSION: ${{ inputs.candidate-version }}
+        TREE: ${{ inputs.candidate-tree }}
       run: |
         set -euo pipefail
         source_args=()
-        if [[ -n "$V033_TREE" ]]; then
+        if [[ -n "$VERSION" ]]; then
+          profile="v${VERSION//./}"
+          source_args=("--$profile-commit" "$GITHUB_SHA" "--$profile-tree" "$TREE")
+        elif [[ -n "$V033_TREE" ]]; then
           source_args=(--v033-commit "$GITHUB_SHA" --v033-tree "$V033_TREE")
         elif [[ -n "$V034_TREE" ]]; then
           source_args=(--v034-commit "$GITHUB_SHA" --v034-tree "$V034_TREE")

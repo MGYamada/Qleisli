@@ -17,7 +17,7 @@ from check_release_ready import require
 from notarize_macos_package import finish, submit, write_record
 from rehearse_macos_pkg import CHECKER, CLI, run
 from macos_distribution import check_product, signing_input
-from sign_macos_package import identity_of, prepare, require_native_target, sign_prebuild_image
+from sign_macos_package import SIGNING_VERSIONS, identity_of, prepare, require_native_target, sign_prebuild_image
 
 
 def receipt(path):
@@ -104,6 +104,7 @@ def main():
     args = parser.parse_args()
     try:
         selection = receipt(args.work / "staged/selection.json")
+        require(selection["product_version"] in SIGNING_VERSIONS, "unsupported signing product version")
         require_native_target(selection["target"])
         records = args.work / "receipts"
         records.mkdir(exist_ok=True)

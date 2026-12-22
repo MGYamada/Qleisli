@@ -135,6 +135,13 @@ separate environments, authenticated acquisitions and independent review.
 
 ### D12 recipient relinking
 
+For v0.3.5, follow the [unsigned host rehearsals](../../release/v0.3.5-host-rehearsals.md).
+Select `product_version=0.3.5` and supply both the commit and the tree
+to the three-host relink and Mac review workflows. Their original
+`v034-` paths default to v0.3.4. The unsigned ZIP reader compares the
+three packages with the selected CI tooling crate. The separate native
+measurement requires owner-approved criteria and issues no release decision.
+
 For v0.3.4, run the [three-host relink workflow](../workflows/v034-relink-rehearsal.yml)
 on the reviewed source commit. Supply both the commit and its tree. The controller
 checks both identities before fetching the independent source. Use the matching
@@ -1022,9 +1029,11 @@ must link to each other. `qft` and `qft2` remain named witnesses, and `qft2`
 links to its Lean verification record. The same run checks the existing
 0.3.1 QFT page. [#882](https://github.com/MGYamada/Qleisli/issues/882)
 
-Run the read-only [v0.3.4 rehearsal](../workflows/v034-site-rehearsal.yml)
-on the candidate before any versioned publication. Compare the checked
-0.3.4 release with the registered mirror and retain the browser result.
+Run the read-only [site rehearsal](../workflows/v034-site-rehearsal.yml)
+on the candidate before any versioned publication. Select `product_version`
+explicitly for v0.3.5 and supply the reviewed commit and tree. The default
+remains v0.3.4. Compare the checked site with the registered mirror and
+retain the browser result.
 
 The read-only [v0.3.3 rehearsal](../workflows/v033-site-rehearsal.yml)
 requires the full commit at the selected ref. It builds the Book, native

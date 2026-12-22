@@ -290,8 +290,8 @@ def build(target, tarball, work, baselines, *, environment=os.environ, jobs=None
     return receipt
 
 
-def verify_receipt(receipt, prefix, target, baselines):
-    """Check a receipt against the reviewed table and the bytes in the prefix."""
+def verify_profile(receipt, target, baselines):
+    """Check target and build settings. The caller must also verify the actual header and library bytes."""
     entry = target_entry(baselines, target)
     gmp = baselines["gmp"]
     require(receipt["format"] == RECEIPT and receipt["version"] == 1 and receipt["target"] == target,
@@ -306,6 +306,12 @@ def verify_receipt(receipt, prefix, target, baselines):
     require(receipt["environment"].get("MACOSX_DEPLOYMENT_TARGET") == entry.get("minimum_macos")
             and receipt["library"].get("minimum_macos") == entry.get("minimum_macos"),
             "the receipt records another deployment floor")
+    return entry
+
+
+def verify_receipt(receipt, prefix, target, baselines):
+    """Check a receipt against the reviewed table and the bytes in the prefix."""
+    entry = verify_profile(receipt, target, baselines)
     prefix = Path(prefix)
     require(file_digest(prefix / "include/gmp.h") == receipt["header"]["sha256"]
             and file_digest(prefix / "lib/libgmp.a") == receipt["library"]["sha256"],

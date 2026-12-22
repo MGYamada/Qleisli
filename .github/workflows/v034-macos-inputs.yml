@@ -1,8 +1,15 @@
-name: Review v0.3.4 unsigned macOS inputs
+name: Review unsigned macOS inputs
+run-name: Review v${{ inputs.product_version }} unsigned macOS inputs at ${{ inputs.source_commit }}
 
 on:
   workflow_dispatch:
     inputs:
+      product_version:
+        description: Product at the reviewed commit
+        type: choice
+        options: ['0.3.4', '0.3.5']
+        default: '0.3.4'
+        required: true
       source_commit:
         description: Exact main commit of both successful unsigned rehearsals
         type: string
@@ -65,6 +72,7 @@ jobs:
       SOURCE: ${{ inputs.source_commit }}
       TREE: ${{ inputs.source_tree }}
       TARGET: ${{ matrix.target }}
+      PRODUCT_VERSION: ${{ inputs.product_version }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -76,14 +84,11 @@ jobs:
           ARCHITECTURE: ${{ matrix.architecture }}
         run: |
           set -euo pipefail
-          test "$SOURCE" = "$GITHUB_SHA"
-          test "$SOURCE" = "$(git --no-replace-objects rev-parse HEAD)"
-          test "$TREE" = "$(git --no-replace-objects rev-parse HEAD^{tree})"
+          python3 -I -B scripts/check_host_source.py --commit "$SOURCE" --tree "$TREE" --version "$PRODUCT_VERSION"
           test "$(uname -m)" = "$ARCHITECTURE"
           test "$(sw_vers -productVersion | cut -d. -f1)" = 15
           translated="$(sysctl -in sysctl.proc_translated)"
           test "${translated:-0}" = 0
-          test "$(python3 -c 'import tomllib; print(tomllib.load(open("Cargo.toml", "rb"))["package"]["version"])')" = 0.3.4
       - name: Select the completed unsigned run and download the pinned archive
         shell: bash
         env:
@@ -96,6 +101,7 @@ jobs:
           work="$RUNNER_TEMP/unsigned-review"
           mkdir -m 700 "$work"
           python3 scripts/stage_github_macos_signing_input.py select \
+            --unsigned-version "$PRODUCT_VERSION" \
             --source-commit "$SOURCE" --run "$RUN_ID" --attempt "$ATTEMPT" \
             --target "$TARGET" --sha256 "$DIGEST" > "$work/selection.json"
           artifact="$(jq -er .artifact_id "$work/selection.json")"
@@ -112,11 +118,12 @@ jobs:
           set -euo pipefail
           work="$RUNNER_TEMP/unsigned-review"
           python3 scripts/stage_github_macos_signing_input.py stage \
+            --unsigned-version "$PRODUCT_VERSION" \
             --archive "$work/unsigned.zip" --selection "$work/selection.json" --output "$work/staged"
           test -s "$work/staged/legacy-checker"
-          jq -e --arg commit "$SOURCE" --arg tree "$TREE" --arg target "$TARGET" \
+          jq -e --arg commit "$SOURCE" --arg tree "$TREE" --arg target "$TARGET" --arg version "$PRODUCT_VERSION" \
             '.source_commit == $commit and .source_tree == $tree and .target == $target and
-             .product_version == "0.3.4" and .minimum_macos == "15.0"' "$work/staged/selection.json"
+             .product_version == $version and .minimum_macos == "15.0"' "$work/staged/selection.json"
       - name: Retain only the staged input record
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

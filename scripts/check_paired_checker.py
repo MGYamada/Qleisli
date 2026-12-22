@@ -4,6 +4,7 @@ Copyright 2026 Qleisli Project Contributors. SPDX-License-Identifier: Apache-2.0
 """
 
 import argparse
+import json
 from pathlib import Path
 import shutil
 import subprocess
@@ -13,6 +14,13 @@ from check_qleisli_sources import file_digest
 from check_ratification_packet import json_object
 from check_release_ready import require
 from check_v031_first_use import EXECUTION, PROJECT, SOURCE
+
+REFUSALS = {
+    "explicit": "omit --lean-kernel and --kernel",
+    "missing": "os error 2",
+    "symlink": "expected a regular executable file",
+    "modified": "SHA-256 differs from the packaged checker",
+}
 
 
 def smoke(cli, checker, *, legacy=None, runner=subprocess.run, require_bound_identity=False):
@@ -83,14 +91,14 @@ def smoke(cli, checker, *, legacy=None, runner=subprocess.run, require_bound_ide
                 and checked["result"]["checker_paths"] == [str(installed_checker)]
                 and checked["result"]["native_decisions"]["requests_checked"] > 0,
                 f"ambient checker selection changed the paired CLI: {checked}")
-        refusals = {"explicit": refusal("omit --lean-kernel and --kernel", flags=(f"--lean-kernel={checker}",))}
+        refusals = {"explicit": refusal(REFUSALS["explicit"], flags=(f"--lean-kernel={checker}",))}
         installed_checker.unlink()
 
         developer_selection = {"QLEISLI_KERNEL": str(checker), "PATH": str(checker.parent)}
-        refusals["missing"] = refusal("os error 2")
+        refusals["missing"] = refusal(REFUSALS["missing"])
         refusal("reinstall the matching package", selection=developer_selection)
         installed_checker.symlink_to(checker)
-        refusals["symlink"] = refusal("expected a regular executable file", selection=developer_selection)
+        refusals["symlink"] = refusal(REFUSALS["symlink"], selection=developer_selection)
         installed_checker.unlink()
         shutil.copy2(checker, installed_checker)
         with installed_checker.open("r+b") as output:
@@ -98,7 +106,7 @@ def smoke(cli, checker, *, legacy=None, runner=subprocess.run, require_bound_ide
             require(first, "empty packaged checker")
             output.seek(0)
             output.write(bytes([first[0] ^ 1]))
-        refusals["modified"] = refusal("SHA-256 differs from the packaged checker")
+        refusals["modified"] = refusal(REFUSALS["modified"])
         result = dict(ambient_substitution_refused=True, refusals=refusals)
         if legacy is not None:
             path, digest = legacy
@@ -112,10 +120,22 @@ def smoke(cli, checker, *, legacy=None, runner=subprocess.run, require_bound_ide
         return result
 
 
+def record_smoke(cli, checker, report):
+    executables = {path.name: file_digest(path) for path in (cli, checker)}
+    result = smoke(cli, checker, require_bound_identity=True)
+    require(executables == {path.name: file_digest(path) for path in (cli, checker)}, "changed pair during first use")
+    if report is not None:
+        with report.open("x") as stream:
+            json.dump(dict(format="qleisli.paired-checker-smoke", version=1, executables=executables,
+                           **result), stream, sort_keys=True, indent=2)
+            stream.write("\n")
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--cli", type=Path, required=True)
     parser.add_argument("--checker", type=Path, required=True)
+    parser.add_argument("--report", type=Path, help="new file for the executable identities and refusal diagnostics")
     args = parser.parse_args()
-    smoke(args.cli.resolve(strict=True), args.checker.resolve(strict=True), require_bound_identity=True)
+    record_smoke(args.cli.resolve(strict=True), args.checker.resolve(strict=True), args.report)
     print("Paired CLI first use and checker refusals passed.")

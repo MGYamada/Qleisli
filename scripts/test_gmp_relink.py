@@ -8,12 +8,14 @@ from pathlib import Path
 import re
 import subprocess
 import tempfile
+from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
 from build_pinned_gmp import BuildError
 from gmp_relink_probe import check_isolation, isolation_command, verify_marker
-from rehearse_gmp_relink import CANDIDATE, TREE, MARKER, inspect, patch_init, replace_gmp, select_candidate
+from rehearse_gmp_relink import (CANDIDATE, TREE, MARKER, inspect, patch_init, replace_gmp,
+                                select_arguments, select_candidate)
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -38,13 +40,33 @@ class RelinkTests(unittest.TestCase):
             self.assertIn(f"if: inputs.v033-tree {op} ''", action)
         self.assertIn('--v033-commit "$GITHUB_SHA" --v033-tree "$V033_TREE"', action)
 
-    def test_v034_relink_requires_its_own_pinned_pair(self):
+    def test_versioned_relink_requires_its_own_pinned_pair(self):
         workflow = (ROOT / ".github/workflows/v034-relink-rehearsal.yml").read_text()
         legacy = (ROOT / ".github/workflows/v033-relink-rehearsal.yml").read_text()
-        self.assertEqual(workflow, legacy.replace("0.3.3", "0.3.4").replace("v033", "v034"))
+        self.assertEqual(workflow.split("strategy:")[1].split("steps:")[0],
+                         legacy.split("strategy:")[1].split("steps:")[0])
+        self.assertIn("candidate-version: ${{ inputs.product_version }}", workflow)
+        self.assertIn("candidate-tree: ${{ inputs.source_tree }}", workflow)
         action = (ROOT / ".github/actions/d12-relink/action.yml").read_text()
         self.assertIn('test -z "$V034_TREE"', action)
         self.assertIn('--v034-commit "$GITHUB_SHA" --v034-tree "$V034_TREE"', action)
+        self.assertIn('test -z "$V033_TREE$V034_TREE"', action)
+        self.assertIn('"--$profile-commit" "$GITHUB_SHA" "--$profile-tree" "$TREE"', action)
+
+    @patch("rehearse_gmp_relink.git")
+    def test_relink_cannot_mix_or_drop_versioned_arguments(self, git):
+        commit, tree = "a" * 40, "b" * 40
+        opts = dict(source=ROOT, v033_commit=None, v033_tree=None, v034_commit=None, v034_tree=None,
+                    v035_commit=commit, v035_tree=tree)
+        git.side_effect = (commit.encode(), tree.encode(), b"",
+                           b'[package]\nname="qleisli"\nversion="0.3.5"\npublish=false\n')
+        self.assertEqual(select_arguments(SimpleNamespace(**opts)).version, "0.3.5")
+        for change in (dict(v033_commit=commit), dict(v034_tree=tree), dict(v035_commit=None), dict(v035_tree=None)):
+            with self.subTest(change=change), self.assertRaises(BuildError):
+                select_arguments(SimpleNamespace(**(opts | change)))
+        for version in ("0.3.5", "0.3.6", "v0.3.5"):
+            with self.assertRaises(BuildError):
+                select_candidate(ROOT, None, None, version=version)
 
     @patch("rehearse_gmp_relink.git")
     def test_explicit_selection_requires_both_ids_a_clean_checkout_and_the_product(self, git):

@@ -19,7 +19,8 @@ from stage_qlirgo_support import rehearsal_version
 from stage_github_macos_signing_input import GMP_PREFIX, MAX_COMPONENT, stage_input
 
 TARGET = "x86_64-apple-darwin"
-PACKAGE = f"output/qleisli-{rehearsal_version()}-{TARGET}-rehearsal.pkg"
+VERSION = rehearsal_version()
+PACKAGE = f"output/qleisli-{VERSION}-{TARGET}-rehearsal.pkg"
 CONTROL = "evidence/v0.3.1-compatibility-checker"
 STATIC = {PACKAGE, *GMP_PREFIX}
 REQUIRED = STATIC | {
@@ -28,6 +29,8 @@ REQUIRED = STATIC | {
     "evidence/legacy-compatibility.json", "evidence/matrix-wire-cutover.json", "evidence/wide-limit-timings.json",
     *(f"evidence/ac5-benchmark-{i}.txt" for i in (1, 2, 3)),
 }
+if VERSION == "0.3.5":
+    REQUIRED.add("evidence/checker-selection.json")
 
 
 def check_entries(items):
@@ -78,7 +81,7 @@ def transfer(args):
             args.work.mkdir(mode=0o700)
             # Verify the run context, Git tree, paired GMP, checker, legacy
             # control, component BOM, modes and payload before execution.
-            stage_input(args.archive, selection, args.work / "expanded")
+            stage_input(args.archive, selection, args.work / "expanded", unsigned_version=VERSION)
             (args.work / "expanded/legacy-checker").chmod(0o700)
         for item in bundle.infolist():
             dest = args.work / item.filename

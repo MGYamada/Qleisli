@@ -345,7 +345,8 @@ class IntelPackageTransfer(unittest.TestCase):
                               archive=self.root / "input.zip", work=self.root / "staged")
         self.args.sha256 = handoff.pack(self.original, self.args.archive)
 
-    def stub_stage(self, archive, selection, destination):
+    def stub_stage(self, archive, selection, destination, *, unsigned_version):
+        self.assertEqual(unsigned_version, handoff.VERSION)
         self.assertEqual(archive, self.args.archive)
         self.assertEqual(selection, dict(source_commit="a" * 40, target="x86_64-apple-darwin",
                                         run_id="13", attempt="2",

@@ -1,10 +1,17 @@
-name: Rehearse v0.3.4 static GMP relinking
+name: Rehearse static GMP relinking
+run-name: Rehearse v${{ inputs.product_version }} relinking at ${{ inputs.source_commit }}
 
 on:
   workflow_dispatch:
     inputs:
+      product_version:
+        description: Product at the reviewed commit
+        type: choice
+        options: ['0.3.4', '0.3.5']
+        default: '0.3.4'
+        required: true
       source_commit:
-        description: Exact v0.3.4 commit at the selected ref
+        description: Exact candidate commit at the selected ref
         type: string
         required: true
       source_tree:
@@ -35,16 +42,18 @@ jobs:
         with:
           ref: ${{ github.sha }}
           persist-credentials: false
-      - name: Require the v0.3.4 source selection
+      - name: Require the reviewed source selection
         shell: bash
         env:
+          SOURCE: ${{ inputs.source_commit }}
           TREE: ${{ inputs.source_tree }}
+          PRODUCT_VERSION: ${{ inputs.product_version }}
         run: |
           set -euo pipefail
-          [[ "$TREE" =~ ^[0-9a-f]{40}$ ]]
-          test "$TREE" = "$(git --no-replace-objects rev-parse HEAD^{tree})"
+          python3 -I -B scripts/check_host_source.py --commit "$SOURCE" --tree "$TREE" --version "$PRODUCT_VERSION"
       - uses: ./.github/actions/d12-relink
         with:
           target: ${{ matrix.target }}
           workflow-commit: ${{ inputs.source_commit }}
-          v034-tree: ${{ inputs.source_tree }}
+          candidate-version: ${{ inputs.product_version }}
+          candidate-tree: ${{ inputs.source_tree }}

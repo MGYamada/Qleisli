@@ -1,0 +1,128 @@
+name: Measure the v0.3.5 source companion on native hosts
+run-name: Measure v0.3.5 inputs ${{ inputs.plan_sha256 }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      plan_sha256:
+        description: Independently reviewed SHA-256 of the measurement plan
+        type: string
+        required: true
+      plan:
+        description: Base64 of the public measurement plan. No credentials or installers.
+        type: string
+        required: true
+
+permissions:
+  actions: read
+  contents: read
+  deployments: read
+  issues: read
+
+env:
+  NATIVE_PLAN: ${{ inputs.plan }}
+  PLAN_SHA256: ${{ inputs.plan_sha256 }}
+
+jobs:
+  plan:
+    if: >-
+      github.repository == 'MGYamada/Qleisli' && github.ref == 'refs/heads/main' && github.ref_protected &&
+      github.actor == github.repository_owner && github.triggering_actor == github.repository_owner &&
+      github.run_attempt == '1'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    outputs:
+      source: ${{ steps.select.outputs.source }}
+      companion: ${{ steps.select.outputs.companion }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Verify owner approval, source and environment before scheduling
+        id: select
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 -I -B scripts/v035_measure.py plan
+
+  measure:
+    needs: plan
+    name: ${{ matrix.target }} / ${{ matrix.mode }}
+    strategy:
+      fail-fast: false
+      matrix:
+        mode: [build-a, build-b]
+        target: [aarch64-apple-darwin, x86_64-apple-darwin, x86_64-unknown-linux-gnu]
+        include:
+          - target: aarch64-apple-darwin
+            runner: macos-15
+          - target: x86_64-apple-darwin
+            runner: macos-15-intel
+          - target: x86_64-unknown-linux-gnu
+            runner: ubuntu-24.04
+    runs-on: ${{ matrix.runner }}
+    environment: qleisli-v035-qualification
+    timeout-minutes: 55
+    env:
+      TARGET: ${{ matrix.target }}
+      MODE: ${{ matrix.mode }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Allocate a fresh private directory
+        run: |
+          set -euo pipefail
+          directory="$HOME/qleisli-v035-native"
+          mkdir -m 700 "$directory"
+          printf 'MEASURE=%s\n' "$(cd "$directory" && pwd -P)" >> "$GITHUB_ENV"
+      - name: Recheck the approval and fetch the approved tooling archive
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 -I -B scripts/v035_measure.py fetch
+      - name: Select the exact unmodified product source
+        env:
+          SOURCE_COMMIT: ${{ needs.plan.outputs.source }}
+        run: git --no-replace-objects worktree add --detach "$MEASURE/product" "$SOURCE_COMMIT"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: MGYamada/qlirgo
+          ref: ${{ needs.plan.outputs.companion }}
+          path: companion
+          persist-credentials: false
+      - uses: ./.github/actions/rust-toolchain
+        with:
+          toolchain: '1.99.1'
+      - name: Measure the four locked tools and reviewer
+        run: |
+          set -euo pipefail
+          export RUST_BIN="$(dirname "$(rustup which --toolchain 1.99.1 rustc)")"
+          python3 -I -B scripts/v035_measure.py measure
+      - name: Retain only the public measurement
+        if: success()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: measurement-v035-${{ matrix.target }}-${{ matrix.mode }}-${{ github.run_id }}-1
+          path: ${{ env.MEASURE }}/observation.json
+          if-no-files-found: error
+          retention-days: 7
+
+  compare:
+    needs: measure
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    permissions:
+      actions: read
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          pattern: measurement-v035-*-${{ github.run_id }}-1
+          path: ${{ runner.temp }}/observations
+      - name: Require matching builds and host baselines in this attempt
+        run: python3 -I -B scripts/v035_measure.py compare
