@@ -6,6 +6,11 @@ development milestones from the scope of their evidence.
 
 ## Unreleased
 
+- Added a source-only experimental CUDA-Q simulator in `experimental/cudaq/`.
+  It consumes `emit-ir` files, requires an explicit simulator and makes no
+  compatibility or trust claims. Remove it when the
+  [LLVQM route](https://github.com/MGYamada/Qleisli/issues/1313) qualifies.
+
 - Added a [tested command support matrix](docs/src/reference/command-support.md)
   for projects, named entries, QLT probabilities, QCP logical and lifetime
   measurements, and documentation examples. CI compares the same source and
