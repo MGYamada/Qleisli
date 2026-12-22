@@ -1,0 +1,17 @@
+// Copyright 2026 Qleisli Project Contributors. SPDX-License-Identifier: Apache-2.0
+use std::structure::empty;
+use std::gate::x;
+
+pub isometry fn init_zero[const n: Nat]() -> Q<Bits<n>> {
+    if static n == 0 { empty() } else {
+        let rest = init_zero[n - 1]();
+        put_bit[n, 0](init0(), rest)
+    }
+}
+
+pub unitary fn flip_all[const n: Nat](q: Q<Bits<n>>) -> Q<Bits<n>> {
+    qfor static k in 0..n carry r = q {
+        let (b, rest) = take_bit[n, k](r);
+        yield put_bit[n, k](x(b), rest);
+    }
+}

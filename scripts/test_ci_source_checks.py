@@ -289,6 +289,19 @@ class SourceChecksTests(unittest.TestCase):
         self.assertIn('uses: ./.github/actions/source-check', workflow)
         self.assertIn('scripts/check_constitution.py "${base_args[@]}"', workflow)
 
+    def test_family_proofs_and_native_checks_run_together(self):
+        workflow = (checks.ROOT / '.github/workflows/ci.yml').read_text()
+        command = 'bash experimental/family-induction/run.sh'
+        for job, args, prerequisite in (
+                ('check-lean-kernel', '--proofs', 'lake build QleisliKernel +Main'),
+                ('check-qleisli', '--cli target/debug/qleisli', 'build --locked --bin qleisli')):
+            body = workflow.split(f'\n  {job}:\n', 1)[1].split('\n\n  ', 1)[0]
+            call = f'        run: {command} {args}\n'
+            self.assertEqual(body.count(call), 1)
+            self.assertLess(body.index(prerequisite), body.index(call))
+        local = (checks.ROOT / 'scripts/validate_local.sh').read_text()
+        self.assertIn(f'    proofs\n    rust\n    {command} target/debug/qleisli\n', local)
+
     def test_local_source_compiler_matches_nested_cargo_profile(self):
         # VM22 runs an integration test that can replace target/debug/qleisli.
         # Exercise the shell build invocation with conflicting ambient values.

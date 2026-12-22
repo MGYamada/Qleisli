@@ -11,6 +11,8 @@ here. Each experiment states its scope, provenance, license and actual evidence.
   by the maintainer's explicit scope decision.
 - [Instrument contracts](instrument-meaning/README.md): a bounded #46 equality
   experiment and adopted observing `apply_contract` design awaiting implementation.
+- [Size-indexed families](family-induction/README.md) gives two Lean induction
+  rules and checks freshly emitted Raw instances outside production dispatch.
 - [Shor order finding](shor/README.md) proves probability bounds for one ideal
   trial with a fixed base in a standalone Lean project. The [English proof](shor/Shor-Order-Proof.pdf)
   accompanies the Lean source and retained [verification log](shor/results.txt).

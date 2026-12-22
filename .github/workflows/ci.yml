@@ -310,6 +310,8 @@ jobs:
         run: |
           lake build QleisliKernel +Main
           lake env lean -DwarningAsError=true Audit.lean
+      - name: Check and replay size-indexed proofs against the pinned Raw inputs
+        run: bash experimental/family-induction/run.sh --proofs
       - name: Exercise exact scalar arithmetic and source diagnostics
         working-directory: lean-kernel
         run: |
@@ -394,6 +396,8 @@ jobs:
           cargo +1.99.1 build --locked --bin qleisli
           python3 scripts/check_wide_differential.py --source-cli target/debug/qleisli --checker "$QLEISLI_KERNEL" \
             > "$RUNNER_TEMP/native-runtime/phase-execution.json"
+      - name: Check ordinary instances and compare fresh Raw bytes to the proof inputs
+        run: bash experimental/family-induction/run.sh --cli target/debug/qleisli
       - name: Cross-check the wide codec against exact arithmetic and the native checker
         shell: bash
         run: |
