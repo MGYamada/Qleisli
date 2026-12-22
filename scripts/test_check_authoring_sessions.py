@@ -3,15 +3,85 @@ from pathlib import Path
 import hashlib
 import json
 import os
+import struct
 import sys
 import tempfile
 import unittest
 
 sys.dont_write_bytecode = True
 from check_authoring_sessions import check_session
+from native_packet import verification_request
 
 
 class JudgmentSubject(unittest.TestCase):
+    def test_usage_frames_bind_the_caller_and_both_typed_requests(self):
+        root = Path(__file__).resolve().parents[1] / "tests/fixtures/authoring_sessions/source-usage-v035"
+        self.assertEqual(check_session(root / "session.json"), (5, 5))
+        history = json.loads((root / "session.json").read_bytes())
+        for n, code in (("01", "type_mismatch"), ("02", "invalid_ir")):
+            event = json.loads((root / f"run-{n}.json").read_bytes())
+            self.assertEqual(event["stdout"]["diagnostics"][0]["code"], code)
+        shared = root.parent / "affine-ownership-v035"
+        source = (shared / "attempt-01/main.qli").read_bytes()
+        before, after = b"keep(t, u.valid)", b"keep(t, t.valid)"
+        self.assertEqual(source.count(before), 1)
+        self.assertEqual((shared / "counterexample/main.qli").read_bytes(),
+                         source.replace(before, after))
+        self.assertEqual(json.loads((root / "run-affine.json").read_bytes())["exit_code"], 0)
+
+        cases = {
+            "attempt-03": (root / "attempt-03", "caller", "project", "--qirf-native", None),
+            "affine": (shared / "attempt-01", "affine", "affine", "--ordinary-root-check",
+                       "finite-ordinary-root-v2"),
+            "affine-moved": (shared / "counterexample", "affine-moved", None, "--ordinary-root-check",
+                             "finite-ordinary-root-v2"),
+            "attempt-05": (root / "attempt-05", "workspace", "workspace", "--qmatch-source-v5-check",
+                           "finite-source-basis-context-v5"),
+        }
+        self.assertEqual(history["frames"].keys(), cases.keys())
+        for key, (project, packet, artifact, mode, profile) in cases.items():
+            with self.subTest(project=key):
+                frame = history["frames"][key]
+                self.assertEqual(frame["packet"], f"{packet}.qlv3.hex")
+                self.assertEqual(frame.get("artifact"), f"{artifact}.qirf" if artifact else None)
+                self.assertEqual(frame["mode"], f"{mode}+R_infty")
+                self.assertEqual(frame["scope"], "execution" if profile else "caller")
+                wire = bytes.fromhex((root / frame["packet"]).read_text())
+                original = verification_request(history["project_version"], frame["mode"], wire)
+                self.assertEqual(hashlib.sha256(original).hexdigest(), frame["request_sha256"])
+                magic, edition, scope, size, graph, caller, aliases = struct.unpack_from("<4s6I", wire)
+                self.assertEqual((magic, edition, scope), (b"QLV3", 2026, 1 if profile else 2))
+                self.assertEqual(len(wire), 28 + size + graph + caller + 4 * aliases)
+                self.assertEqual(wire[28 + size:32 + size], b"QDV1")
+                if artifact:
+                    body = (root / frame["artifact"]).read_bytes()
+                else:
+                    # Only the source copies and their artifact digest differ.
+                    # The actual operations, result storage and typed request agree.
+                    old = (root / "affine.qirf").read_bytes()
+                    body = old.replace(before, after)
+                    positive = bytes.fromhex((root / "affine.qlv3.hex").read_text())
+                    self.assertEqual(positive.count(before), 2)
+                    self.assertEqual(wire, positive.replace(before, after).replace(
+                        hashlib.sha256(old).hexdigest().encode(), hashlib.sha256(body).hexdigest().encode()))
+                self.assertEqual(wire[28:36], b"QLV1" + struct.pack("<I", len(body)))
+                self.assertEqual(wire[40:40 + len(body)], body)
+                self.assertEqual(json.loads(body)["sources"], [
+                    {"path": "main", "text": (project / "main.qli").read_bytes().decode()}
+                ])
+                self.assertEqual((project / "Qlirgo.toml").read_bytes(),
+                                 (root / "attempt-03/Qlirgo.toml").read_bytes())
+                request = wire[40 + len(body):28 + size]
+                self.assertEqual(wire[36:40], struct.pack("<I", len(request)))
+                if profile:
+                    self.assertEqual((caller, aliases), (0, 0))
+                    self.assertEqual(json.loads(request)["profile"], profile)
+                else:
+                    self.assertEqual(request, b"")
+                    self.assertEqual(wire[28 + size + graph:32 + size + graph], b"QDV1")
+                    self.assertEqual(aliases, 2)
+                    self.assertEqual(wire[-8:], struct.pack("<II", 0, 1))
+
     def test_structural_callers_keep_the_original_programs_and_refusals(self):
         root = Path(__file__).resolve().parents[1] / "tests/fixtures/authoring_sessions/structural-lowering-v034"
         self.assertEqual(check_session(root / "session.json"), (3, 4))

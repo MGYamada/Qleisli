@@ -1,0 +1,11 @@
+//! Copyright 2026 Qleisli Project Contributors. SPDX-License-Identifier: Apache-2.0
+#![no_implicit_prelude]
+
+pub observe fn main() -> Bit {
+    let q = basis unit(()) as _ { 0 };
+    let d = basis unit(()) as _ { 0 };
+    let q = clean(q, h) { |a, s| (h(a), s) };
+    let (q, d) = dirty(q, d, h) { |a, s| (h(a), s) };
+    discard(d);
+    measure_z(q)
+}

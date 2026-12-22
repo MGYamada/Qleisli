@@ -54,6 +54,10 @@ computed predicate refusals for #1278 and #1280–#1282.
 The [qrate test replay](qrate-tests-v033/README.md) preserves the reported
 source and test roots and both failed QLT invocations for #1279.
 
+The [source usage study](source-usage-v035/README.md) retains the finite
+caller for a controlled scalar phase and separate typed requests for an
+inlined record transfer and clean and dirty workspace (#632, #1373).
+
 The [structural lowering study](structural-lowering-v034/README.md) retains
 two finite caller packets, a prelude-free refusal and the sources for
 checking distinct occurrences of a shared provider (#631).

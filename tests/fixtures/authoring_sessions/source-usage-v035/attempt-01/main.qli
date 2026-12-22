@@ -1,0 +1,27 @@
+//! Copyright 2026 Qleisli Project Contributors. SPDX-License-Identifier: Apache-2.0
+#![no_implicit_prelude]
+
+observe fn drop1(q: Q<Bit>) -> Unit { discard(q); () }
+observe fn wider(q: Q<Bit>) -> Q<Bit> { h(q) }
+unitary fn turn(q: Q<Bit>) -> Q<Bit> { global_phase_eighth(q) }
+
+unitary fn apply[const U: Op<Bit>](q: Q<Bit>) -> Q<Bit>
+requires Applicable(U), Adjointable(U), Controllable(U) {
+    adjoint(U)(U(q))
+}
+
+pub observe fn main() -> Bit {
+    let c = basis unit(()) as _ { 0 };
+    let d = basis unit(()) as _ { 0 };
+    let c = wider(c);
+    let s = unit(());
+    let (c, s) = controlled(global_phase_eighth)(c, s);
+    finish(adjoint(global_phase_eighth)(s));
+    global_phase_eighth(ctrl c);
+    h(excl c);
+    let q = apply[turn](c);
+    let q = clean(q, h) { |a, s| (h(a), s) };
+    let (q, d) = dirty(q, d, h) { |a, s| (h(a), s) };
+    drop1(d);
+    measure_z(q)
+}

@@ -24,6 +24,8 @@ PRODUCT_VERSION = tomllib.loads((ROOT / "Cargo.toml").read_text())["package"]["v
 # Explicit, shared allowlist of compile-time inputs outside lean-kernel.
 _JUDGMENTS = "tests/fixtures/authoring_sessions/source-judgments-v033"
 _LOWERING = "tests/fixtures/authoring_sessions/structural-lowering-v034"
+_USAGE = "tests/fixtures/authoring_sessions/source-usage-v035"
+_AFFINE = "tests/fixtures/authoring_sessions/affine-ownership-v035"
 CHECKER_FIXTURES = (
     "tests/fixtures/interop/clean-reuse.qasm",
     f"{_JUDGMENTS}/attempt-05/leaf.qli",
@@ -39,6 +41,19 @@ CHECKER_FIXTURES = (
     f"{_LOWERING}/project.qirf",
     f"{_LOWERING}/branches.qlv3.hex",
     f"{_LOWERING}/branches.qirf",
+    f"{_USAGE}/attempt-03/main.qli",
+    f"{_USAGE}/attempt-03/Qlirgo.toml",
+    f"{_USAGE}/attempt-05/main.qli",
+    f"{_USAGE}/caller.qlv3.hex",
+    f"{_USAGE}/project.qirf",
+    f"{_USAGE}/affine.qlv3.hex",
+    f"{_USAGE}/affine-moved.qlv3.hex",
+    f"{_USAGE}/affine.qirf",
+    f"{_USAGE}/workspace.qlv3.hex",
+    f"{_USAGE}/workspace.qirf",
+    f"{_AFFINE}/attempt-01/main.qli",
+    f"{_AFFINE}/attempt-01/Qlirgo.toml",
+    f"{_AFFINE}/counterexample/main.qli",
 )
 NATIVE_BUILD_SUPPORT = {
     "scripts/check_lean_kernel.py",
