@@ -11,8 +11,8 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
-from build_paired_native import (ANALYSIS_V035, CHECKER_BUILD, CHECKER_FIXTURES, COMPILER_INPUTS, SYSTEM_PATH,
-                                 audit_checker, build_pair,
+from build_paired_native import (ANALYSIS_V035, CHECKER_BUILD, CHECKER_FIXTURES, COMPILER_INPUTS, POLICY, ROOT, SYSTEM_PATH,
+                                 audit_checker, build_checker, build_pair,
                                  cli_environment, compare_symbol_sizes, copy_toolchain, link_command, link_search,
                                  link_tokens, map_archives, refuse_ambient, runtime_gmp_imports, stage_checker,
                                  stage_compiler)
@@ -176,6 +176,83 @@ class Environment(unittest.TestCase):
 
 
 class CheckerReplay(unittest.TestCase):
+    def test_source_rejection_in_the_selected_copy_prevents_lake_and_linking(self):
+        work = Path("/work")
+        prefix = work / "lean-toolchain"
+        with (patch("build_paired_native.stage_checker"),
+              patch("build_paired_native.source_paths"),
+              patch("build_paired_native.stock_toolchain", return_value=(Path("/stock"), "4.35.0")),
+              patch("build_paired_native.file_digest"),
+              patch("build_paired_native.copy_toolchain"),
+              patch("build_paired_native.runtime_gmp_imports"),
+              patch("build_paired_native.audit", side_effect=ValueError("source rejected")) as check,
+              patch("build_paired_native.run_logged") as run):
+            with self.assertRaisesRegex(ValueError, "source rejected"):
+                build_checker("a" * 40, work, work / "evidence", Path(PINNED), False, None, {"HOME": "/home"})
+        run.assert_not_called()
+        self.assertEqual(check.call_args.args, (work / "checker-source",))
+        self.assertEqual(check.call_args.kwargs["expected_prefix"], prefix)
+        self.assertEqual(check.call_args.kwargs["environment"]["PATH"], f"{prefix}/bin:{SYSTEM_PATH}")
+        self.assertEqual(check.call_args.kwargs["original"], ROOT)
+
+    def test_one_staged_source_audit_precedes_the_build_compiled_audit_and_both_replays(self):
+        for change in (None, "before compiled audit", "after replay"):
+            with self.subTest(change=change), tempfile.TemporaryDirectory() as directory:
+                work = Path(directory)
+                staged = work / "checker-source"
+                lake = work / "lean-toolchain/bin/lake"
+                events = []
+                review = object()
+                environment = {}
+
+                def source(path, **kwargs):
+                    self.assertEqual((path, kwargs["original"], kwargs["expected_prefix"]),
+                                     (staged, ROOT, work / "lean-toolchain"))
+                    environment.update(kwargs["environment"])
+                    events.append("source")
+                    return review
+
+                def command(argv, log, *, cwd, env):
+                    self.assertEqual((argv[0], cwd, env), (str(lake), staged / "lean-kernel", environment))
+                    events.append(argv[1:])
+                    log.write_text("checked")
+
+                def verify(path, report):
+                    self.assertEqual((path, report), (staged, review))
+                    phase = "before compiled audit" if len(events) == 2 else "after replay"
+                    events.append(phase)
+                    if change == phase:
+                        raise ValueError("changed")
+
+                with (patch("build_paired_native.stage_checker", return_value={"original": "bytes"}),
+                      patch("build_paired_native.source_paths"),
+                      patch("build_paired_native.stock_toolchain", return_value=(Path("/stock"), "4.35.0")),
+                      patch("build_paired_native.file_digest"),
+                      patch("build_paired_native.copy_toolchain"),
+                      patch("build_paired_native.runtime_gmp_imports"),
+                      patch("build_paired_native.audit", side_effect=source),
+                      patch("build_paired_native.run_logged", side_effect=command),
+                      patch("build_paired_native.verify_inputs", side_effect=verify),
+                      patch("build_paired_native.verify_extracted_source") as extracted,
+                      patch("build_paired_native.link_command") as link,
+                      patch("build_paired_native.link_tokens"),
+                      patch("build_paired_native.link_search")):
+                    inputs = ("a" * 40, work, work, Path(PINNED), False, None, {"HOME": "/home"})
+                    if change is None:
+                        build_checker(*inputs)
+                        extracted.assert_called_once_with({"original": "bytes"}, staged)
+                        link.assert_called_once()
+                    else:
+                        with self.assertRaisesRegex(ValueError, "changed"):
+                            build_checker(*inputs)
+                        extracted.assert_not_called()
+                        link.assert_not_called()
+                expected = ["source", ["-v", "build", "QleisliKernel", "qleisli-kernel"],
+                            "before compiled audit", ["env", "lean", "-DwarningAsError=true", "Audit.lean"],
+                            ["env", "leanchecker", "--fresh", "QleisliKernel"],
+                            ["env", "leanchecker", "--fresh", "Main"], "after replay"]
+                self.assertEqual(events, expected[:3] if change == "before compiled audit" else expected)
+
     def test_replay_uses_the_staged_toolchain_and_stops_at_either_failure(self):
         kernel, evidence = Path("/stage/lean-kernel"), Path("/stage/evidence")
         lake, env = Path("/copy/bin/lake"), {"HOME": "/stage"}
@@ -218,7 +295,7 @@ class CompilerSource(unittest.TestCase):
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text(manifest if name == "Cargo.toml" else name + "\n")
         (root / "unrelated.txt").write_text("not a compiler input\n")
-        for name in ("lean-kernel/Audit.lean", "lean-kernel/Main.lean", *CHECKER_FIXTURES):
+        for name in ("lean-kernel/Audit.lean", "lean-kernel/Main.lean", *CHECKER_FIXTURES, *POLICY):
             if name in omit:
                 continue
             path = root / name
@@ -237,7 +314,7 @@ class CompilerSource(unittest.TestCase):
             root = Path(directory) / "repository"
             self.commit(root, self.MANIFEST)
             args = SimpleNamespace(evidence=Path(directory))
-            for name in ("lean-kernel/Main.lean", "lean-kernel/Audit.lean", *CHECKER_FIXTURES):
+            for name in ("lean-kernel/Main.lean", "lean-kernel/Audit.lean", *CHECKER_FIXTURES, *POLICY):
                 with (self.subTest(name=name), patch("build_paired_native.ROOT", root),
                       patch("build_paired_native.build_checker") as build):
                     (root / name).write_text("uncommitted\n")
@@ -256,10 +333,10 @@ class CompilerSource(unittest.TestCase):
             cached.parent.mkdir(parents=True)
             cached.write_text("stale")
             (root / "lean-kernel/Audit.lean").write_text("changed")
-            for name in CHECKER_FIXTURES:
+            for name in (*CHECKER_FIXTURES, *POLICY):
                 (root / name).write_text("local replacement")
             stage_checker(root, commit, staged)
-            for name in ("lean-kernel/Main.lean", "lean-kernel/Audit.lean", *CHECKER_FIXTURES):
+            for name in ("lean-kernel/Main.lean", "lean-kernel/Audit.lean", *CHECKER_FIXTURES, *POLICY):
                 self.assertEqual((staged / name).read_text(), name)
             self.assertFalse((staged / "lean-kernel/.lake").exists())
 
@@ -273,6 +350,17 @@ class CompilerSource(unittest.TestCase):
             with self.assertRaisesRegex(BuildError, r"missing Lean inputs: .*project\.qirf"):
                 stage_checker(root, commit, staged)
             self.assertFalse(staged.exists())
+
+    def test_missing_structural_policy_never_uses_a_local_copy(self):
+        for name in POLICY:
+            with self.subTest(name=name), tempfile.TemporaryDirectory() as directory:
+                root = Path(directory) / "repository"
+                commit = self.commit(root, self.MANIFEST, omit=(name,))
+                (root / name).write_text("local copy")
+                staged = Path(directory) / "checker-source"
+                with self.assertRaisesRegex(BuildError, "missing Lean inputs"):
+                    stage_checker(root, commit, staged)
+                self.assertFalse(staged.exists())
 
     def test_stages_the_exact_commit_inputs_unchanged(self):
         with tempfile.TemporaryDirectory() as directory:

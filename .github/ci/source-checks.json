@@ -1493,7 +1493,8 @@
       "commands": [
         [
           "python3",
-          "scripts/check_lean_kernel.py"
+          "scripts/ci_lean_build.py",
+          "native"
         ],
         [
           "lake",

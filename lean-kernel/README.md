@@ -180,6 +180,7 @@ Lean 4.35.0 is pinned. With `elan` and that toolchain installed, from this
 directory run:
 
 ```sh
+python3 ../scripts/check_lean_kernel.py
 lake build
 lake env lean Tests.lean
 lake env lean Audit.lean
@@ -200,15 +201,12 @@ replacement examples; it does not claim an implemented backend.
 
 There are no Mathlib downloads or external package dependencies. The separate
 [proof package](../lean/README.md) retains its existing Mathlib models.
-The source check reads escaped name components before testing debug options.
-It checks interpolated expressions, including trace and diagnostic messages.
-When syntax depends on the context or imports, the check rejects a string
-if its ordinary and interpolated readings disagree on the closing quote.
-It rejects custom syntax, elaborator hooks, tactic execution hooks, simplifier
-procedures and delaborator attributes in production and transport sources.
-During migration, CI also runs the [structural source audit](../scripts/lean-source-audit.md)
-in a separate build. Its pinned Lean parser checks the actual syntax tree
-before each elaboration. Review both results before changing enforcement.
+The mandatory [structural source audit](../scripts/lean-source-audit.md)
+parses every header before loading project imports. Lean's pinned parser
+reads each command in the context of its checked predecessors. The auditor
+checks nested declarations, tactics, escaped name components and interpolated
+expressions before elaboration. Unreviewed syntax, options, attributes,
+deriving handlers, plugins and project-defined elaboration hooks fail closed.
 Every native bundle lane and paired build
 uses the bundled `leanchecker` to replay `QleisliKernel` and `Main` through
 Lean's kernel. The replay complements the declaration and import audit.
@@ -220,7 +218,7 @@ From the repository root:
 ```sh
 python3 scripts/check_lean_kernel.py
 python3 scripts/test_lean_source_audit.py
-python3 scripts/lean_source_audit.py
+python3 scripts/test_ci_lean_build.py
 python3 scripts/test_check_lean_kernel.py --compiled
 python3 scripts/test_lean_hierarchy.py
 python3 scripts/test_lean_layout.py

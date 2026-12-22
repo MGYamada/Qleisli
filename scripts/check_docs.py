@@ -532,11 +532,13 @@ def main() -> int:
     errors.extend(check_corpus_overview(ROOT, write=sys.argv[1:] == ["--write-corpus"]))
     lean_errors, modules = check_lean(ROOT)
     errors.extend(lean_errors)
-    # Loaded here so the standalone checker can reuse lean_imports above.
-    from check_lean_kernel import check_kernel
-    kernel_errors, kernel_modules = check_kernel(ROOT)
-    errors.extend(kernel_errors)
-    modules += kernel_modules
+    # This documentation preflight has no toolchain. The mandatory standalone
+    # source check parses kernel imports and commands with Lean itself.
+    from check_lean_kernel import source_paths
+    try:
+        modules += sum(p.is_relative_to(ROOT / "lean-kernel") for p in source_paths(ROOT).values())
+    except (OSError, ValueError) as error:
+        errors.append(str(error))
     if errors:
         print("\n".join(errors), file=sys.stderr)
         return 1

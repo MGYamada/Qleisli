@@ -3,23 +3,15 @@
 
 Copyright 2026 Qleisli Project Contributors. SPDX-License-Identifier: Apache-2.0
 """
-import json
 import os
 from pathlib import Path
 import shutil
-import sys
 import tempfile
 import unittest
 from unittest.mock import patch
 
-from check_lean_kernel import ROOT, source_errors
-from lean_source_audit import Auditor, snapshot, source_paths
-
-REPORT = None
-if "--comparison" in sys.argv:
-    i = sys.argv.index("--comparison")
-    REPORT = Path(sys.argv[i + 1])
-    del sys.argv[i:i + 2]
+from check_lean_kernel import (CHECKER_FIXTURES, POLICY, ROOT, Auditor, audit, policy_snapshot,
+                               snapshot, source_paths, verify_inputs)
 
 # These strings have different readings in tactic, term, projection and
 # interpolation contexts. A following command must never disappear.
@@ -62,12 +54,6 @@ class StructuralPolicy(unittest.TestCase):
         workspace = tempfile.TemporaryDirectory(prefix="qleisli-parser-tests-")
         cls.addClassCleanup(workspace.cleanup)
         cls.checker = Auditor(ROOT, Path(workspace.name).resolve() / "tool")
-        cls.comparison = []
-
-    @classmethod
-    def tearDownClass(cls):
-        if REPORT:
-            REPORT.write_text(json.dumps(cls.comparison, indent=2) + "\n")
 
     def setUp(self):
         workspace = tempfile.TemporaryDirectory(prefix="qleisli-parser-case-")
@@ -100,7 +86,7 @@ class StructuralPolicy(unittest.TestCase):
         output = self.root / str(self.index)
         path = self.write(name, text)
         try:
-            count = self.checker.check(self.root, output, name, list(imports))
+            count, fixtures = self.checker.check(self.root, output, name, list(imports))
         except ValueError as exc:
             if not error:
                 raise
@@ -112,31 +98,38 @@ class StructuralPolicy(unittest.TestCase):
             self.assertFalse((self.root / "unexpected-marker").exists())
         self.assertIsNone(error, f"accepted {text}")
         self.assertGreater(count, 0)
+        return fixtures
 
-    def test_compare_python_and_lean_verdicts(self):
+    def test_reviewed_migration_cases(self):
         cases = [
-            ("ordinary", "def ordinary : Nat := 1", True, None),
-            ("nested interpolation", 'def s := s!"{s!"hello {1}"}"', True, None),
-            ("inert text", 'def s := s!"unsafe"', False, None),
-            ("eval", META, False, "unreviewed syntax kind"),
-            ("unsafe", "private unsafe def p := 1", False, "Command.unsafe"),
-            ("unapproved attribute", "@[inline] def p := true", True, "unreviewed attribute"),
-            ("unapproved option", "set_option pp.universes true", True, "unreviewed option"),
-            ("module docs", "set_option doc.verso.module true", True, "unreviewed option"),
+            ("ordinary", "def ordinary : Nat := 1", None),
+            ("nested interpolation", 'def s := s!"{s!"hello {1}"}"', None),
+            ("inert text", 'def s := s!"unsafe"', None),
+            ("eval", META, "unreviewed syntax kind"),
+            ("unsafe", "private unsafe def p := 1", "Command.unsafe"),
+            ("unapproved attribute", "@[inline] def p := true", "unreviewed attribute"),
+            ("unapproved option", "set_option pp.universes true", "unreviewed option"),
+            ("module docs", "set_option doc.verso.module true", "unreviewed option"),
             ("unapproved deriving", "structure X where\n  n : Nat\n  deriving Hashable",
-             True, "unreviewed deriving"),
-            ("unapproved declaration", "opaque extra : Nat := 1", True, "Command.opaque"),
+             "unreviewed deriving"),
+            ("unapproved declaration", "opaque extra : Nat := 1", "Command.opaque"),
             ("mixed native config", "example : True := by decide +kernel +native",
-             True, "unreviewed tactic configuration"),
-            ("file read", 'def x := include_str "new"', True, "explicit test fixture"),
+             "unreviewed tactic configuration"),
+            ("file read", 'def x := include_str "new"', "explicit test fixture"),
         ]
-        for label, text, python_accepts, error in cases:
+        for label, text, error in cases:
             with self.subTest(label=label):
-                old = not source_errors(text)
-                self.assertEqual(old, python_accepts)
                 self.check(text, error)
-                self.comparison.append(dict(case=label, python=old, lean=error is None,
-                                            difference=old != (error is None)))
+
+    def test_policy_inventory_has_unique_sorted_nodes_and_atoms(self):
+        table = (ROOT / "scripts/lean-syntax.txt").read_text(encoding="utf-8")
+        rows = [line.split(" ") for line in table.splitlines()]
+        kinds = [row[0] for row in rows]
+        self.assertEqual(kinds, sorted(set(kinds)))
+        for name, *tokens in rows:
+            with self.subTest(name=name):
+                self.assertNotIn("", [name, *tokens])
+                self.assertEqual(tokens, sorted(set(tokens)))
 
     def test_real_headers_escaped_names_and_reference_direction(self):
         self.write("QleisliKernel.Check", "import«QleisliKernel».«Semantics».Word\n")
@@ -154,6 +147,9 @@ class StructuralPolicy(unittest.TestCase):
         complex_file.write_text("import Mathlib.Data.Complex.Basic\nimport QleisliKernel.Semantics.Word\n")
         self.plan()
         complex_file.write_text("import «Qleisli».HierarchicalRoot\n")
+        with self.assertRaisesRegex(ValueError, "complex reference semantics imports checker"):
+            self.plan()
+        complex_file.write_text("import Qleisli.Semantics\n")
         with self.assertRaisesRegex(ValueError, "complex reference semantics imports checker"):
             self.plan()
 
@@ -224,12 +220,80 @@ class StructuralPolicy(unittest.TestCase):
             source_paths(self.root)
         bad.unlink()
         self.check("import Std\n", "imports differ from checked plan")
+        self.check("import Lean\n", "forbidden kernel import", imports=("Lean",))
         cache = self.package / ".lake/build/lib/lean"
         cache.mkdir(parents=True)
         (cache / "QleisliKernel.olean").write_bytes(b"stale")
         with patch.dict(os.environ, LEAN_PATH=str(cache)):
             self.check("import QleisliKernel\n", "loading approved imports",
                        name="Main", imports=("QleisliKernel",))
+
+    def test_every_production_edge_including_disconnected_files(self):
+        for name in ["QleisliKernel.Check", "Main", "Protocol", "QleisliKernel.Disconnected"]:
+            with self.subTest(name=name):
+                path = self.package / (name.replace(".", "/") + ".lean")
+                original = path.read_bytes() if path.exists() else None
+                self.write(name, "import «QleisliKernel».Tests.Probe\n")
+                with self.assertRaisesRegex(ValueError, "production module imports test-only"):
+                    self.plan()
+                if original is not None:
+                    path.write_bytes(original)
+                else:
+                    path.unlink()
+        self.write("Main", "import Protocol\nimport QleisliKernel.Extra\n")
+        self.write("QleisliKernel.Extra", "import Init\n")
+        self.plan()
+        self.write("QleisliKernel.Extra", "import Lean.Data.Json\n")
+        with self.assertRaisesRegex(ValueError, "forbidden kernel import"):
+            self.plan()
+
+    def test_fresh_graph_checks_inclusions_and_binds_inputs(self):
+        lines = ["import QleisliKernel.Check"]
+        for i, relative in enumerate(CHECKER_FIXTURES):
+            path = self.root / relative
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(f"fixture {i}")
+            lines.append(f'def fixture{i} := include_str "../../../{relative}"')
+        lines.append('#guard fixture0 == "fixture 0"')
+        probe = "QleisliKernel.Tests.Probe"
+        self.write(probe, "\n".join(lines) + "\n")
+        report = dict(inputs=snapshot(self.root), policy=policy_snapshot())
+        graph, counts = self.checker.audit(self.root, 2)
+        self.assertEqual(counts.keys(), graph.keys() - {"Audit"})
+        self.assertEqual(counts[probe], len(CHECKER_FIXTURES) + 1)
+        verify_inputs(self.root, report)
+        path.write_text("mutation")
+        with self.assertRaisesRegex(ValueError, "source or policy changed"):
+            verify_inputs(self.root, report)
+        relative = CHECKER_FIXTURES[0]
+        self.check(f'def bad := include_str "../../../{relative}"', "explicit test fixture")
+        self.check('def bad := include_str "../../../unreviewed"', "explicit test fixture", name=probe)
+        self.check(f'def bad := include_str "../../../{relative}"', "explicit test fixture",
+                   name="QleisliKernel.Tests.Sub.Probe")
+
+    def test_package_checks_original_headers_and_graph_before_any_elaboration(self):
+        for name in (*CHECKER_FIXTURES, *POLICY):
+            path = self.root / name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            if name in POLICY:
+                shutil.copyfile(ROOT / name, path)
+            else:
+                path.write_text(name)
+        with tempfile.TemporaryDirectory() as tmp:
+            staged = Path(tmp).resolve() / "staged"
+            shutil.copytree(self.root, staged)
+            header = self.root / "lean/Qleisli/Semantics/Reference.lean"
+            header.parent.mkdir(parents=True)
+            header.write_text("import QleisliKernel\n")
+            with (patch("check_lean_kernel.Auditor", return_value=self.checker),
+                  patch.object(self.checker, "check") as command):
+                with self.assertRaisesRegex(ValueError, "complex reference semantics"):
+                    audit(staged, original=self.root)
+                with self.assertRaisesRegex(ValueError, "different Lean toolchain"):
+                    audit(staged, original=self.root, expected_prefix=staged)
+                with self.assertRaisesRegex(ValueError, "staged import graph differs"):
+                    self.checker.audit(staged, 1, expected_graph={})
+                command.assert_not_called()
 
     def test_v033_and_v034_ordinary_and_interpolated_strings(self):
         self.check(ORDINARY)

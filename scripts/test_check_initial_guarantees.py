@@ -90,6 +90,10 @@ class InitialGuaranteeEvidence(unittest.TestCase):
 
     def refresh_test_current_identity(self, *, continuity_replayed=False):
         """Synthesize updated records for identity-only tests, not real proof evidence."""
+        for name in (*checker.registry.POLICY, *checker.registry.CHECKER_FIXTURES, "scripts/check_schema_registry.py"):
+            target = self.root / name
+            target.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(ROOT / name, target)
         revision = checker.registry.source_revision(self.root)
         manifest = json.loads((self.root / checker.REGISTRY_PATH).read_bytes())
         manifest["source_revision"] = revision
@@ -122,6 +126,78 @@ class InitialGuaranteeEvidence(unittest.TestCase):
         self.assertEqual(result["scoped_guarantees"], 2)
         self.assertEqual(result["admitted_by_this_check"], 0)
         self.rejected("use check_constitution.py", require_adopted=True)
+
+    def test_archived_identity_never_supplies_a_live_source_inventory_or_rebuild(self):
+        archived = checker.historical_sources(self.root, self.proposal)["revision"]
+        self.assertEqual(checker.check(self.root)["source_revision"], archived["sha256"])
+        with self.assertRaisesRegex(PacketError, "source closure differs"):
+            checker.source_revision(self.root, archived)
+        for mode in ({"source_only": True}, {}, {"write": True}):
+            with self.subTest(mode=mode), patch.object(checker.registry, "run") as command:
+                with self.assertRaisesRegex(checker.registry.RegistryError, "missing/linked registry source"):
+                    checker.registry.check(self.root, **mode)
+                command.assert_not_called()
+
+    def test_mixed_archived_and_structural_sources_never_select_the_old_inventory(self):
+        for name in ("scripts/SourceAudit.lean", "scripts/lean-syntax.txt", checker.registry.CHECKER_FIXTURES[0]):
+            with self.subTest(name=name):
+                path = self.root / name
+                path.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copyfile(ROOT / name, path)
+                self.rejected("unexpected source audit input")
+                path.unlink()
+                path.symlink_to("absent")
+                self.rejected("unexpected source audit input")
+                path.unlink()
+        added = self.root / "lean-kernel/New.lean"
+        added.write_text("def newModule := true\n")
+        self.rejected("source closure differs")
+        added.unlink()
+        for name in ("scripts/check_lean_kernel.py", "scripts/check_schema_registry.py"):
+            with self.subTest(name=name):
+                path = self.root / name
+                original = path.read_bytes()
+                shutil.copyfile(ROOT / name, path)
+                self.rejected("stale source identity")
+                path.write_bytes(original)
+
+    def test_archived_driver_pair_cannot_exempt_rebound_or_changed_source(self):
+        record = copy.deepcopy(self.record)
+        revision = record["source_revision"]
+        name = "lean/Qleisli/NativeValidity.lean"
+        path = self.root / name
+        path.write_bytes(path.read_bytes() + b"\n-- changed checkout\n")
+        revision["files"][name] = checker.digest(path.read_bytes())
+        revision["sha256"] = checker.digest(checker.registry.canonical(revision["files"]))
+        self.write_record(record)
+        self.rejected("source closure differs")
+        with self.assertRaisesRegex(PacketError, "source closure differs"):
+            checker.source_revision(self.root, revision, historical_identity=True)
+
+    def test_materialized_archive_requires_exact_registries_and_no_new_inclusions(self):
+        revision = self.record["source_revision"]
+
+        def verify():
+            return checker.source_revision(self.root, revision, historical_identity=True)
+
+        self.assertEqual(verify(), revision)
+        for name in (checker.ARCHIVE_PATH, checker.ARCHIVED_REGISTRY_PATH, checker.REGISTRY_PATH):
+            with self.subTest(name=name):
+                path = self.root / name
+                data = path.read_bytes()
+                path.write_bytes(data + b"\n")
+                with self.assertRaisesRegex(PacketError, "SHA-256 mismatch"):
+                    verify()
+                path.write_bytes(data)
+        for name in checker.registry.CHECKER_FIXTURES:
+            with self.subTest(name=name):
+                path = self.root / name
+                path.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copyfile(ROOT / name, path)
+                with self.assertRaisesRegex(PacketError, "unexpected source audit input"):
+                    verify()
+                path.unlink()
+        self.assertEqual(verify(), revision)
 
     def test_cli_reports_limits_and_requires_human_admission(self):
         script = Path(__file__).with_name("check_initial_guarantees.py")

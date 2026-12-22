@@ -3,8 +3,9 @@
 [ci.yml](../workflows/ci.yml) runs the same lightweight checks on branch
 pushes except the generated `gh-pages` mirror, pull requests, manual runs
 and `v*` tags. A newer push or PR update cancels obsolete work on that ref.
-Tags and manual runs are independent. The eight public check names now report
-their own results. Require all eight when configuring branch protection.
+Tags and manual runs are independent. Require the eight public smoke checks
+and both `check-qleisli` and `check-source-audit` when configuring branch
+protection. Each job reports its own result.
 The independent `check-qleisli` job runs on the same checkout and verifies
 phase execution through the ordinary CLI. The paired package rehearsal retains
 the compatibility matrix against the pinned v0.3.1 checkers from
@@ -21,7 +22,17 @@ the compatibility matrix against the pinned v0.3.1 checkers from
 | lean-kernel | Compile Lean library and Main, audit declarations, run scalar, wide scalar and diagnostic fixtures | 13 |
 | docs | Pinned mdBook and KaTeX build, link and math checks | 5 |
 | check-qleisli | Same-run native checker, Rust–Lean wide codec comparison, native R∞ scalar, selected-source and CLI phase checks, verified support crate and maintained-source audit | 20 |
-| check-source-audit | Compare the existing source policy with the [Lean parser policy](../../scripts/lean-source-audit.md), exercise both and retain the discrepancy report | 20 |
+| check-source-audit | Run the [structural source audit](../../scripts/lean-source-audit.md), parser regressions and cold Lake comparison, then retain the module report | 20 |
+
+The hosted Lean library and CLI jobs each use their own fresh
+[audited Lake build](../../scripts/ci_lean_build.py). The source job's result
+cannot substitute for either build. Before each module elaborates, the
+frontend validates the planned header and checks each command. The library
+job isolates the checked early imports for the family replay. The native
+job binds the checker to its build report and exact runtime object list.
+Both jobs require stock Lake to recognize the complete targets and run the
+compiled declaration audit. Local and release checks retain independent
+source review, the stock Lake build and the established fresh replay gates.
 
 The Rust and maintained-source jobs build the same compiler against the
 pinned native GMP archive. See the [source build setup](../../docs/src/learn/install.md#build-from-source)

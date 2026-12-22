@@ -1,21 +1,19 @@
 #!/usr/bin/env python3
-"""Check the no-Mathlib executable package's source/import/build policy.
+"""Run the standalone Lean source audit in a private, dependency-ordered build.
 
-This review guard is complemented by lean-kernel/Audit.lean's compiled audit;
-it is not a sandbox for malicious Lean metaprograms or a compiler proof.
 Copyright 2026 Qleisli Project Contributors. SPDX-License-Identifier: Apache-2.0
 """
-
 import argparse
-from collections import deque
+from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
+from graphlib import TopologicalSorter
+import hashlib
 import json
+import os
 from pathlib import Path
-import re
+import subprocess
 import sys
+import tempfile
 import tomllib
-
-from check_docs import LEAN_NAME, lean_imports
-
 
 ROOT = Path(__file__).resolve().parent.parent
 TOOLCHAIN = "leanprover/lean4:v4.35.0"
@@ -27,25 +25,46 @@ LAKE_BUILD = {
     "lean_exe": [{"name": "qleisli-kernel", "root": "Main"}],
     "leanOptions": {"autoImplicit": False, "warningAsError": True},
 }
-FORBIDDEN = {
-    "unsafe", "partial", "axiom", "sorry", "admit", "native_decide",
-    "noncomputable", "implemented_by", "extern", "csimp", "run_cmd",
-    "elab", "elab_rules", "macro", "macro_rules", "initialize",
-    "builtin_initialize", "run_elab", "run_meta", "by_elab", "run_tac",
-    "syntax", "command_elab", "term_elab", "tactic", "builtin_command_elab",
-    "builtin_term_elab", "builtin_tactic", "sorryAx", "ofReduceBool", "trustCompiler",
-    "addDecl", "skipKernelTC", "ParserDescr", "TrailingParserDescr",
-    "leading_parser", "trailing_parser", "declare_syntax_cat", "register_parser_alias",
-}
-FORBIDDEN.update(
-    prefix + name
-    for prefix in ("", "builtin_")
-    for name in ("simproc", "dsimproc", "simproc_decl", "dsimproc_decl", "simproc_pattern",
-                 "cbv_simproc", "cbv_simproc_decl", "cbv_simproc_pattern")
+
+
+# Explicit, shared allowlist of compile-time inputs outside lean-kernel.
+_JUDGMENTS = "tests/fixtures/authoring_sessions/source-judgments-v033"
+_LOWERING = "tests/fixtures/authoring_sessions/structural-lowering-v034"
+_USAGE = "tests/fixtures/authoring_sessions/source-usage-v035"
+_AFFINE = "tests/fixtures/authoring_sessions/affine-ownership-v035"
+CHECKER_FIXTURES = (
+    "tests/fixtures/interop/clean-reuse.qasm",
+    f"{_JUDGMENTS}/attempt-05/leaf.qli",
+    f"{_JUDGMENTS}/attempt-05/main.qli",
+    f"{_JUDGMENTS}/attempt-05/Qlirgo.toml",
+    f"{_JUDGMENTS}/caller.qlv3.hex",
+    f"{_JUDGMENTS}/project.qirf",
+    f"{_LOWERING}/attempt-01/leaf.qli",
+    f"{_LOWERING}/attempt-01/main.qli",
+    f"{_LOWERING}/attempt-01/Qlirgo.toml",
+    f"{_LOWERING}/attempt-03/main.qli",
+    f"{_LOWERING}/caller.qlv3.hex",
+    f"{_LOWERING}/project.qirf",
+    f"{_LOWERING}/branches.qlv3.hex",
+    f"{_LOWERING}/branches.qirf",
+    f"{_USAGE}/attempt-03/main.qli",
+    f"{_USAGE}/attempt-03/Qlirgo.toml",
+    f"{_USAGE}/attempt-05/main.qli",
+    f"{_USAGE}/caller.qlv3.hex",
+    f"{_USAGE}/project.qirf",
+    f"{_USAGE}/affine.qlv3.hex",
+    f"{_USAGE}/affine-moved.qlv3.hex",
+    f"{_USAGE}/affine.qirf",
+    f"{_USAGE}/workspace.qlv3.hex",
+    f"{_USAGE}/workspace.qirf",
+    f"{_AFFINE}/attempt-01/main.qli",
+    f"{_AFFINE}/attempt-01/Qlirgo.toml",
+    f"{_AFFINE}/counterexample/main.qli",
 )
-TOKEN = re.compile(r"[^\W\d][\w'.]*", re.UNICODE)
-RAW_START = re.compile(r'r(#*)"')
-CHAR_LITERAL = re.compile(r"'(?:\\(?:x[\da-fA-F]{2}|u[\da-fA-F]{4}|.)|[^'\\])'", re.DOTALL)
+LEAN_REVISION = "eb6cafb7290e8bd5f2937522d8d804f58f02bafc"
+POLICY = ("scripts/SourceAudit.lean", "scripts/lean-syntax.txt", "scripts/check_lean_kernel.py")
+METADATA = ("lakefile.toml", "lean-toolchain", "lake-manifest.json")
+WORKERS = min(4, os.cpu_count() or 1)
 
 
 def lake_config_errors(package: Path) -> list[str]:
@@ -73,340 +92,244 @@ def lake_config_errors(package: Path) -> list[str]:
     return errors
 
 
-class AmbiguousInterpolation(ValueError):
-    """The ordinary and interpolated readings disagree on a closing quote."""
+def require(value, reason):
+    if not value:
+        raise ValueError(reason)
 
 
-def plain_end(text: str, opening: int) -> int:
-    index = opening + 1
-    while index < len(text) and text[index] != '"':
-        index += 2 if text[index] == "\\" else 1
-    if index >= len(text):
-        raise ValueError("unterminated string")
-    return index
+def layout_errors(package: Path) -> list[str]:
+    def unique_fields(pairs):
+        fields = dict(pairs)
+        require(len(fields) == len(pairs), "duplicate Lake manifest field")
+        return fields
 
-
-MESSAGE_SYNTAX = {
-    "throwErrorAt", "throwNamedError", "throwNamedErrorAt", "logNamedError",
-    "logNamedErrorAt", "logNamedWarning", "logNamedWarningAt",
-}
-
-
-def contextual_string(tokens: deque[str]) -> bool:
-    # In Lean 4.35 a tactic dbg_trace takes str, while term and do syntax
-    # accept interpolation. Imported syntax and a local f! can also differ.
-    if tokens[-1] in {"dbg_trace", "f!", "m!", "println!", "throwError",
-                      "reportIssue!", "reportDbgIssue!", "reportEMatchIssue!"}:
-        return True
-    if len(tokens) == 4 and tokens[0] in {"Macro.trace", "trace", "trace_goal"}:
-        return tokens[1] == "[" and tokens[3] == "]"
-    return False
-
-
-def lean_code(text: str) -> str:
-    """Mask comments and plain/raw literals, preserving line coordinates.
-
-    Interpolated strings retain their tokens: Lean expressions inside them
-    must not hide a forbidden construct. This intentionally conservative
-    scanner is a source-policy check, not a second Lean parser.
-    """
-    return _mask_lean(text, diagnostic_plain=False)
-
-
-def _mask_lean(text: str, *, diagnostic_plain: bool) -> str:
-    result = list(text)
-
-    def mask(start, end):
-        for index in range(start, end):
-            if result[index] != "\n":
-                result[index] = " "
-
-    # Each interpolated string alternates between its literal text (depth 0)
-    # and a Lean expression (positive brace depth). Expressions can contain
-    # other interpolations. Keep even literal text visible to token policy.
-    interpolations = []
-    tokens = deque([""], maxlen=4)
-    # Named diagnostics and the At forms have a name or a position term
-    # before the message. A string inside a grouped position is separate.
-    groups = [False]
-    expected_end = None
-    index = 0
-    while index < len(text):
-        if expected_end is not None and index >= expected_end:
-            if index != expected_end or not interpolations or interpolations[-1]:
-                line = text.count("\n", 0, expected_end) + 1
-                raise AmbiguousInterpolation(f"line {line}: ambiguous interpolated string boundary")
-            expected_end = None
-        if interpolations and not interpolations[-1]:
-            char = text[index]
-            if char == '"':
-                interpolations.pop()
-                tokens.append("")
-            elif char == "{":
-                interpolations[-1] = 1
-                tokens.append("{")
-                groups.append(False)
-            index += 2 if char == "\\" else 1
-            continue
-        if text[index].isspace():
-            index += 1
-            continue
-        start = index
-        if text.startswith("--", index):
-            end = text.find("\n", index)
-            index = len(text) if end < 0 else end
-        elif text.startswith("/-", index):
-            # As in Lean 4.35, consume the doc marker or the first
-            # ordinary character before counting nested comment openers.
-            index += 3
-            depth = 1
-            while index < len(text) and depth:
-                if text.startswith("/-", index):
-                    depth += 1
-                    index += 2
-                elif text.startswith("-/", index):
-                    depth -= 1
-                    index += 2
-                else:
-                    index += 1
-            if depth:
-                raise ValueError("unterminated block comment")
-        elif raw := RAW_START.match(text, index):
-            terminator = '"' + raw[1]
-            end = text.find(terminator, raw.end())
-            if end < 0:
-                raise ValueError("unterminated raw string")
-            index = end + len(terminator)
-            tokens.append("")
-        elif name := LEAN_NAME.match(text, index):
-            # Consume primes, final 'r' and «quoted» components as part of
-            # the identifier before looking for a new literal or comment.
-            tokens.append(name[0])
-            if name[0] in MESSAGE_SYNTAX:
-                groups[-1] = True
-            index = name.end()
-            if "«" in name[0]:
-                # Keep every component together for the option and attribute
-                # checks below. A quoted identifier may itself contain tokens
-                # that would start a string or comment outside the identifier.
-                plain = re.sub(r"«([^»]*)»", r"\1", name[0])
-                result[start:index] = (" " + plain).ljust(index - start)
-            continue
-        elif text[index] == "«":
-            raise ValueError("unterminated identifier escape")
-        elif text[index] == '"' and (
-            (tokens[-1] == "s!" and (len(tokens) < 2 or tokens[-2] != "."))
-            or (not diagnostic_plain and (groups[-1] or contextual_string(tokens)))
-        ):
-            # Follow the unconditional s! grammar through nested quotations.
-            # For contextual syntax, never consume a later declaration on
-            # the assumption that the ordinary closing quote starts a term.
-            if tokens[-1] != "s!" or (len(tokens) >= 2 and tokens[-2] == "."):
-                expected_end = plain_end(text, index)
-            groups[-1] = False
-            interpolations.append(0)
-            tokens.append("")
-            index += 1
-            continue
-        elif text[index] == '"':
-            index = plain_end(text, index) + 1
-            tokens.append("")
-        elif text[index] == "'" and (match := CHAR_LITERAL.match(text, index)):
-            index = match.end()
-            tokens.append("")
-        else:
-            if text[index] in "([{":
-                groups.append(False)
-            elif text[index] in ")]}" and len(groups) > 1:
-                groups.pop()
-            if interpolations and text[index] in "{}":
-                interpolations[-1] += 1 if text[index] == "{" else -1
-            tokens.append(text[index])
-            index += 1
-            continue
-        mask(start, index)
-    if interpolations:
-        raise ValueError("unterminated interpolated string")
-    return "".join(result)
-
-
-def source_errors(text: str) -> list[str]:
     errors = []
     try:
-        try:
-            code = lean_code(text)
-        except AmbiguousInterpolation as error:
-            # Refuse unconditionally. The plain reading can additionally
-            # locate later commands, including a debug option on another line.
-            errors.append(str(error))
-            code = _mask_lean(text, diagnostic_plain=True)
-    except ValueError as error:
-        return [*errors, str(error)]
-    # The identifier lexer omits '#'; command evaluation must be checked on the
-    # masked source itself. Both forms can perform IO during elaboration.
-    for match in re.finditer(r"#\s*eval\b!?", code):
-        line = code.count("\n", 0, match.start()) + 1
-        errors.append(f"line {line}: forbidden executable-source command {match[0]}")
-    # Match attributes in lists without rejecting ordinary named arguments such as init :=.
-    for attributes in re.finditer(r"@\[([^\]]*)\]|\battribute\s*\[([^\]]*)\]", code):
-        if re.search(r"\b(?:builtin_)?(?:app_)?delab\b", attributes[0]):
-            errors.append(f"line {code.count(chr(10), 0, attributes.start()) + 1}: forbidden delab attribute")
-        if re.search(r"\b(?:\w+_parser|(?:builtin_)?(?:combinator_)?(?:formatter|parenthesizer))\b",
-                     attributes[0]):
-            line = code.count("\n", 0, attributes.start()) + 1
-            errors.append(f"line {line}: forbidden parser or printer attribute")
-        if re.search(r"\b(?:builtin_)?init\b", attributes[0]):
-            errors.append(f"line {code.count(chr(10), 0, attributes.start()) + 1}: forbidden initializer attribute")
-        if re.search(r"\bexport\b", attributes[0]):
-            errors.append(f"line {code.count(chr(10), 0, attributes.start()) + 1}: forbidden export attribute")
-    for match in TOKEN.finditer(code):
-        token = match[0]
-        if token == "syntax":
-            # Protocol and CLI errors have a nullary constructor named
-            # "syntax". Only its declaration and dot notation are data.
-            if match.start() and code[match.start() - 1] == ".":
-                continue
-            start = code.rfind("\n", 0, match.start()) + 1
-            if code[start:match.start()].strip() == "|" and re.match(r"[ \t]*(?:\n|$)", code[match.end():]):
-                continue
-        if token.rsplit(".", 1)[-1] in FORBIDDEN or token.startswith("debug.") or token == "doc.verso":
-            line = code.count("\n", 0, match.start()) + 1
-            errors.append(f"line {line}: forbidden executable-source token {token}")
-    # Native evaluation can also be requested without the native_decide alias.
-    if re.search(r"\bdecide\s*(?:\+\s*native\b|\(\s*config\s*:=\s*\{[^}]*\bnative\s*:=\s*true\b)", code):
-        errors.append("native proof evaluation is forbidden")
-    return errors
-
-
-def transport_module(name: str) -> bool:
-    """Owned adapters are audited by module origin and forbidden in pure imports."""
-    return name in {"Main", "Protocol"} or name.startswith(("Protocol.", "Cli."))
-
-
-def test_module(name: str) -> bool:
-    """Separate audited reduction modules, never production dependencies."""
-    return name == "QleisliKernel.Tests" or name.startswith("QleisliKernel.Tests.")
-
-
-def check_kernel(root: Path) -> tuple[list[str], int]:
-    package = root / "lean-kernel"
-    errors = []
-    sources = {}
-    for path in sorted(package.rglob("*.lean")):
-        relative = path.relative_to(package)
-        if ".lake" in relative.parts or relative.as_posix() == "Audit.lean":
-            continue
-        name = ".".join(relative.with_suffix("").parts)
-        if name == "Tests":
-            for error in source_errors(path.read_text(encoding="utf-8")):
-                errors.append(f"{path.relative_to(root)}: {error}")
-            continue  # Separate reduction tests, never an executable import.
-        if not (name == "QleisliKernel" or transport_module(name)
-                or name.startswith("QleisliKernel.")):
-            errors.append(f"unaudited kernel source module: {name}")
-        sources[name] = path
-        for error in source_errors(path.read_text(encoding="utf-8")):
-            errors.append(f"{path.relative_to(root)}: {error}")
-
-    # Check every production edge, including disconnected modules. Separate
-    # test reachability must not make a production helper appear audited.
-    test_sources = {name for name in sources if test_module(name)}
-    for name in sorted(sources.keys() - test_sources):
-        for dependency in lean_imports(sources[name].read_text(encoding="utf-8")):
-            if test_module(dependency):
-                errors.append(f"production module imports test-only module: {name} -> {dependency}")
-
-    def visit(name, transport, stack, visited, testing=False):
-        if name in stack:
-            errors.append(f"cyclic kernel import: {name}")
-            return
-        key = (name, transport)
-        if key in visited:
-            return
-        visited.add(key)
-        if test_module(name) and not testing:
-            return  # The forbidden production edge was reported above.
-        if name not in sources:
-            if name == "Init" or name.startswith("Init."):
-                return
-            if name == "Std" or name.startswith("Std."):
-                return
-            if transport and (name == "Lean" or name.startswith("Lean.")):
-                return
-            errors.append(f"missing or forbidden kernel import: {name}")
-            return
-        if not transport and transport_module(name):
-            errors.append(f"pure kernel imports transport module: {name}")
-            return
-        for dependency in lean_imports(sources[name].read_text(encoding="utf-8")):
-            if name.startswith("QleisliKernel.Semantics.") and not (
-                    dependency == "Init" or dependency.startswith("Init.") or
-                    dependency == "Std" or dependency.startswith("Std.") or
-                    dependency.startswith("QleisliKernel.Semantics.")):
-                errors.append(f"reference semantics imports checker/transport: {name} -> {dependency}")
-            visit(dependency, transport and transport_module(name), stack | {name}, visited, testing)
-
-    visited = set()
-    for name in ["QleisliKernel", "Main"]:
-        if name not in sources:
-            errors.append(f"missing kernel root: {name}")
-        else:
-            visit(name, name == "Main", set(), visited)
-    reachable = {name for name, _ in visited}
-    for name in sorted(sources.keys() - test_sources - reachable):
-        errors.append(f"kernel module absent from root import/audit: {name}")
-    audit = package / "Audit.lean"
-    audit_imports = set()
-    if not audit.is_file():
-        errors.append("missing compiled kernel audit")
-    else:
-        audit_imports = set(lean_imports(audit.read_text(encoding="utf-8")))
-        if not {"QleisliKernel", "Main"} <= audit_imports:
-            errors.append("compiled audit must import both QleisliKernel and Main")
-    tests = package / "Tests.lean"
-    test_roots = {name for name in lean_imports(tests.read_text(encoding="utf-8"))
-                  if test_module(name)} if tests.is_file() else set()
-    if test_roots != {name for name in audit_imports if test_module(name)}:
-        errors.append("Tests.lean and Audit.lean must import the same test-only roots")
-    if test_sources and not test_roots:
-        errors.append("test-only modules require explicit roots in Tests.lean and Audit.lean")
-    test_visited = set()
-    for name in sorted(test_roots):
-        visit(name, False, set(), test_visited, testing=True)
-    test_reachable = {name for name, _ in test_visited}
-    for name in sorted(test_sources - test_reachable):
-        errors.append(f"test-only module absent from test/audit roots: {name}")
-    try:
+        for name in METADATA:
+            require(not (package / name).is_symlink(), f"linked package metadata: {name}")
         errors.extend(lake_config_errors(package))
         if (package / "lean-toolchain").read_text(encoding="utf-8").strip() != TOOLCHAIN:
             errors.append(f"executable kernel must use {TOOLCHAIN}")
-        lock = json.loads((package / "lake-manifest.json").read_text(encoding="utf-8"))
-        if lock.get("packages") != []:
-            errors.append("executable kernel manifest must contain zero external packages")
+        lock = json.loads((package / "lake-manifest.json").read_text(encoding="utf-8"),
+                          object_pairs_hook=unique_fields)
+        if (not isinstance(lock, dict) or lock.get("fixedToolchain") is not False or
+                lock != dict(version="1.2.0", packagesDir=".lake/packages", packages=[],
+                             name="qleisli_kernel", lakeDir=".lake", fixedToolchain=False)):
+            errors.append("executable kernel manifest must pin its paths and contain zero external packages")
     except (OSError, ValueError) as error:
         errors.append(f"kernel package metadata: {error}")
-    # The separate complex reference models may use Mathlib, but must obey
-    # the same direction of dependence: acceptance imports specification.
-    for path in sorted((root / "lean/Qleisli/Semantics").rglob("*.lean")):
-        for dependency in lean_imports(path.read_text(encoding="utf-8")):
-            if not (dependency in {"Init", "Std", "Mathlib"} or
-                    dependency.startswith(("Init.", "Std.", "Mathlib.",
-                        "Qleisli.Semantics.", "QleisliKernel.Semantics."))):
-                errors.append(f"complex reference semantics imports checker/transport: "
-                              f"{path.relative_to(root)} -> {dependency}")
-    return errors, len(sources)
+    return errors
 
 
-def main() -> int:
+def source_paths(root):
+    """Only map canonical module names to files. Lean owns the entire import policy."""
+    package = root / "lean-kernel"
+    require(not package.is_symlink(), "linked kernel package")
+    errors = layout_errors(package)
+    require(not errors, "\n".join(errors))
+    paths = {}
+
+    def fail(error):
+        raise error
+
+    for base in (package, root / "lean/Qleisli/Semantics"):
+        require(base.resolve() == root.resolve() / base.relative_to(root), f"linked source directory: {base}")
+        if base != package and not base.exists():
+            continue
+        for directory, children, files in os.walk(base, onerror=fail):
+            folder = Path(directory)
+            if folder == package and ".lake" in children:
+                children.remove(".lake")
+            for child in children:
+                require(not (folder / child).is_symlink(), f"linked source directory: {folder / child}")
+            for file in files:
+                if not file.endswith(".lean"):
+                    continue
+                path = folder / file
+                require(not path.is_symlink(), f"linked source: {path}")
+                relative = path.relative_to(package if base == package else root / "lean")
+                parts = relative.with_suffix("").parts
+                require(all(p.isascii() and p.replace("_", "x").isalnum() for p in parts),
+                        f"noncanonical module path: {path}")
+                require(base != package or parts[0] != "Qleisli", f"unowned kernel module: {path}")
+                name = ".".join(parts)
+                require(name not in paths, f"ambiguous module name: {name}")
+                paths[name] = path
+    return dict(sorted(paths.items()))
+
+
+def digest(path):
+    require(path.is_file() and not path.is_symlink(), f"missing or linked source: {path}")
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def snapshot(root):
+    paths = source_paths(root)
+    files = list(paths.values()) + [root / "lean-kernel" / name for name in METADATA]
+    for fixture in CHECKER_FIXTURES:
+        path = root / fixture
+        require(path.resolve() == root.resolve() / fixture, f"linked fixture: {fixture}")
+        files.append(path)
+    return {p.relative_to(root).as_posix(): digest(p) for p in files}
+
+
+def invoke(command, root, env, data=None):
+    result = subprocess.run(command, cwd=root, env=env, input=None if data is None else json.dumps(data),
+                            text=True, capture_output=True, timeout=600)
+    require(result.returncode == 0, (result.stdout + result.stderr).strip() or
+            f"{command[0]} failed with exit {result.returncode}")
+    return result.stdout.strip()
+
+
+def build_environment(prefix=None, environment=None):
+    """Select the checked installation and exclude ambient compiler overrides."""
+    env = dict(os.environ if environment is None else environment)
+    for key in list(env):
+        if key in ("LEAN", "LAKE") or key.startswith(("LEAN_", "LAKE_", "DYLD_", "LD_")):
+            del env[key]
+    if prefix:
+        env.update(LEAN_SYSROOT=str(prefix), PATH=str(Path(prefix) / "bin") + os.pathsep + env["PATH"])
+    return env
+
+
+class Auditor:
+    """Build once per check. No candidate module or Lake plugins are on the tool path."""
+
+    def __init__(self, root, directory, environment=None):
+        self.directory = directory
+        directory.mkdir(parents=True, exist_ok=False)
+        env = build_environment(environment=environment)
+        prefix = Path(invoke(["lean", "--print-prefix"], root / "lean-kernel", env)).resolve(strict=True)
+        lean = prefix / "bin/lean"
+        require(invoke([lean, "--githash"], directory, env) == LEAN_REVISION and
+                invoke([lean, "--short-version"], directory, env) == "4.35.0",
+                "source audit requires the reviewed Lean 4.35.0 revision")
+        env = build_environment(prefix, env)
+        env["LEAN_NUM_THREADS"] = "2"
+        self.toolchain = prefix
+        self.binary = directory / "source-audit"
+        generated = directory / "SourceAudit.c"
+        source = Path(__file__).with_name("SourceAudit.lean").resolve(strict=True)
+        invoke([lean, "-DwarningAsError=true", "--root=" + str(source.parent),
+                "-c", generated, source], directory, env)
+        invoke([prefix / "bin/leanc", "-leanshared", "-Wl,-rpath," + str(prefix / "lib/lean"),
+                "-O1", "-o", self.binary, generated], directory, env)
+        self.env = env
+
+    def plan(self, root):
+        paths = source_paths(root)
+        modules = json.loads(invoke([self.binary, "plan"], root, self.env, list(paths)))
+        graph = {row["name"]: row["imports"] for row in modules}
+        require(len(graph) == len(modules) and
+                graph.keys() == {n for n, p in paths.items() if p.is_relative_to(root / "lean-kernel")},
+                "source audit returned an incomplete import graph")
+        return graph
+
+    def check(self, root, output, name, imports):
+        target = output / (name.replace(".", "/") + ".olean")
+        target.parent.mkdir(parents=True, exist_ok=True)
+        request = dict(name=name, imports=imports, fixtures=CHECKER_FIXTURES, output=str(target))
+        result = json.loads(invoke([self.binary, "check"], root, {**self.env, "LEAN_PATH": str(output)}, request))
+        require(isinstance(result, list) and len(result) == 2 and type(result[0]) is int and
+                result[0] >= 0 and isinstance(result[1], list) and all(p in CHECKER_FIXTURES for p in result[1])
+                and (name == "Tests" or target.is_file()),
+                f"missing or malformed source audit result for {name}")
+        return result
+
+    def audit(self, root, jobs, *, expected_graph=None):
+        graph = self.plan(root)
+        if expected_graph is not None:
+            require(expected_graph == graph, "staged import graph differs")
+        # Audit.lean is a separately reviewed metaprogram. Its header was
+        # checked against both roots and the test closure in plan().
+        order = TopologicalSorter({n: graph.keys() & set(deps) for n, deps in graph.items() if n != "Audit"})
+        order.prepare()
+        output = self.directory / "modules"
+        output.mkdir()
+        completed = {}
+        fixtures = set()
+        with ThreadPoolExecutor(max_workers=jobs) as executor:
+            pending = {}
+            while order.is_active():
+                for name in order.get_ready():
+                    pending[executor.submit(self.check, root, output, name, graph[name])] = name
+                for task in wait(pending, return_when=FIRST_COMPLETED).done:
+                    name = pending.pop(task)
+                    try:
+                        completed[name], paths = task.result()
+                        fixtures.update(paths)
+                    except Exception as error:
+                        for other in pending:
+                            other.cancel()
+                        raise ValueError(f"{name}: {error}") from error
+                    order.done(name)
+                if len(completed) % 50 == 0:
+                    print(f"Audited {len(completed)} modules", flush=True)
+        require(completed.keys() == graph.keys() - {"Audit"}, "incomplete structural audit")
+        require(fixtures == set(CHECKER_FIXTURES),
+                f"unreferenced build fixtures: {sorted(set(CHECKER_FIXTURES) - fixtures)}")
+        return graph, completed
+
+
+def policy_snapshot(root=ROOT):
+    return {name: digest(root / name) for name in POLICY}
+
+
+def bind_inputs(root, original=None):
+    report = dict(revision=LEAN_REVISION, inputs=snapshot(root), policy=policy_snapshot())
+    if original is not None:
+        # Native packages omit the external Mathlib reference tree. Retain
+        # its source hashes and validate its one-way edges in the original.
+        original = original.resolve()
+        files = snapshot(original)
+        kernel = {name: sha for name, sha in files.items() if not name.startswith("lean/")}
+        require(kernel == report["inputs"], "staged sources differ from the checked original")
+        require(policy_snapshot(original) == policy_snapshot(root) == report["policy"],
+                "staged source policy differs from the checked original")
+        report["original"] = dict(root=str(original), inputs=files)
+    return report
+
+
+def verify_inputs(root, report):
+    require(report["inputs"] == snapshot(root) and report["policy"] == policy_snapshot(),
+            "source or policy changed during the checked build")
+    if "original" in report:
+        original = Path(report["original"]["root"])
+        require(snapshot(original) == report["original"]["inputs"] and
+                policy_snapshot(original) == policy_snapshot(root) == report["policy"],
+                "original source, reference header or staged policy changed during the checked build")
+
+
+def audit(root, jobs=WORKERS, environment=None, *, original=None, expected_prefix=None):
+    report = bind_inputs(root, original)
+    with tempfile.TemporaryDirectory(prefix="qleisli-source-audit-") as directory:
+        checker = Auditor(root, Path(directory).resolve() / "build", environment)
+        if expected_prefix is not None:
+            require(checker.toolchain == expected_prefix.resolve(), "different Lean toolchain selected")
+        original_graph = checker.plan(original) if original is not None else None
+        graph, completed = checker.audit(root, jobs, expected_graph=original_graph)
+    verify_inputs(root, report)
+    report.update(toolchain=str(checker.toolchain), imports=graph, commands=completed)
+    return report
+
+
+def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--root", type=Path, default=ROOT)
+    parser.add_argument("--jobs", type=int, default=WORKERS)
+    parser.add_argument("--report", type=Path)
     args = parser.parse_args()
-    errors, count = check_kernel(args.root)
-    if errors:
-        print("\n".join(errors), file=sys.stderr)
-        return 1
-    print(f"Checked {count} kernel/transport/test source modules; no external Lake dependencies.")
-    return 0
+    report = {}
+    try:
+        report.update(audit(args.root.resolve(), args.jobs))
+        commands = report["commands"]
+        print(f"Lean reviewed {sum(commands.values())} commands in {len(commands)} modules.")
+    except (ValueError, OSError, subprocess.SubprocessError) as error:
+        report["error"] = str(error)
+        print(f"Lean source audit: {error}", file=sys.stderr)
+    if args.report:
+        args.report.write_text(json.dumps(report, indent=2, sort_keys=True) + "\n")
+    return int("error" in report)
 
 
 if __name__ == "__main__":

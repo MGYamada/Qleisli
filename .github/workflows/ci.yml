@@ -39,7 +39,7 @@ env:
   CARGO_PROFILE_TEST_DEBUG: '0'
   CARGO_INCREMENTAL: '0'
 
-# The eight smoke checks and the maintained-source audit start in parallel.
+# The eight smoke checks and the two independent audit jobs start in parallel.
 # The longest dependent smoke path is 9 + 4 minutes. Full replay stays local.
 jobs:
   changes:
@@ -269,18 +269,19 @@ jobs:
           use-mathlib-cache: 'false'
           build: 'false'
           test: 'false'
-      - name: Record the existing source policy on this checkout
+      - name: Exercise the parser and pre-elaboration policy
         shell: bash
         run: |
           mkdir "$RUNNER_TEMP/source-audit"
-          python3 scripts/check_lean_kernel.py 2>&1 | tee "$RUNNER_TEMP/source-audit/python.log"
-      - name: Compare policy decisions and run parser regressions
+          python3 scripts/test_lean_source_audit.py -v 2>&1 | tee "$RUNNER_TEMP/source-audit/parser.log"
+      - name: Compare checked frontend builds with stock Lake
         if: ${{ !cancelled() }}
-        run: python3 scripts/test_lean_source_audit.py --comparison "$RUNNER_TEMP/source-audit/comparison.json"
+        shell: bash
+        run: python3 scripts/test_ci_lean_build.py -v 2>&1 | tee "$RUNNER_TEMP/source-audit/lake.log"
       - name: Parse, review and elaborate each kernel command in a fresh build
         if: ${{ !cancelled() }}
-        run: python3 scripts/lean_source_audit.py --report "$RUNNER_TEMP/source-audit/lean.json"
-      - name: Retain the policy comparison for review
+        run: python3 scripts/check_lean_kernel.py --report "$RUNNER_TEMP/source-audit/lean.json"
+      - name: Retain reviewed modules and negative-test diagnostics
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -296,7 +297,6 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - run: python3 scripts/check_lean_kernel.py
       - uses: leanprover/lean-action@ba3fdfe5c4476c925da13bf11a005ddb47e47aee # v1.7.1
         with:
           lake-package-directory: lean-kernel
@@ -306,25 +306,14 @@ jobs:
           build: 'false'
           test: 'false'
       - name: Compile and audit the Lean kernel alongside the family proofs
-        working-directory: lean-kernel
-        shell: bash
-        run: |
-          set -euo pipefail
-          # Finish both import trees, then isolate the replay from all later Lake writes.
-          lake build +QleisliKernel.Interference +Protocol.Qirf
-          snapshot=$(mktemp -d)
-          trap 'rm -rf -- "$snapshot"' EXIT
-          cp -RL .lake/build/lib/lean "$snapshot/lib"
-          LEAN_NUM_THREADS=1 bash ../experimental/family-induction/run.sh --proofs "$snapshot/lib" &
-          proofs=$!
-          status=0
-          if lake build QleisliKernel +Main; then
-            lake env lean -DwarningAsError=true Audit.lean || status=$?
-          else
-            status=$?
-          fi
-          wait "$proofs" || status=$?
-          exit "$status"
+        run: python3 scripts/ci_lean_build.py library "$RUNNER_TEMP/library-audit.json"
+      - name: Retain each audited Lake frontend invocation
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: lean-library-audit
+          path: ${{ runner.temp }}/library-audit.json
+          if-no-files-found: error
       - name: Exercise exact scalar arithmetic and source diagnostics
         working-directory: lean-kernel
         run: |

@@ -10,7 +10,7 @@ import re
 import sys
 import textwrap
 import tomllib
-from check_lean_kernel import lean_code
+from lean_coverage import lean_code
 from check_verification_inventory import INVENTORY, test_names
 from coverage_claims import check_claims
 from current_metadata import COVERAGE, read_json, write_json

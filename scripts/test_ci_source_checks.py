@@ -12,7 +12,6 @@ import os
 from pathlib import Path
 import subprocess
 import tempfile
-import textwrap
 import unittest
 from unittest.mock import patch
 
@@ -301,13 +300,12 @@ class SourceChecksTests(unittest.TestCase):
         self.assertIn(f'    proofs\n    rust\n    {command} target/debug/qleisli\n', local)
 
     def test_parallel_family_replay_is_isolated_and_joins_both_results(self):
-        # Run the hosted shell and the real harness with inert build commands.
+        # Run the hosted controller and the real harness with inert build commands.
+        from ci_lean_build import BOOTSTRAP, LIBRARY, proof_build
         workflow = (checks.ROOT / '.github/workflows/ci.yml').read_text()
         job = workflow.split('\n  check-lean-kernel:\n', 1)[1].split('\n\n  ', 1)[0]
         step = job.split('alongside the family proofs\n', 1)[1].split('\n      - ', 1)[0]
-        self.assertIn('working-directory: lean-kernel', step)
-        script = textwrap.dedent(step.split('        run: |\n', 1)[1])
-        self.assertIn('--proofs "$snapshot/lib" &', script)
+        self.assertIn('python3 scripts/ci_lean_build.py library "$RUNNER_TEMP/library-audit.json"', step)
         tools = """#!/usr/bin/env bash
 set -eu
 live=.lake/build/lib/lean
@@ -349,15 +347,80 @@ esac
                     (root / name).write_text(tools)
                     (root / name).chmod(0o755)
                 env = dict(os.environ, PATH=f'{root}:{os.environ["PATH"]}', TMPDIR=tmp, fail=fail)
-                result = subprocess.run(['bash', '-c', script], cwd=kernel, env=env,
-                                        text=True, capture_output=True)
-                self.assertEqual(result.returncode, status, result.stderr)
+                def phase(targets):
+                    subprocess.run(['lake', 'build', *targets], cwd=kernel, env=env, check=True)
+
+                report = {}
+                try:
+                    proof_build(kernel, root, env, lambda: phase(['+' + n for n in BOOTSTRAP]),
+                                lambda: phase(LIBRARY), report)
+                    actual = 0
+                except subprocess.CalledProcessError as error:
+                    actual = error.returncode
+                except FileNotFoundError:
+                    actual = 1
+                except ValueError:
+                    actual = report['family_status']
+                self.assertEqual(actual, status)
                 expected = ['imports']
                 if fail not in ('imports', 'copy'):
                     expected.extend(['build', 'replay'])
                     if fail != 'build':
                         expected.append('audit')
                 self.assertCountEqual((kernel / 'events').read_text().splitlines(), expected)
+
+    def test_smoke_checker_and_frontend_report_are_bound_before_further_commands(self):
+        for case in ('success', 'local', 'missing', 'failed', 'tamper', 'rebuild', 'omitted'):
+            with self.subTest(case=case), tempfile.TemporaryDirectory() as tmp:
+                root = Path(tmp)
+                output = root / 'evidence'
+                audit = output / 'lean-source-audit.json'
+                calls = []
+
+                def execute(task, cwd, step, timeout, env):
+                    calls.append(task['commands'][0])
+                    kernel = Path(env['QLEISLI_KERNEL'])
+                    key = 'QLEISLI_CI_AUDIT_REPORT'
+                    if len(calls) == 1:
+                        kernel.parent.mkdir(parents=True)
+                        kernel.write_bytes(b'checker')
+                        if case == 'local':
+                            self.assertNotIn(key, env)
+                        else:
+                            self.assertEqual(env[key], str(audit.resolve()))
+                            if case != 'missing':
+                                audit.write_text(json.dumps(dict(
+                                    status='failed' if case == 'failed' else 'passed',
+                                    native=dict(executable=checks.digest(kernel)))))
+                    else:
+                        self.assertNotIn(key, env)
+                        if case == 'tamper':
+                            audit.write_bytes(b'changed')
+                        elif case == 'rebuild':
+                            kernel.write_bytes(b'changed')
+                    return dict(status='passed', commands=[])
+
+                commands = checks.plan('native-runtime')
+                self.assertEqual(commands[0], ['python3', 'scripts/ci_lean_build.py', 'native'])
+                self.assertEqual(commands[-1][-2:], ['-DwarningAsError=true', 'lean-kernel/Audit.lean'])
+                if case == 'omitted':
+                    commands.pop(0)
+                github = {} if case == 'local' else dict(GITHUB_JOB='check-qleisli')
+                with (patch.object(checks, 'ROOT', root / 'checkout'),
+                      patch.object(checks, 'snapshot', return_value=dict(head='a')),
+                      patch.dict(checks.os.environ, github, clear=True),
+                      patch.object(checks, 'plan', return_value=commands),
+                      patch.object(checks, 'toolchain', return_value={}),
+                      patch.object(checks.ci_runtime, 'run_task', side_effect=execute),
+                      contextlib.redirect_stderr(io.StringIO())):
+                    result = checks.execute('native-runtime', None, output)
+                self.assertEqual(result, 0 if case in ('success', 'local') else 1)
+                if case in ('missing', 'failed', 'omitted'):
+                    self.assertEqual(len(calls), int(case != 'omitted'))
+                if case == 'success':
+                    report = json.loads((output / 'results.json').read_bytes())
+                    self.assertEqual(report['lean_frontend']['sha256'], checks.digest(audit))
+                    self.assertEqual(report['lean_frontend']['kernel'], report['kernel']['sha256'])
 
     def test_local_source_compiler_matches_nested_cargo_profile(self):
         # VM22 runs an integration test that can replace target/debug/qleisli.

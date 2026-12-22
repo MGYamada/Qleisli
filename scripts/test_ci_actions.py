@@ -151,22 +151,6 @@ class CIActions(unittest.TestCase):
         self.assertEqual(checks, {'rust', 'rust-msrv', 'macos-source', 'interop', 'lean',
                                   'lean-kernel', 'distribution', 'docs'})
 
-    def test_source_policies_run_on_the_same_checkout_without_replacing_the_compiled_audit(self):
-        source = job('check-source-audit')
-        self.assertIn('permissions:\n      contents: read', source)
-        self.assertIn('persist-credentials: false', source)
-        self.assertIn("build: 'false'", source)
-        self.assertIn("use-github-cache: 'false'", source)
-        self.assertIn('python3 scripts/check_lean_kernel.py', source)
-        self.assertIn('python3 scripts/test_lean_source_audit.py --comparison', source)
-        self.assertIn('python3 scripts/lean_source_audit.py --report', source)
-        self.assertIn('if: always()', source)
-        self.assertIn('if-no-files-found: error', source)
-        self.assertNotRegex(source, r'(?:secrets\.|environment:|: write|continue-on-error)')
-        kernel = job('check-lean-kernel')
-        self.assertLess(kernel.index('python3 scripts/check_lean_kernel.py'), kernel.index('lake build '))
-        self.assertIn('lake env lean -DwarningAsError=true Audit.lean', kernel)
-
     def test_v034_reviews_keep_the_read_only_source_and_artifact_controls(self):
         for task in ("macos-inputs", "site-rehearsal"):
             with self.subTest(task=task):
@@ -982,6 +966,28 @@ python3() {
         self.assertIn('release-receipt-${{ github.job }}-${{ github.sha }}-${{ github.run_attempt }}', text)
         self.assertNotIn('always()', text)  # Failed producers cannot publish success receipts.
         self.assertNotIn('continue-on-error', text)
+
+    def test_each_lean_build_checks_source_before_elaboration(self):
+        source = job('check-source-audit')
+        self.assertIn('permissions:\n      contents: read', source)
+        self.assertIn('persist-credentials: false', source)
+        self.assertIn("build: 'false'", source)
+        self.assertIn("use-github-cache: 'false'", source)
+        self.assertIn('python3 scripts/check_lean_kernel.py --report', source)
+        self.assertIn('python3 scripts/test_lean_source_audit.py -v', source)
+        self.assertIn('python3 scripts/test_ci_lean_build.py -v', source)
+        self.assertIn('if: always()', source)
+        self.assertIn('if-no-files-found: error', source)
+        self.assertNotRegex(source, r'(?:secrets\.|environment:|: write|continue-on-error)')
+        kernel = job('check-lean-kernel')
+        self.assertIn("build: 'false'", kernel)
+        self.assertIn("test: 'false'", kernel)
+        self.assertNotIn('lake build ', kernel)
+        self.assertLess(kernel.index('python3 scripts/ci_lean_build.py library'), kernel.index('lake env lean '))
+        self.assertIn('library-audit.json', kernel)
+        runtime = (ROOT / '.github/actions/native-runtime/action.yml').read_text()
+        self.assertEqual(runtime.count("test: 'false'"), 2)
+        self.assertEqual(runtime.count("build: 'false'"), 2)
 
     def test_native_toolchain_installation_retries_once_and_requires_success(self):
         initial, retry, build, _ = re.split(r'(?m)^    - name: ', action('native-runtime'))[1:]

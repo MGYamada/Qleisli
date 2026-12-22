@@ -17,46 +17,12 @@ import time
 import tomllib
 from native_packet import envelope, parse_reply, verification_projection, verification_request
 
-from check_lean_kernel import check_kernel, lean_imports
+from check_lean_kernel import CHECKER_FIXTURES, POLICY, audit, build_environment, source_paths, verify_inputs
 
 ROOT = Path(__file__).resolve().parents[1]
 PRODUCT_VERSION = tomllib.loads((ROOT / "Cargo.toml").read_text())["package"]["version"]
-# Explicit, shared allowlist of compile-time inputs outside lean-kernel.
-_JUDGMENTS = "tests/fixtures/authoring_sessions/source-judgments-v033"
-_LOWERING = "tests/fixtures/authoring_sessions/structural-lowering-v034"
-_USAGE = "tests/fixtures/authoring_sessions/source-usage-v035"
-_AFFINE = "tests/fixtures/authoring_sessions/affine-ownership-v035"
-CHECKER_FIXTURES = (
-    "tests/fixtures/interop/clean-reuse.qasm",
-    f"{_JUDGMENTS}/attempt-05/leaf.qli",
-    f"{_JUDGMENTS}/attempt-05/main.qli",
-    f"{_JUDGMENTS}/attempt-05/Qlirgo.toml",
-    f"{_JUDGMENTS}/caller.qlv3.hex",
-    f"{_JUDGMENTS}/project.qirf",
-    f"{_LOWERING}/attempt-01/leaf.qli",
-    f"{_LOWERING}/attempt-01/main.qli",
-    f"{_LOWERING}/attempt-01/Qlirgo.toml",
-    f"{_LOWERING}/attempt-03/main.qli",
-    f"{_LOWERING}/caller.qlv3.hex",
-    f"{_LOWERING}/project.qirf",
-    f"{_LOWERING}/branches.qlv3.hex",
-    f"{_LOWERING}/branches.qirf",
-    f"{_USAGE}/attempt-03/main.qli",
-    f"{_USAGE}/attempt-03/Qlirgo.toml",
-    f"{_USAGE}/attempt-05/main.qli",
-    f"{_USAGE}/caller.qlv3.hex",
-    f"{_USAGE}/project.qirf",
-    f"{_USAGE}/affine.qlv3.hex",
-    f"{_USAGE}/affine-moved.qlv3.hex",
-    f"{_USAGE}/affine.qirf",
-    f"{_USAGE}/workspace.qlv3.hex",
-    f"{_USAGE}/workspace.qirf",
-    f"{_AFFINE}/attempt-01/main.qli",
-    f"{_AFFINE}/attempt-01/Qlirgo.toml",
-    f"{_AFFINE}/counterexample/main.qli",
-)
 NATIVE_BUILD_SUPPORT = {
-    "scripts/check_lean_kernel.py",
+    *POLICY,
     "scripts/native_packet.py",
     "scripts/package_lean_kernel.py",
     *CHECKER_FIXTURES,
@@ -80,23 +46,15 @@ def kernel_line_counts(package):
     return counts
 
 
-def library_builds(package):
+def library_builds(imports):
     """Bound each cold build command without omitting library modules.
 
     Imported project modules precede importers, so the first batch cannot
     accidentally request the whole closure. Lake remains the actual builder;
     the final complete library target checks coverage against its own globs.
     """
-    sources = {}
-    for path in sorted(package.rglob("*.lean")):
-        relative = path.relative_to(package)
-        name = ".".join(relative.with_suffix("").parts)
-        if ".lake" not in relative.parts and (
-                name in {"QleisliKernel", "Protocol"}
-                or name.startswith(("QleisliKernel.", "Protocol.", "Cli."))):
-            sources[name] = path
-    graph = {name: sorted(set(lean_imports(path.read_text())) & sources.keys())
-             for name, path in sources.items()}
+    sources = imports.keys() - {"Main", "Audit", "Tests"}
+    graph = {name: sorted(set(imports[name]) & sources) for name in sorted(sources)}
     ordered = list(TopologicalSorter(graph).static_order())
     return [["lake", "build", *("+" + name for name in ordered[start:start + 64])]
             for start in range(0, len(ordered), 64)]
@@ -106,7 +64,9 @@ def validate(package, validation):
     """Every checker bundle must replay both compiled roots before relocation."""
     if validation not in ("tests", "model", "full"):
         raise ValueError(f"unknown validation lane: {validation}")
-    commands = library_builds(package) + [
+    report = audit(package.parent, original=ROOT)
+    environment = build_environment(report["toolchain"])
+    commands = library_builds(report["imports"]) + [
         ["lake", "build", "QleisliKernel"],
         ["lake", "build", "qleisli-kernel"],
         ["lake", "env", "lean", "-DwarningAsError=true", "Audit.lean"],
@@ -115,15 +75,18 @@ def validate(package, validation):
     ]
     logs = []
     for command in commands:
+        if "Audit.lean" in command:
+            verify_inputs(package.parent, report)
         started = time.monotonic()
-        result = subprocess.run(command, cwd=package, text=True, capture_output=True, timeout=600)
+        result = subprocess.run(command, cwd=package, env=environment, text=True, capture_output=True, timeout=600)
         logs.append(dict(command=command, exit_code=result.returncode,
                          seconds=round(time.monotonic() - started, 3),
                          stdout=result.stdout, stderr=result.stderr))
         if result.returncode:
             raise RuntimeError(json.dumps(logs[-1]))
         print("passed:", " ".join(command), flush=True)
-    return logs
+    verify_inputs(package.parent, report)
+    return logs, Path(report["toolchain"])
 
 
 def parse_args(argv=None):
@@ -139,9 +102,7 @@ def main(argv=None):
     output = args.output.resolve()
     if output.exists():
         raise ValueError("bundle destination already exists")
-    errors, _ = check_kernel(ROOT)
-    if errors:
-        raise ValueError("\n".join(errors))
+    source_paths(ROOT)
     sources = {path.relative_to(ROOT).as_posix(): digest(path)
                for path in (ROOT / "lean-kernel").rglob("*")
                if path.is_file() and ".lake" not in path.parts and
@@ -153,12 +114,8 @@ def main(argv=None):
             target = staged / relative
             target.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(ROOT / relative, target)
-        errors, _ = check_kernel(staged)
-        if errors:
-            raise ValueError("\n".join(errors))
         package = staged / "lean-kernel"
-        logs = validate(package, args.validation)
-        prefix = Path(subprocess.check_output(["lake", "env", "lean", "--print-prefix"], cwd=package, text=True).strip())
+        logs, prefix = validate(package, args.validation)
         # Claim an audited source identity only if original and staged sources
         # still have exactly the captured bytes after all fresh checks.
         for relative, expected in sources.items():

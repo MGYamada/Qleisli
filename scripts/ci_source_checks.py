@@ -155,13 +155,20 @@ def execute(group, compiler, output, *, partition=None, archive_tests=False):
         if kernel and preparation == 0:
             report['kernel'] = dict(path=kernel, sha256=digest(Path(kernel)))
         environment['PYTHONDONTWRITEBYTECODE'] = '1'
+        checked_native = group == 'native-runtime' and os.environ.get('GITHUB_JOB') == 'check-qleisli'
+        audit_path = output / 'lean-source-audit.json'
+        if checked_native and commands[:1] != [['python3', 'scripts/ci_lean_build.py', 'native']]:
+            raise ValueError('the hosted native build must use the audited Lake frontend')
         for number, command in enumerate(commands):
             task = dict(id=str(number), commands=[command])
+            task_env = environment
+            if checked_native and number == 0:
+                task_env = {**environment, 'QLEISLI_CI_AUDIT_REPORT': str(audit_path)}
             if archive_tests and ci_archive_rust.scheduled(command):
                 result = ci_archive_rust.run(task, ROOT, output / str(number), spec['timeout_seconds'],
                                              environment, report['binding']['head'])
             else:
-                result = ci_runtime.run_task(task, ROOT, output / str(number), spec['timeout_seconds'], environment)
+                result = ci_runtime.run_task(task, ROOT, output / str(number), spec['timeout_seconds'], task_env)
             report['commands'][number] = dict(argv=command, **result)
             label = group if partition is None else f'{group}[{partition}]'
             print(f"{label} {number + 1}/{len(commands)}: {result['status']}", flush=True)
@@ -170,8 +177,16 @@ def execute(group, compiler, output, *, partition=None, archive_tests=False):
                     print(result['error'], file=sys.stderr)
                 print(Path(result['log']).read_text()[-16384:], file=sys.stderr)
                 raise ValueError('source check failed: ' + ' '.join(command))
+            if checked_native and number == 0:
+                audit = json.loads(audit_path.read_bytes())
+                if audit['status'] != 'passed' or audit['native']['executable'] != digest(Path(kernel)):
+                    raise ValueError('audited native build differs from the selected checker')
+                report['lean_frontend'] = dict(sha256=digest(audit_path), kernel=audit['native']['executable'])
             if kernel and number + 1 == preparation:
                 report['kernel'] = dict(path=kernel, sha256=digest(Path(kernel)))
+        if checked_native and (report['lean_frontend']['sha256'] != digest(audit_path) or
+                               report['lean_frontend']['kernel'] != report['kernel']['sha256']):
+            raise ValueError('checker or audited Lake report changed during native preparation')
         if snapshot(ROOT) != report['binding'] or digest(MANIFEST) != report['manifest_sha256']:
             raise ValueError('source inputs changed during checks')
         if compiler is not None and digest(compiler) != report['compiler']['sha256']:
