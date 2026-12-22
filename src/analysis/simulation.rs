@@ -60,6 +60,35 @@ pub(super) fn reference(weights: &[u16], denominator: u32) -> String {
     id.finish()
 }
 
+/// The surrounding case binds the subject, reference, observed distribution,
+/// evaluator and tolerance. Re-run ordinary acceptance when opening a handoff.
+pub(super) fn handoff(program: &AcceptedProgram, weights: &[u16], denominator: u32) -> Value {
+    let bytes = program.artifact();
+    let request = program.request();
+    let width = program.raw().classical_outputs.len();
+    // Keep the suite report bounded even at the ten-assertion simulation limit.
+    let retain = bytes.len() + request.map_or(0, <[u8]>::len) <= 512 * 1024;
+    let capture = |data: &[u8]| {
+        std::str::from_utf8(data)
+            .ok()
+            .filter(|_| retain)
+            .map_or(Value::Null, string)
+    };
+    Value::object([
+        ("format", string("qdb.qlt.distribution.v1")),
+        ("output_order", string("written_first_bit_is_low")),
+        ("bits", Value::Number(width as u64)),
+        (
+            "weights",
+            Value::Array(weights.iter().map(|&n| Value::Number(n.into())).collect()),
+        ),
+        ("denominator", Value::Number(denominator.into())),
+        ("artifact", capture(bytes)),
+        ("native_request", request.map_or(Value::Null, capture)),
+        ("large_inputs_by_digest", Value::Bool(!retain)),
+    ])
+}
+
 // The simulator returns the first bit first. It has weight one in the
 // basis ordinal and is the leftmost bit in a printed measurement key.
 fn outcome_bits(index: usize, width: usize) -> Vec<bool> {

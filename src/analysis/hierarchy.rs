@@ -194,12 +194,20 @@ fn measure(checked: &hierarchical::NativeChecked, budget: &mut Budget) -> Result
     })
 }
 
-pub(super) fn profile(
+pub(super) fn checked_source(
     selection: &Instantiation,
     path: &Path,
     root_dir: &Path,
     paradigm: CoefficientParadigm,
-) -> Result<Report, Failure> {
+) -> Result<
+    (
+        hierarchical::NativeChecked,
+        super::SubjectIdentity,
+        usize,
+        usize,
+    ),
+    Failure,
+> {
     let kernel =
         Kernel::new(path, selection.program().edition()).with_coefficient_paradigm(paradigm);
     let diagnostic = |e| Failure::source(e, selection.program(), root_dir);
@@ -244,14 +252,26 @@ pub(super) fn profile(
         checked.request(),
         checked.coefficient_paradigm(),
     )?;
-    let mut budget = Budget::new(qcp::MAX_WORK);
-    let m = measure(&checked, &mut budget)?;
-    charge(&mut budget, root.steps().len())?;
     let call_sites = root
         .steps()
         .iter()
         .filter(|s| s.called_definition().is_some())
         .count();
+    Ok((checked, id, root.steps().len(), call_sites))
+}
+
+pub(super) fn profile(
+    selection: &Instantiation,
+    path: &Path,
+    root_dir: &Path,
+    paradigm: CoefficientParadigm,
+    target: bool,
+) -> Result<Report, Failure> {
+    let (checked, id, steps, call_sites) = checked_source(selection, path, root_dir, paradigm)?;
+    let mut budget = Budget::new(qcp::MAX_WORK);
+    let m = measure(&checked, &mut budget)?;
+    charge(&mut budget, steps)?;
+
     let used = qcp::MAX_WORK - budget.remaining();
     let c = m.total;
     let summary = format!(
@@ -299,11 +319,15 @@ pub(super) fn profile(
         ("target_t_count", Value::Null),
         ("target_t_count_reason", string("no target decomposition")),
     ]);
-    Ok(Report {
+    let mut report = Report {
         ok: true,
         summary,
         data,
-    })
+    };
+    if target {
+        super::target::attach(&mut report, &checked)?;
+    }
+    Ok(report)
 }
 
 #[cfg(test)]

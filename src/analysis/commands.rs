@@ -32,6 +32,7 @@ pub fn profile(args: &[OsString]) -> ExitCode {
 
 #[derive(Clone, Copy)]
 enum Tool {
+    Debug,
     Test,
     Profile,
 }
@@ -39,6 +40,7 @@ enum Tool {
 impl Tool {
     fn name(self) -> &'static str {
         match self {
+            Self::Debug => "qdb",
             Self::Test => "qlt",
             Self::Profile => "qcp",
         }
@@ -51,13 +53,14 @@ impl Tool {
             " [--lean-kernel=PATH]"
         };
         match self {
+            Tool::Debug=>super::debug::usage().into(),
             Tool::Test => [
                 "Usage: qlt <source-root> [--qrate] [--format=json]",
                 checker,
                 "\n       qleisli test <source-root> [options]\nRun exact DFT, permutation and numerical probability assertions under tests/**/*.qlt.\nWith --qrate, pass the directory declaring [source].root and [tests].root.",
             ].concat(),
             Tool::Profile => [
-                "Usage: qcp <source-root> --entry=MODULE::FUNCTION [--nat=NAME=N]... [--paradigm=R_3|R_infty] [--lifetimes] [--format=json]",
+                "Usage: qcp <source-root> --entry=MODULE::FUNCTION [--nat=NAME=N]... [--paradigm=R_3|R_infty] [--lifetimes | --target=clifford-t] [--format=json]",
                 checker,
                 "\n       qleisli profile <source-root> --entry=MODULE::FUNCTION [options]\nCount operations in the checked logical hierarchy. The default coefficient domain is R_3. Use --lifetimes for bounded Raw workspace scheduling.",
             ].concat(),
@@ -183,7 +186,15 @@ pub(super) fn identity(id: &SubjectIdentity) -> Value {
     ])
 }
 
+pub(super) fn rerun_tests(args: &[OsString]) -> Result<Report, Failure> {
+    execute(args, Tool::Test)
+}
+
 fn execute(args: &[OsString], tool: Tool) -> Result<Report, Failure> {
+    if matches!(tool, Tool::Debug) {
+        return super::debug::execute(args);
+    }
+    let mut target = false;
     let usage = || Failure("usage", tool.usage());
     let mut root = None;
     let mut checker = None;
@@ -197,6 +208,8 @@ fn execute(args: &[OsString], tool: Tool) -> Result<Report, Failure> {
         let arg = arg.to_str().ok_or_else(usage)?;
         if arg == "--format=json" && !json {
             json = true;
+        } else if arg == "--target=clifford-t" && matches!(tool, Tool::Profile) && !target {
+            target = true;
         } else if arg == "--lifetimes" && matches!(tool, Tool::Profile) && !lifetimes {
             lifetimes = true;
         } else if arg == "--qrate" && matches!(tool, Tool::Test) && !qrate {
@@ -239,11 +252,12 @@ fn execute(args: &[OsString], tool: Tool) -> Result<Report, Failure> {
             return Err(usage());
         }
     }
-    if matches!(tool, Tool::Profile) && entry.is_none() {
+    if (target && lifetimes) || (matches!(tool, Tool::Profile) && entry.is_none()) {
         return Err(usage());
     }
     let root = root.ok_or_else(usage)?;
     let (project, tests) = match tool {
+        Tool::Debug => unreachable!(),
         Tool::Test if qrate => QrateSource::load_with_tests(&root),
         Tool::Test => Project::load_with_tests(&root),
         Tool::Profile => {
@@ -252,6 +266,7 @@ fn execute(args: &[OsString], tool: Tool) -> Result<Report, Failure> {
     }?;
     let program = compile::ParsedProgram::from_project(&project)?;
     match tool {
+        Tool::Debug => unreachable!(),
         Tool::Test => {
             let base = match &project.edition_context {
                 ProjectEdition::Files { selected, .. } if qrate => {
@@ -315,6 +330,7 @@ fn execute(args: &[OsString], tool: Tool) -> Result<Report, Failure> {
                         &path,
                         &project.root,
                         paradigm.unwrap_or(CoefficientParadigm::R3),
+                        target,
                     )
                 })
                 .map_err(|mut failure| {
@@ -424,6 +440,11 @@ fn workspace_report(subject: &CheckedSubject) -> Result<Report, Failure> {
         summary,
         data,
     })
+}
+
+/// Run experimental proof search on an independently checked hierarchy.
+pub fn debug(args: &[OsString]) -> ExitCode {
+    run(args, Tool::Debug)
 }
 
 fn run(args: &[OsString], tool: Tool) -> ExitCode {

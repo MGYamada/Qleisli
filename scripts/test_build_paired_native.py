@@ -11,7 +11,8 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
-from build_paired_native import (CHECKER_BUILD, CHECKER_FIXTURES, COMPILER_INPUTS, SYSTEM_PATH, audit_checker, build_pair,
+from build_paired_native import (ANALYSIS_V035, CHECKER_BUILD, CHECKER_FIXTURES, COMPILER_INPUTS, SYSTEM_PATH,
+                                 audit_checker, build_pair,
                                  cli_environment, compare_symbol_sizes, copy_toolchain, link_command, link_search,
                                  link_tokens, map_archives, refuse_ambient, runtime_gmp_imports, stage_checker,
                                  stage_compiler)
@@ -285,6 +286,17 @@ class CompilerSource(unittest.TestCase):
             self.assertFalse((staged / "unrelated.txt").exists())
             self.assertEqual((receipt["format"], receipt["version"], receipt["product_version"],
                               receipt["source_commit"]), ("qleisli.cli-source", 1, "0.3.2", commit))
+
+    def test_analysis_inputs_are_required_together_and_absent_from_historical_builds(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory) / "repository"
+            earlier = self.commit(root, self.MANIFEST, omit=ANALYSIS_V035)
+            staged = Path(directory) / "earlier"
+            stage_compiler(root, earlier, staged)
+            self.assertFalse((staged / "qdb").exists())
+            incomplete = self.commit(root, self.MANIFEST, omit=("qdb/proof.py",))
+            with self.assertRaisesRegex(BuildError, "missing compiler input: qdb/proof.py"):
+                stage_compiler(root, incomplete, Path(directory) / "incomplete")
 
     def test_refuses_a_commit_without_the_reviewed_gmp_setup_or_an_input(self):
         for manifest, omit, message in (

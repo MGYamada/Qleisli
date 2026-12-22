@@ -48,7 +48,7 @@
       "evidence": ["tests/interchange.rs","src/interchange/native/recheck_tests.rs"],
       "proof_gates": ["S05-C1","S05-C2","S05-C3","S05-C4","S05-C5"],
       "cutover_gates": ["MIG-1","MIG-2","MIG-3","MIG-4","MIG-5"],
-      "surface_sha256": "53d19ae6709ca32db6c147bc84aa22cc486a50e32ddefab269caf0f73ed18ee7"
+      "surface_sha256": "e6badb5fae8a808c6b85e4eeac3c616ad340962b7ae492059ab6fe007f9f655e"
     },
     {
       "id": "finite-leaf",
@@ -302,7 +302,7 @@
       ],
       "proof_gates": ["S05-C1","S05-C2","S05-C3","S05-C4","S05-C5"],
       "cutover_gates": ["MIG-1","MIG-2","MIG-3","MIG-4","MIG-5"],
-      "surface_sha256": "26a0432b8a3c53d0c3a23c6f9274d3bd90b08c9b6bcd6bab00128b0288afdab2"
+      "surface_sha256": "e2f20949cd562000bbb84c90bb25623290271bbbf970d961abadf7db9939c040"
     },
     {
       "id": "named-qpe-host",
@@ -552,7 +552,7 @@
       "evidence": ["tests/analysis_prototypes.rs","tests/fixtures/authoring_sessions/analysis-v032/README.md","tests/analysis_cli.rs","tests/fixtures/authoring_sessions/analysis-v033/README.md"],
       "proof_gates": ["S05-C1","S05-C2","S05-C3","S05-C4","S05-C5"],
       "cutover_gates": ["MIG-1","MIG-2","MIG-3","MIG-4","MIG-5"],
-      "surface_sha256": "70d5af104c0c18681c427179d5d30feccb9058c61decb8c1f4bf623f2a90ff15"
+      "surface_sha256": "497a88422a2222887a0714fb3adff03c4c0cb4ce92b56f3d0dc7c84527c9137d"
     }
   ],
   "boundaries": [

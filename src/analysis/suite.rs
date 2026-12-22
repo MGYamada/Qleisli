@@ -400,6 +400,7 @@ impl Case<'_> {
         let mut reference = Value::Null;
         let mut used = Value::Null;
         let mut difference = Value::Null;
+        let mut handoff = Value::Null;
         let result = self.compile(program, kernel, root).and_then(|checked| {
             let id = checked.identity();
             subject = identity(id);
@@ -414,13 +415,17 @@ impl Case<'_> {
             );
             if let Reference::Distribution(weights, denominator) = &self.reference {
                 reference = string(simulation::reference(weights, *denominator));
-                return simulation::compare(
+                let observation = simulation::compare(
                     &checked.program,
                     weights,
                     *denominator,
                     remaining,
                     &mut probabilities,
-                );
+                )?;
+                if observation.is_some() {
+                    handoff = simulation::handoff(&checked.program, weights, *denominator);
+                }
+                return Ok(observation);
             }
             let io = checked
                 .program
@@ -497,6 +502,7 @@ impl Case<'_> {
                     Value::Number((previous - *remaining) as u64),
                 ),
                 ("probabilities", probabilities),
+                ("qdb_handoff", handoff),
                 (
                     "simulation",
                     if matches!(self.reference, Reference::Distribution(..)) {

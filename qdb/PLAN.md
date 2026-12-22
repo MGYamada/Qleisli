@@ -69,11 +69,13 @@ for their later integration.
 
 [QLT](../qlt/cli/Cargo.toml), [QDB](cli/Cargo.toml), and
 [QCP](../qcp/cli/Cargo.toml) each have a separate Cargo workspace, lockfile,
-toolchain pin and default `target/` directory. QLT and QCP build separately
+toolchain pin and default `target/` directory. All three build separately
 against the in-tree Qleisli library. Keep the repository layout for compilation.
-After building, either tool can run with the matching native checker without
+After building, each tool can run with the matching native checker without
 the `qleisli` driver, qlirgo, the other analysis binary or a Lean installation.
-The `qdb` development binary provides help and version output.
+The [experimental QDB workflow](EXPERIMENT.md) uses an explicitly selected
+QPTL environment for proof checking. Its numerical handoff and obligation
+inspection work without that environment.
 
 Build from the repository root:
 
@@ -101,6 +103,11 @@ qcp/cli/target/debug/qcp "$cases/first-source" --entry=main::flip --nat=n=3
 ```
 
 ## QDB workflow
+
+The [v0.3.5 experiment](EXPERIMENT.md) implements a bounded part of the
+workflow below. The operator on the right is an independent CLI argument.
+The [recorded comparison](../tests/fixtures/authoring_sessions/analysis-v035/README.md)
+separates model proposals, enumeration, exact witnesses and offline replay.
 
 QDB translates an identified, checked `.qli` definition or IR artifact and its
 requested `qontract` into an exact Lean obligation. The deterministic path

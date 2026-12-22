@@ -13,9 +13,14 @@ use crate::interchange::{
 };
 
 pub mod commands;
+#[path = "../qdb/src/debug.rs"]
+mod debug;
 mod hierarchy;
 mod simulation;
+mod straight;
 mod suite;
+#[path = "../qcp/src/target.rs"]
+mod target;
 
 #[path = "../qcp/src/logical.rs"]
 pub mod qcp;

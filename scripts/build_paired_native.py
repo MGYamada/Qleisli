@@ -36,9 +36,11 @@ REFUSED = ("RUSTFLAGS", "CARGO_ENCODED_RUSTFLAGS", "CARGO_BUILD_RUSTFLAGS", "RUS
            "RUSTC", "CARGO_BUILD_RUSTC", "CARGO_BUILD_TARGET", "CC", "AR", "LEAN_CC", "LEAN_SYSROOT", "LEAN_PATH")
 REFUSED_PATTERN = re.compile(r"CARGO_TARGET_[A-Z0-9_]+_(?:RUSTFLAGS|LINKER)")
 # Build the exact commit's compiler and in-tree GMP crates unmodified.
+ANALYSIS_V035 = ("qcp/src/target.rs", "qdb/src/debug.rs", "qdb/macos-arm64.json", "qdb/environment.py",
+                 "qdb/search.py", "qdb/proof.py", "qdb/provider.py", "qdb/worker.py")
 COMPILER_INPUTS = ("Cargo.toml", "Cargo.lock", "build.rs", "README.crates.md", "LICENSE", "NOTICE",
                    "src", "stdlib", "qcp/src/logical.rs", "qlt/src/permutation.rs",
-                   "rinf-gmp/arithmetic", "rinf-gmp/backend")
+                   "rinf-gmp/arithmetic", "rinf-gmp/backend", *ANALYSIS_V035)
 
 
 def refuse_ambient(environment):
@@ -264,7 +266,11 @@ def stage_compiler(root, commit, destination):
     resolved = git(root, "--no-replace-objects", "rev-parse", "--verify", f"{commit}^{{commit}}")
     require(resolved.strip().decode() == commit, "compiler source selector must name a commit")
     files = tracked_files(root, commit, paths=COMPILER_INPUTS)
+    # Relinking older releases must use only the inputs of the selected commit.
+    has_debug = "src/analysis/straight.rs" in files or any(name in files for name in ANALYSIS_V035)
     for path in COMPILER_INPUTS:
+        if not has_debug and path in ANALYSIS_V035:
+            continue
         require(path in files or any(name.startswith(path + "/") for name in files),
                 f"missing compiler input: {path}")
     manifest = files["Cargo.toml"].data

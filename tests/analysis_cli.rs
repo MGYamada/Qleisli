@@ -1215,3 +1215,170 @@ pub observe fn read() -> Bit { measure_z(init0()) }",
         );
     }
 }
+
+const V035: &str = "tests/fixtures/authoring_sessions/analysis-v035/first-source";
+
+#[test]
+#[cfg_attr(
+    not(qleisli_native_tests),
+    ignore = "native-kernel gate: requires QLEISLI_KERNEL"
+)]
+fn clifford_t_uses_the_emitted_schedule_and_preserves_unsupported_logical_results() {
+    let target = ["--target=clifford-t"];
+    let output = profile(Path::new(V035), "hct", &target, 0);
+    assert_eq!(profile(Path::new(V035), "hct", &target, 0), output);
+    for value in [
+        r#""gates":[{"layer":1,"op":"H","wires":[0]},{"layer":2,"op":"CNOT","wires":[0,1]},{"layer":3,"op":"T","wires":[1]}]"#,
+        r#""output_order":[0,1]"#,
+        r#""width":2"#,
+        r#""depth":3"#,
+        r#""target_t_count":1"#,
+        r#""ancillas":0"#,
+        r#""binding_sha256":"#,
+    ] {
+        assert!(output.contains(value), "{value}: {output}");
+    }
+    let root = Path::new("tests/fixtures/authoring_sessions/qcp-profiles-v033/attempt-01/fourier");
+    let refusal = profile(root, "f4", &["--paradigm=R_infty", target[0]], 1);
+    for value in [
+        r#""logical_width":4"#,
+        r#""target_t_count":null"#,
+        r#""outcome":"unsupported""#,
+        "dyadic phase",
+    ] {
+        assert!(refusal.contains(value), "{value}: {refusal}");
+    }
+}
+
+#[test]
+#[cfg_attr(
+    not(qleisli_native_tests),
+    ignore = "native-kernel gate: requires QLEISLI_KERNEL"
+)]
+fn debug_binds_the_actual_matrix_order_without_implicit_search() {
+    for (entry, claim, word) in [
+        ("hh", "I", r#"["H","H"]"#),
+        ("hx", "Z", r#"["H","X","H"]"#),
+        ("neg", "I", r#"["Z","X","Z","X"]"#),
+    ] {
+        let result = run_cli_report(
+            Command::new(env!("CARGO_BIN_EXE_qleisli")).args([
+                "debug",
+                V035,
+                &format!("--entry=main::{entry}"),
+                &format!("--claim={claim}"),
+                "--format=json",
+            ]),
+            0,
+        );
+        for value in [
+            word,
+            r#""status":"inconclusive""#,
+            r#""phase":"exact""#,
+            r#""native_request_sha256":""#,
+        ] {
+            assert!(result.contains(value), "{value}: {result}");
+        }
+        assert!(!result.contains(r#""api":"#));
+    }
+    for option in [
+        "--thinking",
+        "--codex=/somewhere",
+        "--method=enumerate",
+        "--replay=file",
+    ] {
+        let err = run_cli_report(
+            Command::new(env!("CARGO_BIN_EXE_qleisli")).args([
+                "debug",
+                V035,
+                "--entry=main::hh",
+                "--claim=I",
+                option,
+                "--format=json",
+            ]),
+            2,
+        );
+        assert!(err.contains(r#""code":"usage""#));
+    }
+}
+
+#[test]
+#[cfg_attr(
+    not(qleisli_native_tests),
+    ignore = "native-kernel gate: requires QLEISLI_KERNEL"
+)]
+fn qdb_reproduces_only_the_bound_numerical_mismatch() {
+    for (from, to, wrong, occupied) in [
+        ("measure_z(h(a))", "measure_z(h(z(a)))", "000", [1, 2, 4, 7]),
+        (
+            "    let bob = if phase_bit { z(bob) } else { bob };",
+            "",
+            "100",
+            [0, 2, 5, 7],
+        ),
+    ] {
+        let root = project(&PROTOCOLS.replace(from, to));
+        root.write("tests/protocols.qlt", TESTS);
+        let original = suite(&root.0, 1);
+        let case = original
+            .split(r#""case_id":""#)
+            .skip(1)
+            .find(|s| s.contains("qdb.qlt.distribution.v1"))
+            .unwrap();
+        let id = case.split('"').next().unwrap();
+        for item in [
+            "written_first_bit_is_low",
+            "absolute_tolerance",
+            r#""native_request":""#,
+            r#""artifact":""#,
+            "qleisli::sim::run_closed",
+            "denominator",
+            "weights",
+            "reference_sha256",
+        ] {
+            assert!(case.contains(item), "{item}");
+        }
+        // Keep the original reference and check all eight observed entries.
+        // Basis ordinal = phase + 2*parity + 4*receiver in the Bell case.
+        let probabilities = case
+            .split_once(r#""probabilities":["#)
+            .unwrap()
+            .1
+            .split_once(']')
+            .unwrap()
+            .0
+            .split(',')
+            .map(|s| s.trim_matches('"').parse::<f64>().unwrap())
+            .collect::<Vec<_>>();
+        assert_eq!(probabilities.len(), 8);
+        for (i, actual) in probabilities.into_iter().enumerate() {
+            let expected = if occupied.contains(&i) { 0.25 } else { 0.0 };
+            assert!((expected - actual).abs() <= 1e-12, "ordinal {i}: {actual}");
+        }
+        let check = |code| {
+            run_cli_report(
+                Command::new(env!("CARGO_BIN_EXE_qleisli"))
+                    .arg("debug")
+                    .arg(&root.0)
+                    .args([
+                        &format!("--case={id}"),
+                        &format!("--qlt-report={}", root.0.join("report.json").display()),
+                        "--format=json",
+                    ]),
+                code,
+            )
+        };
+        root.write("report.json", &original);
+        let result = check(0);
+        assert!(result.contains("reproduced_numerical_mismatch"));
+        assert!(result.contains(&format!(r#""bits":"{wrong}""#)));
+        root.write(
+            "report.json",
+            &original.replace("written_first_bit_is_low", "reversed"),
+        );
+        assert!(check(1).contains("stale_subject"));
+        root.write("report.json", &original);
+        root.write("main.qli", PROTOCOLS);
+        assert!(check(1).contains("stale_subject"));
+    }
+}

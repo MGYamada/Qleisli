@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Compare standalone QLT and QCP with the driver on the same native checker.
+"""Compare standalone QLT, QDB and QCP with the driver on the same native checker.
 
 Copyright 2026 Qleisli Project Contributors. SPDX-License-Identifier: Apache-2.0
 """
@@ -44,7 +44,11 @@ def main():
         raise SystemExit('Select the matching checker with QLEISLI_KERNEL')
     kernel = Path(os.environ['QLEISLI_KERNEL']).resolve(strict=True)
     driver = Path(os.environ.get('QLEISLI_BIN', ROOT / 'target/debug/qleisli')).resolve(strict=True)
+    tools = Path(os.environ.get('QLEISLI_ANALYSIS_BIN', ROOT / 'bin')).resolve(strict=True)
+    example = CASES.parent / 'analysis-v035/first-source'
     cases = [
+        ('qdb', 'debug', example, ['--entry=main::hh', '--claim=I'], {'status': 'inconclusive'}),
+        ('qcp', 'profile', example, ['--entry=main::hct', '--target=clifford-t'], {'target_t_count': 1}),
         ('qlt', 'test', 'first-source', [], {'passed': 2}),
         ('qlt', 'test', 'simulation', [], {'passed': 2}),
         ('qcp', 'profile', 'first-source', ['--entry=main::shared'],
@@ -57,7 +61,7 @@ def main():
         for tool, command, folder, options, expected in cases:
             arguments = [CASES / folder, *options, '--format=json']
             reports = []
-            for prefix in ([driver, command], [ROOT / 'bin' / tool]):
+            for prefix in ([driver, command], [tools / tool]):
                 result = subprocess.run([*prefix, *arguments], cwd=empty, env=environment,
                                         capture_output=True, timeout=60)
                 if result.returncode != 0 or result.stderr:

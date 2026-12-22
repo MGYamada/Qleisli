@@ -1,0 +1,1 @@
+{"draft_version":1,"outcome":"error","result":{"code":"work_limit","message":"part_768.qli:234:18: limit: concrete source exceeds 1024 calls or depth 16 while expanding gates::layer_hz"},"tool":"qcp"}
