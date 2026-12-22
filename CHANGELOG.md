@@ -6,6 +6,13 @@ development milestones from the scope of their evidence.
 
 ## Unreleased
 
+- Proved the repeated distance-three syndrome instrument for every round count in the separate Mathlib-free family experiment. The proofs preserve external references, sum all hidden histories and detect three logical-state mutations. Production verification and work limits are unchanged. Refs #750.
+
+- Exercise the distance-three surface code for zero through three rounds
+  on ten live qubits. Compare all eight local measurement instruments
+  with independent parity references and detect logical state changes
+  even when the syndrome stays fixed ([#750](https://github.com/MGYamada/Qleisli/issues/750)).
+
 - Added Mathlib-free Lean proofs of `init_zero[n]` and `flip_all[n]` for all widths. CI checks fresh Raw substitutions and independent exact matrices at widths zero through three. The prototype leaves production admission unchanged (#750).
 
 - Added a source-only experimental CUDA-Q simulator in `experimental/cudaq/`.
