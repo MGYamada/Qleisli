@@ -1,0 +1,97 @@
+use std::gate::{cnot, z};
+use std::structure::empty;
+
+observe fn x4[const n: Nat, const a: Nat, const b: Nat, const c: Nat, const d: Nat](
+    data: Q<Bits<n>>) -> (Q<Bits<n>>, Bit) requires a < n, b < n, c < n, d < n {
+    let q = put_bit[n + 1, n](h(init0()), data);
+    cnot(ctrl q[n], excl q[a]);
+    cnot(ctrl q[n], excl q[b]);
+    cnot(ctrl q[n], excl q[c]);
+    cnot(ctrl q[n], excl q[d]);
+    let (meter, data) = take_bit[n + 1, n](q);
+    (data, measure_z(h(meter)))
+}
+
+observe fn x2[const n: Nat, const a: Nat, const b: Nat](
+    data: Q<Bits<n>>) -> (Q<Bits<n>>, Bit) requires a < n, b < n {
+    let q = put_bit[n + 1, n](h(init0()), data);
+    cnot(ctrl q[n], excl q[a]);
+    cnot(ctrl q[n], excl q[b]);
+    let (meter, data) = take_bit[n + 1, n](q);
+    (data, measure_z(h(meter)))
+}
+
+observe fn z4[const n: Nat, const a: Nat, const b: Nat, const c: Nat, const d: Nat](
+    data: Q<Bits<n>>) -> (Q<Bits<n>>, Bit) requires a < n, b < n, c < n, d < n {
+    let q = put_bit[n + 1, n](init0(), data);
+    cnot(ctrl q[a], excl q[n]);
+    cnot(ctrl q[b], excl q[n]);
+    cnot(ctrl q[c], excl q[n]);
+    cnot(ctrl q[d], excl q[n]);
+    let (meter, data) = take_bit[n + 1, n](q);
+    (data, measure_z(meter))
+}
+
+observe fn z2[const n: Nat, const a: Nat, const b: Nat](
+    data: Q<Bits<n>>) -> (Q<Bits<n>>, Bit) requires a < n, b < n {
+    let q = put_bit[n + 1, n](init0(), data);
+    cnot(ctrl q[a], excl q[n]);
+    cnot(ctrl q[b], excl q[n]);
+    let (meter, data) = take_bit[n + 1, n](q);
+    (data, measure_z(meter))
+}
+
+pub observe fn surface_code_d3[const r: Nat](input: Q<Bits<9>>)
+    -> (Q<Bits<9>>, (Bit, Bit, Bit, Bit, Bit, Bit, Bit, Bit), Bit) {
+    qfor static k in 0..r carry (data, last, consistent) = (input, (0,0,0,0,0,0,0,0), 1) {
+        let (data, s0) = x4[9, 0, 1, 3, 4](data);
+        let (data, s1) = x4[9, 4, 5, 7, 8](data);
+        let (data, s2) = x2[9, 1, 2](data);
+        let (data, s3) = x2[9, 6, 7](data);
+        let (data, s4) = z4[9, 1, 2, 4, 5](data);
+        let (data, s5) = z4[9, 3, 4, 6, 7](data);
+        let (data, s6) = z2[9, 0, 3](data);
+        let (data, s7) = z2[9, 5, 8](data);
+        let ok = if static k == 0 { consistent } else {
+            let (t0, t1, t2, t3, t4, t5, t6, t7) = last;
+            consistent and not (s0 xor t0) and not (s1 xor t1)
+                and not (s2 xor t2) and not (s3 xor t3)
+                and not (s4 xor t4) and not (s5 xor t5)
+                and not (s6 xor t6) and not (s7 xor t7)
+        };
+        yield (data, (s0,s1,s2,s3,s4,s5,s6,s7), ok);
+    }
+}
+
+isometry fn encoded_zero() -> Q<Bits<9>> {
+    let q = put_bit[1, 0](init0(), empty());
+    let q = put_bit[2, 1](init0(), q);
+    let q = put_bit[3, 2](init0(), q);
+    let q = put_bit[4, 3](init0(), q);
+    let q = put_bit[5, 4](init0(), q);
+    let q = put_bit[6, 5](init0(), q);
+    let q = put_bit[7, 6](init0(), q);
+    let q = put_bit[8, 7](init0(), q);
+    let q = put_bit[9, 8](init0(), q);
+    h(excl q[3]);
+    h(excl q[8]);
+    h(excl q[2]);
+    h(excl q[6]);
+    cnot(ctrl q[3], excl q[0]);
+    cnot(ctrl q[3], excl q[1]);
+    cnot(ctrl q[3], excl q[4]);
+    cnot(ctrl q[8], excl q[4]);
+    cnot(ctrl q[8], excl q[5]);
+    cnot(ctrl q[8], excl q[7]);
+    cnot(ctrl q[2], excl q[1]);
+    cnot(ctrl q[6], excl q[7]);
+    q
+}
+
+observe fn main() -> ((Bit, Bit, Bit, Bit, Bit, Bit, Bit, Bit), Bit) {
+    let q = encoded_zero();
+    z(excl q[0]);
+    let (q, last, consistent) = surface_code_d3[1](q);
+    discard(q);
+    (last, consistent)
+}
