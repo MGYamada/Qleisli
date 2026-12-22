@@ -214,6 +214,41 @@ fn analysis_work_matches_the_checked_comparison_and_target_profiles() {
     not(qleisli_native_tests),
     ignore = "native-kernel gate: requires QLEISLI_KERNEL"
 )]
+fn selected_qcp_profile_and_work_report_measure_the_same_subject() {
+    let source = SourceRoot::new(include_str!(
+        "../fixtures/authoring_sessions/command-routes-v035/basis.qli"
+    ));
+    for (flags, profile) in [
+        (&[][..], "finite-logical-v1"),
+        (&["--paradigm=R_infty"][..], "finite-logical-v1"),
+        (&["--lifetimes"][..], "raw-workspace-v1"),
+    ] {
+        let mut command = cli();
+        command
+            .arg("profile")
+            .arg(&source.0)
+            .args(["--entry=main::apply", "--format=json"])
+            .args(flags);
+        let plain = run_cli_report(&mut command, 0);
+        let measured = run_cli_report(command.arg("--work"), 0);
+        let (result, work) = measured.split_once(",\"work\":").unwrap();
+        assert_eq!(plain.trim_end(), format!("{result}}}"));
+        let expected = format!("\"profile\":\"{profile}\"");
+        assert!(
+            result.contains(&expected) && work.contains(&expected),
+            "{measured}"
+        );
+        let used = field(result, "work_used");
+        assert_eq!(used, 4);
+        assert_eq!(budget(work, "qcp_logical"), (8192, used, 8192 - used, None));
+    }
+}
+
+#[test]
+#[cfg_attr(
+    not(qleisli_native_tests),
+    ignore = "native-kernel gate: requires QLEISLI_KERNEL"
+)]
 fn run_and_sample_count_actual_steps_across_all_shots() {
     let source = SourceRoot::new("observe fn main()->Bit { measure_z(h(init0())) }");
     let run = checked(cli().arg("run").arg(&source.0), 0);
