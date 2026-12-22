@@ -4,6 +4,9 @@ This directory retains attempts and experimental programs. They are not public
 stdlib APIs or release-completion requirements merely because they are stored
 here. Each experiment states its scope, provenance, license and actual evidence.
 
+- [CUDA-Q simulation](cudaq/README.md) consumes only `emit-ir` output. Remove
+  this experimental, untrusted tool once the [LLVQM path](https://github.com/MGYamada/Qleisli/issues/1313)
+  qualifies. It carries no compatibility promise.
 - [QFT attempts](qft/README.md): retained outside v0.3.0 and the current goal
   by the maintainer's explicit scope decision.
 - [Instrument contracts](instrument-meaning/README.md): a bounded #46 equality
