@@ -989,6 +989,14 @@ python3() {
         self.assertEqual(runtime.count("test: 'false'"), 2)
         self.assertEqual(runtime.count("build: 'false'"), 2)
 
+    def test_unsigned_rehearsal_uses_the_staged_source_review_once(self):
+        rehearsal = action('unsigned-package-rehearsal')
+        pair = 'python3 scripts/build_paired_native.py pair'
+        self.assertEqual(rehearsal.count(pair), 1)
+        self.assertNotIn('scripts/check_lean_kernel.py', rehearsal)
+        self.assertLess(rehearsal.index(pair), rehearsal.index('python3 scripts/check_paired_checker.py'))
+        self.assertNotIn('lake build', rehearsal)
+
     def test_native_toolchain_installation_retries_once_and_requires_success(self):
         initial, retry, build, _ = re.split(r'(?m)^    - name: ', action('native-runtime'))[1:]
         self.assertIn('id: install-lean', initial)

@@ -77,7 +77,6 @@ runs:
         REHEARSAL_TARGET: ${{ inputs.target }}
       run: |
         work="$QLEISLI_REHEARSAL"
-        python3 scripts/check_lean_kernel.py
         python3 scripts/build_paired_native.py pair --target "$REHEARSAL_TARGET" \
           --gmp-prefix "$work/gmp-install" --gmp-receipt "$work/evidence/gmp-build.json" \
           --work "$work/build" --evidence "$work/evidence" \
