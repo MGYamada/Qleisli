@@ -1403,7 +1403,7 @@ Limits that apply to these capacities:
   shares it across the project. With `--entry-only`, and during project
   execution or emission, concrete checks draw on this allowance for
   `main::main` and its resolved dependencies. The common source checks
-  still apply to every loaded module. [Work reports](work.md#checking-the-budget)
+  apply to every loaded module. [Work reports](work.md#checking-the-budget)
   separate expansion from checking the original project.
 - A whole-project check includes concrete declarations that `main::main`
   never calls. When finite source work runs out, the

@@ -360,9 +360,8 @@ is distinct from zero. No synthesis, approximation or target proof is implied.
 Counts refer to the selected implementation. The common source judgment
 covers all loaded declarations. Concrete obligations follow the selected
 implementation, its original dependencies and the evidence they require.
-An unrelated `ctrl` declaration no longer needs a retained instance in
-this profile. Each applicable `ctrl` still requires its own checked
-interval. Use `qleisli check <source-root>` to check every concrete root.
+The profile needs no retained instance for an unrelated `ctrl`
+declaration. Each applicable `ctrl` requires its own checked interval. Use `qleisli check <source-root>` to check every concrete root.
 
 The default CLI profile, `hierarchy-logical-v1`, requires a pure unitary
 entry. It cannot count coherent `basis` tables or `with_computed` scopes.

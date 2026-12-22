@@ -194,7 +194,7 @@ even when the caller requests no work report.
 The separate `--openqasm-placement-check` profile covers one complete
 placement packet. Its framing, alignment, nested source check, emitted
 target and placement proof all share the packet's existing allowance.
-The nested check receives the remaining work after the alignment. It
+The nested check receives the work left after alignment. It
 cannot start a fresh allowance for the source. No other packet can spend
 that balance. The engineering instrument profile likewise keeps its
 single allowance for the source identities of both original graphs and
@@ -240,8 +240,8 @@ The claim and the payload depend on the mode:
 
 Source work occupies three lines. The literal `source_work` precedes the
 amount charged and the limit `20000000`. Ordinary inspection retains only
-the request-presence result and the entry work count. It still enforces
-the source limit. The same fields apply with a coefficient selector.
+the request-presence result and the entry work count. It enforces the
+source limit. The same fields apply with a coefficient selector.
 
 The eight claims are distinct. `Mode.status` and `payload` in
 `lean-kernel/Protocol/NativeContext.lean` define the base fields.
@@ -279,7 +279,7 @@ extensions are exhaustive. Each field occupies one line.
 A failed debit leaves its balance intact. The next requested amount is
 therefore absent from the charged total. The wide pure-leaf profile can
 exhaust the root sublimit while retaining work for the equation. The two
-amounts alone do not establish how much of that sublimit remained. A limit
+amounts alone do not establish the balance of that sublimit. A limit
 refusal before a charge, such as an oversized frame, has no debit fields.
 
 A source locator has seven fields. They are `qleisli.source-evidence-locator 1`,

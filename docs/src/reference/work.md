@@ -16,8 +16,8 @@ Project `check`, `run`, `sample`, `emit-ir`, named `check`, `run`,
 `sample`, `emit-proposal`, QLT and QCP accept the option. Human reports
 go to standard error. With `--format=json` the command adds a top-level
 `work` object to its usual envelope. The command keeps its original
-limits, result and exit status. A proposal still has only the checks
-applicable to a proposal.
+limits, result and exit status. A proposal undergoes only the
+checks defined for proposals.
 
 | Selection | Concrete work covered |
 | --- | --- |
@@ -27,7 +27,7 @@ applicable to a proposal.
 | QLT and QCP | The entry of each assertion or the profiled specialization. |
 
 All these routes keep the common source checks on the complete input.
-An unused import still has to resolve. Type, ownership, original-source
+Every import must resolve, even if unused. Type, ownership, original-source
 evidence, source size and other project-wide failures can stop the command.
 Concrete selection
 follows resolved calls, type definitions, static arguments, operations
@@ -63,16 +63,16 @@ pub observe fn rounds[const r: Nat](input: Q<Bits<3>>) -> (Q<Bits<3>>, Bit) {
 Run the named check above with `r=1`, `r=2` and `r=3`. The Raw lowering
 counter measures value cells as the circuit expands.
 
-| Rounds | `raw_lowering` used | Remaining out of 100,000 |
+| Rounds | `raw_lowering` used | Balance out of 100,000 |
 | ---: | ---: | ---: |
 | 1 | 490 | 99,510 |
 | 2 | 970 | 99,030 |
 | 3 | 1,450 | 98,550 |
 
 The fold also has a limit of 1,024 iterations. For `r=1025` the checker
-requests all 1,025 iterations before starting the loop. It reports zero
-charged, 1,024 remaining and a next request of 1,025. A smaller count can
-still hit a different limit first. Measure each proposed change with the
+requests all 1,025 iterations before starting the loop. The report shows a charge of zero,
+a balance of 1,024 and a request for 1,025. Smaller counts can reach
+a different limit first. Measure each proposed change with the
 intended command.
 
 ## Reading the counters
@@ -103,7 +103,7 @@ observed. These observations give no proof of a program's resource bound.
 - `source_judgment` and `retained_scope` cover the supplied source.
   The producer charges full comparisons of nominal origins to
   `source_snapshot` and `source_snapshot_with_evidence`. Cloning a selected
-  operation still charges the entry for its type tree and matrix.
+  operation charges the entry for its type tree and matrix.
   `source_identity` covers original source storage, evidence serialization
   and byte comparisons on selected routes. Each applicable native request
   has a separate `native_source` ceiling of 20,000,000 work units.
@@ -136,7 +136,7 @@ subsequent obligation checks also count towards those allowances.
 For a unitary entry, try `qleisli profile . --entry=main::apply --work`
 and add `--lifetimes` to inspect the Raw workspace route separately.
 A circuit with a measurement such as `rounds` can pass its source check
-and still be outside the straight-line unitary profile.
+and fall outside the straight-line unitary profile.
 
 ## One assertion and the shared QLT limit
 

@@ -1751,9 +1751,8 @@ A nine-bit dense dimension returns `limit` before allocating matrix entries.
   a separate project counter. Source-only differences can exhaust that
   counter while leaving the selected entry's exact work unchanged.
   For a selected entry Rust separately bounds storage, transport and
-  comparison of source identities and serialized evidence. The complete
-  original bytes remain subject to the applicable file, artifact and
-  transport ceilings. Whole-project validation retains its aggregate Rust
+  comparison of source identities and serialized evidence. File, artifact and transport
+  limits apply to all original bytes. Whole-project validation retains its aggregate Rust
   allowances.
   [Work reports](work.md#checking-the-budget) distinguish the per-request
   values from the enclosing Rust budget.
@@ -1774,9 +1773,9 @@ source, including imports, types, ownership and the original source limits.
 
 Entry selection follows resolved calls, types, static arguments, implicit
 dependencies and evidence providers. It retains both branches and the bodies
-of zero-count operations. Complete original modules remain available for
-independent checking. An unused declaration can still invalidate the common
-source judgment or a project-wide size limit. Its concrete expansion and
+of zero-count operations. The independent checker receives the complete
+original modules. An unused declaration can invalidate the common source
+judgment or exceed a project-wide size limit. Its concrete expansion and
 evidence checks belong to whole-project validation.
 
 - A successful native decision without a request establishes the applicable
