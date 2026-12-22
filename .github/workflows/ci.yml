@@ -305,13 +305,26 @@ jobs:
           use-mathlib-cache: 'false'
           build: 'false'
           test: 'false'
-      - name: Compile and audit the Lean library and entry point without native linking
+      - name: Compile and audit the Lean kernel alongside the family proofs
         working-directory: lean-kernel
+        shell: bash
         run: |
-          lake build QleisliKernel +Main
-          lake env lean -DwarningAsError=true Audit.lean
-      - name: Check and replay size-indexed proofs against the pinned Raw inputs
-        run: bash experimental/family-induction/run.sh --proofs
+          set -euo pipefail
+          # Finish both import trees, then isolate the replay from all later Lake writes.
+          lake build +QleisliKernel.Interference +Protocol.Qirf
+          snapshot=$(mktemp -d)
+          trap 'rm -rf -- "$snapshot"' EXIT
+          cp -RL .lake/build/lib/lean "$snapshot/lib"
+          LEAN_NUM_THREADS=1 bash ../experimental/family-induction/run.sh --proofs "$snapshot/lib" &
+          proofs=$!
+          status=0
+          if lake build QleisliKernel +Main; then
+            lake env lean -DwarningAsError=true Audit.lean || status=$?
+          else
+            status=$?
+          fi
+          wait "$proofs" || status=$?
+          exit "$status"
       - name: Exercise exact scalar arithmetic and source diagnostics
         working-directory: lean-kernel
         run: |

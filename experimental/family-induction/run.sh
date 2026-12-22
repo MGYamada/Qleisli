@@ -2,12 +2,18 @@
 # Copyright 2026 Qleisli Project Contributors. SPDX-License-Identifier: Apache-2.0
 set -euo pipefail
 usage() {
-  echo 'usage: bash experimental/family-induction/run.sh [--cli] PATH_TO_QLEISLI | --proofs' >&2
+  echo 'usage: bash experimental/family-induction/run.sh [--cli] PATH_TO_QLEISLI | --proofs [ABSOLUTE_IMPORT_DIR]' >&2
   exit 2
 }
 mode=both
+imports=
 case ${1-} in
-  --proofs) [[ $# == 1 ]] || usage; mode=proofs ;;
+  --proofs)
+    mode=proofs
+    if [[ $# != 1 ]]; then
+      [[ $# == 2 && $2 == /* && $2 != *:* && -d $2 ]] || usage
+      imports=$2
+    fi ;;
   --cli) mode=cli; shift ;;
 esac
 if [[ $mode != proofs ]]; then
@@ -44,7 +50,7 @@ fi
 # Build outside Lake's source and output trees. Only the pinned toolchain,
 # this invocation's proof objects and the existing kernel library are visible.
 cd lean-kernel
-export LEAN_PATH="$work:$PWD/.lake/build/lib/lean"
+export LEAN_PATH="$work:${imports:-$PWD/.lake/build/lib/lean}"
 export LEAN_NUM_THREADS=${LEAN_NUM_THREADS:-2}
 options=(-DautoImplicit=false -DwarningAsError=true)
 proofs=(FamilyInduction RegisterAction InitZero FlipAll FamilyTests)

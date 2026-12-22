@@ -14,10 +14,17 @@ bash experimental/family-induction/run.sh target/debug/qleisli
 CI splits the run across two jobs. `--cli target/debug/qleisli` checks the
 source, emits each proposal, runs the native verifier and uses `cmp` against
 the [eight QIRF2 inputs](programs/qirf-v2). `--proofs` reads those same
-versioned files after the Lean build. The combined command above feeds
+versioned files. The combined command above feeds
 the fresh copies directly to Lean after the byte comparison. The files
 contain input programs only. Changes in the emitted bytes require review
 against the source and the family definition.
+
+The hosted Lean job builds the imports of `QleisliKernel.Interference`
+and `Protocol.Qirf` first. It copies the resulting library to a temporary
+directory and passes that absolute path to `--proofs`. The one-thread
+replay can then run alongside the full kernel build and audit, isolated
+from Lake's later writes. The job requires both processes to succeed.
+Local runs use the matching built kernel library by default.
 
 * [FamilyInduction.lean](FamilyInduction.lean) proves recursion, bounded
   fold and transfer to a literal substitution. It imports only Init.
