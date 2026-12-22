@@ -1,0 +1,105 @@
+name: Compare native drivers and routine support builds
+run-name: Native comparison on ${{ inputs.case }} (${{ inputs.first }} first, ${{ inputs.dependencies }} Cargo inputs)
+
+on:
+  workflow_dispatch:
+    inputs:
+      source_commit:
+        description: Exact source commit at this branch
+        type: string
+        required: true
+      comparison_base:
+        description: Exact reviewed ancestor describing this change
+        type: string
+        required: true
+      case:
+        description: Change category or additional fresh kernel replay
+        type: choice
+        required: true
+        options: [source-proof, descriptive, manual-kernel]
+      first:
+        description: First harness and corresponding support build
+        type: choice
+        required: true
+        options: [standalone, shared]
+      dependencies:
+        description: Initial Cargo registry for each support build
+        type: choice
+        required: true
+        options: [cold, primed]
+
+permissions:
+  contents: read
+
+jobs:
+  shadow:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      SOURCE_COMMIT: ${{ inputs.source_commit }}
+      COMPARISON_BASE: ${{ inputs.comparison_base }}
+      CASE: ${{ inputs.case }}
+      FIRST: ${{ inputs.first }}
+      DEPENDENCIES: ${{ inputs.dependencies }}
+      CARGO_PROFILE_DEV_DEBUG: '0'
+      CARGO_PROFILE_TEST_DEBUG: '0'
+      CARGO_INCREMENTAL: '0'
+      RUSTUP_TOOLCHAIN: '1.99.1'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Check the source, comparison base and proposed scope
+        run: |
+          test "$GITHUB_REF_TYPE" = branch
+          test "$SOURCE_COMMIT" = "$GITHUB_SHA"
+          python3 scripts/shadow_maintained_support.py --head "$SOURCE_COMMIT" --base "$COMPARISON_BASE" \
+            --case "$CASE" --first "$FIRST" --dependencies "$DEPENDENCIES" --plan \
+            --kernel lean-kernel/.lake/build/bin/qleisli-kernel --kernel-report "$RUNNER_TEMP/native-runtime/results.json" \
+            --output "$RUNNER_TEMP/support-shadow"
+      - uses: ./.github/actions/rust-toolchain
+        with:
+          toolchain: '1.99.1'
+      - uses: ./.github/actions/pinned-gmp
+        with:
+          target: x86_64-unknown-linux-gnu
+          directory: ${{ runner.temp }}/compiler-gmp
+      - uses: ./.github/actions/native-runtime
+      - name: Independently replay both kernel roots and reduction examples
+        if: inputs.case == 'manual-kernel'
+        working-directory: lean-kernel
+        run: |
+          lake env leanchecker --fresh QleisliKernel
+          lake env leanchecker --fresh Main
+          lake env lean -DwarningAsError=true Tests.lean
+          lake env lean -DwarningAsError=true ../tests/fixtures/hierarchical_prepared_v030/Current.lean
+      - name: Fetch locked archives for the offline Rust comparison clients
+        run: cargo +1.99.1 fetch --locked
+      - name: Compare all eleven drivers on the same small-qubit inputs
+        run: |
+          python3 scripts/shadow_native_drivers.py --first "$FIRST" --workers 4 \
+            --output "$RUNNER_TEMP/driver-shadow"
+      - name: Compare fresh support builds and maintained-source checks
+        run: |
+          toolchain=$(dirname "$(rustup which --toolchain 1.99.1 rustc)")
+          export PATH="$toolchain:$PATH"
+          python3 scripts/shadow_maintained_support.py --head "$SOURCE_COMMIT" --base "$COMPARISON_BASE" \
+            --case "$CASE" --first "$FIRST" --dependencies "$DEPENDENCIES" \
+            --kernel "$QLEISLI_KERNEL" --kernel-report "$RUNNER_TEMP/native-runtime/results.json" \
+            --output "$RUNNER_TEMP/support-shadow"
+      - name: Retain timings, original inputs, outcomes and disagreements
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: native-driver-shadow-${{ github.sha }}-${{ github.run_attempt }}
+          path: |
+            ${{ runner.temp }}/driver-shadow/**/*.json
+            ${{ runner.temp }}/driver-shadow/**/*.log
+            ${{ runner.temp }}/driver-shadow/*/*/trace/*
+            ${{ runner.temp }}/driver-shadow/shared/drivers/driver/Main.lean
+            ${{ runner.temp }}/support-shadow/comparison.json
+            ${{ runner.temp }}/support-shadow/*/*.json
+            ${{ runner.temp }}/support-shadow/*/*.log
+            ${{ runner.temp }}/support-shadow/*/stdlib/reference.json
+          if-no-files-found: error

@@ -2,10 +2,15 @@
 
 import copy
 import sys
+import os
+from pathlib import Path
+import tempfile
+from unittest.mock import patch
 import unittest
 
 sys.dont_write_bytecode = True
-from measure_ci import summarize
+from measure_ci import SMOKE_JOBS, summarize
+import shadow_maintained_support as support
 
 
 class Measurements(unittest.TestCase):
@@ -57,6 +62,71 @@ class Measurements(unittest.TestCase):
         self.run["run_started_at"] = "2026-10-02T00:00:00Z"
         self.assertEqual(summarize(self.run, self.jobs)["initial_queue_seconds"], 10)
         self.assertEqual(summarize(self.run, self.jobs)["feedback_seconds"], 140)
+
+    def test_partial_jobs_wrong_attempt_or_missing_times_cannot_reduce_runner_cost(self):
+        for field, value in [('started_at', None), ('completed_at', None), ('run_id', 2), ('run_attempt', 3)]:
+            jobs = copy.deepcopy(self.jobs)
+            jobs['jobs'][1][field] = value
+            with self.subTest(field), self.assertRaises(ValueError):
+                summarize(self.run, jobs)
+        with self.assertRaisesRegex(ValueError, 'truncated'):
+            summarize(self.run, self.jobs | {'total_count': 3})
+
+    def test_smoke_needs_complete_success_and_separates_observed_phases(self):
+        run = self.run | dict(path='.github/workflows/ci.yml')
+        rows = [self.jobs['jobs'][0] | dict(name=name) for name in sorted(SMOKE_JOBS)]
+        rows[0].update(created_at='2026-10-02T00:00:04Z',
+                       steps=[dict(name='Run ./.github/actions/native-runtime', conclusion='success',
+                                   started_at='2026-10-02T00:00:12Z', completed_at='2026-10-02T00:00:44Z')])
+        jobs = dict(total_count=len(rows), jobs=rows)
+        first = summarize(run, jobs, smoke=True)['jobs'][0]
+        self.assertEqual(first['job_queue_seconds'], 6)
+        self.assertEqual(first['start_offset_seconds'], 10)
+        self.assertEqual(first['observed_step_seconds'], {'native-build-and-audit': 32})
+        for mutation in ('duplicate', 'missing', 'failed'):
+            changed = copy.deepcopy(jobs)
+            if mutation == 'duplicate':
+                changed['jobs'][0]['name'] = changed['jobs'][1]['name']
+            elif mutation == 'missing':
+                changed['jobs'].pop()
+                changed['total_count'] -= 1
+            else:
+                changed['jobs'][0]['conclusion'] = 'failure'
+            with self.subTest(mutation), self.assertRaises(ValueError):
+                summarize(run, changed, smoke=True)
+
+    def test_shadow_requires_representative_impact_and_bound_ancestor(self):
+        head, base = 'a' * 40, 'b' * 40
+        with (patch.dict(os.environ, GITHUB_SHA=head),
+              patch.object(support, 'clean_candidate', return_value={'commit': head}),
+              patch.object(support.subprocess, 'run') as git,
+              patch.object(support.ci_profiles, 'plan') as plan):
+            plan.return_value = dict(paths=['CHANGELOG.md'], profile='docs', proof_lane='tests')
+            self.assertEqual(support.selection(Path.cwd(), head, base, 'descriptive')['base'], base)
+            self.assertIn('--is-ancestor', git.call_args.args[0])
+            with self.assertRaisesRegex(ValueError, 'source or proof'):
+                support.selection(Path.cwd(), head, base, 'source-proof')
+            plan.return_value = dict(paths=['lean-kernel/Main.lean'], profile='full', proof_lane='tests')
+            self.assertEqual(support.selection(Path.cwd(), head, base, 'source-proof')['head'], head)
+            for case in ('descriptive', 'unknown'):
+                with self.assertRaises(ValueError):
+                    support.selection(Path.cwd(), head, base, case)
+            with self.assertRaises(ValueError):
+                support.selection(Path.cwd(), head, head, 'manual-kernel')
+
+    def test_shadow_clones_only_matching_cargo_index_and_archive_inputs(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            for name in ('registry/index/pkg', 'registry/cache/pkg.crate', 'registry/src/pkg', 'target/debug/bin'):
+                path = root / name
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_bytes(name.encode())
+            homes = [root / 'left', root / 'right']
+            self.assertEqual(support.registry(root, homes, 'primed')['files'], 2)
+            for home in homes:
+                self.assertFalse((home / 'target').exists())
+                self.assertFalse((home / 'registry/src').exists())
+            self.assertEqual(support.registry(root, [root / 'a', root / 'b'], 'cold')['files'], 0)
 
     def test_step_timings_retain_missing_and_skipped_observations(self):
         steps = [dict(name="build", conclusion="success", started_at="2026-10-02T00:00:10Z", completed_at="2026-10-02T00:00:40Z"),

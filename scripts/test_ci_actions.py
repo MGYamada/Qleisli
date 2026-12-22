@@ -113,7 +113,7 @@ class CIActions(unittest.TestCase):
         workflows = ROOT / '.github/workflows'
         self.assertEqual(sorted(p.name for p in workflows.glob('*.y*ml')),
                          ['audit.yml', 'ci.yml', 'macos-signing-readiness.yml', 'macos-signing-rehearsal.yml',
-                          'unsigned-package-linux.yml', 'unsigned-package-macos-arm64.yml',
+                          'native-driver-shadow.yml', 'unsigned-package-linux.yml', 'unsigned-package-macos-arm64.yml',
                           'unsigned-package-macos-intel.yml', 'v033-macos-inputs.yml', 'v033-relink-rehearsal.yml',
                           'v033-site-rehearsal.yml', 'v034-macos-inputs.yml', 'v034-native-qualification.yml',
                           'v034-relink-rehearsal.yml', 'v034-site-rehearsal.yml'])
@@ -175,6 +175,27 @@ class CIActions(unittest.TestCase):
                      '--retained "$retained"', '--chromium "$chromium"', 'browser-check.log',
                      'v0.3.3/release-site.json'):
             self.assertIn(step, jobs)
+
+    def test_shadow_only_runs_by_explicit_dispatch_and_preserves_all_gates(self):
+        workflow = (ROOT / '.github/workflows/native-driver-shadow.yml').read_text()
+        header, jobs = workflow.split('\njobs:\n')
+        self.assertEqual(re.findall(r'(?m)^  ([a-z_]+):$', header), ['workflow_dispatch'])
+        self.assertEqual(header.split('\npermissions:\n')[1].strip(), 'contents: read')
+        self.assertNotRegex(workflow, r'continue-on-error|secrets[.]|: write|publish|deploy-pages')
+        for action in re.findall(r'(?m)^ +[-] uses: (\S+)', jobs):
+            self.assertTrue(action.startswith('./.github/actions/') or re.fullmatch(r'.+@[0-9a-f]{40}', action))
+        for token in ('test "$SOURCE_COMMIT" = "$GITHUB_SHA"', 'fetch-depth: 0',
+                      'persist-credentials: false', './.github/actions/native-runtime',
+                      './.github/actions/pinned-gmp', 'leanchecker --fresh QleisliKernel',
+                      'leanchecker --fresh Main', 'shadow_native_drivers.py --first "$FIRST" --workers 4',
+                      'shadow_maintained_support.py --head "$SOURCE_COMMIT" --base "$COMPARISON_BASE"',
+                      'if: always()', 'if-no-files-found: error', 'driver-shadow/*/*/trace/*',
+                      'support-shadow/*/stdlib/reference.json'):
+            self.assertIn(token, jobs)
+        self.assertNotIn('CARGO_PROFILE_RELEASE_OPT_LEVEL', (ROOT / '.github/workflows/ci.yml').read_text())
+        for body in jobs.split('        run: |\n')[1:]:
+            script = textwrap.dedent(body.split('\n      - ')[0])
+            subprocess.run(['bash', '-n'], input=script, text=True, check=True)
 
     def test_dependency_audit_is_read_only_pinned_and_covers_every_lockfile(self):
         workflow = (ROOT / '.github/workflows/audit.yml').read_text()

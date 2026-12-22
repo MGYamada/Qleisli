@@ -18,9 +18,54 @@ def timestamp(value: str) -> datetime:
     return datetime.fromisoformat(value.replace("Z", "+00:00"))
 
 
-def summarize(run: dict, jobs: dict, validation: dict | None = None) -> dict:
+SMOKE_JOBS = {
+    "distribution", "rust", "rust-msrv", "macos-source", "interop", "lean",
+    "lean-kernel", "docs", "check-qleisli",
+}
+
+
+def phase(name):
+    """Use published step boundaries. Never split a mixed step by estimation."""
+    if name.startswith(("Set up job", "Run actions/checkout@", "Run ./.github/actions/rust-toolchain",
+                        "Run leanprover/lean-action@", "Run julia-actions/setup-julia@",
+                        "Run ./.github/actions/install-mdbook", "Instantiate the isolated Julia")):
+        return "setup"
+    if name == "Run ./.github/actions/pinned-gmp":
+        return "gmp-build-and-test"
+    if name == "Run ./.github/actions/native-runtime":
+        return "native-build-and-audit"
+    if name.startswith("Compile and audit the Lean library"):
+        return "lean-compile-and-audit"
+    if name == "Audit maintained source with the verified support package":
+        return "support-build-and-audit"
+    if name.startswith(("Run the native scalar", "Run cargo ", "Run python3 scripts/run_selected_tests.py",
+                        "Build QPTL proofs", "Check phase execution", "Cross-check the wide codec")):
+        return "build-and-test"
+    if name.startswith(("Retain ", "Post Run ", "Complete job")):
+        return "retention-and-cleanup"
+    return "other"
+
+
+def summarize(run: dict, jobs: dict, validation: dict | None = None, *, smoke=False) -> dict:
     if run["status"] != "completed" or not isinstance(jobs.get("jobs"), list):
         raise ValueError("only complete observed runs can be measured")
+    entries = jobs["jobs"]
+    if "total_count" in jobs and jobs["total_count"] != len(entries):
+        raise ValueError("truncated job snapshot")
+    if any(job.get("run_id", run["id"]) != run["id"]
+           or job.get("run_attempt", run.get("run_attempt", 1)) != run.get("run_attempt", 1)
+           for job in entries):
+        raise ValueError("jobs belong to a different run or attempt")
+    if any(not (job.get("started_at") and job.get("completed_at")) for job in entries
+           if job.get("conclusion") != "skipped"):
+        raise ValueError("missing active job timestamps")
+    if smoke:
+        names = [job["name"] for job in entries]
+        if (run.get("path") != ".github/workflows/ci.yml" or run.get("conclusion") != "success"
+                or jobs.get("total_count") != len(entries) or len(set(names)) != len(entries)
+                or not SMOKE_JOBS <= set(names)
+                or any(job.get("conclusion") != "success" for job in entries if job["name"] != "deploy-pages")):
+            raise ValueError("expected a complete successful hosted smoke workflow")
     active = [job for job in jobs["jobs"] if job.get("conclusion") != "skipped" and job.get("started_at") and job.get("completed_at")]
     if not active or any(job.get("status") != "completed" for job in jobs["jobs"]):
         raise ValueError("incomplete job snapshot")
@@ -49,6 +94,7 @@ def summarize(run: dict, jobs: dict, validation: dict | None = None) -> dict:
             if seconds < 0:
                 raise ValueError("inconsistent job timestamps")
         steps = []
+        phases = {}
         for step in job.get("steps", []):
             elapsed = None
             if step.get("conclusion") == "skipped":
@@ -57,9 +103,31 @@ def summarize(run: dict, jobs: dict, validation: dict | None = None) -> dict:
                 elapsed = (timestamp(step["completed_at"]) - timestamp(step["started_at"])).total_seconds()
                 if elapsed < 0:
                     raise ValueError("inconsistent step timestamps")
-            steps.append(dict(name=step["name"], conclusion=step.get("conclusion"), seconds=elapsed))
-        result["jobs"].append(dict(name=job["name"], conclusion=job["conclusion"], runner_seconds=seconds, steps=steps))
-    if validation:
+            bucket = phase(step["name"])
+            if elapsed is not None:
+                phases[bucket] = phases.get(bucket, 0) + elapsed
+            steps.append(dict(name=step["name"], conclusion=step.get("conclusion"), seconds=elapsed,
+                              phase=bucket))
+        start = None if job["conclusion"] == "skipped" else timestamp(job["started_at"])
+        offset = (start - created).total_seconds() if start is not None else None
+        queue = None
+        if start is not None and job.get("created_at"):
+            queue = (start - timestamp(job["created_at"])).total_seconds()
+            if queue < 0:
+                raise ValueError("inconsistent job queue timestamps")
+        result["jobs"].append(dict(name=job["name"], conclusion=job["conclusion"], runner_seconds=seconds,
+                                   start_offset_seconds=offset, job_queue_seconds=queue,
+                                   observed_step_seconds=phases, steps=steps))
+    if smoke:
+        result["profile"] = "smoke"
+        if validation is not None:
+            if (validation.get("profile") != "smoke" or validation.get("event") != run["event"]
+                    or validation.get("proof_lane") != "source-and-qptl"
+                    or (run["event"] != "pull_request" and validation.get("head") != run["head_sha"])):
+                raise ValueError("smoke selection is not bound to this run")
+            result.update(validated_sha=validation["head"], base=validation.get("base"),
+                          proof_lane=validation["proof_lane"])
+    elif validation:
         # PR run.head_sha is the author branch, while jobs validate GitHub's merge
         # commit. Retain both identities rather than claiming they are identical.
         needs = validation["needs"]
@@ -85,12 +153,13 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("run", type=Path)
     parser.add_argument("jobs", type=Path)
-    parser.add_argument("--validation", type=Path)
+    parser.add_argument("--validation", type=Path, help="validation artifact or ci-selection.json for --smoke")
+    parser.add_argument("--smoke", action="store_true", help="require all current hosted checks to have passed")
     parser.add_argument("--output", type=Path)
     args = parser.parse_args()
     try:
         result = summarize(json.loads(args.run.read_text()), json.loads(args.jobs.read_text()),
-                           json.loads(args.validation.read_text()) if args.validation else None)
+                           json.loads(args.validation.read_text()) if args.validation else None, smoke=args.smoke)
         text = json.dumps(result, indent=2) + "\n"
         if args.output:
             args.output.write_text(text)

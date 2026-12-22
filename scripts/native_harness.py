@@ -25,9 +25,20 @@ def digest(path):
 
 
 def source_identity():
-    return {str(path.relative_to(ROOT)): digest(path)
-            for path in sorted(PACKAGE.rglob('*')) if path.is_file() and '.lake' not in path.parts
-            and (path.suffix == '.lean' or path.name in {'lakefile.toml', 'lake-manifest.json', 'lean-toolchain'})}
+    # The source closure has always excluded .lake. Prune it before
+    # enumerating files. validate() separately hashes every required product.
+    def fail(error):
+        raise error
+
+    paths = []
+    for base, directories, files in os.walk(PACKAGE, onerror=fail):
+        directories[:] = [name for name in directories if name != '.lake']
+        for name in files:
+            path = Path(base) / name
+            if (path.suffix == '.lean' or name in {'lakefile.toml', 'lake-manifest.json', 'lean-toolchain'}):
+                if path.is_file() and '.lake' not in path.parts:
+                    paths.append(path)
+    return {str(path.relative_to(ROOT)): digest(path) for path in sorted(paths)}
 
 
 def run(command, directory, log, timeout=600):

@@ -408,8 +408,13 @@ It prepares one fresh executable for the eleven existing driver commands,
 then each original test explicitly selects its driver and runs its original
 inputs, assertions and independent Python/Rust oracles. The generated original
 Lean bodies retain exact byte identities. Preparation reports
-`prepared-not-executed`; compilation alone supplies no successful test result.
-The other comparison commands keep their ordinary execution path.
+`prepared-not-executed`. Only completed original tests count as executions.
+The exact, finite, raw, observation, completion and branch-function commands
+each generate and execute an independent Cargo client. In the opt-in arm,
+the six distinct clients share one empty Cargo target so the common library
+can compile once. Each retains its own manifest, original inputs and binary
+name. The runner removes the target after that invocation. Other groups and
+the standalone arm retain their existing build paths.
 
 Preparation records/checks complete invocation inputs before and after the
 build. Every selection binds all project Python generation code, the task and
@@ -445,17 +450,69 @@ QFT graph and QPE. QFT circuits and graphs use up to three qubits. QPE uses
 up to two target and three precision qubits, including in the dense oracle.
 Both arms use the same cases, independent oracles, pinned toolchain, prepared
 kernel library and host compiler.
-The comparison checks generated driver source, reported decisions, oracle
-results and the original emitted QIRF files. Each observation report must name
-the binary selected in its own arm, and its companion must repeat the same
-bindings. The Lean and Rust observations are compared across arms. Full per-arm
-logs retain timings and binary identities. The shared arm's elapsed time includes
-bundle preparation. The report records common preparation separately, and
-GitHub run and job timestamps give the initial queue time.
-PR runs start with the shared arm and use the routine runner's four workers.
-Manual runs can start with either arm and select one, two or four workers.
-Both arms use the same worker count. The required native
-suite continues to run its complete manifest independently.
+The comparison checks the original generated Main, raw stdin, stdout,
+stderr and exit status for all eleven processes. It retains Cargo manifests,
+locks, generated Rust sources and outcomes, six raw and five observing QIRF
+files, all reported decisions and independent oracle results. It verifies
+each binary against its own build and the observation companion against
+that arm's bindings before comparing the two arms. A missing or changed
+trace, oracle mismatch or incomplete test fails the experiment.
+
+The [manual shadow workflow](../workflows/native-driver-shadow.yml) uses
+four workers in each arm on the same runner and commit. Run both orders
+for the same case, base and registry condition. The source commit must be
+the tip of the selected branch at dispatch. Use a reviewed, distinct
+ancestor as the comparison base. With `case=source-proof` the diff must
+include Rust, Lean or Qleisli source. For `case=descriptive` only explicitly
+listed documents and result records qualify. The `manual-kernel` case adds
+fresh replay of the library and Main plus both reduction fixtures. The
+workflow never replaces full local proof, release or complete native checks.
+
+```sh
+gh workflow run native-driver-shadow.yml --ref "$branch" \
+  -f source_commit="$head" -f comparison_base="$base" \
+  -f case=source-proof -f first=standalone -f dependencies=cold
+```
+
+The same dispatch separately measures the maintained-source audit on the
+current smoke workflow's longest job. The standalone arm builds the support
+tools with the default release profile. The shared arm sets
+`CARGO_PROFILE_RELEASE_OPT_LEVEL=0` only for this proposed routine build.
+Both start with fresh targets and fresh Cargo homes. `cold` starts empty.
+`primed` seeds each home from the same downloaded index and archive files,
+verifying the initial inventory. Additional dependencies can still be
+downloaded. The offline driver clients always use pre-fetched archives.
+No project build outputs or successful results pass between arms.
+Check the four companion lockfiles, linked manifests, package identity,
+all audit and diagnostic observations and generated standard-library
+reference. Tool binaries are checked against their own reports. These
+experimental builds supply no release, package or site qualification.
+
+The `native-driver-shadow` artifact retains both `comparison.json` reports,
+individual logs, traces and disagreements. Driver wall time includes bundle
+preparation. Per-command times can overlap. Cargo run timings include
+compilation and execution. The independent support interval includes
+fetching, packaging, all four workspace builds and the source audit.
+The optional drivers are outside routine hosted smoke CI. Measure actual
+whole-workflow feedback and total runner wall time separately, using the
+run and all jobs for one exact attempt.
+
+```sh
+gh api "repos/MGYamada/Qleisli/actions/runs/$run/attempts/$attempt" > "$out/run.json"
+gh api "repos/MGYamada/Qleisli/actions/runs/$run/attempts/$attempt/jobs?per_page=100" > "$out/jobs.json"
+python3 scripts/measure_ci.py "$out/run.json" "$out/jobs.json" --smoke --output "$out/summary.json"
+```
+
+Omit `--smoke` when measuring the separate experiment. The summary keeps
+initial queue, per-job start offsets, observed queue and step times, feedback
+and summed runner seconds distinct. Missing queue observations stay unknown.
+Before adoption compare matched source/proof, descriptive and manual runs
+with the same workers, cache conditions and obligations. Keep standalone
+drivers and ordinary support builds if improvements fail to reproduce,
+timing is incomplete, or any decision, audit or coverage check differs.
+The rollback is to omit `--shared-drivers` and leave Cargo release settings
+unset. Full and release validation retain their normal build and replay
+commands throughout.
 
 Named local `--task` reproduction retains explicit omitted-group reporting;
 hosted comparisons still require every group. Driver selectors and records are
