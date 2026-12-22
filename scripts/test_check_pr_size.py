@@ -33,17 +33,18 @@ class NumstatPolicy(unittest.TestCase):
                 size.completion_pr("MGYamada/Qleisli", 307)
 
     def test_exact_threshold_sums_additions_and_deletions(self):
-        for data in [b"99999\t0\ta\0", b"0\t99999\ta\0", b"50000\t49999\ta\0",
-                     b"50000\t0\ta\0" + b"0\t49999\tb\0"]:
-            with self.subTest(data=data):
-                result = size.policy_result(size.parse_numstat(data))
-                self.assertEqual(result["changed_lines"], 99_999)
-                self.assertEqual(result["status"], "allowed")
-        for data in [b"100000\t0\ta\0", b"0\t100000\ta\0", b"50001\t49999\ta\0",
-                     b"50001\t0\ta\0" + b"0\t49999\tb\0",
-                     b"100001\t0\ta\0", b"0\t100001\ta\0", b"1\t100000\ta\0"]:
-            with self.subTest(data=data):
-                self.assertEqual(size.policy_result(size.parse_numstat(data))["status"], "forbidden")
+        threshold = 75_000
+        for total, status in [(threshold - 1, "allowed"), (threshold, "forbidden"),
+                              (threshold + 1, "forbidden")]:
+            half = total // 2
+            for data in [f"{total}\t0\ta\0", f"0\t{total}\ta\0",
+                         f"{half}\t{total - half}\ta\0",
+                         f"{half}\t0\ta\0" f"0\t{total - half}\tb\0"]:
+                with self.subTest(data=data):
+                    result = size.policy_result(size.parse_numstat(data.encode("ascii")))
+                    self.assertEqual(result["limit"], threshold)
+                    self.assertEqual(result["changed_lines"], total)
+                    self.assertEqual(result["status"], status)
 
     def test_binary_records_and_arbitrary_path_characters_are_separate(self):
         result = size.parse_numstat(b"-\t-\tbinary\0" + b"3\t2\ttab\tnewline\ninvalid-utf8-\xff\0")
