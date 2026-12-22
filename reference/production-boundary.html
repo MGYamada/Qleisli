@@ -38,10 +38,10 @@
             const path_to_root = "../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../searchindex-a7ef4a5c.js";
+            window.path_to_searchindex_js = "../searchindex-8df6ccb4.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="../toc-184f35fc.js"></script>
+        <script src="../toc-dffef460.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -1986,6 +1986,17 @@ of the available work. The equation uses the unspent work from the same
 counter.</li>
 <li>Rust charges native receipts against the unspent exact work of the caller,
 across all sites and calls.</li>
+<li>Finite requests with source evidence also bound original-source work at
+20,000,000 units per request. The checker validates the original bytes,
+declarations and required identities before acceptance. These costs use
+a separate project counter. Source-only differences can exhaust that
+counter while leaving the selected entry’s exact work unchanged.
+For a selected entry Rust separately bounds storage, transport and
+comparison of source identities and serialized evidence. File, artifact and transport
+limits apply to all original bytes. Whole-project validation retains its aggregate Rust
+allowances.
+<a href="work.html#checking-the-budget">Work reports</a> distinguish the per-request
+values from the enclosing Rust budget.</li>
 </ul>
 <h3 id="cli-success-reports"><a class="header" href="#cli-success-reports">CLI success reports</a></h3>
 <p>A successful check prints a report. This section states what the fields of
@@ -1993,7 +2004,17 @@ that report claim and what they do not claim.</p>
 <p>Without an explicit <code>--entry</code>, <code>qleisli check &lt;source-root&gt;</code> and
 <code>qleisli check &lt;directory&gt; --qrate</code> use the
 <a href="diagnostics.html#routes">project route</a>. They check the source project and its
-concrete lowered roots.</p>
+concrete lowered roots. This includes libraries without a main function.
+Add <code>--entry-only</code> to require <code>main::main</code> and check only the concrete
+roots needed by that entry. Project <code>run</code>, <code>sample</code> and <code>emit-ir</code> select
+that same scope. Every route keeps the common checks on the complete
+source, including imports, types, ownership and the original source limits.</p>
+<p>Entry selection follows resolved calls, types, static arguments, implicit
+dependencies and evidence providers. It retains both branches and the bodies
+of zero-count operations. The independent checker receives the complete
+original modules. An unused declaration can invalidate the common source
+judgment or exceed a project-wide size limit. Its concrete expansion and
+evidence checks belong to whole-project validation.</p>
 <ul>
 <li>A successful native decision without a request establishes the applicable
 checks of IR structure, ownership, interface and classical scope. It does
@@ -2006,13 +2027,15 @@ that source preservation is not proved.</li>
 <a href="diagnostics.html#the-result-envelope">result envelope</a> with <code>outcome: "ok"</code>.
 Its <code>diagnostics</code> array holds only warnings and may be empty.</li>
 </ul>
-<p>The <code>result</code> of a whole-project source check has these fields:</p>
+<p>The <code>result</code> of a project source check has the following fields.</p>
 <div class="table-wrapper">
 <table>
 <thead>
 <tr><th>Field</th><th>Meaning</th></tr>
 </thead>
 <tbody>
+<tr><td><code>source_scope</code></td><td><code>"project"</code> for the common judgment over the captured sources.</td></tr>
+<tr><td><code>concrete_scope</code></td><td><code>"project"</code> for every concrete root or <code>"main::main"</code> for that entry and its dependencies.</td></tr>
 <tr><td><code>checker_paths</code></td><td>The distinct canonical paths of the executables. The report captures them from the actual successful native invocations and does not resolve them again after checking. Several paths can occur if a selected symlink changes between invocations.</td></tr>
 <tr><td><code>checker_identity</code></td><td><code>"package-bound-sha256-v1"</code> for the verified sibling checker of a paired CLI, or <code>"unpinned"</code> when the report establishes no such binding. See the selection rules below.</td></tr>
 <tr><td><code>native_decisions.count</code></td><td>Number of successful native acceptance decisions observed during this source check, including repeated decisions and decisions for partial source contracts.</td></tr>

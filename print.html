@@ -39,10 +39,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-a7ef4a5c.js";
+            window.path_to_searchindex_js = "searchindex-8df6ccb4.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-184f35fc.js"></script>
+        <script src="toc-dffef460.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -5814,6 +5814,7 @@ version-1 object:</p>
 <tr><td><code>outcome</code></td><td><code>"ok"</code> or <code>"error"</code></td></tr>
 <tr><td><code>diagnostics</code></td><td>An array of diagnostic records</td></tr>
 <tr><td><code>result</code></td><td>The command’s result, or <code>null</code> when <code>outcome</code> is <code>"error"</code></td></tr>
+<tr><td><code>work</code></td><td>Present with <a href="#checking-the-budget"><code>--work</code></a> on source commands. Contains per-entry and shared counters.</td></tr>
 </tbody>
 </table>
 </div>
@@ -6175,6 +6176,154 @@ addition to the wording.</p>
 </table>
 </div>
 <p>Copyright 2026 Qleisli Project Contributors. SPDX-License-Identifier: Apache-2.0.</p>
+<div style="break-before: page; page-break-before: always;"></div>
+<h1 id="entry-checks-and-work-limits"><a class="header" href="#entry-checks-and-work-limits">Entry checks and work limits</a></h1>
+<h2 id="checking-the-budget"><a class="header" href="#checking-the-budget">Checking the budget</a></h2>
+<p>Add <code>--work</code> to a source command to see how much of each allowance it
+used. A check measures specialization and verification without running
+the circuit. Use the same entry, static arguments, coefficient domain
+and IR profile as the intended run.</p>
+<pre><code class="language-sh">qleisli check . --entry-only --work
+qleisli check --entry=main::rounds --module=main=main.qli --nat=r=3 --ir-profile=raw --work
+</code></pre>
+<p>Project <code>check</code>, <code>run</code>, <code>sample</code>, <code>emit-ir</code>, named <code>check</code>, <code>run</code>,
+<code>sample</code>, <code>emit-proposal</code>, QLT and QCP accept the option. Human reports
+go to standard error. With <code>--format=json</code> the command adds a top-level
+<code>work</code> object to its usual envelope. The command keeps its original
+limits, result and exit status. A proposal undergoes only the
+checks defined for proposals.</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Selection</th><th>Concrete work covered</th></tr>
+</thead>
+<tbody>
+<tr><td><code>qleisli check .</code></td><td>All applicable concrete roots in the project, with their shared allowances. A library can omit <code>main</code>.</td></tr>
+<tr><td><code>qleisli check . --entry-only</code></td><td>The project entry <code>main::main</code> and its dependencies. A missing entry is an error. Project execution and IR emission use this selection too.</td></tr>
+<tr><td><code>--entry=MODULE::FUNCTION</code></td><td>One named specialization. The module map supplies the source. A named entry can be open and need no <code>main</code>.</td></tr>
+<tr><td>QLT and QCP</td><td>The entry of each assertion or the profiled specialization.</td></tr>
+</tbody>
+</table>
+</div>
+<p>All these routes keep the common source checks on the complete input.
+Every import must resolve, even if unused. Type, ownership, original-source
+evidence, source size and other project-wide failures can stop the command.
+Concrete selection
+follows resolved calls, type definitions, static arguments, operations
+and evidence providers, including obligations in branches the simulator
+might skip. Adding a valid unused helper leaves a selected
+entry’s expansion and exact work unchanged. It can change project-wide work and
+source identities. Run <code>qleisli check .</code> to check the other roots.</p>
+<h2 id="repeating-a-check"><a class="header" href="#repeating-a-check">Repeating a check</a></h2>
+<p>Save this reduced X check as <code>main.qli</code>. It touches data positions 1 and 2
+of a three-qubit register. Each round prepares a fresh meter, applies two
+controlled X gates, measures the meter in the X basis and updates a parity
+bit. The number of data qubits stays fixed.</p>
+<pre><code class="language-qli">use std::gate::cnot;
+observe fn x2(data: Q&lt;Bits&lt;3&gt;&gt;) -&gt; (Q&lt;Bits&lt;3&gt;&gt;, Bit) {
+    let q = put_bit[4, 3](h(init0()), data);
+    cnot(ctrl q[3], excl q[1]);
+    cnot(ctrl q[3], excl q[2]);
+    let (meter, data) = take_bit[4, 3](q);
+    (data, measure_z(h(meter)))
+}
+pub observe fn rounds[const r: Nat](input: Q&lt;Bits&lt;3&gt;&gt;) -&gt; (Q&lt;Bits&lt;3&gt;&gt;, Bit) {
+    qfor static k in 0..r carry (data, tally) = (input, 0) {
+        let (data, check) = x2(data);
+        yield (data, tally xor check);
+    }
+}
+</code></pre>
+<p>Run the named check above with <code>r=1</code>, <code>r=2</code> and <code>r=3</code>. The Raw lowering
+counter measures value cells as the circuit expands.</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th style="text-align: right">Rounds</th><th style="text-align: right"><code>raw_lowering</code> used</th><th style="text-align: right">Balance out of 100,000</th></tr>
+</thead>
+<tbody>
+<tr><td style="text-align: right">1</td><td style="text-align: right">490</td><td style="text-align: right">99,510</td></tr>
+<tr><td style="text-align: right">2</td><td style="text-align: right">970</td><td style="text-align: right">99,030</td></tr>
+<tr><td style="text-align: right">3</td><td style="text-align: right">1,450</td><td style="text-align: right">98,550</td></tr>
+</tbody>
+</table>
+</div>
+<p>The fold also has a limit of 1,024 iterations. For <code>r=1025</code> the checker
+requests all 1,025 iterations before starting the loop. The report shows a charge of zero,
+a balance of 1,024 and a request for 1,025. Smaller counts can reach
+a different limit first. Measure each proposed change with the
+intended command.</p>
+<h2 id="reading-the-counters"><a class="header" href="#reading-the-counters">Reading the counters</a></h2>
+<p><code>work.entries</code> lists each selection with its route, profile, scope and
+completion status. QLT adds the file, assertion number and test name.
+<code>work.shared</code> lists project and suite counters once. Each row names its
+unit, <code>used</code>, <code>limit</code>, <code>remaining</code> and <code>next_requested</code>. A refusal records
+the last successful total, the next charge and its source owner
+(<code>requested_by</code>) when available. A null
+request means there is no known next charge. <code>partial</code> rows show how far
+checking got before a failure. Omitted rows have no observation.
+<code>execution: "unavailable_before_execution"</code> means no simulator steps were
+observed. These observations give no proof of a program’s resource bound.</p>
+<ul>
+<li><code>source_expansion</code> measures the producer’s source work or retained cells.
+<code>selected_calls</code>, <code>fold_iterations</code>, <code>source_steps</code>, <code>basis_evaluation</code>
+and <code>basis_row</code> show the corresponding specialization limits. A typed
+root can continue under a larger <code>source_with_evidence</code> ceiling after
+its own producer check. Those readings share the same running total.</li>
+<li><code>exact_work</code> records debits to the enclosing exact budget. <code>native_exact</code>
+shows the largest individual native request, or the failed request.
+<code>requests</code> counts measured replies and <code>request_total</code> sums their reported
+charges. The native contributors show each function’s share of
+<code>request_total</code>. The enclosing budget includes native charges where required.
+Keep these rows separate. A wide pure-leaf check can also hit a nested
+root ceiling whose subtotal is unavailable.</li>
+<li><code>source_judgment</code> and <code>retained_scope</code> cover the supplied source.
+The producer charges full comparisons of nominal origins to
+<code>source_snapshot</code> and <code>source_snapshot_with_evidence</code>. Cloning a selected
+operation charges the entry for its type tree and matrix.
+<code>source_identity</code> covers original source storage, evidence serialization
+and byte comparisons on selected routes. Each applicable native request
+has a separate <code>native_source</code> ceiling of 20,000,000 work units.</li>
+<li>Serialized evidence can include a complete original file. The project
+rows include <code>contract_sources</code>, <code>contract_source_bytes</code>,
+<code>contract_artifacts</code>, <code>meaning_target</code>, <code>meaning_contract</code>, <code>meaning_providers</code>,
+<code>hierarchy_proposal</code> and <code>hierarchy_transport</code>. For example, an unused
+function can increase the 100,000-byte aggregate artifact cost of
+<code>apply_contract</code>. The hierarchy transport row shows the largest of the
+serialized proposal, comparison and precursor. Independent checks show
+the peak or the refused charge.</li>
+<li><code>contract_obligations</code> counts original function equalities.
+The Raw and hierarchy counters measure lowering, replay or structural
+checks in the units shown. A <code>per_pass</code> row reports the most expensive
+pass or the refused pass, including its own contributors.
+<code>qcp_logical</code>, <code>target_expansion</code>, per-definition gate and repetition limits, and
+<code>qlt_comparison</code> report applicable analysis limits. <code>simulation</code> counts
+steps executed. Project sampling shows the aggregate and the peak step
+count for an individual shot. Per-row basis work also reports a peak.</li>
+</ul>
+<p>Where a charge has a source owner, the report lists up to five largest
+contributors with function, module, line, column, charged amount and
+visits. Repeated expansions of the same helper contribute to one row.
+Setup costs and independent checker internals may have no source owner.
+For a project check, <code>roots</code> lists the concrete bodies in check order.
+Each <code>source_used</code> and <code>exact_used</code> subtotal includes nested calls during
+that body. All bodies draw on the same enclosing allowances. Setup and
+subsequent obligation checks also count towards those allowances.</p>
+<p>For a unitary entry, try <code>qleisli profile . --entry=main::apply --work</code>
+and add <code>--lifetimes</code> to inspect the Raw workspace route separately.
+A circuit with a measurement such as <code>rounds</code> can pass its source check
+and fall outside the straight-line unitary profile.</p>
+<h2 id="one-assertion-and-the-shared-qlt-limit"><a class="header" href="#one-assertion-and-the-shared-qlt-limit">One assertion and the shared QLT limit</a></h2>
+<p>Use <code>qleisli test . --work --format=json</code> for a suite. A
+<code>probabilities</code> assertion reserves 1,000,000 simulator steps before it
+runs. Suppose its <code>simulation</code> row shows six steps. That assertion has
+999,994 steps left inside its reservation. The suite has 9,000,000 of
+10,000,000 steps left in <code>suite_reservations</code> after the first reservation.
+The separate <code>suite_assertions</code> counter limits the suite to 256 assertions
+across all files, including exact comparisons.
+The suite never refunds unused steps. Its eleventh such assertion is
+refused before simulation even if each earlier circuit took just six
+steps. Split the assertions across runs to stay within the shared cap.</p>
 <div style="break-before: page; page-break-before: always;"></div>
 <h1 id="prelude-imports-and-qualified-names"><a class="header" href="#prelude-imports-and-qualified-names">Prelude, imports and qualified names</a></h1>
 <p>The <strong>prelude</strong> is the ordinary module <code>std::prelude</code>. Every module can use
@@ -6694,11 +6843,11 @@ the output permutation and schedule. Its digest covers the compact sorted
 UTF-8 JSON plus one LF. The target binding includes the logical subject.
 Unsupported mapping exits 1 and preserves the logical report. A null T count
 is distinct from zero. No synthesis, approximation or target proof is implied.</p>
-<p>Counts refer to the selected implementation. Source checking includes
-the whole loaded project. In particular, every original <code>ctrl</code> access
-requires its own checked interval. A declaration outside the selected
-calls can lack a retained instance. In that case the profile stops and
-names the declaration, the selected entry and the source location.</p>
+<p>Counts refer to the selected implementation. The common source judgment
+covers all loaded declarations. Concrete obligations follow the selected
+implementation, its original dependencies and the evidence they require.
+The profile needs no retained instance for an unrelated <code>ctrl</code>
+declaration. Each applicable <code>ctrl</code> requires its own checked interval. Use <code>qleisli check &lt;source-root&gt;</code> to check every concrete root.</p>
 <p>The default CLI profile, <code>hierarchy-logical-v1</code>, requires a pure unitary
 entry. It cannot count coherent <code>basis</code> tables or <code>with_computed</code> scopes.
 For supported computed scopes, use <code>--lifetimes</code> to examine workspace and
@@ -12417,23 +12566,26 @@ does not convert an unresolved premise into a successful assumption.</li>
 term to the same allowance. Each evaluated helper call counts toward the
 1,024-call allowance, which it shares with the specialization of runtime
 functions.</li>
-<li>On the project route, finite lowering charges its original natural visits
-and its helper work to the project-wide 1,000,000-unit allowance. It does
-not import the counters of the selected-entry route.</li>
-<li>The project checks declarations in every loaded module, including ones
-that <code>main::main</code> never calls. When finite source work runs out, the
+<li>On the project route, finite lowering charges its natural visits and
+helper work to the 1,000,000-unit allowance. Plain <code>qleisli check .</code>
+shares it across the project. With <code>--entry-only</code>, and during project
+execution or emission, concrete checks draw on this allowance for
+<code>main::main</code> and its resolved dependencies. The common source checks
+apply to every loaded module. <a href="#checking-the-budget">Work reports</a>
+separate expansion from checking the original project.</li>
+<li>A whole-project check includes concrete declarations that <code>main::main</code>
+never calls. When finite source work runs out, the
 diagnostic identifies the charge that reached the limit and lists up
 to three of the largest local body checks. It separates work on local
 bodies, bundled bodies and other stages such as project preparation.
 Each body’s charge includes its nested calls.</li>
-<li>For a project with an entry, the diagnostic also sums the charges for
+<li>For a whole-project check with an entry, the diagnostic also sums the charges for
 declaration bodies outside the entry’s source dependencies, even when
 those bodies fall outside the three largest checks. It shows up to three
 local modules with the largest such charges and a separate bundled total.
 Dependencies are lexical, so they can include calls inside inactive code.
 When a check outside those dependencies reaches the limit, the diagnostic
-identifies it as such. Moving an unused module to a separate qrate
-excludes it from this project’s checks.</li>
+identifies it as such.</li>
 <li>A specialization reached only by checked decreasing direct runtime
 self-calls without operation parameters consumes work and storage but
 no ordinary specialization slot. Its first ordinary use consumes one
@@ -14406,8 +14558,9 @@ target.</li>
 <li>Exact scalar phase on <code>Q&lt;Unit&gt;</code> is retained.</li>
 <li>Control axes follow the original argument order and owner wire order. They
 do not follow sorted wire identifiers.</li>
-<li>The checker checks each occurrence of a call, including nested calls and
-unused concrete declarations.</li>
+<li>Every call occurrence in the <a href="#checking-the-budget">selected dependencies</a>
+requires checking, including nested calls. A whole-project check also
+covers unused concrete declarations.</li>
 <li>The end of an access neither restores the old state nor releases workspace.</li>
 <li>The checker rejects overlapping arguments (<code>ownership</code>).</li>
 <li>A fresh native decision must succeed before the updated owners are retained.
@@ -15010,7 +15163,9 @@ observation.</li>
 <li>Selected roots and ordinary project roots can use coherent basis maps over
 nominal labels, as the <a href="#ordinary-types-quantum-owners-and-equality">type model</a> describes.</li>
 <li><code>Bits&lt;0&gt;</code> is never replaced by Unit, and its quantum owner stays linear.</li>
-<li>Every concrete unused finite declaration requires checking.</li>
+<li>A <a href="#checking-the-budget">whole-project check</a> includes unused
+concrete finite declarations. Checking one entry retains the common
+source judgment and the concrete checks required by that entry.</li>
 <li>A lowering failure or a native failure cannot fall back to a weaker
 acceptance route.</li>
 </ul>
@@ -22927,6 +23082,17 @@ of the available work. The equation uses the unspent work from the same
 counter.</li>
 <li>Rust charges native receipts against the unspent exact work of the caller,
 across all sites and calls.</li>
+<li>Finite requests with source evidence also bound original-source work at
+20,000,000 units per request. The checker validates the original bytes,
+declarations and required identities before acceptance. These costs use
+a separate project counter. Source-only differences can exhaust that
+counter while leaving the selected entry’s exact work unchanged.
+For a selected entry Rust separately bounds storage, transport and
+comparison of source identities and serialized evidence. File, artifact and transport
+limits apply to all original bytes. Whole-project validation retains its aggregate Rust
+allowances.
+<a href="#checking-the-budget">Work reports</a> distinguish the per-request
+values from the enclosing Rust budget.</li>
 </ul>
 <h3 id="cli-success-reports"><a class="header" href="#cli-success-reports">CLI success reports</a></h3>
 <p>A successful check prints a report. This section states what the fields of
@@ -22934,7 +23100,17 @@ that report claim and what they do not claim.</p>
 <p>Without an explicit <code>--entry</code>, <code>qleisli check &lt;source-root&gt;</code> and
 <code>qleisli check &lt;directory&gt; --qrate</code> use the
 <a href="#routes">project route</a>. They check the source project and its
-concrete lowered roots.</p>
+concrete lowered roots. This includes libraries without a main function.
+Add <code>--entry-only</code> to require <code>main::main</code> and check only the concrete
+roots needed by that entry. Project <code>run</code>, <code>sample</code> and <code>emit-ir</code> select
+that same scope. Every route keeps the common checks on the complete
+source, including imports, types, ownership and the original source limits.</p>
+<p>Entry selection follows resolved calls, types, static arguments, implicit
+dependencies and evidence providers. It retains both branches and the bodies
+of zero-count operations. The independent checker receives the complete
+original modules. An unused declaration can invalidate the common source
+judgment or exceed a project-wide size limit. Its concrete expansion and
+evidence checks belong to whole-project validation.</p>
 <ul>
 <li>A successful native decision without a request establishes the applicable
 checks of IR structure, ownership, interface and classical scope. It does
@@ -22947,13 +23123,15 @@ that source preservation is not proved.</li>
 <a href="#the-result-envelope">result envelope</a> with <code>outcome: "ok"</code>.
 Its <code>diagnostics</code> array holds only warnings and may be empty.</li>
 </ul>
-<p>The <code>result</code> of a whole-project source check has these fields:</p>
+<p>The <code>result</code> of a project source check has the following fields.</p>
 <div class="table-wrapper">
 <table>
 <thead>
 <tr><th>Field</th><th>Meaning</th></tr>
 </thead>
 <tbody>
+<tr><td><code>source_scope</code></td><td><code>"project"</code> for the common judgment over the captured sources.</td></tr>
+<tr><td><code>concrete_scope</code></td><td><code>"project"</code> for every concrete root or <code>"main::main"</code> for that entry and its dependencies.</td></tr>
 <tr><td><code>checker_paths</code></td><td>The distinct canonical paths of the executables. The report captures them from the actual successful native invocations and does not resolve them again after checking. Several paths can occur if a selected symlink changes between invocations.</td></tr>
 <tr><td><code>checker_identity</code></td><td><code>"package-bound-sha256-v1"</code> for the verified sibling checker of a paired CLI, or <code>"unpinned"</code> when the report establishes no such binding. See the selection rules below.</td></tr>
 <tr><td><code>native_decisions.count</code></td><td>Number of successful native acceptance decisions observed during this source check, including repeated decisions and decisions for partial source contracts.</td></tr>
@@ -23554,9 +23732,14 @@ including the common header and full request digest.</p>
 Its class is <code>unsupported_source</code>, its obligation is <code>readout</code> and its final
 field is <code>sourceRow:startByte:endByte</code> with a half-open UTF-8 byte range.
 The Meaning locator uses <code>meaning</code> and prefixes that field with the queue
-row and a colon. For version-5 arithmetic refusals, <code>limit</code> can instead
-carry one detail line, <code>exact_work</code> for budget exhaustion or
-<code>exact_capacity</code> for arithmetic capacity overflow.</p>
+row and a colon. A version-5 <code>limit</code> refusal can name the exhausted
+allowance. The line <code>exact_work</code> identifies the selected entry and
+<code>source_work</code> identifies the original source checks. The next two lines
+give the amount already charged and the next amount requested. The
+checker refuses that debit without spending it. Arithmetic capacity
+overflow carries only <code>exact_capacity</code>. See the
+<a href="#the-native-reply">native reply fields</a> for the limits
+and scopes.</p>
 <p>The version-5 transport regression starts from an accepted Qmatch case and adds
 an uncovered <code>checked_op</code> in an unused original declaration. Rust invokes Lean
 with that source and the existing typed request. It keeps the native locator
@@ -24021,6 +24204,25 @@ Root validation uses at most 20,000,000 units from the same budget.
 See <a href="#source-evidence-obligations">source evidence</a> for the circuit restrictions.
 <code>--readout-check</code> and <code>--preparation-check</code> require the budget field to equal
 20,000,000 and retain their own visit budgets.</p>
+<p>Each finite request also has a separate 20,000,000-unit allowance for native
+source evidence. The checker charges it for the original source references
+of every graph receipt, including repeated references. Typed roots also
+charge it for reading original declarations, comparing nominal origins and
+checking storage against those origins. The source-body profile includes
+catalogue preparation, source-to-body correspondence and reconciliation of
+the complete original duty queue. Those checks can include arithmetic on the
+source evidence. The selected graph, equation and execution-view checks use
+the entry balance. A source check cannot draw on unused entry work, and an
+entry check cannot draw on unused source work. Both balances must suffice
+even when the caller requests no work report.</p>
+<p>The separate <code>--openqasm-placement-check</code> profile covers one complete
+placement packet. Its framing, alignment, nested source check, emitted
+target and placement proof all share the packet’s existing allowance.
+The nested check receives the work left after alignment. It
+cannot start a fresh allowance for the source. No other packet can spend
+that balance. The engineering instrument profile likewise keeps its
+single allowance for the source identities of both original graphs and
+their comparison.</p>
 <p>The reply is text with one field on each line and a required final newline.
 Rust checks the header and SHA-256 against the full request before interpreting
 the payload. A malformed reply or one bound to a different request is a
@@ -24054,8 +24256,8 @@ version-4 reply and refuses the former native mode command arguments.</p>
 <tr><th>Claim</th><th>Obligation selectors</th><th>Payload fields, in order</th></tr>
 </thead>
 <tbody>
-<tr><td><code>accepted</code></td><td><code>--qirf-native</code>, <code>--qirf-r3-check</code>, <code>--qirf-r-infty-check</code></td><td>exact work, request-presence flag (<code>0</code> or <code>1</code>)</td></tr>
-<tr><td><code>accepted</code></td><td><code>--qirf-contract</code>, <code>--carrier-pure-check</code>, <code>--ordinary-root-check</code>, <code>--runtime-root-check</code>, <code>--qmatch-source-check</code>, <code>--qmatch-source-v5-check</code></td><td>exact work, the constant flag <code>1</code></td></tr>
+<tr><td><code>accepted</code></td><td><code>--qirf-native</code>, <code>--qirf-r3-check</code>, <code>--qirf-r-infty-check</code></td><td>exact work, request-presence flag (<code>0</code> or <code>1</code>), then source work in execution and caller scopes</td></tr>
+<tr><td><code>accepted</code></td><td><code>--qirf-contract</code>, <code>--carrier-pure-check</code>, <code>--ordinary-root-check</code>, <code>--runtime-root-check</code>, <code>--qmatch-source-check</code>, <code>--qmatch-source-v5-check</code></td><td>exact work, the constant flag <code>1</code>, then source work</td></tr>
 <tr><td><code>pending</code></td><td><code>--hierarchy-pending</code>, <code>--hierarchy-request-pending</code>, <code>--hierarchy-control-pending</code>, <code>--hierarchy-fourier-pending</code>, <code>--instrument-pending</code>, <code>--qpe-instrument-pending</code></td><td>visit count, exact work, then the ordered obligations as counted index lists</td></tr>
 <tr><td><code>pending</code></td><td><code>--hierarchy-coefficient-check</code></td><td>coefficient paradigm, profile code, <code>R_3-inclusion</code> only for inclusion, then the hierarchy fields for that profile</td></tr>
 <tr><td><code>equivalent</code></td><td><code>--hierarchy-equivalence-check</code>, <code>--hierarchy-instrument-equivalence-check</code></td><td>coefficient paradigm, exact work</td></tr>
@@ -24068,8 +24270,13 @@ version-4 reply and refuses the former native mode command arguments.</p>
 </tbody>
 </table>
 </div>
+<p>Source work occupies three lines. The literal <code>source_work</code> precedes the
+amount charged and the limit <code>20000000</code>. Ordinary inspection retains only
+the request-presence result and the entry work count. It enforces the
+source limit. The same fields apply with a coefficient selector.</p>
 <p>The eight claims are distinct. <code>Mode.status</code> and <code>payload</code> in
-<code>lean-kernel/Protocol/NativeContext.lean</code> define this table. Each hierarchy
+<code>lean-kernel/Protocol/NativeContext.lean</code> define the base fields.
+<code>Protocol/VerificationRequest.lean</code> adds the source counts. Each hierarchy
 list starts with its length. All hierarchy profiles give the request indices
 first. The inspection profile (<code>--hierarchy-pending</code>) ends there. The
 Fourier profile adds Hadamard indices. The other profiles add pair indices,
@@ -24101,13 +24308,19 @@ extensions are exhaustive. Each field occupies one line.</p>
 <tr><th>Mode</th><th>Code</th><th>Additional fields</th></tr>
 </thead>
 <tbody>
-<tr><td><code>--qmatch-source-v5-check</code> in execution scope, or <code>--qirf-native</code> in inspection or execution scope with no separate QLV1 request</td><td><code>limit</code></td><td><code>exact_work</code> for an exhausted arithmetic work budget or <code>exact_capacity</code> for arithmetic capacity overflow</td></tr>
+<tr><td>Any mode that exhausts a native exact-work or source-evidence allowance</td><td><code>limit</code></td><td><code>exact_work</code> or <code>source_work</code>, the amount already charged, then the next requested debit</td></tr>
+<tr><td><code>--qmatch-source-v5-check</code> in execution scope, or <code>--qirf-native</code> in inspection or execution scope with no separate QLV1 request</td><td><code>limit</code></td><td><code>exact_capacity</code> for arithmetic capacity overflow</td></tr>
 <tr><td><code>--ordinary-root-check</code>, <code>--runtime-root-check</code>, <code>--qmatch-source-v5-check</code></td><td><code>decoded_view</code></td><td>An identity locator for a source evidence mismatch</td></tr>
 <tr><td><code>--qmatch-source-v5-check</code></td><td><code>contract</code></td><td>A readout or Meaning locator for the corresponding source refusal</td></tr>
 <tr><td><code>--openqasm-placement-check</code></td><td><code>clean_workspace</code>, <code>dirty_workspace</code></td><td>A located workspace interval as described below</td></tr>
 </tbody>
 </table>
 </div>
+<p>A failed debit leaves its balance intact. The next requested amount is
+therefore absent from the charged total. The wide pure-leaf profile can
+exhaust the root sublimit while retaining work for the equation. The two
+amounts alone do not establish the balance of that sublimit. A limit
+refusal before a charge, such as an oversized frame, has no debit fields.</p>
 <p>A source locator has seven fields. They are <code>qleisli.source-evidence-locator 1</code>,
 the typed request, artifact and snapshot SHA-256 digests, the refusal class,
 the obligation and the occurrence. <a href="#source-evidence-obligations">Source evidence</a>

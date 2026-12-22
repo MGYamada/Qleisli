@@ -38,10 +38,10 @@
             const path_to_root = "../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../searchindex-a7ef4a5c.js";
+            window.path_to_searchindex_js = "../searchindex-8df6ccb4.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="../toc-184f35fc.js"></script>
+        <script src="../toc-dffef460.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -1047,8 +1047,9 @@ target.</li>
 <li>Exact scalar phase on <code>Q&lt;Unit&gt;</code> is retained.</li>
 <li>Control axes follow the original argument order and owner wire order. They
 do not follow sorted wire identifiers.</li>
-<li>The checker checks each occurrence of a call, including nested calls and
-unused concrete declarations.</li>
+<li>Every call occurrence in the <a href="work.html#checking-the-budget">selected dependencies</a>
+requires checking, including nested calls. A whole-project check also
+covers unused concrete declarations.</li>
 <li>The end of an access neither restores the old state nor releases workspace.</li>
 <li>The checker rejects overlapping arguments (<code>ownership</code>).</li>
 <li>A fresh native decision must succeed before the updated owners are retained.

@@ -38,10 +38,10 @@
             const path_to_root = "../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../searchindex-a7ef4a5c.js";
+            window.path_to_searchindex_js = "../searchindex-8df6ccb4.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="../toc-184f35fc.js"></script>
+        <script src="../toc-dffef460.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -1419,23 +1419,26 @@ does not convert an unresolved premise into a successful assumption.</li>
 term to the same allowance. Each evaluated helper call counts toward the
 1,024-call allowance, which it shares with the specialization of runtime
 functions.</li>
-<li>On the project route, finite lowering charges its original natural visits
-and its helper work to the project-wide 1,000,000-unit allowance. It does
-not import the counters of the selected-entry route.</li>
-<li>The project checks declarations in every loaded module, including ones
-that <code>main::main</code> never calls. When finite source work runs out, the
+<li>On the project route, finite lowering charges its natural visits and
+helper work to the 1,000,000-unit allowance. Plain <code>qleisli check .</code>
+shares it across the project. With <code>--entry-only</code>, and during project
+execution or emission, concrete checks draw on this allowance for
+<code>main::main</code> and its resolved dependencies. The common source checks
+apply to every loaded module. <a href="work.html#checking-the-budget">Work reports</a>
+separate expansion from checking the original project.</li>
+<li>A whole-project check includes concrete declarations that <code>main::main</code>
+never calls. When finite source work runs out, the
 diagnostic identifies the charge that reached the limit and lists up
 to three of the largest local body checks. It separates work on local
 bodies, bundled bodies and other stages such as project preparation.
 Each body’s charge includes its nested calls.</li>
-<li>For a project with an entry, the diagnostic also sums the charges for
+<li>For a whole-project check with an entry, the diagnostic also sums the charges for
 declaration bodies outside the entry’s source dependencies, even when
 those bodies fall outside the three largest checks. It shows up to three
 local modules with the largest such charges and a separate bundled total.
 Dependencies are lexical, so they can include calls inside inactive code.
 When a check outside those dependencies reaches the limit, the diagnostic
-identifies it as such. Moving an unused module to a separate qrate
-excludes it from this project’s checks.</li>
+identifies it as such.</li>
 <li>A specialization reached only by checked decreasing direct runtime
 self-calls without operation parameters consumes work and storage but
 no ordinary specialization slot. Its first ordinary use consumes one

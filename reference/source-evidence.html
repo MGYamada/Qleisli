@@ -38,10 +38,10 @@
             const path_to_root = "../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../searchindex-a7ef4a5c.js";
+            window.path_to_searchindex_js = "../searchindex-8df6ccb4.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="../toc-184f35fc.js"></script>
+        <script src="../toc-dffef460.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -366,9 +366,14 @@ including the common header and full request digest.</p>
 Its class is <code>unsupported_source</code>, its obligation is <code>readout</code> and its final
 field is <code>sourceRow:startByte:endByte</code> with a half-open UTF-8 byte range.
 The Meaning locator uses <code>meaning</code> and prefixes that field with the queue
-row and a colon. For version-5 arithmetic refusals, <code>limit</code> can instead
-carry one detail line, <code>exact_work</code> for budget exhaustion or
-<code>exact_capacity</code> for arithmetic capacity overflow.</p>
+row and a colon. A version-5 <code>limit</code> refusal can name the exhausted
+allowance. The line <code>exact_work</code> identifies the selected entry and
+<code>source_work</code> identifies the original source checks. The next two lines
+give the amount already charged and the next amount requested. The
+checker refuses that debit without spending it. Arithmetic capacity
+overflow carries only <code>exact_capacity</code>. See the
+<a href="execution-view.html#the-native-reply">native reply fields</a> for the limits
+and scopes.</p>
 <p>The version-5 transport regression starts from an accepted Qmatch case and adds
 an uncovered <code>checked_op</code> in an unused original declaration. Rust invokes Lean
 with that source and the existing typed request. It keeps the native locator
