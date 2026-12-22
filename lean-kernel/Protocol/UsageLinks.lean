@@ -67,6 +67,15 @@ private def required : SourceRuntimeTransformSyntax.Access → OperationPaths.Pa
   | .adjoint => ⟨false,true,false⟩
   | .controlled => ⟨false,false,true⟩
 
+/-- A fold prepends one lexical Nat binding and appends one iteration
+coordinate. The enclosing invocation binds only the original static
+arguments. Check the paired coordinates before comparing those arguments. -/
+private def callActuals (frame : Frame) : Except LinkFailure Actuals := do
+  let count := frame.iterations.length
+  let names := frame.actuals.naturals
+  if (names.take count).map Prod.snd != frame.iterations.reverse then throw .provider
+  return {frame.actuals with naturals := names.drop count}
+
 private def provider (events : List Event) (ds : List Demand) (site : Site)
     (caller : Judgment.Signature) (id : DefId) (mode : SourceRuntimeTransformSyntax.Access)
     (name : Option String) (programs : Option (Nat × Nat × Nat)) : Except LinkFailure Provider := do
@@ -86,7 +95,7 @@ private def provider (events : List Event) (ds : List Demand) (site : Site)
     let key : Parameter := ⟨frame.declaration.1,frame.declaration.2,f.ordinal⟩
     if frame.actuals.providers.lookup formal != some id then throw .provider
     let some parent := frame.caller.bind (events[·]?) | throw .provider
-    if parent.kind != .invoke frame.declaration frame.actuals then throw .provider
+    if parent.kind != .invoke frame.declaration (← callActuals frame) then throw .provider
     let some (_,i) := indexed.find? (fun (d,_) =>
       d.body == frame.declaration && d.kind == .application && d.requiredAtLeaf == needed &&
         beginsAt site d.origin &&

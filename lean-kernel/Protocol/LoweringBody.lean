@@ -1,4 +1,5 @@
 import Protocol.LoweringTrace
+import QleisliKernel.SourceTypes.SourceOwners
 
 /-! Constructor-wise consumption of checked finite programs. No operation is
 generated. A body succeeds only at the end of the original instruction block.
@@ -7,9 +8,9 @@ namespace QleisliKernel.Protocol.StructuralLowering
 open SourceTypes SourceEffectClosure GenericTypeTrace
 
 abbrev Visitor := Frame → List Nat → Environment → {ts : List LocatedToken} →
-  SourceSyntax.Tree ts → ReadM Ports
+  SourceSyntax.Tree ts → ReadM Operand
 
-private def block (stream : Stream) (read : ReadM Ports) : ReadM Ports := do
+private def block {α : Type} (stream : Stream) (read : ReadM α) : ReadM α := do
   let previous := (← get).cursor
   modify fun s => {s with cursor := stream}
   let result ← read
@@ -32,7 +33,7 @@ private def providerBody {s} (d : SourceJudgment.Derivation s) (next : Visitor)
   let env ← parameters body [[.quantum input.token]]
   let result ← block ⟨⟨index,[]⟩,0,p.operations⟩
     (next {declaration := id, caller := some caller} [] env body.tree)
-  require (result == p.outputs.map Port.quantum && result.length == 1)
+  require (result.ports == p.outputs.map Port.quantum && result.ports.length == 1)
 
 private def interface {s} (d : SourceJudgment.Derivation s) (id : DefId) :
     ReadM Semantics.Finite.Basis := do
@@ -43,6 +44,26 @@ private def interface {s} (d : SourceJudgment.Derivation s) (id : DefId) :
   | [.owner [.fixed .unit]] => return [.unit]
   | [.owner [.fixed .bit]] => return [.bit]
   | _ => throw .unsupported
+
+/-- Follow original references, including identity leaves and dormant
+branches that emit no instruction. The same finite structural allowance
+pays for this extra catalogue traversal. -/
+def providerSources {sources} (catalogue : GenericCatalogue.Checked sources) (id : DefId) :
+    ReadM (List Nat) := do
+  let st ← get
+  match (GenericCatalogue.selectRecords catalogue.records 512 [id] []).run (st.remaining * 4096) with
+  | (.error .limit,_) => throw .capacity
+  | (.error _,_) => throw .invalid
+  | (.ok records,left) =>
+    set {st with remaining := left / 4096}
+    -- Resolution rows retain the original reexport chain for each
+    -- selected body. Unused imports in the same module are unrelated.
+    let owners := records.flatMap fun body =>
+      body.owner :: (body.definition.rows ++ body.outcome.rows).map Prod.fst
+    -- A provider lists modules by name. The artifact allocates indices
+    -- on first use across all providers, so those indices may decrease.
+    let selected := sources.toList.zipIdx.filter fun (row,_) => owners.contains row.1
+    return (selected.mergeSort fun a b => a.1.1 ≤ b.1.1).map Prod.snd
 
 /-- Both roles refer to the original provider in this fragment. Even if
 its declaration is shared, replay both programs at every actual use. The
@@ -78,14 +99,9 @@ private def applied {s} (d : SourceJudgment.Derivation s) (next : Visitor)
     let .pure (.applyUnitary a b _) ← instruction | throw .invalid
     require (input == a)
     modify fun st => {st with entries := index :: st.entries}
-    let before := (← get).events.size
     providerBody d next id caller entry.implementation bits
     providerBody d next id caller target bits
-    let visited := (← get).events.toList.drop before
-    let owners := id.1 :: visited.map (·.site.frame.declaration.1)
-    let sourceRows := s.sources.toList.zipIdx.filterMap fun (row,i) =>
-      if owners.contains row.1 then some i else none
-    require (entry.sources == sourceRows)
+    require (entry.sources == (← providerSources d.catalogue id))
     if controlled then
       let .pure (.split arg x y 1) ← instruction | throw .invalid
       require (arg == b)
@@ -103,7 +119,7 @@ private def inversePhase {s} (d : SourceJudgment.Derivation s) (site : Site)
   require (written.map (·.text) == ["global_phase_eighth"] && (← named d id written).isNone)
   let [⟨_,.move _ term _⟩] := children.trees | throw .unsupported
   let [[.quantum q]] := args | throw .invalid
-  require ((← moved (← parameters body args) term) == [.quantum q])
+  require ((← moved (← parameters body args) term).ports == [.quantum q])
   interval site (.inversePhase id) [.quantum q] fun _ => do
     let .pure (.applyUnitary a b [⟨[],.monomial [] [0] [7]⟩]) ← instruction | throw .invalid
     require (a == q)
@@ -116,7 +132,7 @@ private def call {s} (d : SourceJudgment.Derivation s) (next : Visitor) (site : 
     let body ← definition d target
     let env ← parameters body args
     return ← interval site (.invoke target actuals) args.flatten fun caller =>
-      next ⟨target,some caller,actuals,[]⟩ [] env body.tree
+      (next ⟨target,some caller,actuals,[]⟩ [] env body.tree).map Operand.ports
   let .ok transform := SourceRuntimeTransformSyntax.read written | throw .invalid
   let (base,access) ← match transform with
     | none => pure (written,SourceRuntimeTransformSyntax.Access.forward)
@@ -143,7 +159,7 @@ private def call {s} (d : SourceJudgment.Derivation s) (next : Visitor) (site : 
   if access != .forward then throw .unsupported
   interval site (.primitive name) args.flatten fun _ => literal name args
 
-private def lookupOperand (env : Environment) (tokens : List LocatedToken) : ReadM Ports := do
+private def lookupOperand (env : Environment) (tokens : List LocatedToken) : ReadM Operand := do
   let .ok term := QuantumMoves.parse 65 (tokens.map (·.text)) | throw .unsupported
   moved env term
 
@@ -162,11 +178,11 @@ private def accessCall {s tokens} (d : SourceJudgment.Derivation s) (site : Site
   let owner := arg.owner.text
   let control := arg.role == .ctrl
   require (!control || name == "global_phase_eighth")
-  let some [.quantum input] := env.lookup owner | throw .invalid
+  let some ⟨type,[.quantum input]⟩ := env.lookup owner | throw .invalid
   let out ← interval site (.access name owner control) [.quantum input] fun _ =>
     literal name [[.quantum input]]
   let [.quantum _] := out | throw .invalid
-  return (owner,out) :: env.filter (·.1 != owner)
+  return (owner,⟨type,out⟩) :: env.filter (·.1 != owner)
 
 /-- Read the two one-bit workspace forms that implement H on the data
 and return the named scratch owner. A clean scope retains the physical
@@ -222,7 +238,7 @@ private def arm {s} (d : SourceJudgment.Derivation s) (site : Site)
       let body ← definition d target
       let .move _ term _ := body.tree | throw .unsupported
       let env ← parameters body [[.quantum 0]]
-      require ((← moved env term) == [.quantum 0])
+      require ((← moved env term).ports == [.quantum 0])
       pure count
     | none => do
       if a.operation.map (·.text) != ["h"] then throw .unsupported
@@ -232,11 +248,13 @@ private def arm {s} (d : SourceJudgment.Derivation s) (site : Site)
   return stop
 
 private def coherent {s} (d : SourceJudgment.Derivation s) (site : Site)
-    (p : QuantumMatch.Parsed) (selector target : Ports) : ReadM Ports := do
-  let [.quantum c] := selector | throw .unsupported
-  let [.quantum t] := target | throw .unsupported
+    (p : QuantumMatch.Parsed) (selector target : Operand) : ReadM Operand := do
+  if selector.value != SourceOwners.quantumBit then throw .unsupported
+  let [.owner _] := target.value | throw .unsupported
+  let [.quantum c] := selector.ports | throw .unsupported
+  let [.quantum t] := target.ports | throw .unsupported
   let [zero,one] := p.arms | throw .unsupported
-  interval site (.coherent p.keyword.text) (selector ++ target) fun caller => do
+  let ports ← interval site (.coherent p.keyword.text) (selector.ports ++ target.ports) fun caller => do
     let .pure (.join a b joined) ← instruction | throw .invalid
     require (a == c && b == t)
     let .pure (.applyUnitary input output steps) :: _ := (← get).cursor.pending | throw .invalid
@@ -248,10 +266,11 @@ private def coherent {s} (d : SourceJudgment.Derivation s) (site : Site)
     let .pure (.split arg x y 1) ← instruction | throw .invalid
     require (arg == output)
     return [.quantum x,.quantum y]
+  return ⟨.tuple 2 :: selector.value ++ target.value,ports⟩
 
-private def branches (site : Site) (condition : Ports) (yes no : ReadM Ports) : ReadM Ports := do
+private def branches (site : Site) (condition : Ports) (yes no : ReadM Operand) : ReadM Operand := do
   let [.classical id] := condition | throw .invalid
-  interval site .conditional condition fun _ => do
+  intervalWith Operand.ports site .conditional condition fun _ => do
     let parent := (← get).cursor
     let .branch c thenOps elseOps quantum classical ← instruction | throw .invalid
     require (id == c)
@@ -260,13 +279,14 @@ private def branches (site : Site) (condition : Ports) (yes no : ReadM Ports) : 
         pending := ops} : Stream)
     let left ← block (sub true thenOps) yes
     let right ← block (sub false elseOps) no
-    match left,right,quantum,classical with
+    require (left.value == right.value)
+    match left.ports,right.ports,quantum,classical with
     | [.quantum a],[.quantum b],[phi],[] =>
       require (phi.thenToken == a && phi.elseToken == b)
-      return [.quantum phi.output]
+      return ⟨left.value,[.quantum phi.output]⟩
     | [.classical a],[.classical b],[],[phi] =>
       require (phi.thenId == a && phi.elseId == b)
-      return [.classical phi.output]
+      return ⟨left.value,[.classical phi.output]⟩
     | _,_,_,_ => throw .unsupported
 
 private def naturalNames (frame : Frame) : Semantics.SourceNatural.Names
@@ -288,72 +308,83 @@ private def visit {s} (d : SourceJudgment.Derivation s) : Nat → Visitor :=
     let children := fun (trees : List (Sigma SourceSyntax.Tree)) =>
       trees.zipIdx.mapM fun pair => child pair.2 pair.1.2
     match tree with
-    | .empty .. => return []
+    | .empty .. => return ⟨SourceOwners.ordinaryUnit,[]⟩
     | .move _ term _ => moved env term
-    | .group _ args => return (← children args.trees).flatten
+    | .group written args =>
+      let fields ← children args.trees
+      if fields.isEmpty then return ⟨SourceOwners.ordinaryUnit,[]⟩
+      if let [only] := fields then
+        if (written.group.arguments.head?.bind (·.followingComma)).isNone then return only
+      return ⟨.tuple fields.length :: fields.flatMap (·.value),fields.flatMap (·.ports)⟩
     | .binding written value rest =>
       let rhs ← child 0 value
       let .ok pattern := QuantumMoves.parsePattern 65 (written.statement.pattern.map (·.text)) | throw .unsupported
-      let localEnv ← bindPattern env pattern rhs
+      let localEnv ← liftM (bindPattern env pattern rhs)
       next frame (path ++ [1]) localEnv rest
     | .sequence _ first rest =>
       if let .exclusive written _ := first then
         let here ← atSite frame (path ++ [0]) written.parsed.call.render
         let updated ← accessCall d here env written
         return ← next frame (path ++ [1]) updated rest
-      require (← child 0 first).isEmpty
+      require (← child 0 first).ports.isEmpty
       child 1 rest
     | .literal _ value _ =>
-      interval (← site) (.primitive "bit") [] fun _ => do
+      let ports ← interval (← site) (.primitive "bit") [] fun _ => do
         let .constant actual out ← instruction | throw .invalid
         require (value == actual)
         return [.classical out]
+      return ⟨SourceOwners.ordinaryBit,ports⟩
     | .basis written input body =>
-      let [.quantum q] ← child 0 input | throw .unsupported
+      let ⟨_,[.quantum q]⟩ ← child 0 input | throw .unsupported
       let .literal _ value _ := body | throw .unsupported
       if written.parts.pattern.map (·.text) != ["_"] then throw .unsupported
-      interval (← site) (.primitive "basis") [.quantum q] fun _ => do
+      let ports ← interval (← site) (.primitive "basis") [.quantum q] fun _ => do
         let .pure (.liftBasis a b [_] [v]) ← instruction | throw .invalid
         require (a == q && v == (if value then 1 else 0))
         return [.quantum b]
+      return ⟨SourceOwners.quantumBit,ports⟩
     | .record written fields =>
       let .ordinary .. := d.input | throw .unsupported
       if written.initializers.length > 1 then throw .unsupported
-      return (← children fields.trees).flatten
+      let .ok value := SourceOwners.nominal d.rows frame.declaration written.typeTokens | throw .unsupported
+      return ⟨value,(← children fields.trees).flatMap (·.ports)⟩
     | .projection written receiver =>
       let .ordinary .. := d.input | throw .unsupported
       -- A projection onto the only Bit field has no packing operation.
       -- Wider active records require their own storage correspondence.
-      let matchesField := d.rows.filterMap fun
-        | .nominal _ (.record _ names :: fields) =>
-          if names.contains written.member.text then some (names.length,fields) else none
-        | _ => none
-      if matchesField.isEmpty || !matchesField.all (· == (1,[.bit])) then throw .unsupported
-      let [.classical bit] ← child 0 receiver | throw .invalid
-      return [.classical bit]
+      let value ← child 0 receiver
+      let [.ordinary [.fixed (.record _ [name]),.fixed .bit]] := value.value | throw .unsupported
+      require (name == written.member.text)
+      let [.classical bit] := value.ports | throw .invalid
+      return ⟨SourceOwners.ordinaryBit,[.classical bit]⟩
     | .workspace written data dirty body =>
       let q ← child 0 data
       let scratch ← dirty.trees.mapM fun t => child 1 t.2
-      workspace d (← site) written q scratch.flatten body
+      let ports ← workspace d (← site) written q.ports (scratch.flatMap (·.ports)) body
+      let value := if scratch.isEmpty then q.value else .tuple 2 :: q.value ++ SourceOwners.quantumBit
+      return ⟨value,ports⟩
     | .call parsed args =>
       let values ← children args.trees
-      call d next (← site) parsed.call.callee values
+      let .ok result := SourceOwners.application d.rows frame.declaration parsed.call.callee
+        (values.map (·.value)) | throw .unsupported
+      let ports ← call d next (← site) parsed.call.callee (values.map (·.ports))
+      return ⟨result,ports⟩
     | .conditional _ predicate yes no =>
       let c ← child 0 predicate
-      branches (← site) c (child 1 yes) (child 2 no)
+      branches (← site) c.ports (child 1 yes) (child 2 no)
     | .staticConditional written yes no =>
       let some selected := written.predicate.evaluate 65 (naturalNames frame) (fun _ _ => none)
         | throw .unsupported
-      interval (← site) (.staticChoice selected) [] fun _ =>
+      intervalWith Operand.ports (← site) (.staticChoice selected) [] fun _ =>
         if selected then child 0 yes else child 1 no
     | .staticFold written initial body =>
       let first ← bound frame written.start
       let last ← bound frame written.stop
       if last < first || last-first > 64 then throw .capacity
       let seed ← child 0 initial
-      interval (← site) (.fold first last) seed fun _ =>
+      intervalWith Operand.ports (← site) (.fold first last) seed.ports fun _ =>
         (List.range' first (last-first)).foldlM (fun carry i => do
-          let localEnv ← bindPattern env written.carryPattern carry
+          let localEnv ← liftM (bindPattern env written.carryPattern carry)
           let actuals := {frame.actuals with naturals := (written.parts.index.text,i) :: frame.actuals.naturals}
           next {frame with iterations := frame.iterations ++ [i],actuals} (path ++ [1]) localEnv body) seed
     | .selection _ parsed _ =>
@@ -373,11 +404,11 @@ private def root {s} (d : SourceJudgment.Derivation s) : ReadM Ports := do
     p.effect == .observe && graph.rootInterface.isNone)
   let entry ← definition d s.entry
   let result ← visit d 96 {declaration := s.entry} [] [] entry.tree
-  require (result == p.classicalOutputs.map Port.classical && result.length == 1)
+  require (result.ports == p.classicalOutputs.map Port.classical && result.ports.length == 1)
   let st ← get
   require (st.cursor.pending.isEmpty && st.programs.eraseDups.length == graph.programs.size &&
     st.entries.eraseDups.length == graph.entries.size)
-  return result
+  return result.ports
 
 /-- The public request budget has already paid for native validation, the
 original catalogue and its duties. No cap is inferred from a proposed trace. -/

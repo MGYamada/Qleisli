@@ -77,13 +77,17 @@ private def visit (rows : List Judgment.Row) (decl : DefId) :
       | .empty .. => return ordinaryUnit
       | .literal .. => return ordinaryBit
       | .move _ term _ => moves decl path term
-      | .projection .. =>
-        let (name,fields) ← project 65 tree
-        use decl path name fields
+      | .projection written receiver =>
+        if let some (name,fields) := place 65 tree then
+          use decl path name fields
+        else
+          -- A call or constructor consumes its operands even when the
+          -- selected result field is copyable. Retain its occurrence.
+          field (← child 0 receiver) written.member.text
       | .record written fields =>
         let _ ← children fields.trees
-        nominal rows decl written.typeTokens
-      | .variant written => nominal rows decl written.typeTokens
+        liftM (nominal rows decl written.typeTokens)
+      | .variant written => liftM (nominal rows decl written.typeTokens)
       | .group written trees =>
         let values ← children trees.trees
         if values.isEmpty then return ordinaryUnit
@@ -91,7 +95,7 @@ private def visit (rows : List Judgment.Row) (decl : DefId) :
           return values.flatten
         return .tuple values.length :: values.flatten
       | .call parsed args =>
-        application rows decl parsed.call.callee (← children args.trees)
+        liftM (application rows decl parsed.call.callee (← children args.trees))
       | .exclusive call _ => access rows decl path call
       | .binding written value rest =>
         let rhs ← child 0 value

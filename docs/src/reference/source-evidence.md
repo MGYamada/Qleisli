@@ -351,22 +351,24 @@ interval. A shared provider has a distinct occurrence for every application.
 
 | Constructor | Required correspondence |
 | --- | --- |
-| Moves, bindings and tuples | Resolve original names and flat tuple patterns. Visit arguments, tuple components and statements left to right. Preserve the resulting port order. |
+| Moves, bindings and tuples | Resolve original names and visit operands left to right. Split parameter, let and fold patterns by the checked component types. An ordinary Unit takes no port, a quantum Unit takes one and a nested tuple retains all its leaves in order. |
 | Named calls | Check the original resolved target, token slice and mixed static ordinals. Bind each argument to the corresponding original parameter. Visit the body even for an empty interval. |
-| Operation formals | Match the exact one-bit contract step, evidence index, provider name, source rows and ports. Traverse the implementation and circuit specification separately at each use. |
+| Operation formals | Match the exact one-bit contract step, evidence index, provider name, source rows and ports. Include the original dependency modules and consulted reexports, even for an imported identity with no emitted instruction. Order each provider's source indices by module name, independently of the artifact's first-use order. Traverse the implementation and circuit specification separately at each use. |
 | Static selection and fold | Evaluate the written predicate or bounds with the closed natural bindings. Keep both arms in the source judgment. Check just the selected interval and every half-open iteration, including an unchanged carry for an empty range. |
-| Coherent selection | For a Bit selector, check the join, controlled actions and split. The supported labels are zero then one, with an identity provider or the primitive H in each arm. Check control polarity, target axis and step ranges even for an empty arm. |
+| Coherent selection | For a Bit selector, check the join, controlled actions and split. The supported labels are zero then one, with an identity provider or the primitive H in each arm. Check control polarity, target basis and step ranges even for an empty arm. Identity arms can preserve a zero-width target. |
 | Ordinary conditional | Match the condition, both blocks and the exact ordered merge of a single quantum or classical result. |
 | Primitive operations | Match unit packing and finishing, one-bit literal basis preparation, H, CNOT, join, discard, bit constants, scalar eighth phases and Z measurement on the supported direct forms. |
 | Transforms | Check control polarity, target axes, contract index, reverse flag and both provider program bodies. A directly inlined scalar adjoint requires the exact inverse phase and the original named phase body. |
 | Temporary access | Replace the suspended owner's token with the returned token for a whole-owner primitive. H requires `excl`. A scalar phase also permits `ctrl`. |
-| Nominal values | In the typed ordinary profile, follow the operands of the supported single-Bit record constructor and field projection through inlined helpers. |
+| Nominal values | In the typed ordinary profile, follow the operands of the supported single-Bit record constructor and field projection through inlined helpers. Resolve a field against its actual receiver, including a returned record. |
 | Workspace | In the typed workspace profile, check the one-Bit data and scratch binders, H use and logical operation. Clean uses the actual certified-compute operation. Dirty uses the actual join, unitary application and split. |
 
 The comparison admits up to 64 programs, 64 evidence entries, 96 nested
 expression and call levels and 64 iterations per fold. It allows at most
 512 visits, events and instructions combined. Each consumes 4,096 units
-from the work left after stage 3. The original native and catalogue
+from the work left after stage 3. Each provider's original dependency
+traversal has a 512-step cap and consumes the same remaining allowance,
+rounded up to a multiple of 4,096. The original native and catalogue
 limits also apply. Unsupported forms and exhausted budgets refuse.
 
 The [two caller examples](https://github.com/MGYamada/Qleisli/tree/main/tests/fixtures/authoring_sessions/structural-lowering-v034)
@@ -414,6 +416,8 @@ structural checks, then compares four ordered groups of rows.
    limited here to identity, H, scalar eighth phase and direct chains to
    those leaves. Unselected code also needs evidence. Neither a unitary
    effect nor a mathematical Meaning supplies executable access.
+   A call in a fold retains the invoking specialization's static arguments.
+   Each local index must match its separate iteration coordinate.
 4. Each active occurrence refers to one structural event. Input paths
    start with the argument ordinal and output paths start at the
    result root. Descending a tuple adds a component ordinal. Each quantum

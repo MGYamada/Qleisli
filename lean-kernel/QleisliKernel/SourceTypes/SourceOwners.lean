@@ -126,7 +126,7 @@ def introduce (decl : DefId) (path : List Nat) (pattern : List String) (value : 
 /-- Visibility and the original field declaration were checked by the
 catalogue. Walk its nominal type tree in declaration order. A nested read
 copies only its final field when that field is copyable. -/
-private def field (value : Value) (name : String) : CheckM Value := do
+def field (value : Value) (name : String) : CheckM Value := do
   let [.ordinary (.fixed (.record _ names) :: code)] := value | throw .invalid
   let mut remaining := code
   for label in names do
@@ -150,22 +150,24 @@ def use (decl : DefId) (path : List Nat) (name : String) (fields : List String :
     replace {scope with spent := key cell :: scope.spent}
   return selected
 
-def project : Nat → {tokens : List LocatedToken} → SourceSyntax.Tree tokens →
-    CheckM (String × List String) :=
-  Nat.rec (fun {_} _ => throw .capacity) (fun _ next {_} tree => do
+/-- Only a binding, possibly grouped and projected, permits a field read
+without first evaluating an expression by value. -/
+def place : Nat → {tokens : List LocatedToken} → SourceSyntax.Tree tokens →
+    Option (String × List String) :=
+  Nat.rec (fun {_} _ => none) (fun _ next {_} tree => do
     match tree with
     | .move _ [.name name] _ => return (name,[])
     | .projection written receiver =>
       let (name,fields) ← next receiver
       return (name,fields ++ [written.member.text])
     | .group group trees =>
-      let [child] := trees.trees | throw .unsupported
-      if (group.group.arguments.head?.bind (·.followingComma)).isSome then throw .unsupported
+      let [child] := trees.trees | none
+      if (group.group.arguments.head?.bind (·.followingComma)).isSome then none
       next child.2
-    | _ => throw .unsupported)
+    | _ => none)
 
 def nominal (rows : List Judgment.Row) (decl : DefId) (tokens : List LocatedToken) :
-    CheckM Value := do
+    Except Failure Value := do
   let localName ← match tokens.map (·.text) with
     | [name] => pure (decl.1,name)
     | [owner,"::",name] => pure (owner,name)
@@ -178,7 +180,7 @@ def nominal (rows : List Judgment.Row) (decl : DefId) (tokens : List LocatedToke
     | _ => none) | throw .invalid
   return [.ordinary (basis.map Semantics.SymbolicBasis.Atom.fixed)]
 
-def signature (rows : List Judgment.Row) (id : DefId) : CheckM Judgment.Signature := do
+def signature (rows : List Judgment.Row) (id : DefId) : Except Failure Judgment.Signature := do
   let some signature := rows.findSome? (fun
     | .declaration key s => if key == id then some s else none
     | _ => none) | throw .invalid
@@ -199,7 +201,7 @@ def quantumUnit : Value := [.owner [.fixed .unit]]
 Formal operation calls in this profile have one Bit target. The checked
 caller determines whether a control port is also present. -/
 def application (rows : List Judgment.Row) (decl : DefId) (tokens : List LocatedToken)
-    (arguments : List Value) : CheckM Value := do
+    (arguments : List Value) : Except Failure Value := do
   if let some target := callee rows decl tokens then
     return (← signature rows target).result
   let .ok transformed := SourceRuntimeTransformSyntax.read tokens | throw .invalid

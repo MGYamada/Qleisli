@@ -105,7 +105,9 @@ def owners (trace : SourceOwners.Trace) (events : List Event) (event : Event)
     | .access _ owner ctrl => do
       let value ← loan trace site owner ctrl
       pure ([value],value)
-    | .coherent _ => pure ([bit,bit],result)
+    | .coherent _ => do
+      let [.tuple 2,.owner [.fixed .bit],.owner basis] := result | throw .shape
+      pure ([bit,[.owner basis]],result)
     | .arm .. | .conditional | .staticChoice .. => pure ([],result)
     | .fold .. => pure ([← shape trace site [0]],result)
     | .workspace dirty => pure (if dirty then [bit,bit] else [bit],result)

@@ -2757,6 +2757,18 @@ private def change (edits : List (String × String)) : SourceJudgment.Subject :=
 #guard SourceUsage.outputs [.tuple 2,.owner [.fixed .bit],.owner [.fixed .bit]]
   [.quantum 3,.quantum 3] matches .error .shape
 
+-- A one-bit selector does not determine the target basis. Empty identity
+-- arms preserve a Q<Unit> target, even when it contributes no axes.
+#guard Id.run do
+  let site : StructuralLowering.Site := ⟨{declaration := ("main","main")},[],⟨1,20⟩⟩
+  let event : StructuralLowering.Event :=
+    ⟨site,.coherent "qif",⟨0,[]⟩,0,3,[.quantum 1,.quantum 2],[.quantum 5,.quantum 6]⟩
+  let trace : SourceOwners.Trace :=
+    ⟨[],[⟨("main","main"),[],[.tuple 2,.owner [.fixed .bit],.owner [.fixed .unit]]⟩]⟩
+  let .ok (before,after) := SourceUsage.owners trace [event] event none | return false
+  return before == [⟨[0],[.fixed .bit],1⟩,⟨[1],[.fixed .unit],2⟩] &&
+    after == [⟨[0],[.fixed .bit],5⟩,⟨[1],[.fixed .unit],6⟩]
+
 -- Two applications of the same operation may nest. The inner supplier
 -- lies inside the outer span but cannot justify the outer specialization.
 #guard
@@ -2765,6 +2777,177 @@ private def change (edits : List (String × String)) : SourceJudgment.Subject :=
   let inner := {outer with span := ⟨12,text.utf8ByteSize-1⟩}
   let occurrence : SourceProviders.Occurrence := ⟨("main","main"),slice text 12 23⟩
   beginsAt inner occurrence && !beginsAt outer occurrence
+
+-- Preserve QIRF and caller lengths while replacing every original text
+-- copy. QIRF escapes line breaks, the execution view contains them literally.
+private def edit (changes : List (String × String)) (source : String) : String :=
+  changes.foldl (fun text (a,b) =>
+    text.replace a (b ++ String.ofList (List.replicate (a.utf8ByteSize - b.utf8ByteSize) ' '))) source
+
+private def editedPacket (changes : List (String × String)) (hex : String) : ByteArray :=
+  changes.foldl (fun packet (a,b) =>
+    let padded := edit [(a,b)] a
+    let changed := replaceBytes packet a padded
+    if a.contains "\n" then
+      replaceBytes changed (a.replace "\n" "\\u000a") (padded.replace "\n" "\\u000a")
+    else changed) (decodePacket hex)
+
+private def editedCaller (changes : List (String × String)) : SourceJudgment.Subject :=
+  {Lowering.first with
+    sources := #[("leaf",edit changes Fixture.Structural.file),("main",edit changes Fixture.Structural.entry)]
+    request := request (editedPacket changes Fixture.Structural.caller)}
+
+private def foldChanges : List (String × String) := [
+  ("unitary fn choose[const n: Nat, const U: Op<Bit>](q: Q<Bit>) -> Q<Bit> requires n <= 1, Applicable(U) {",
+   "unitary fn choose[const n:Nat, const U:Op<Bit>](q:Q<Bit>) -> Q<Bit> requires n<=2,Applicable(U) { qfor"),
+  ("    if static n == 0 { U(q) } else { q }",
+   " static i in 0..n carry t=q{yield U(t);}"),
+  ("choose[0, forward](q)",
+   "choose[2, forward](q)")]
+
+private def nominalChanges : List (String × String) := [
+  ("struct Ticket { valid: Bit }\n\nclassical fn keep(_: Ticket, b: Bit) -> Bit { b }\n\nclassical fn source_helper(t: Ticket, u: Ticket) -> Bit {",
+   "struct Ticket{valid:Bit}\nstruct S{valid:Bit,x:Bit}\nclassical fn f(t:Ticket)->Ticket{t}\n\nclassical fn x(t:Ticket,u:Ticket)->Bit{"),
+  ("    keep(t, u.valid)",
+   "    f(u).valid"),
+  ("source_helper(Ticket",
+   "x            (Ticket")]
+
+private def leafChanges : List (String × String) := [
+  ("unitary fn forward(q: Q<Bit>) -> Q<Bit> { turn(q) }",
+   "unitary fn forward(q:Q<Bit>)->Q<Bit> { h(turn(q)) }"),
+  ("pub unitary fn turn(q: Q<Bit>) -> Q<Bit> { h(q) }",
+   "pub unitary fn turn(q: Q<Bit>) -> Q<Bit> { q }")]
+
+private def detachedChanges : List (String × String) := [
+  ("unitary fn forward(q: Q<Bit>) -> Q<Bit> { turn(q) }",
+   "unitary fn forward(q:Q<Bit>)->Q<Bit> { h(q) }")]
+
+private def tupleChanges : List (String × String) := [
+  ("    let after = qfor static i in 0..2 carry target = next { yield h(target); };",
+   "    let (u,p)=((),(c,h(h(next)))); let (c,after)=p;")]
+
+private def swapChanges : List (String × String) := [
+  ("    let after = qfor static i in 0..2 carry target = next { yield h(target); };",
+   "    let (u,p)=((),(c,h(h(next)))); let (after,c)=p;")]
+
+private def carryChanges : List (String × String) := [
+  ("    let after = qfor static i in 0..2 carry target = next { yield h(target); };",
+   "let (_,after)=qfor static i in 0..2 carry (u,t)=((),next){yield (u,h(t));};")]
+
+private def paramsChanges : List (String × String) := [
+  ("unitary fn choose[const n: Nat, const U: Op<Bit>](q: Q<Bit>) -> Q<Bit> requires n <= 1, Applicable(U) {",
+   "unitary fn choose[const n:Nat,const U:Op<Bit>]((u,q):(Unit,Q<Bit>))->Q<Bit> requires Applicable(U){"),
+  ("    let first = choose[0, forward](q);",
+   "let first=choose[0,forward](((),q));"),
+  ("    let next = choose[0, forward](first);",
+   "let next=choose[0,forward](((),first));")]
+
+private def projected : SourceJudgment.Subject :=
+  let packet := editedPacket nominalChanges affinePacket
+  let digest := fun (text : String) => RequestDigest.sha256 text.toUTF8
+  let escaped := nominalChanges.map fun (a,b) => (a.replace "\n" "\\u000a",b.replace "\n" "\\u000a")
+  let updated := replaceBytes packet (digest affineOriginal) (digest (edit escaped affineOriginal))
+  ⟨SourceJudgment.typedProfile,affineManifest,("main","main"),#[("main",edit nominalChanges affine)],
+    request updated exactWorkLimit "--ordinary-root-check+R_infty"⟩
+
+private def acceptance (edits : List (String × String)) (inspect : SourceUsage.Evidence → Bool) :=
+  sample (editedCaller edits) (edit edits Fixture.Structural.original) inspect
+
+-- Both contract instructions now arise from the first caller. The second
+-- call retains its real supplier but the original range has no iterations.
+#guard acceptance foldChanges fun e =>
+  let active := (instances e).filterMap fun step => step.provider.bind fun p =>
+    if p.formal.isSome then some (step.event,p.supplier) else none
+  let wrong := e.rows.map fun
+    | .occurrence step => Row.occurrence (if step.event == 11 then
+        {step with provider := step.provider.map (fun p => {p with supplier := 3})} else step)
+    | row => row
+  active == [(6,2),(11,2)] && refuses {e with rows := wrong} .invalid
+
+-- Check Stage 5 independently of the preceding event comparison. Changing
+-- either the loop coordinate or the enclosing Nat specialization is invalid.
+#guard Id.run do
+  let .ok d := SourceJudgment.derive (editedCaller foldChanges) | return false
+  let .ok es := StructuralLowering.read d | return false
+  let corrupt := fun (f : StructuralLowering.Frame → StructuralLowering.Frame) =>
+    es.modify 6 fun event => {event with site := {event.site with frame := f event.site.frame}}
+  let bad := fun events => SourceUsage.read d events matches .error (.occurrence 6 .provider)
+  return bad (corrupt fun frame => {frame with iterations := [1]}) &&
+    bad (corrupt fun frame => {frame with caller := some 16}) &&
+    bad (corrupt fun frame => {frame with actuals := {frame.actuals with providers := [("U",("leaf","turn"))]}})
+
+-- A temporary record returned by f is evaluated by value. Its single
+-- Bit field is independent of the unrelated wider record S.valid.
+#guard Id.run do
+  let s := projected
+  let some lower := lowering s | return false
+  let .ok d := SourceJudgment.derive s | return false
+  let .ok trace := SourceUsage.read d lower.events | return false
+  let e : SourceUsage.Evidence := ⟨SourceUsage.profile,lower,trace.rows⟩
+  let .ok _ := SourceUsage.check s e | return false
+  return (instances e).any (fun i => i.callee.any (·.declaration == ("main","f"))) &&
+    (usage e).any (fun u => u.declaration == ("main","x") && u.cell.name == "u" && u.action == .move)
+
+-- Keep the same H gate, moving it outside the cross-module identity.
+-- Removing that call entirely leaves a stale evidence source index.
+#guard Id.run do
+  let some facts := lowering (editedCaller leafChanges) | return false
+  let empty := facts.events.filter (fun event => event.kind == .invoke ("leaf","turn") {})
+  return empty.length == 4 && empty.all (fun event => event.start == event.stop)
+
+private def structuralRefusal (edits : List (String × String)) : Bool := Id.run do
+  let .ok d := SourceJudgment.derive (editedCaller edits) | return false
+  return StructuralLowering.read d matches .error .invalid
+#guard structuralRefusal detachedChanges
+
+-- The consulted reexport module remains in the source table even though
+-- it declares no executable body. The unrelated import stays out.
+-- The local order is facade, leaf, main even if leaf appeared first.
+private def reexport : Bool := Id.run do
+  let preamble := "#![no_implicit_prelude]\n"
+  let sources := #[
+    ("spare",preamble ++ "pub unitary fn idle(q:Q<Bit>)->Q<Bit>{q}"),
+    ("leaf",preamble ++ "pub unitary fn turn(q:Q<Bit>)->Q<Bit>{q}"),
+    ("facade",preamble ++ "pub use leaf::turn;"),
+    ("main",preamble ++ "use facade::turn; use spare::idle; unitary fn forward(q:Q<Bit>)->Q<Bit>{turn(q)}")]
+  let .ok c := ((GenericCatalogue.read sources).run exactWorkLimit).1 | return false
+  let st : StructuralLowering.State := {cursor := ⟨⟨0,[]⟩,0,[]⟩,remaining := 512}
+  let .ok (rows,_) := (StructuralLowering.providerSources c ("main","forward")).run st | return false
+  return rows == [2,1,3]
+#guard reexport
+
+-- The two-field outer tuple has widths zero and two. The active quantum
+-- paths must remain in order through lets, parameters and carry patterns.
+#guard acceptance tupleChanges (fun e => (instances e).length == 28)
+#guard structuralRefusal swapChanges
+#guard acceptance paramsChanges fun e =>
+  (instances e)[4]?.any fun step => step.inputs == [⟨[0,1],[.fixed .bit],3⟩]
+#guard acceptance carryChanges fun e =>
+  (instances e)[18]?.any fun step =>
+    step.inputs == [⟨[0,1],[.fixed .bit],5⟩] && step.outputs == [⟨[1],[.fixed .bit],7⟩]
+
+-- Equal aggregate counts can conceal a shifted owner. Bind the original
+-- shape twice with a repeated classical Bit and check every named slice.
+#guard Id.run do
+  let shape : GenericValues.Value := [.tuple 4,.ordinary [.fixed .unit],.owner [.fixed .bit],
+    .owner [.fixed .bit],.tuple 2,.ordinary [.fixed .bit],.ordinary [.fixed .bit]]
+  let ports : StructuralLowering.Ports := [.quantum 7,.quantum 8,.classical 0,.classical 0]
+  let fields : QuantumMoves.Term := [.tuple 4,.name "u",.name "q",.name "r",.name "flags"]
+  let .ok env := StructuralLowering.bindPattern [] fields ⟨shape,ports⟩ | return false
+  let some u := env.lookup "u" | return false
+  let some r := env.lookup "r" | return false
+  let some flags := env.lookup "flags" | return false
+  let second : StructuralLowering.Operand :=
+    ⟨.tuple 4 :: SourceOwners.ordinaryUnit ++ r.value ++ u.value ++ flags.value,
+     r.ports ++ u.ports ++ flags.ports⟩
+  let next : QuantumMoves.Term := [.tuple 4,.name "skip",.name "s",.name "v",.name "more"]
+  let .ok env := StructuralLowering.bindPattern env next second | return false
+  let getPorts := fun name => (env.lookup name).map StructuralLowering.Operand.ports
+  let bad : StructuralLowering.Ports := [.classical 0,.quantum 8,.quantum 7,.classical 0]
+  return getPorts "u" == some [] && getPorts "q" == some [.quantum 7] &&
+    getPorts "s" == some [.quantum 8] && getPorts "more" == some [.classical 0,.classical 0] &&
+    (StructuralLowering.bindPattern [] fields ⟨shape,bad⟩ matches .error .invalid)
 
 #print axioms Protocol.SourceUsage.check_binding
 #print axioms Protocol.SourceUsage.check_effects
@@ -2816,6 +2999,9 @@ private def capture (endAt result : String) :=
 #guard audit "classical fn twice(t:(Unit,(Bit,Bits<0>)))->((Unit,(Bit,Bits<0>)),(Unit,(Bit,Bits<0>))){(t,t)}" == .accepted
 #guard audit "classical fn twice(t:(Unit,(Bit,Bits<7>)))->((Unit,(Bit,Bits<7>)),(Unit,(Bit,Bits<7>))){(t,t)}" == .accepted
 #guard ticket "classical fn inspect(t:Ticket)->(Bit,Bit,Ticket){(t.valid,t.valid,t)}" == .accepted
+#guard ticket "classical fn forward(t: Ticket)->Ticket{t} classical fn get(t:Ticket)->Bit{forward(t).valid}" == .accepted
+#guard ticket "classical fn forward(t: Ticket)->Ticket{t} classical fn get(t:Ticket)->(Bit,Bit){(forward(t).valid,t.valid)}" == .ownership
+#guard ticket "classical fn fresh(b:Bit)->Bit{Ticket {valid:b}.valid}" == .accepted
 #guard ticket "classical fn inspect(t:Ticket)->(Ticket,Bit){(t,t.valid)}" == .ownership
 #guard ticket "classical fn inspect(t:Ticket)->(Ticket,Ticket){(t,t)}" == .ownership
 #guard ticket "classical fn twice(t:(Unit,(Bit,Ticket)))->((Unit,(Bit,Ticket)),(Unit,(Bit,Ticket))){(t,t)}" == .ownership
