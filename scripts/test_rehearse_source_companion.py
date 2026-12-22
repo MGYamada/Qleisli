@@ -45,11 +45,12 @@ class OfflineCompanion(unittest.TestCase):
             (root / "Cargo.toml").write_text(
                 f'[package]\nname="{name}"\nversion="{version}"\npublish={publish}\n')
 
-        for version in ("0.3.3", "0.3.4"):
+        for version in ("0.3.3", "0.3.4", "0.3.5"):
             manifest("qleisli", version, "false")
             self.assertEqual(rehearsal_version(root), version)
-        for name, version, publish in (("qlirgo", "0.3.4", "false"), ("qleisli", "0.3.5", "false"),
-                                       ("qleisli", "0.3.4", "true"), ("qleisli", "0.3.2", "false")):
+        for name, version, publish in (("qlirgo", "0.3.5", "false"), ("qleisli", "0.3.6", "false"),
+                                       ("qleisli", "0.3.5", "true"), ("qleisli", "0.3.2", "false"),
+                                       ("qleisli", "0.3.5-rc", "false")):
             manifest(name, version, publish)
             with self.assertRaises(DistributionError):
                 rehearsal_version(root)
@@ -267,6 +268,67 @@ class OfflineCompanion(unittest.TestCase):
         self.assertNotIn("RUSTFLAGS", env)
         self.assertNotIn("other", env["PATH"])
         self.assertEqual(env["CARGO_TARGET_X86_64_UNKNOWN_LINUX_MUSL_LINKER"], "musl-gcc")
+
+
+class NativeCompanion(unittest.TestCase):
+    def test_native_build_binds_the_exact_versioned_companion_before_building(self):
+        import native_companion as native
+        import v034_companion as previous
+        import v035_companion as current
+
+        for builder in (previous, current):
+            with self.subTest(version=builder.VERSION), tempfile.TemporaryDirectory() as directory:
+                work = Path(directory)
+                product, companion = work / "product", work / "companion"
+                selected = previous.COMPANION if builder is previous else "c" * 40
+                tree = previous.COMPANION_TREE if builder is previous else "d" * 40
+                version = builder.VERSION
+                plan = dict(target=builder.GNU, source="a" * 40, tree="b" * 40, companion=selected,
+                            companion_tree=tree, support_sha256=builder.pin(b"support"))
+                (work / builder.SUPPORT).write_bytes(b"support")
+                locks = {name: digest(name.encode()) for name in native.WORKSPACES}
+                pin = (f'format = 1\n[support-pair."{version}"]\nversion = "{version}"\nlinter = "qlilint"\n'
+                       f'commit = "{selected}"\n[support-pair."{version}".locks]\n' +
+                       "".join(f'"{name}" = "{sha}"\n' for name, sha in locks.items())).encode()
+                checkouts = {product: dict(commit=plan["source"], tree=plan["tree"], clean=True),
+                             companion: dict(commit=selected, tree=tree, clean=True)}
+                record = dict(product_version=version, source_tree=plan["tree"])
+                package = {"Cargo.lock": File(b"support lock")}
+                linked = {"Cargo.toml": File(b"[package]\npublish = false\n")}
+                identities = {name: dict(original_lock_sha256=value) for name, value in locks.items()}
+
+                def build(**changes):
+                    return builder.build(work, product, companion, work / "rust", plan | changes)
+
+                with (patch.object(native, "native_host"),
+                      patch.object(native, "clean_candidate", side_effect=checkouts.__getitem__),
+                      patch.object(native, "git", return_value=pin) as read,
+                      patch.object(native, "support_files", return_value=({}, record)),
+                      patch.object(native, "verify_package", return_value=package) as verify,
+                      patch.object(native, "capture_companion", return_value=(linked, identities)) as capture,
+                      patch.object(native, "extract_checked", side_effect=RuntimeError("reached extraction"))):
+                    # Stop at the first extraction, after all identity checks and before starting Cargo.
+                    with self.assertRaisesRegex(RuntimeError, "reached extraction"):
+                        build()
+                    read.assert_called_once_with(product, "--no-replace-objects", "show", plan["source"] + ":" + native.PIN)
+                    verify.assert_called_once_with(b"support", {}, version)
+                    capture.assert_called_once_with(companion, selected, work / "support", version, b"support lock")
+                    for changes in (dict(tree="e" * 40), dict(source="f" * 40),
+                                    dict(support_sha256=builder.pin(b"other"))):
+                        with self.subTest(changes=changes), self.assertRaises(ValueError):
+                            build(**changes)
+                    if builder is current:
+                        for changes in (dict(companion=previous.COMPANION), dict(companion_tree=previous.COMPANION_TREE),
+                                        dict(companion="main"), dict(companion_tree=None)):
+                            with self.subTest(changes=changes), self.assertRaises(ValueError):
+                                build(**changes)
+                    with patch.dict(checkouts[companion], commit="e" * 40), self.assertRaises(ValueError):
+                        build()
+                    with patch.dict(identities["."], original_lock_sha256="0" * 64), self.assertRaises(ValueError):
+                        build()
+                    read.return_value = pin.replace(selected.encode(), b"e" * 40)
+                    with self.assertRaisesRegex(ValueError, "unreviewed pair"):
+                        build()
 
 
 class IntelPackageTransfer(unittest.TestCase):

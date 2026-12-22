@@ -3,159 +3,19 @@
 
 Copyright 2026 Qleisli Project Contributors. SPDX-License-Identifier: Apache-2.0
 """
-from hashlib import sha256
-import io
-import json
-import os
-from pathlib import Path
-import platform
-import subprocess
-import tarfile
-import tomllib
-
-from check_distribution import clean_candidate, extract_checked, verify_extracted_source
-from check_maintained_support import support_pin, verify_locks
-from check_qleisli_sources import PIN
-from check_qlirgo_support import TOOLS, WORKSPACES, capture_companion, verify_resolution
-from check_release_ready import require
-from stage_qlirgo_support import support_files, verify_package
-from verify_v033_acquisition import GNU, TARGETS
+import native_companion as native
+from native_companion import ARCHIVE, GNU, TARGETS, TOOLS, encode, identity, image, install, native_host, pack, pin
 
 VERSION = "0.3.4"
 COMPANION = "cf0138d1ef17d2e87bf05dc16f9a92c190f37963"
 COMPANION_TREE = "bae2840db9d160bbdd6db5cee7c7bcca24518266"
 SUPPORT = "qleisli-tooling-0.3.4.crate"
-ARCHIVE = "companion.archive"
-
-
-def encode(value):
-    return (json.dumps(value, sort_keys=True, separators=(",", ":"), allow_nan=False) + "\n").encode()
-
-
-def pin(data):
-    return "sha256:" + sha256(data).hexdigest()
-
-
-def identity(data):
-    return dict(bytes=len(data), sha256=pin(data))
-
-
-def native_host(target):
-    require(target in TARGETS, "unsupported native target")
-    if target == GNU:
-        release = platform.freedesktop_os_release()
-        require(platform.system() == "Linux" and platform.machine() == "x86_64"
-                and release["ID"] == "ubuntu" and release["VERSION_ID"] == "24.04"
-                and os.confstr("CS_GNU_LIBC_VERSION") == "glibc 2.39", "expected Ubuntu 24.04 x86-64")
-        return dict(architecture=platform.machine(), os=release["PRETTY_NAME"], libc="2.39")
-    from sign_macos_package import require_native_target
-    require_native_target(target)
-    require(platform.mac_ver()[0].startswith("15."), "expected native macOS 15")
-    return dict(architecture=platform.machine(), os=platform.mac_ver()[0],
-                build=subprocess.check_output(["/usr/bin/sw_vers", "-buildVersion"], text=True).strip())
-
-
-def image(path):
-    require(path.is_file() and not path.is_symlink() and os.access(path, os.X_OK)
-            and 0 < path.stat().st_size <= 64 << 20, "invalid executable image")
-    return path.read_bytes()
-
-
-def pack(binaries, output):
-    identities = {}
-    with tarfile.open(output, mode="x:", format=tarfile.USTAR_FORMAT) as archive:
-        for name in sorted(TOOLS):
-            data = image(binaries / name)
-            identities[name] = identity(data)
-            item = tarfile.TarInfo("bin/" + name)
-            item.size, item.mode = len(data), 0o755
-            archive.addfile(item, io.BytesIO(data))
-    require(len({record["sha256"] for record in identities.values()}) == len(TOOLS), "duplicate tool")
-    return identities
-
-
-def install(archive, expected, destination):
-    require(identity(archive.read_bytes()) == expected["companion_asset"], "source archive changed")
-    destination.mkdir(mode=0o700)
-    with tarfile.open(archive, "r:") as source:
-        require(source.getnames() == ["bin/" + name for name in sorted(TOOLS)], "wrong companion tools")
-        for member in source.getmembers():
-            name = Path(member.name).name
-            require(member.type == tarfile.REGTYPE and member.mode == 0o755 and not member.linkname
-                    and not member.pax_headers and member.uid == member.gid == member.mtime == 0,
-                    "unexpected companion member")
-            contents = source.extractfile(member).read()
-            require(identity(contents) == expected["executables"][name], "changed companion executable")
-            path = destination / name
-            with path.open("xb") as output:
-                output.write(contents)
-            path.chmod(0o755)
-            require(image(path) == contents, "installed image changed")
 
 
 def resolve(workspace, package, target, env):
-    info = json.loads(subprocess.check_output(["cargo", "metadata", "--frozen", "--format-version=1",
-                                              "--filter-platform", target], cwd=workspace, env=env))
-    verify_resolution(info, package, VERSION)
-    deps = sorted((row["name"], row["version"], row["source"]) for row in info["packages"])
-    for name, version in (("rustix", "1.1.6"), ("libc", "0.2.191")):
-        require([v for n, v, _ in deps if n == name] == [version], "unexpected Unix dependency")
-    require(not any("gmp" in n.lower() or "mpfr" in n.lower() for n, _, _ in deps), "unexpected native library")
-    return dict(packages=len(deps), sha256=pin(encode(deps)))
+    return native.resolve(workspace, package, target, env, VERSION)
 
 
 def build(work, product, companion, rust_bin, plan, *, offline=False):
-    target = plan["target"]
-    native_host(target)
-    require(clean_candidate(product) == dict(commit=plan["source"], tree=plan["tree"], clean=True)
-            and clean_candidate(companion) == dict(commit=COMPANION, tree=COMPANION_TREE, clean=True),
-            "unexpected source pair")
-    reviewed = support_pin((product / PIN).read_bytes(), VERSION)
-    raw = (work / SUPPORT).read_bytes()
-    require(reviewed["commit"] == COMPANION and pin(raw) == plan["support_sha256"], "unreviewed pair")
-    sources, record = support_files(product, plan["source"])
-    require(record["source_tree"] == plan["tree"] and record["product_version"] == VERSION, "wrong source")
-    package = verify_package(raw, sources, VERSION)
-    support, root = work / "support", work / "linked"
-    linked, locks = capture_companion(companion, COMPANION, support, VERSION, package["Cargo.lock"].data)
-    verify_locks(locks, reviewed["locks"])
-    require(tomllib.loads(linked["Cargo.toml"].data.decode())["package"]["publish"] is False,
-            "expected the unpublished source companion")
-    extract_checked(package, support)
-    extract_checked(linked, root)
-    for name in ("build-home", "build-tmp", "target"):
-        (work / name).mkdir(mode=0o700)
-    if not offline:
-        (work / "cargo").mkdir(mode=0o700)
-    env = dict(PATH=f"{rust_bin}:/usr/bin:/bin:/usr/sbin:/sbin", HOME=str(work / "build-home"),
-               TMPDIR=str(work / "build-tmp"), LC_ALL="C", CARGO_TARGET_DIR=str(work / "target"),
-               CARGO_HOME=str(work / "cargo"), CARGO_PROFILE_RELEASE_STRIP="none",
-               CARGO_INCREMENTAL="0", CARGO_BUILD_JOBS="3",
-               RUSTFLAGS=f"--remap-path-prefix={work}=/qleisli-v034")
-    if target != GNU:
-        env["MACOSX_DEPLOYMENT_TARGET"] = "15.0"
-    rustc = subprocess.check_output(["rustc", "-vV"], text=True, env=env)
-    cargo = subprocess.check_output(["cargo", "-V"], text=True, env=env).strip()
-    require("release: 1.99.1" in rustc.splitlines() and f"host: {target}" in rustc.splitlines()
-            and cargo.startswith("cargo 1.99.1 "), "unexpected Rust toolchain")
-    if not offline:
-        for path in WORKSPACES:
-            subprocess.run(["cargo", "fetch", "--locked", "--target", target],
-                           cwd=root / path, env=env, check=True)
-    env["CARGO_NET_OFFLINE"] = "true"
-    graphs = {path: resolve(root / path, support, target, env) for path in WORKSPACES}
-    command = ["cargo", "build", "--frozen", "--release"]
-    binaries = work / "target/release"
-    subprocess.run([*command, "--bins"], cwd=root, env=env, check=True)
-    tools = pack(binaries, work / ARCHIVE)
-    subprocess.run([*command, "--example", "review_pair_trial"], cwd=root, env=env, check=True)
-    reviewer = identity(image(binaries / "examples/review_pair_trial"))
-    require(tools == {name: identity(image(binaries / name)) for name in TOOLS}, "source tools changed")
-    verify_extracted_source(package, support)
-    verify_extracted_source(linked, root)
-    require((work / SUPPORT).read_bytes() == raw, "support archive changed")
-    return dict(source=COMPANION, tree=COMPANION_TREE, upstream=plan["source"], target=target,
-                rustc=rustc, cargo=cargo, locks=locks, graphs=graphs, executables=tools,
-                support_crate=identity(raw), companion_asset=identity((work / ARCHIVE).read_bytes()),
-                reviewer=reviewer, commands=[[*command, "--bins"], [*command, "--example", "review_pair_trial"]],
-                strip=env["CARGO_PROFILE_RELEASE_STRIP"], remap_root="/qleisli-v034")
+    pair = native.Pair(VERSION, COMPANION, COMPANION_TREE)
+    return native.build(work, product, companion, rust_bin, plan, pair, offline=offline)

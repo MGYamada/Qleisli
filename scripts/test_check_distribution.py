@@ -170,6 +170,49 @@ class RegistryRetirementTests(unittest.TestCase):
 
 
 class SupportCrateTests(unittest.TestCase):
+    def test_v035_stages_the_graph_and_refuses_unreviewed_compiler_inputs(self):
+        import stage_qlirgo_support as staging
+
+        commit = "c" * 40
+        current = tomllib.loads((ROOT / "Cargo.toml").read_text())["package"]["version"]
+        # Adapt just the compiler's three local lock entries and its manifests.
+        # Shared source selection, archive inventory and dependency checks are real.
+        def capture(version, *, exclude=None, publish=False):
+            def files(root, selected, *, paths):
+                self.assertEqual((root, selected), (ROOT, commit))
+                result = {}
+                for path in paths:
+                    source = root / path
+                    if path == exclude:
+                        continue
+                    if source.is_dir():
+                        result[path + "/example.rs"] = File(b"// directory input\n")
+                    else:
+                        raw = source.read_bytes()
+                        if path in {"Cargo.toml", "Cargo.lock", "stdlib/Qlirgo.toml"}:
+                            raw = raw.replace(f'version = "{current}"'.encode(), f'version = "{version}"'.encode())
+                        if publish and path == "Cargo.toml":
+                            raw = raw.replace(b"publish = false", b"publish = true")
+                        result[path] = File(raw)
+                return result
+
+            with patch.object(staging, "git", side_effect=[commit.encode(), b"d" * 40]), \
+                    patch.object(staging, "tracked_files", side_effect=files):
+                return staging.support_files(ROOT, commit)
+
+        files, record = capture("0.3.5")
+        self.assertEqual(record["product_version"], "0.3.5")
+        self.assertEqual(files["src/qrate_graph.rs"].data, (ROOT / "src/qrate_graph.rs").read_bytes())
+        self.assertIn("src/qrate_graph/example.rs", record["inputs"])
+        self.assertEqual(tomllib.loads(files["Cargo.toml"].data.decode())["package"]["version"], "0.3.5")
+        for path in ("src/qrate_graph", "src/qrate_graph.rs"):
+            with self.subTest(path=path), self.assertRaisesRegex(DistributionError, "missing support crate input"):
+                capture("0.3.5", exclude=path)
+        with self.assertRaisesRegex(DistributionError, "unpublished"):
+            capture("0.3.5", publish=True)
+        with self.assertRaisesRegex(DistributionError, "unsupported Qleisli"):
+            capture("0.3.6")
+
     def test_the_support_crate_is_staged_as_if_the_compiler_had_no_wide_build(self):
         from stage_qlirgo_support import support_lock, support_manifest
 
@@ -294,7 +337,7 @@ class SupportCrateTests(unittest.TestCase):
                 verify_locks({".": original["."]}, pinned["locks"])
 
     def test_unpublished_support_links_all_four_original_locks(self):
-        for version in ("0.3.3", "0.3.4"):
+        for version in ("0.3.3", "0.3.4", "0.3.5"):
             with self.subTest(version=version):
                 self.check_unpublished_support(version)
 
@@ -306,22 +349,23 @@ class SupportCrateTests(unittest.TestCase):
         package = Path("/captured/qleisli-tooling")
         support = (f'version = 4\n\n[[package]]\nname = "qleisli-tooling"\nversion = "{version}"\n'
                    'dependencies = [\n "rustix",\n]\n\n')
-        for dependency, pin in (("libc", "0.2.182"), ("rustix", "1.1.6")):
+        libc = "0.2.191" if version == "0.3.5" else "0.2.182"
+        for dependency, pin in (("libc", libc), ("rustix", "1.1.6")):
             support += (f'[[package]]\nname = "{dependency}"\nversion = "{pin}"\n'
                         f'source = "{REGISTRY}"\nchecksum = "{"f" * 64}"\n\n')
         unix = '[target.\'cfg(unix)\'.dependencies]\nrustix = { version = "=1.1.6", features = ["fs"] }\n'
         verify_v033_unix_pins(tomllib.loads(unix), support.encode())
         files, locks = {}, {}
         for workspace in WORKSPACES:
-            name = Path(workspace).name or "qlirgo"
-            manifest = f'[package]\nname = "{name}"\nversion = "{version}"\n'
+            name = "qlirgo" if workspace == "." else Path(workspace).name + "-engine"
+            manifest = f'[package]\nname = "{name}"\nversion = "{version}"\npublish = false\n'
             if workspace == ".":
                 manifest += ('[dependencies]\nqleisli = { workspace = true }\n'
-                             '[workspace.dependencies]\nlibc = "=0.2.182"\n')
+                             f'[workspace.dependencies]\nlibc = "={libc}"\n')
             else:
                 manifest += '[dependencies]\n'
             manifest += f'qleisli = {{ package = "qleisli-tooling", version = "={version}" }}\n' + unix
-            manifest += 'libc = { workspace = true }\n' if workspace == "." else 'libc = "=0.2.182"\n'
+            manifest += 'libc = { workspace = true }\n' if workspace == "." else f'libc = "={libc}"\n'
             lock = support + (f'[[package]]\nname = "{name}"\nversion = "{version}"\n'
                               'dependencies = [\n "qleisli-tooling",\n "libc",\n "rustix",\n]\n')
             files[str(Path(workspace) / "Cargo.toml")] = File(manifest.encode())
@@ -341,14 +385,30 @@ class SupportCrateTests(unittest.TestCase):
             self.assertEqual(files[lock], linked[lock])
             self.assertIn(f'path = "{package}"'.encode(), linked[manifest].data)
             for path, before, after in (
-                (manifest, b"=1.1.6", b"=1.1.3"), (manifest, b"=0.2.182", b"0.2.182"),
+                (manifest, b"=1.1.6", b"=1.1.3"), (manifest, f"={libc}".encode(), libc.encode()),
                 (manifest, f"={version}".encode(), b"=0.3.2"), (lock, b"1.1.6", b"1.1.3"),
-                (lock, b"0.2.182", b"0.2.177"), (lock, f'"{version}"'.encode(),
+                (lock, libc.encode(), b"0.2.177"), (lock, f'"{version}"'.encode(),
                                                   f'"{version}"\nchecksum = "fake"'.encode()),
             ):
                 changed = File(files[path].data.replace(before, after, 1))
                 with self.subTest(path=path, after=after), self.assertRaises(DistributionError):
                     capture(files | {path: changed})
+            if version == "0.3.5":
+                for path, before, after in (
+                    (manifest, b"publish = false", b"publish = true"),
+                    (manifest, b"publish = false", b""),
+                    (manifest, b"name = ", b'name = "other"\n# '),
+                    (lock, b'"rustix",', b'"unreviewed",'),
+                    (lock, b'version = "0.3.5"', b'version = "0.3.5"\nsource = "' +
+                     REGISTRY.encode() + b'"\nchecksum = "' + b"f" * 64 + b'"'),
+                ):
+                    changed = File(files[path].data.replace(before, after, 1))
+                    with self.subTest(path=path, after=after), self.assertRaises(DistributionError):
+                        capture(files | {path: changed})
+                old_libc = {path: File(files[path].data.replace(b"0.2.191", b"0.2.190"))
+                            for path in (manifest, lock)}
+                with self.subTest(workspace=workspace), self.assertRaisesRegex(DistributionError, "0.2.191"):
+                    capture(files | old_libc)
 
         selected = dict(name=NAME, id="local", version=version, source=None,
                         manifest_path=str(package / "Cargo.toml"), targets=[dict(kind=["lib"])])
@@ -379,6 +439,9 @@ class SupportCrateTests(unittest.TestCase):
                 return selected_pin(Path(directory), requested)
 
         self.assertEqual(selected(pinned), pinned)
+        for version in ("0.3.5-rc", "0.3.6"):
+            with self.subTest(version=version), self.assertRaisesRegex(DistributionError, "no exact"):
+                selected(dict(pinned, version=version), requested=version, version=version)
         commit, locks = pinned["commit"], pinned["locks"]
         exact = "no exact support-linked companion pin"
         all_locks = "must pin all four original companion locks"
@@ -413,6 +476,38 @@ class SupportCrateTests(unittest.TestCase):
         ):
             with self.subTest(label), self.assertRaisesRegex(DistributionError, exact):
                 selected(pinned, **options)
+
+    def test_v035_local_check_requires_the_selected_companion_and_all_its_locks_before_cargo(self):
+        import check_qlirgo_support as support
+
+        commit = "b" * 40
+        locks = {name: digest(name.encode()) for name in support.WORKSPACES}
+        raw = ('format = 1\n[support-pair."0.3.5"]\nversion = "0.3.5"\nlinter = "qlilint"\n'
+               f'commit = "{commit}"\n[support-pair."0.3.5".locks]\n' +
+               "".join(f'"{name}" = "{sha}"\n' for name, sha in locks.items())).encode()
+        workspace = {name: dict(original_lock_sha256=value) for name, value in locks.items()}
+        with (tempfile.TemporaryDirectory() as directory,
+              patch.object(support, "support_files", return_value=({}, dict(product_version="0.3.5"))),
+              patch.object(support, "git", return_value=raw),
+              patch.object(support, "verify_package", return_value={"Cargo.lock": File(b"linked")}),
+              patch.object(support, "capture_companion") as capture):
+            root = Path(directory)
+            archive = root / "package"
+            archive.write_bytes(b"test archive")
+
+            def check(selected):
+                support.check(root, "a" * 40, root, selected, archive, root / "missing-checker", root / "work")
+
+            with self.assertRaisesRegex(DistributionError, "commit differs"):
+                check("c" * 40)
+            capture.assert_not_called()
+            for name in locks:
+                capture.return_value = {}, workspace | {name: dict(original_lock_sha256="0" * 64)}
+                with self.subTest(name=name), self.assertRaisesRegex(DistributionError, "locks differ"):
+                    check(commit)
+            capture.return_value = {}, workspace
+            with self.assertRaisesRegex(DistributionError, "native Lean checker"):
+                check(commit)
 
     def test_archive_retains_the_exact_library_and_has_no_binary(self):
         from stage_qlirgo_support import NAME, verify_package

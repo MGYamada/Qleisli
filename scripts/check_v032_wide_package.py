@@ -23,9 +23,10 @@ from check_ratification_packet import json_object
 from check_release_ready import require
 from check_v031_first_use import PROJECT, SOURCE as FIRST_QUBIT
 from native_packet import envelope, parse_reply, verification_projection, verification_request
+from stage_qlirgo_support import PAIRED_VERSIONS
 
 VERSION = "0.3.2"
-WIDE_VERSIONS = (VERSION, "0.3.3", "0.3.4")
+WIDE_VERSIONS = (VERSION, *PAIRED_VERSIONS)
 LEGACY_VERSION = "0.3.1"
 EDITION = "2026"
 COEFFICIENT_MODE = "--coefficient-check"

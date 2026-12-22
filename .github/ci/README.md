@@ -84,7 +84,7 @@ limits on the same pair and records the AC5 benchmarks on its pinned GMP for
 when the cache has no copy matching the pin, accounts for the 90-minute
 allowance.
 
-The 0.3.3 and 0.3.4 Intel workflow uses two native jobs. The first builds the
+The Intel workflow for 0.3.3 through 0.3.5 uses two native jobs. The first builds the
 package and runs the native, compatibility, QFT, timing and GMP checks.
 It passes an intermediate ZIP and its independently recorded digest
 to the same run and attempt. The second verifies and expands that
@@ -94,7 +94,7 @@ combined rehearsal artifact. The intermediate ZIP cannot be selected
 for signing. On failure, rerun the entire workflow so both jobs and the
 package receipts use one attempt.
 
-For 0.3.3 and 0.3.4 the same pair also runs the Book's three-qubit QFT project
+For 0.3.3 through 0.3.5 the same pair also runs the Book's three-qubit QFT project
 and the exercise without the final axis reversal. See
 `evidence/book-qft/report.json` for project and binary digests, the
 native decisions and both distributions. The replay compares the
@@ -104,7 +104,7 @@ comparison with `std::transform::qft` remains in
 [the native lesson tests](../../tests/qft_hierarchy/book.rs).
 These observations do not establish general source preservation.
 
-The 0.3.3 and 0.3.4 package job also stages the support crate and fetches the
+The package job for 0.3.3 through 0.3.5 also stages the support crate and fetches the
 source companion pinned by that commit. It verifies all four locks
 before and after local linking. Run the four frozen workspace test
 suites before isolation because their process tests require `ps` on
@@ -277,10 +277,41 @@ publish, change proof status or issue GitHub producer receipts.
 bash scripts/validate_local.sh full "$BASE_SHA"
 ```
 
-For a v0.3.2, v0.3.3 or v0.3.4 release rehearsal, use a trusted verifier checkout and pass the
+For release rehearsals from v0.3.2 through v0.3.5, use a trusted verifier checkout and pass the
 independently reviewed criteria and approval commits. The positional commit
 still selects the continuity comparison. The approval check precedes builds
 and records its receipt with the local results.
+
+For v0.3.5, keep the product candidate, reviewed requirements and owner
+approval in three separate commits. The candidate must supply a
+`support-pair."0.3.5"` table in [the pairing file](qleisli-companion.toml).
+Record the exact unpublished qlirgo commit and the original SHA-256 of
+each of its four locks. Linking the staged graph frontend from
+`qleisli-tooling` must preserve every lock byte. A native build plan must
+also identify that companion's full Git tree in `companion_tree`. Until
+the new pin has been reviewed, the v0.3.5 checks fail without selecting a
+previous companion.
+
+At the requirements commit, use `release/v0.3.5-requirements.json` with
+format `qleisli.v035-release-requirements`, version 1 and lineage
+`independent-review`. Bind the candidate's exact commit, `scope.source_tree`
+and complete `scope.support_pair`. Bind the path and SHA-256 of
+`release/v0.3.5-requirements-review.md` in `scope.review` at that same
+requirements commit. The later `release/v0.3.5-requirements-approval.json`
+must identify the owner's unedited approval of the exact requirements
+commit and file digest. Check the original candidate from an independent
+verifier checkout containing all three commits.
+
+```sh
+python3 "$TRUSTED_VERIFIER/scripts/check_v035_requirements.py" \
+  --root "$TRUSTED_VERIFIER" --candidate "$CANDIDATE_SHA" \
+  --base-ref "$REQUIREMENTS_SHA" --approval-commit "$APPROVAL_SHA"
+```
+
+Run local `release` validation below from the clean product candidate.
+Its verifier selects the candidate from that checkout's HEAD. A successful
+requirements check authenticates the recorded review. Signing,
+publication and promotion require their own approvals.
 
 For v0.3.4, authenticate the release criteria with
 `scripts/check_v034_requirements.py`. The candidate, criteria and owner
@@ -344,10 +375,10 @@ checks the gate sequence, operand order and terminal slots in the resulting IR.
 | `proofs` | Rebuild and audit the schema, kernel and mathematical proofs, replay the fixed constitutional verifiers, audit QPTL and its application modules with private-axiom regressions |
 | `rust` | Native-gated Rust and MSRV suites, research and lint, source contracts, semantics and representative corpus |
 | `native`, `interop`, `bundle` | Complete comparison manifest, independent external validators, or fresh relocated native archive |
-| `distribution` | Verified support crate and maintained-source audit with the pinned companion in v0.3.2 through v0.3.4. The v0.3.1 path uses the compiler package and source archive. |
+| `distribution` | Verified support crate and maintained-source audit with the pinned companion in v0.3.2 through v0.3.5. The v0.3.1 path uses the compiler package and source archive. |
 | `full` | Size, integrity, proof, Rust, native, interop, Julia, bundle, distribution and Book checks on this host |
 | `site` | Distribution plus stdlib API, QPTL HTML and site rehearsal |
-| `release` | Full checks and versioned site rehearsal. v0.3.2 through v0.3.4 authenticate the approval as shown above and use the support-linked audit. For v0.3.1 set `RELEASE_APPROVAL_COMMIT` and use the reviewed requirements commit as the base. |
+| `release` | Full checks and versioned site rehearsal. v0.3.2 through v0.3.5 authenticate the approval as shown above and use the support-linked audit. For v0.3.1 set `RELEASE_APPROVAL_COMMIT` and use the reviewed requirements commit as the base. |
 | `shadow` | Opt-in native driver comparison |
 | `records` | Regenerate a reviewable proof-record patch in a disposable checkout |
 

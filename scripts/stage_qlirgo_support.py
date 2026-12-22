@@ -37,13 +37,17 @@ LEGACY_WIDE_FEATURES = PACKAGED_FEATURES | {
 WIDE_CFG = b"qleisli_wide_rinf_gmp"
 GMP_MARKERS = (WIDE_CRATE, GMP_CRATE, 'links = "gmp"', "rinf-gmp/")
 REGISTRY = "registry+https://github.com/rust-lang/crates.io-index"
+# An unreviewed version must not inherit the latest packaging or lock policy.
+GRAPH_VERSIONS = ("0.3.4", "0.3.5")
+PAIRED_VERSIONS = ("0.3.3", *GRAPH_VERSIONS)
+SUPPORT_VERSIONS = ("0.3.1", "0.3.2", *PAIRED_VERSIONS)
 
 
 def rehearsal_version(root=ROOT):
     """Select the package rehearsal from this checkout's compiler manifest."""
     package = tomllib.loads((root / "Cargo.toml").read_text(encoding="utf-8"))["package"]
     require(package["name"] == "qleisli" and package.get("publish") is False
-            and package["version"] in ("0.3.3", "0.3.4"), "unsupported compiler for the paired rehearsal")
+            and package["version"] in PAIRED_VERSIONS, "unsupported compiler for the paired rehearsal")
     return package["version"]
 
 
@@ -68,6 +72,8 @@ def verify_v033_unix_pins(manifest, lock, *, companion=None):
     require(re.fullmatch(r"(?:0|[1-9][0-9]*)(?:\.(?:0|[1-9][0-9]*)){2}", libc)
             and tuple(map(int, libc.split("."))) >= (0, 2, 182),
             "support pair requires libc 0.2.182 or later")
+    if manifest.get("package", {}).get("version") == "0.3.5":
+        require(libc == "0.2.191", "the v0.3.5 support pair must lock libc 0.2.191")
     if companion is not None:
         declared = unix.get("libc")
         if companion == ".":
@@ -182,10 +188,12 @@ def support_files(root, commit):
     captured = tracked_files(root, commit, paths=PATHS)
     manifest = tomllib.loads(captured["Cargo.toml"].data.decode())
     version = manifest["package"]["version"]
-    require(manifest["package"]["name"] == "qleisli" and re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", version),
-            "expected a Qleisli product version")
+    require(manifest["package"]["name"] == "qleisli" and version in SUPPORT_VERSIONS,
+            "unsupported Qleisli product for the tooling crate")
+    if version in PAIRED_VERSIONS:
+        require(manifest["package"].get("publish") is False, "expected an unpublished Qleisli CLI")
     paths = PATHS
-    if tuple(map(int, version.split("."))) >= (0, 3, 4):
+    if version in GRAPH_VERSIONS:
         captured.update(tracked_files(root, commit, paths=GRAPH_PATHS))
         paths += GRAPH_PATHS
     for path in paths:
@@ -211,7 +219,7 @@ def support_files(root, commit):
     for name in ("Cargo.toml", "Cargo.lock"):
         text = files[name].data.decode()
         require(not any(marker in text for marker in GMP_MARKERS), f"the support crate's {name} names GMP")
-    if version in ("0.3.3", "0.3.4"):
+    if version in PAIRED_VERSIONS:
         verify_v033_unix_pins(manifest, captured["Cargo.lock"].data)
         verify_v033_unix_pins(tomllib.loads(files["Cargo.toml"].data.decode()), files["Cargo.lock"].data)
     return files, receipt

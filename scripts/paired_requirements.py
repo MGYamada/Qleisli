@@ -14,11 +14,12 @@ from check_maintained_support import support_pin
 from check_qleisli_sources import PIN
 from check_ratification_packet import PacketError, ROOT, json_object
 from check_release_ready import digest, envelope, git, require
+from stage_qlirgo_support import PAIRED_VERSIONS
 from stable_readiness import approved_release_requirements
 
 
 def check(root, base, approval_commit, *, version, api=None, candidate=None):
-    require(version in ("0.3.3", "0.3.4"), "unsupported paired release version")
+    require(version in PAIRED_VERSIONS, "unsupported paired release version")
     profile = "v" + version.replace(".", "")
     requirements_path = f"release/v{version}-requirements.json"
     approval_path = f"release/v{version}-requirements-approval.json"
@@ -56,9 +57,10 @@ def main(version):
     parser.add_argument("--root", type=Path, default=ROOT)
     parser.add_argument("--base-ref", required=True)
     parser.add_argument("--approval-commit", required=True)
+    parser.add_argument("--candidate", help="exact product commit to check instead of the root checkout's HEAD")
     args = parser.parse_args()
     try:
-        report = check(args.root, args.base_ref, args.approval_commit, version=version)
+        report = check(args.root, args.base_ref, args.approval_commit, version=version, candidate=args.candidate)
     except (PacketError, DistributionError, OSError, ValueError, subprocess.TimeoutExpired) as error:
         parser.exit(1, f"v{version} requirements approval failed: {error}\n")
     print(json.dumps(report, sort_keys=True))

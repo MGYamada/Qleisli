@@ -96,6 +96,7 @@ class SourceChecksTests(unittest.TestCase):
             'SyntheticRelease.test_v032_approval_binds_the_exact_candidate_and_review',
             'SyntheticRelease.test_v033_approval_binds_the_candidate_tree_and_all_companion_locks',
             'SyntheticRelease.test_v034_approval_binds_the_candidate_tree_and_all_companion_locks',
+            'SyntheticRelease.test_v035_approval_binds_the_candidate_tree_and_all_companion_locks',
         ))
         self.assertEqual(commands, expected)
         workflow = (checks.ROOT / '.github/workflows/ci.yml').read_text()
@@ -512,6 +513,39 @@ case "$mode" in
                     self.assertEqual(result.returncode == 0, ok, result.stderr)
                     self.assertEqual("checks passed" in result.stdout, ok)
 
+    def test_kernel_job_uses_only_the_matching_source_diagnostic_inputs(self):
+        workflow = (checks.ROOT / ".github/workflows/ci.yml").read_text()
+        step = workflow.split("Exercise exact scalar arithmetic and source diagnostics\n", 1)[1]
+        shell = textwrap.dedent(step.split("run: |\n", 1)[1].split("\n        shell:", 1)[0])
+        # Execute the hosted selector and its final cmp. The kernel job itself
+        # runs the Lean producer, while this routing test checks the exact files.
+        probe = r"""
+set -euo pipefail
+lake() {
+  [[ $5 == ../tests/fixtures/source_evidence_v031/Diagnostic.lean ]] || return 0
+  for name in Qlirgo.toml main.qli bridge.qli leaf.qli main.qirf; do
+    cmp "$6/$name" "../tests/fixtures/source_evidence_v031/$name"
+  done
+  cmp "$6/main.qlr" "$EXPECTED/main.qlr"
+  cat "$EXPECTED/refusal.txt"
+}
+"""
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "lean-kernel").mkdir()
+            (root / "tests").symlink_to(checks.ROOT / "tests", target_is_directory=True)
+            for version in ("0.3.1", "0.3.2", "0.3.3", "0.3.4", "0.3.5", "0.3.6"):
+                (root / "Cargo.toml").write_text(f'[package]\nversion = "{version}"\n')
+                expected = checks.ROOT / "tests/fixtures" / ("source_evidence_v" + version.replace(".", ""))
+                result = subprocess.run(["bash", "-c", probe + shell], cwd=root / "lean-kernel",
+                                        env=os.environ | {"EXPECTED": str(expected)}, capture_output=True, text=True)
+                with self.subTest(version=version):
+                    if version == "0.3.6":
+                        self.assertNotEqual(result.returncode, 0)
+                        self.assertIn("Missing source-evidence diagnostic fixture", result.stderr)
+                    else:
+                        self.assertEqual(result.returncode, 0, result.stderr)
+
     def test_v032_local_modes_select_the_support_route_and_authenticate_before_builds(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory).resolve()
@@ -551,7 +585,8 @@ from pathlib import Path
 with Path(os.environ["QLEISLI_ROUTE_TEST_TRACE"]).open("a", encoding="utf-8") as stream:
     stream.write(json.dumps(sys.argv[1:]) + "\n")
 script = Path(sys.argv[1]).name
-if script in {"check_v032_requirements.py", "check_v033_requirements.py", "check_v034_requirements.py"}:
+if script in {"check_v032_requirements.py", "check_v033_requirements.py", "check_v034_requirements.py",
+              "check_v035_requirements.py"}:
     if os.environ.get("QLEISLI_ROUTE_TEST_APPROVAL_FAILURE") == "1":
         raise SystemExit(82)
     print(json.dumps({"status": "fixture approval"}))
@@ -621,7 +656,7 @@ python3() {
                  str(output / "native-runtime/results.json"), "--work", str(output / "maintained-support")],
             ])
 
-            for version, profile in (("0.3.3", "v033"), ("0.3.4", "v034")):
+            for version, profile in (("0.3.3", "v033"), ("0.3.4", "v034"), ("0.3.5", "v035")):
                 manifest.write_text(f'[package]\nversion = "{version}"\n', encoding="utf-8")
                 git("commit", "--quiet", "-am", "aligned candidate fixture")
                 head = git("rev-parse", "HEAD")
@@ -640,7 +675,7 @@ python3() {
                 self.assertEqual(release.returncode, 81)
                 self.assertEqual(len(list(root.glob(f"qleisli-validation.*/{profile}-requirements-approval.json"))), 1)
 
-            manifest.write_text('[package]\nversion = "0.3.5"\n', encoding="utf-8")
+            manifest.write_text('[package]\nversion = "0.3.6"\n', encoding="utf-8")
             git("commit", "--quiet", "-am", "future release fixture")
             unknown, calls = run("release")
             self.assertEqual(unknown.returncode, 2)

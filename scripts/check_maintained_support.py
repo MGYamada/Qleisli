@@ -8,16 +8,15 @@ import json
 import os
 from pathlib import Path
 import subprocess
-import tomllib
 
 from check_distribution import (
     DistributionError, clean_candidate, digest, extract_checked, git, preview_log, require,
     verify_extracted_source,
 )
 from check_qleisli_sources import PIN, audit_maintained, file_digest
-from check_qlirgo_support import TOOLS, WORKSPACES, capture_companion, verify_resolution
+from check_qlirgo_support import TOOLS, WORKSPACES, capture_companion, support_pin, verify_locks, verify_resolution
 from check_ratification_packet import json_object
-from check_release_ready import COMMIT, SHA, capture_context
+from check_release_ready import SHA, capture_context
 from ci_source_checks import describe, snapshot
 from stage_qlirgo_support import NAME, ROOT, support_files, verify_package
 from stage_stdlib_api import generate as generate_stdlib, source_id
@@ -28,26 +27,6 @@ RUST = "1.99.1"
 
 def selected_pin(root, version):
     return support_pin((root / PIN).read_bytes(), version)
-
-
-def support_pin(raw, version):
-    config = tomllib.loads(raw.decode("utf-8"))
-    pin = config.get("support-pair", {}).get(version)
-    require(type(config.get("format")) is int and config["format"] == 1 and isinstance(pin, dict)
-            and set(pin) == {"version", "commit", "linter", "locks"}
-            and pin["version"] == version and pin["linter"] == "qlilint"
-            and type(pin["commit"]) is str and COMMIT.fullmatch(pin["commit"]),
-            "no exact support-linked companion pin")
-    locks = pin["locks"]
-    require(type(locks) is dict and set(locks) == set(WORKSPACES)
-            and all(type(value) is str and SHA.fullmatch(value) for value in locks.values()),
-            "the support pairing must pin all four original companion locks")
-    return pin
-
-
-def verify_locks(workspaces, expected):
-    actual = {workspace: info["original_lock_sha256"] for workspace, info in workspaces.items()}
-    require(actual == expected, "original companion workspace locks differ from the pairing pin")
 
 
 def fetch_companion(work, commit):
