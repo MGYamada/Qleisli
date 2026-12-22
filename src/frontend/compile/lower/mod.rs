@@ -177,10 +177,15 @@ fn verification_error_in_segment(
             ErrorCode::InvalidIr
         },
         match &compiler.checking {
-            Some(key) => format!(
-                "{message} while checking {}",
-                compiler.source.resolution.path(*key)
-            ),
+            Some(key) => {
+                // A source work refusal already names the declaration it stopped in.
+                let context = format!(" while checking {}", compiler.source.resolution.path(*key));
+                if message.ends_with(&context) || message.contains(&format!("{context};")) {
+                    message
+                } else {
+                    message + &context
+                }
+            }
             None => message,
         },
     );

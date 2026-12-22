@@ -1,0 +1,11 @@
+{
+  "recorded_utc": "2026-12-21T23:56:35+00:00",
+  "cwd": "attempt-01/shor21",
+  "command": [
+    "qleisli",
+    "test",
+    "."
+  ],
+  "exit_code": 1,
+  "transcript": "tests/readings.qlt:7 three_bit_readings#1 [99fcf2f6c7a1] closed-probabilities-f64-v2 work_limit: mod21anf.qli:47:1: limit: source expansion exceeds the selected-entry producer work limit of 100000 while checking mod21anf::times_sixteen; 100000 units used, 1 requested at mod21anf:51:69; each declaration and call counts toward the limit\n0/1 assertions passed\n"
+}

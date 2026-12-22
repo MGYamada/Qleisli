@@ -1,0 +1,66 @@
+//! Multiplication modulo 21 in algebraic normal form, lowest weight first.
+
+classical fn times_two(((b0, b1), (b2, (b3, b4))): ((Bit, Bit), (Bit, (Bit, Bit))))
+        -> ((Bit, Bit), (Bit, (Bit, Bit))) {
+    (((b0 and b1 and b3) xor (b2 and b3) xor (b0 and b1 and b2 and b3) xor b4 xor (b1 and b2 and b4)
+        xor (b0 and b1 and b2 and b4) xor (b3 and b4) xor (b0 and b3 and b4) xor (b0 and b1 and b3
+        and b4) xor (b2 and b3 and b4) xor (b1 and b2 and b3 and b4), b0 xor (b0 and b1 and b3) xor
+        (b2 and b3) xor (b0 and b1 and b2 and b3) xor b4 xor (b0 and b1 and b2 and b4) xor (b3 and
+        b4) xor (b0 and b3 and b4) xor (b1 and b3 and b4) xor (b0 and b1 and b3 and b4) xor (b2 and
+        b3 and b4)), (b1 xor (b0 and b1 and b3) xor (b0 and b2 and b3) xor (b0 and b1 and b2 and b3)
+        xor (b0 and b4) xor (b0 and b1 and b2 and b4) xor (b0 and b3 and b4) xor (b1 and b3 and b4)
+        xor (b0 and b1 and b3 and b4) xor (b2 and b3 and b4) xor (b0 and b2 and b3 and b4), (b2 xor
+        (b2 and b3) xor (b0 and b1 and b2 and b3) xor b4 xor (b0 and b1 and b4) xor (b0 and b1 and
+        b2 and b4) xor (b0 and b1 and b3 and b4), b3 xor (b0 and b1 and b3) xor (b2 and b3) xor (b0
+        and b1 and b2 and b3) xor (b0 and b1 and b4) xor (b2 and b4) xor (b0 and b1 and b2 and
+        b4))))
+}
+
+pub unitary fn mul_two(q: Q<((Bit, Bit), (Bit, (Bit, Bit)))>)
+        -> Q<((Bit, Bit), (Bit, (Bit, Bit)))> {
+    basis q as z {
+        times_two(z)
+    }
+}
+
+classical fn times_four(((b0, b1), (b2, (b3, b4))): ((Bit, Bit), (Bit, (Bit, Bit))))
+        -> ((Bit, Bit), (Bit, (Bit, Bit))) {
+    (((b1 and b2) xor b3 xor (b0 and b1 and b3) xor (b2 and b3) xor (b1 and b2 and b3) xor (b0 and
+        b1 and b2 and b3) xor b4 xor (b0 and b1 and b2 and b4) xor (b0 and b3 and b4) xor (b0 and b1
+        and b3 and b4) xor (b2 and b3 and b4), (b1 and b2) xor b3 xor (b1 and b2 and b3) xor (b3 and
+        b4) xor (b1 and b3 and b4)), (b0 xor (b0 and b1 and b3) xor (b2 and b3) xor (b0 and b1 and
+        b2 and b3) xor (b1 and b2 and b4) xor (b0 and b1 and b2 and b4) xor (b0 and b3 and b4) xor
+        (b0 and b1 and b3 and b4) xor (b1 and b2 and b3 and b4), (b1 xor (b1 and b2) xor b3 xor (b2
+        and b3) xor (b0 and b2 and b3) xor (b1 and b2 and b3) xor (b1 and b3 and b4) xor (b2 and b3
+        and b4) xor (b0 and b2 and b3 and b4), b2 xor (b1 and b2) xor (b1 and b3) xor (b0 and b1 and
+        b3) xor (b2 and b3) xor (b1 and b2 and b4) xor (b3 and b4) xor (b1 and b3 and b4) xor (b0
+        and b1 and b3 and b4))))
+}
+
+pub unitary fn mul_four(q: Q<((Bit, Bit), (Bit, (Bit, Bit)))>)
+        -> Q<((Bit, Bit), (Bit, (Bit, Bit)))> {
+    basis q as z {
+        times_four(z)
+    }
+}
+
+classical fn times_sixteen(((b0, b1), (b2, (b3, b4))): ((Bit, Bit), (Bit, (Bit, Bit))))
+        -> ((Bit, Bit), (Bit, (Bit, Bit))) {
+    ((b1 xor (b0 and b1) xor b2 xor (b0 and b3 and b4) xor (b1 and b3 and b4) xor (b0 and b1 and b3
+        and b4) xor (b2 and b3 and b4), b1 xor (b1 and b2) xor (b0 and b1 and b2) xor b3 xor (b1 and
+        b2 and b4) xor (b0 and b1 and b2 and b4) xor (b3 and b4)), ((b0 and b1) xor (b1 and b2) xor
+        (b0 and b1 and b2) xor (b1 and b3) xor (b1 and b2 and b3) xor (b0 and b1 and b2 and b3) xor
+        b4 xor (b1 and b2 and b4) xor (b3 and b4) xor (b1 and b3 and b4) xor (b0 and b1 and b3 and
+        b4) xor (b2 and b3 and b4) xor (b1 and b2 and b3 and b4), (b1 xor (b0 and b1) xor (b0 and b1
+        and b3) xor (b0 and b1 and b4) xor (b1 and b2 and b4) xor (b3 and b4) xor (b1 and b3 and b4)
+        xor (b0 and b1 and b3 and b4) xor (b1 and b2 and b3 and b4), b0 xor (b0 and b1) xor (b1 and
+        b2 and b4) xor (b3 and b4) xor (b0 and b3 and b4) xor (b0 and b1 and b3 and b4) xor (b1 and
+        b2 and b3 and b4))))
+}
+
+pub unitary fn mul_sixteen(q: Q<((Bit, Bit), (Bit, (Bit, Bit)))>)
+        -> Q<((Bit, Bit), (Bit, (Bit, Bit)))> {
+    basis q as z {
+        times_sixteen(z)
+    }
+}

@@ -1,0 +1,17 @@
+//! Multiply 1 by 2 and then by 4 modulo 21, and read bit 3 of the result 8.
+use mod21anf::{mul_four, mul_two};
+use std::gate::x;
+
+pub observe fn run() -> Bit {
+    let work = join(join(x(init0()), init0()), join(init0(), join(init0(), init0())));
+    let work = mul_four(mul_two(work));
+    let (lo, hi) = split(work);
+    let (b0, b1) = split(lo);
+    let (b2, rest) = split(hi);
+    let (b3, b4) = split(rest);
+    let _ = measure_z(b0);
+    let _ = measure_z(b1);
+    let _ = measure_z(b2);
+    let _ = measure_z(b4);
+    measure_z(b3)
+}

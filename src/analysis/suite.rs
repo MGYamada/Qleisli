@@ -347,7 +347,7 @@ impl Case<'_> {
             )?;
             let compiled =
                 selection
-                    .compile_ordinary_with_kernel(kernel)
+                    .compile_ordinary_for_analysis(kernel)
                     .map_err(|mut error| {
                         let primary = error.primary.take();
                         Failure::from(error).located(root, primary.as_ref())

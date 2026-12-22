@@ -1,0 +1,13 @@
+{
+  "recorded_utc": "2026-12-21T23:56:35+00:00",
+  "cwd": "attempt-01",
+  "command": [
+    "qleisli",
+    "run",
+    "--entry=main::run",
+    "--module=main=selected/one_map_thrice.qli",
+    "--module=mod21anf=shor21/mod21anf.qli"
+  ],
+  "exit_code": 0,
+  "transcript": "{\"distribution\":[{\"bits\":[false],\"probability\":0.000000000000000000000000000000006162975822039156},{\"bits\":[true],\"probability\":1}],\"coefficient_paradigm\":\"R_infty\",\"verification\":{\"scope\":\"native-validity\",\"request_origin\":\"none\",\"source_steps_checked\":true,\"source_meaning_verified\":false},\"execution_authority\":\"checked-produced-ir\",\"entry\":\"main::run\",\"ir_profile\":\"raw\",\"source_check_scope\":\"all-supplied-module-declarations\",\"native_check_scope\":\"selected-specialization\"}\n"
+}

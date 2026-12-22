@@ -1,0 +1,26 @@
+use mod21anf::{mul_four, mul_sixteen, mul_two};
+use std::gate::x;
+use std::structure::{consume_empty, empty};
+use std::transform::qft;
+
+/// Order finding for N = 21, a = 2 with 3 phase bits; the word lists c0 first.
+pub observe fn run() -> Bits<3> {
+    let work = join(join(x(init0()), init0()), join(init0(), join(init0(), init0())));
+    let (c0, work) = controlled(mul_two)(h(init0()), work);
+    let (c1, work) = controlled(mul_four)(h(init0()), work);
+    let (c2, work) = controlled(mul_sixteen)(h(init0()), work);
+    discard(work);
+    let phase = empty();
+    let phase = put_bit[1, 0](c0, phase);
+    let phase = put_bit[2, 1](c1, phase);
+    let phase = put_bit[3, 2](c2, phase);
+    let phase = adjoint(qft[3])(phase);
+    let (c2, phase) = take_bit[3, 2](phase);
+    let (c1, phase) = take_bit[2, 1](phase);
+    let (c0, phase) = take_bit[1, 0](phase);
+    consume_empty(phase);
+    let word = prepend_bit[0](measure_z(c2), empty_bits());
+    let word = prepend_bit[1](measure_z(c1), word);
+    let word = prepend_bit[2](measure_z(c0), word);
+    word
+}

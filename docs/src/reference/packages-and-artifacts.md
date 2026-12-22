@@ -291,6 +291,14 @@ check, the compiler retains the entry's input description even for a
 closed function. A failed cleanup check stops the assertion before
 simulation.
 
+Lowering the entry draws on the project-wide allowance of 1,000,000 units
+of lowering work, which the entry shares with the checks of the other
+declarations. The 100,000-unit producer ceiling of other selected entries
+does not apply. A refusal for lowering work reports its category once and
+names one declaration. The result width and the simulation profile limit a
+program separately. For example, the [period lesson](https://github.com/MGYamada/Qleisli/blob/main/examples/shor15_lesson/main.qli)
+returns an eight-bit word, which exceeds the carrier capacity.
+
 `closed-probabilities-f64-v2` compares every joint probability with absolute
 tolerance `1e-12`. Missing outcomes have weight zero. The analysis retains
 small residues. Negative or nonfinite weights and totals differing from one

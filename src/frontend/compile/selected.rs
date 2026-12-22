@@ -30,13 +30,23 @@ impl SelectedRuntimeProgram {
     }
 }
 
+/// Which source work ceiling the selected root's own lowering has.
+#[derive(Clone, Copy)]
+pub(in crate::frontend) enum RootWork {
+    /// The selected-entry producer ceiling.
+    Selected,
+    /// One budget with the remaining declaration checks, as a project has.
+    Project,
+}
+
 pub(in crate::frontend) fn compile(
     source: &Instantiation,
     originals: &SourceCollection,
     kernel: &crate::interchange::native::Kernel,
     ordinary_only: bool,
+    work: RootWork,
 ) -> Result<SelectedRuntimeProgram, Diagnostic> {
-    process(source, originals, kernel, ordinary_only).map_err(Diagnostic::from_compile)
+    process(source, originals, kernel, ordinary_only, work).map_err(Diagnostic::from_compile)
 }
 
 fn process(
@@ -44,6 +54,7 @@ fn process(
     originals: &SourceCollection,
     kernel: &crate::interchange::native::Kernel,
     ordinary_only: bool,
+    work: RootWork,
 ) -> Result<SelectedRuntimeProgram, CompileError> {
     let originals = Originals::Selected(originals);
     // Selected preparations own their AST. Borrow it intact and obtain a fresh
@@ -118,6 +129,10 @@ fn process(
         locals: Forest::from_occurrences(occurrences),
         declarations,
         force_typed_root: true,
+        selected_work: match work {
+            RootWork::Selected => Some(MAX_SELECTED_WORK),
+            RootWork::Project => None,
+        },
         selected_entry: Some(entry),
         selected_calls: 0,
         checked_static_calls: BTreeMap::new(),
@@ -229,7 +244,7 @@ fn named_instance(
         let mut charge = |at, cells| {
             compiler
                 .charge_at(&mut work, module, at, cells)
-                .map_err(|error| SourceError::new("limit", at, error.to_string()))
+                .map_err(|error| SourceError::new("limit", at, error.message))
         };
         let checked = super::super::closed::CheckedInterface::original(
             &compiler.source,

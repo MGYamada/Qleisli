@@ -454,6 +454,7 @@ fn project_phase_reports_the_concrete_exponent_and_live_caller() {
             assert!(text.contains(expected), "missing {expected} in {text}");
         }
         assert!(!text.contains("rk[3]"), "{text}");
+        assert!(!text.contains("`basis` table"), "{text}");
     }
     let direct = result(
         command("direct", "run").arg(".").output().unwrap(),
@@ -490,6 +491,93 @@ fn project_phase_reports_the_concrete_exponent_and_live_caller() {
     assert!(measured.contains("ctrl source access"), "{measured}");
     let pure = hierarchy(&["--entry=fourier::forward4", "--basis=5"], true);
     assert!(pure.contains(r#""quantum_bits":4"#), "{pure}");
+}
+
+#[test]
+#[cfg_attr(
+    not(qleisli_native_tests),
+    ignore = "native-kernel gate: requires QLEISLI_KERNEL"
+)]
+#[doc = include_str!("fixtures/authoring_sessions/shor21-budgets-v034/README.md")]
+fn selected_entry_budgets_each_coherent_table_row() {
+    let study = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("tests/fixtures/authoring_sessions/shor21-budgets-v034");
+    let before = |name: &str| std::fs::read_to_string(study.join(name)).unwrap();
+    for (name, limit) in [
+        ("two-maps-run.json", "basis evaluation exceeds existing"),
+        (
+            "shor21-t4-raw-run.json",
+            "basis evaluation exceeds existing",
+        ),
+        ("helpers5-run.json", "exceeds 100000 retained value cells"),
+    ] {
+        assert!(before(name).contains(limit), "{name}");
+    }
+    let run = |source: &str, options: &[&str]| {
+        Command::new(env!("CARGO_BIN_EXE_qleisli"))
+            .current_dir(study.join("attempt-01"))
+            .env("QLEISLI_KERNEL", kernel())
+            .args(["run", "--format=json", "--entry=main::run"])
+            .arg(format!("--module=main=selected/{source}.qli"))
+            .args(options)
+            .output()
+            .unwrap()
+    };
+    let tables = "--module=mod21anf=shor21/mod21anf.qli";
+    // 1 * 2 * 2 * 2 and 1 * 2 * 4 are 8 modulo 21, so bit 3 of the word is set.
+    // The third source swaps the two low bits of 11111 and reads bit 0.
+    for (source, options) in [
+        ("one_map_thrice", &[tables][..]),
+        ("two_maps", &[tables]),
+        ("helpers5", &[]),
+    ] {
+        let text = result(run(source, options), "run", true);
+        distribution(&text, &[(&[true], 1.0)]);
+    }
+
+    // Three tables and a four-bit transform stop at no capacity.
+    let output = run("shor21_t4", &[tables, "--ir-profile=raw"]);
+    let fine = String::from_utf8(output.stdout).unwrap();
+    assert!(fine.contains(r#""format":"qleisli.result""#), "{fine}");
+    assert!(!fine.contains(r#""code":"limit""#), "{fine}");
+}
+
+#[test]
+#[cfg_attr(
+    not(qleisli_native_tests),
+    ignore = "native-kernel gate: requires QLEISLI_KERNEL"
+)]
+fn project_phase_guidance_names_the_route_of_a_coherent_table() {
+    // #1286. The project holds three five-bit tables and a four-bit transform.
+    let root = SourceRoot::new("use shor21_t4::run;\n\nfn main() -> Bits<4> {\n    run()\n}\n");
+    root.write(
+        "mod21anf.qli",
+        include_str!(
+            "fixtures/authoring_sessions/shor21-budgets-v034/attempt-01/shor21/mod21anf.qli"
+        ),
+    );
+    root.write(
+        "shor21_t4.qli",
+        include_str!(
+            "fixtures/authoring_sessions/shor21-budgets-v034/attempt-01/selected/shor21_t4.qli"
+        ),
+    );
+    let output = Command::new(env!("CARGO_BIN_EXE_qleisli"))
+        .current_dir(&root.0)
+        .env("QLEISLI_KERNEL", kernel())
+        .args(["run", "--format=json", "."])
+        .output()
+        .unwrap();
+    let text = result(output, "run", false);
+    for expected in [
+        r#""code":"unsupported""#,
+        "std::transform::qft[4] at shor21_t4.qli:19:17",
+        "--ir-profile=hierarchy --paradigm=R_infty",
+        "The hierarchy route cannot carry a `basis` table over a register",
+        "--ir-profile=raw, which also admits only multiples of one eighth (#1286)",
+    ] {
+        assert!(text.contains(expected), "missing {expected} in {text}");
+    }
 }
 
 fn result(output: Output, action: &str, success: bool) -> String {

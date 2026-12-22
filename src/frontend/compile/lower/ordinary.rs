@@ -117,11 +117,9 @@ pub(super) fn accept(
             lower
                 .compiler
                 .charge(&name.0, decl.span, cells)
-                .map_err(|e| {
-                    crate::frontend::compile::Error::new("limit", decl.span, e.to_string())
-                })
+                .map_err(|e| crate::frontend::compile::Error::new("limit", decl.span, e.message))
         })
-        .map_err(|e| Error::new(e.code, e.to_string()))
+        .map_err(|e| Error::new(e.code, e.message))
     };
     let parameters = parameters
         .iter()
@@ -141,7 +139,7 @@ pub(super) fn accept(
                 .saturating_mul(65)
                 .saturating_add(64 * 6),
         )
-        .map_err(|e| limit(e.to_string()))?;
+        .map_err(|e| limit(e.message))?;
     let input_rows = proposed_rows(&parameters)?;
     let storage_work = result
         .tree_size()
@@ -150,7 +148,7 @@ pub(super) fn accept(
     lower
         .compiler
         .charge(&name.0, decl.span, storage_work)
-        .map_err(|e| limit(e.to_string()))?;
+        .map_err(|e| limit(e.message))?;
     let stored = storage(result)?;
     let mut names = BTreeSet::from([name.0.clone()]);
     for atom in parameters.iter().flatten().chain(&basis) {
@@ -172,7 +170,7 @@ pub(super) fn accept(
     lower
         .compiler
         .charge(&name.0, decl.span, bytes)
-        .map_err(|e| limit(e.to_string()))?;
+        .map_err(|e| limit(e.message))?;
     let sources = rows
         .iter()
         .map(|row| row.as_ref().clone())

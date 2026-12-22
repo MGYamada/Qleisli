@@ -268,6 +268,14 @@ Pass `--basis=N` to `run` to supply its input basis index. For example,
 input index 5 when the module exports that function. A measured entry
 cannot lower this access on the hierarchy route.
 
+The hierarchy route has no lowering for a coherent `basis` table over a
+register. It carries only a table whose input has width zero. A selected
+entry carries a register table with `--ir-profile=raw`, which admits the same
+multiples of one eighth as the project route. A program that combines a
+register table with a finer phase fits none of these routes. When a project
+contains a `basis` table, the refusal of a finer phase says so after the
+hierarchy guidance.
+
 ### `global_phase_eighth`
 
 Let `ζ = exp(i*pi/4)`. `global_phase_eighth` multiplies the state of one owner

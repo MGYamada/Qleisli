@@ -751,6 +751,49 @@ fn distribution_and_permutation_give_the_first_axis_weight_one() {
     not(qleisli_native_tests),
     ignore = "native-kernel gate: requires QLEISLI_KERNEL"
 )]
+#[doc = include_str!("fixtures/authoring_sessions/shor21-budgets-v034/README.md")]
+fn probabilities_lowers_three_bit_shor21_within_the_project_work_budget() {
+    const BEFORE: &str =
+        include_str!("fixtures/authoring_sessions/shor21-budgets-v034/shor21-t3-test.json");
+    const MAIN: &str =
+        include_str!("fixtures/authoring_sessions/shor21-budgets-v034/attempt-01/shor21/main.qli");
+    const TABLES: &str = include_str!(
+        "fixtures/authoring_sessions/shor21-budgets-v034/attempt-01/shor21/mod21anf.qli"
+    );
+    const SHOR: &str = include_str!(
+        "fixtures/authoring_sessions/shor21-budgets-v034/attempt-01/shor21/shor21_t3.qli"
+    );
+    const TEST: &str = include_str!(
+        "fixtures/authoring_sessions/shor21-budgets-v034/attempt-01/shor21/tests/readings.qlt"
+    );
+    assert!(BEFORE.contains("work_limit") && BEFORE.contains("producer work limit of 100000"));
+
+    // The reading y has probability (2 + cos(3 pi y / 2)) / 16.
+    let root = project(MAIN);
+    root.write("mod21anf.qli", TABLES);
+    root.write("shor21_t3.qli", SHOR);
+    root.write("tests/readings.qlt", TEST);
+    let report = suite(&root.0, 0);
+    assert!(report.contains("\"passed\":1"), "{report}");
+    assert_probability_list(&report, &[3., 2., 1., 2., 3., 2., 1., 2.].map(|w| w / 16.));
+
+    // The same weights listed by printed word differ at the reading one.
+    let printed = TEST.replace("[3, 2, 1, 2, 3, 2, 1, 2]", "[3, 3, 1, 1, 2, 2, 2, 2]");
+    assert_ne!(printed, TEST);
+    root.write("tests/readings.qlt", &printed);
+    let wrong = suite(&root.0, 1);
+    assert!(wrong.contains("\"outcome\":\"mismatch\""), "{wrong}");
+    assert!(
+        wrong.contains("\"bits\":\"100\"") && wrong.contains("\"index\":1"),
+        "{wrong}"
+    );
+}
+
+#[test]
+#[cfg_attr(
+    not(qleisli_native_tests),
+    ignore = "native-kernel gate: requires QLEISLI_KERNEL"
+)]
 fn simulation_catches_ghz_phase_and_missing_teleportation_correction() {
     let root = project(PROTOCOLS);
     root.write("tests/protocols.qlt", TESTS);
