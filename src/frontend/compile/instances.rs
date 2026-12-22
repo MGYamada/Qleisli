@@ -275,7 +275,7 @@ impl Compiler<'_> {
             let found = (|| {
                 for (ordinal, record) in self.instances.iter().enumerate() {
                     if record.identity.same(&identity, &mut |cells| {
-                        self.charge_at(&mut work, module, span, cells)
+                        self.charge_type_at(&mut work, module, span, cells)
                     })? {
                         return Ok(Some(ordinal));
                     }
@@ -456,18 +456,13 @@ impl Compiler<'_> {
                 arguments.push(match &formal.kind {
                     StaticKind::Basis => {
                         let basis = &closed.bases[&formal.key];
-                        self.charge_type_at(
-                            &mut work,
-                            module,
-                            span,
-                            operations::port_nodes(basis),
-                        )?;
+                        self.charge_copy_at(&mut work, module, span, operations::port_work(basis))?;
                         Argument::Basis(basis.clone())
                     }
                     StaticKind::Natural => Argument::Natural(closed.naturals[&formal.key]),
                     StaticKind::Operation { .. } => {
                         let operation = &operations[&formal.key];
-                        self.charge_at(&mut work, module, span, operation.copy_size())?;
+                        self.charge_copy_at(&mut work, module, span, operation.copy_work())?;
                         Argument::Operation(operation.clone())
                     }
                 });

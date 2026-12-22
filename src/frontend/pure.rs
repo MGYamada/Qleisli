@@ -90,7 +90,7 @@ pub(super) fn check(
         None,
     )
     .map_err(error)?;
-    budget.charge(proposal.artifact().len())?;
+    budget.charge_source(proposal.artifact().len())?;
     let accepted = kernel.accept(&proposal).map_err(error)?;
     budget.charge(accepted.native_exact_work())?;
     let ([input], [output]) = (

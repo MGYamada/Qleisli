@@ -378,13 +378,13 @@ impl Graph {
         }
     }
     fn charge(&mut self, n: usize) -> Result<()> {
-        crate::frontend::work::charge("hierarchy_proposal", "bytes", 16 << 20, self.bytes, n);
+        crate::frontend::work::shared("hierarchy_proposal", "bytes", 16 << 20, self.bytes, n);
         self.bytes = self
             .bytes
             .checked_add(n)
             .ok_or_else(|| limit("proposal byte accounting overflow"))?;
         if self.bytes > 16 << 20 {
-            return Err(limit("proposal exceeds 16 MiB"));
+            return Err(limit("project evidence proposal exceeds 16 MiB"));
         }
         Ok(())
     }
@@ -2352,7 +2352,7 @@ pub(super) fn lower_with_checked_meanings(
                     continue;
                 }
                 budget
-                    .charge(leaf.payload().len())
+                    .charge_source(leaf.payload().len())
                     .map_err(|_| limit("native source witness lookup exceeds shared work"))?;
                 if candidate.payload() == leaf.payload()
                     && candidate.matches(check.source(), candidate.operation(), &mut budget)?
@@ -2596,8 +2596,10 @@ fn lower_inner<'a>(
         events = state.events;
         (payload, comparison, graph, true)
     };
-    if payload.len() > 16 << 20 || comparison.len() > 16 << 20 || precursor.len() > 16 << 20 {
-        return Err(limit("serialized proposal exceeds 16 MiB"));
+    let largest = payload.len().max(comparison.len()).max(precursor.len());
+    crate::frontend::work::shared("hierarchy_transport", "bytes", 16 << 20, 0, largest);
+    if largest > 16 << 20 {
+        return Err(limit("project evidence serialized proposal exceeds 16 MiB"));
     }
     let moves = preservation::propose_moves(&events);
     let result = HierarchyProposal {

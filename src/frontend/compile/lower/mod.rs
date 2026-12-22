@@ -2695,7 +2695,11 @@ pub(super) fn lower_instance_function(
     let span = compiler.declarations[&key].span;
     let module = compiler.dormant_module(key, span)?;
     for (key, operation) in &instance.operations {
-        compiler.charge(&module, span, key.name.len() + operation.copy_size() + 1)?;
+        compiler.charge_copy(
+            &module,
+            span,
+            operation.copy_work().plus(key.name.len() + 1),
+        )?;
     }
     let bindings = instance.operations.clone();
     let (caller_module, caller_span) = caller.unwrap_or((&module, span));

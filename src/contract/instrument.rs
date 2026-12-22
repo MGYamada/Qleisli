@@ -243,7 +243,7 @@ impl InstrumentEvidence {
     ) -> Result<InstrumentCall, ContractError> {
         budget.charge(source.0.len() + 3)?;
         let (_, _, originals) = self.identity.parts();
-        budget.charge(originals.iter().map(|(name, _)| name.len() + 1).sum())?;
+        budget.charge_source(originals.iter().map(|(name, _)| name.len() + 1).sum())?;
         let text = originals
             .iter()
             .find(|(name, _)| name == &source.0)

@@ -1750,7 +1750,11 @@ A nine-bit dense dimension returns `limit` before allocating matrix entries.
   declarations and required identities before acceptance. These costs use
   a separate project counter. Source-only differences can exhaust that
   counter while leaving the selected entry's exact work unchanged.
-  Whole-project validation retains its aggregate Rust allowances.
+  For a selected entry Rust separately bounds storage, transport and
+  comparison of source identities and serialized evidence. The complete
+  original bytes remain subject to the applicable file, artifact and
+  transport ceilings. Whole-project validation retains its aggregate Rust
+  allowances.
   [Work reports](work.md#checking-the-budget) distinguish the per-request
   values from the enclosing Rust budget.
 

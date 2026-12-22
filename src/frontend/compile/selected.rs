@@ -260,7 +260,7 @@ fn named_instance(
     let closed = (|| {
         let mut charge = |at, cells| {
             compiler
-                .charge_at(&mut work, module, at, cells)
+                .charge_type_at(&mut work, module, at, cells)
                 .map_err(|error| SourceError::new("limit", at, error.message))
         };
         let checked = super::super::closed::CheckedInterface::original(

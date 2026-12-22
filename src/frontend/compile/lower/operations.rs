@@ -176,10 +176,10 @@ impl Lowerer<'_, '_> {
         module: &str,
         name: &Ident,
     ) -> Result<Option<Operation>, CompileError> {
-        let Some(cost) = self.bound_operation(name).map(Operation::copy_size) else {
+        let Some(cost) = self.bound_operation(name).map(Operation::copy_work) else {
             return Ok(None);
         };
-        self.compiler.charge(module, name.span, cost)?;
+        self.compiler.charge_copy(module, name.span, cost)?;
         let operation = self
             .bound_operation(name)
             .expect("retained bound operation")
@@ -322,8 +322,8 @@ impl Lowerer<'_, '_> {
         let Some(op) = self.bound_operation(name) else {
             return Ok(None);
         };
-        let cost = op.copy_size();
-        self.compiler.charge(module, name.span, cost)?;
+        let cost = op.copy_work();
+        self.compiler.charge_copy(module, name.span, cost)?;
         let op = self
             .bound_operation(name)
             .expect("retained static binding")
@@ -426,8 +426,11 @@ impl Lowerer<'_, '_> {
             |site| (site.module, site.span),
         );
         for (key, operation) in &instance.operations {
-            self.compiler
-                .charge(module, span, key.name.len() + operation.copy_size() + 1)?;
+            self.compiler.charge_copy(
+                module,
+                span,
+                operation.copy_work().plus(key.name.len() + 1),
+            )?;
         }
         self.compiler.charge(module, span, 1)?;
         self.compiler.check_dormant_instance_with_replay(

@@ -59,7 +59,7 @@ impl CachedProvider {
                 .saturating_add(actual.len().div_ceil(step))
         };
         words
-            .saturating_add(self.operation.copy_size())
+            .saturating_add(self.operation.copy_work().total())
             .saturating_add(1)
     }
 
@@ -186,34 +186,80 @@ mod pure;
 mod source;
 pub(super) type Bindings = BTreeMap<BinderKey, Operation>;
 
-/// Bounded port-copy work, including nominal fields and their retained metadata.
-pub(super) fn port_nodes(ty: &Ty) -> usize {
-    match &ty.kind {
-        Kind::Q(child) => 1 + port_nodes(child),
-        Kind::Tuple(fields) => fields.iter().fold(1usize, |cells, field| {
-            cells.saturating_add(port_nodes(field))
-        }),
-        Kind::Nominal(nominal) => nominal.fields().fold(
-            1usize.saturating_add(nominal.metadata_cells()),
-            |cells, field| cells.saturating_add(port_nodes(field)),
-        ),
-        _ => 1,
+/// Cloning copies the type tree and retains an immutable source origin.
+/// The source snapshot still pays for examining every byte of that origin.
+/// A whole-project check charges their sum in its original single allowance.
+#[derive(Default)]
+pub(super) struct CopyWork {
+    nodes: usize,
+    identity: usize,
+}
+
+impl CopyWork {
+    pub(super) fn plus(mut self, nodes: usize) -> Self {
+        self.nodes = self.nodes.saturating_add(nodes);
+        self
+    }
+
+    pub(super) fn combine(self, other: Self) -> Self {
+        Self {
+            nodes: self.nodes.saturating_add(other.nodes),
+            identity: self.identity.saturating_add(other.identity),
+        }
+    }
+
+    fn total(&self) -> usize {
+        self.nodes.saturating_add(self.identity)
     }
 }
 
-/// Owned type cloning shares immutable original source identities.
-pub(super) fn port_copy_nodes(ty: &Ty) -> usize {
-    match &ty.kind {
-        Kind::Q(child) => 1 + port_copy_nodes(child),
-        Kind::Tuple(fields) => fields.iter().fold(1usize, |cells, field| {
-            cells.saturating_add(port_copy_nodes(field))
-        }),
-        Kind::Nominal(nominal) => nominal.fields().fold(
-            1usize.saturating_add(nominal.metadata_copy_cells()),
-            |cells, field| cells.saturating_add(port_copy_nodes(field)),
-        ),
-        _ => 1,
+impl Compiler<'_> {
+    pub(super) fn charge_copy(
+        &mut self,
+        module: &str,
+        span: Span,
+        cost: CopyWork,
+    ) -> Result<(), CompileError> {
+        self.charge_with_identity(module, span, cost.nodes, cost.identity)
     }
+
+    pub(super) fn charge_copy_at(
+        &self,
+        work: &mut usize,
+        module: &str,
+        span: Span,
+        cost: CopyWork,
+    ) -> Result<(), CompileError> {
+        if self.concrete_context.entry_only && cost.identity != 0 {
+            self.charge_snapshot_at(work, module, span, cost.identity)?;
+            self.charge_at(work, module, span, cost.nodes)
+        } else {
+            self.charge_at(work, module, span, cost.total())
+        }
+    }
+}
+
+pub(super) fn port_work(ty: &Ty) -> CopyWork {
+    let cost = CopyWork::default().plus(1);
+    match &ty.kind {
+        Kind::Q(child) => port_work(child).plus(1),
+        Kind::Tuple(fields) => fields.iter().map(port_work).fold(cost, CopyWork::combine),
+        Kind::Nominal(nominal) => {
+            let members = nominal.metadata_copy_cells();
+            nominal.fields().map(port_work).fold(
+                CopyWork {
+                    nodes: 1 + members,
+                    identity: nominal.metadata_cells() - members,
+                },
+                CopyWork::combine,
+            )
+        }
+        _ => cost,
+    }
+}
+
+pub(super) fn port_copy_nodes(ty: &Ty) -> usize {
+    port_work(ty).nodes
 }
 
 /// Required metadata from the complete checked declaration; never executable.
@@ -907,7 +953,7 @@ impl Compiler<'_> {
             &program,
             &Bindings::new(),
         )?;
-        self.charge(module, name.span, operation.copy_size() + 1)?;
+        self.charge_copy(module, name.span, operation.copy_work().plus(1))?;
         self.providers.insert(
             cache,
             CachedProvider {
@@ -1028,7 +1074,7 @@ impl Compiler<'_> {
             depth: 1,
             nodes: 1,
         };
-        self.charge(module, span, operation.copy_size())?;
+        self.charge_copy(module, span, operation.copy_work())?;
         Ok(operation)
     }
 
@@ -1118,15 +1164,14 @@ impl Compiler<'_> {
                 "static description exceeds its node/depth limit",
             ));
         }
-        self.charge(
+        let cost = a
+            .copy_work()
+            .combine(b.as_ref().map(Operation::copy_work).unwrap_or_default());
+        self.charge_with_identity(
             module,
             span,
-            nodes
-                .saturating_add(a.copy_size().saturating_mul(2))
-                .saturating_add(
-                    b.as_ref()
-                        .map_or(0, |operation| operation.copy_size().saturating_mul(2)),
-                ),
+            nodes.saturating_add(cost.nodes.saturating_mul(2)),
+            cost.identity.saturating_mul(2),
         )?;
         let mut basis = a.basis.clone();
         let mut codomain = a.codomain.clone();
@@ -1251,11 +1296,10 @@ impl Compiler<'_> {
                 "operation specification is not an original Meaning",
             )
         })?;
-        let cost = port_nodes(&expected.basis)
-            + port_nodes(&expected.codomain)
-            + expected.matrix.entries().len()
-            + 1;
-        self.charge(module, span, cost)?;
+        let cost = port_work(&expected.basis)
+            .combine(port_work(&expected.codomain))
+            .plus(expected.matrix.entries().len() + 1);
+        self.charge_copy(module, span, cost)?;
         let expected = &self.meanings[&meaning];
         let required = RequiredOperation {
             basis: expected.basis.clone(),
@@ -1282,7 +1326,7 @@ impl Compiler<'_> {
                 "checked_op description exceeds its node/depth limit",
             ));
         }
-        self.charge(module, span, operation.copy_size() + 2)?;
+        self.charge_copy(module, span, operation.copy_work().plus(2))?;
         Ok(Operation {
             basis: operation.basis.clone(),
             codomain: operation.codomain.clone(),
@@ -1506,11 +1550,10 @@ impl Operation {
 
     /// Cloning shares the description DAG/receipt, but copies its root matrix
     /// and exact type tree. Charge these before populating binding caches.
-    pub(super) fn copy_size(&self) -> usize {
-        port_nodes(&self.basis)
-            + port_nodes(&self.codomain)
-            + self.meaning.as_ref().map_or(0, |m| m.entries().len())
-            + 3
+    pub(super) fn copy_work(&self) -> CopyWork {
+        port_work(&self.basis)
+            .combine(port_work(&self.codomain))
+            .plus(self.meaning.as_ref().map_or(0, |m| m.entries().len()) + 3)
     }
     pub(super) fn require(
         &self,

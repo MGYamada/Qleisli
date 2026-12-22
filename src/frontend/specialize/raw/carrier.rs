@@ -89,7 +89,7 @@ impl Instantiation {
             .proposal
             .request()
             .ok_or_else(|| invalid(span, "carrier proposal omits its original typed request"))?;
-        charge(
+        charge_source(
             budget,
             span,
             proposal.payload().len().saturating_add(request.len()),
@@ -120,6 +120,12 @@ impl Instantiation {
 fn charge(budget: &mut Budget, span: Span, cells: usize) -> Result<()> {
     budget
         .charge(cells)
+        .map_err(|e| Error::new("limit", span, e.to_string()))
+}
+
+fn charge_source(budget: &mut Budget, span: Span, cells: usize) -> Result<()> {
+    budget
+        .charge_source(cells)
         .map_err(|e| Error::new("limit", span, e.to_string()))
 }
 
@@ -166,7 +172,7 @@ fn owners(
     for (ty, port) in types.iter().zip(ports) {
         charge(budget, span, port.wires.len().saturating_add(1))?;
         let basis = super::super::basis_binding::carrier_description_budgeted(ty, &mut |at, n| {
-            charge(budget, at, n)
+            charge_source(budget, at, n)
         })?;
         owners.push(Owner {
             port: port.clone(),
@@ -218,7 +224,7 @@ fn sources(
                     ));
                 }
             } else {
-                charge(
+                charge_source(
                     budget,
                     span,
                     origin
@@ -323,7 +329,7 @@ pub(super) fn proposal(
         n.saturating_add(strings(path.len().saturating_add(text.len())))
             .saturating_add(64)
     });
-    charge(budget, span, request_cells.saturating_add(row_cells))?;
+    charge_source(budget, span, request_cells.saturating_add(row_cells))?;
     let request = Request {
         attached: interface.clone(),
         required: interface,
@@ -331,7 +337,7 @@ pub(super) fn proposal(
     }
     .encode()
     .map_err(|e| Error::new("transport", span, e.to_string()))?;
-    charge(budget, span, request.len())?;
+    charge_source(budget, span, request.len())?;
     native::Proposal::from_raw_with_sources(raw, None, Version::V2, Some(&request), &rows)
         .map_err(|e| Error::new("transport", span, e.to_string()))
 }

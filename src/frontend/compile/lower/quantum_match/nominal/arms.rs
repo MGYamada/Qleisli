@@ -47,16 +47,18 @@ pub(super) fn inline_arm(
         )
     })?;
     let frame = parent.branch_frame();
-    lower.compiler.charge(
+    let bindings = lower
+        .bindings
+        .iter()
+        .map(|(key, operation)| operation.copy_work().plus(key.name.len() + 1))
+        .fold(
+            operations::CopyWork::default(),
+            operations::CopyWork::combine,
+        );
+    lower.compiler.charge_copy(
         module,
         block.span,
-        basis.tree_size().nodes.saturating_mul(3)
-            + total_size(
-                lower
-                    .bindings
-                    .iter()
-                    .map(|(key, operation)| key.name.len() + operation.copy_size() + 1),
-            ),
+        bindings.plus(basis.tree_size().nodes.saturating_mul(3)),
     )?;
     let expected = Ty::quantum(basis.clone());
     let mut inner = Lowerer {

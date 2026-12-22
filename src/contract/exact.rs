@@ -92,6 +92,9 @@ impl Budget {
         self
     }
 
+    /// Whole original source identities, serialized evidence and immutable
+    /// byte comparisons have one bounded allowance on selected routes. The
+    /// bytes are read and compared as supplied, including unrelated text.
     pub(crate) fn charge_source(&mut self, amount: usize) -> Result<(), super::ContractError> {
         if let Some(left) = &mut self.source_remaining {
             if let Some((_, limit)) = self.observation {

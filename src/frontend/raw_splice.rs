@@ -39,7 +39,7 @@ pub(super) fn append<N>(
         classical: BTreeMap::new(),
     };
     // Native acceptance already bounds nesting; also bound work before cloning.
-    budget.charge(body.artifact().len())?;
+    budget.charge_source(body.artifact().len())?;
     let mut operations = raw.operations.clone();
     renamer.operations(&mut operations, 0, budget)?;
     let result = QuantumPort {

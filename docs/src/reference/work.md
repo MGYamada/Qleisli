@@ -99,12 +99,23 @@ observed. These observations give no proof of a program's resource bound.
   charges. The enclosing budget includes native charges where required.
   Keep these rows separate. A wide pure-leaf check can also hit a nested
   root ceiling whose subtotal is unavailable.
-- `source_judgment`, `retained_scope`, `source_snapshot`, `source_identity` and `native_source`
-  track work on the supplied project and its original bytes. Independent
-  checks show the peak or the failed charge. The native source ceiling is
-  20,000,000 work units per applicable request. Source identities remain
-  subject to their original size limits.
-- The Raw and hierarchy counters measure lowering, replay or structural
+- `source_judgment` and `retained_scope` cover the supplied source.
+  The producer charges full comparisons of nominal origins to
+  `source_snapshot` and `source_snapshot_with_evidence`. Cloning a selected
+  operation still charges the entry for its type tree and matrix.
+  `source_identity` covers original source storage, evidence serialization
+  and byte comparisons on selected routes. Each applicable native request
+  has a separate `native_source` ceiling of 20,000,000 work units.
+- Serialized evidence can include a complete original file. The project
+  rows include `contract_sources`, `contract_source_bytes`,
+  `contract_artifacts`, `meaning_target`, `meaning_contract`, `meaning_providers`,
+  `hierarchy_proposal` and `hierarchy_transport`. For example, an unused
+  function can increase the 100,000-byte aggregate artifact cost of
+  `apply_contract`. The hierarchy transport row shows the largest of the
+  serialized proposal, comparison and precursor. Independent checks show
+  the peak or the refused charge.
+- `contract_obligations` counts original function equalities.
+  The Raw and hierarchy counters measure lowering, replay or structural
   checks in the units shown. A `per_pass` row reports the most expensive
   pass or the refused pass, including its own contributors.
   `qcp_logical`, `target_expansion`, per-definition gate and repetition limits, and

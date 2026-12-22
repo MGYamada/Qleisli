@@ -195,6 +195,16 @@ fn check_operation_meanings_selected<'a>(
     })
 }
 
+fn observe_provider(used: usize, requested: usize) {
+    crate::frontend::work::shared(
+        "meaning_providers",
+        "retained_cells",
+        MAX_CELLS,
+        used,
+        requested,
+    );
+}
+
 struct MeaningCollector<'a, 'b> {
     source: &'a ElaboratedProgram,
     kernel: &'b native::Kernel,
@@ -268,6 +278,7 @@ impl MeaningCollector<'_, '_> {
                 .has_control_obligations()
                 .then_some((self.kernel, &mut *self.budget, &[][..]));
         let proposal = lower_operation_site(source, site.clone(), depth, checking)?;
+        observe_provider(self.bytes + self.witness_cells, proposal.payload().len());
         self.bytes = self
             .bytes
             .checked_add(proposal.payload().len())
@@ -276,11 +287,11 @@ impl MeaningCollector<'_, '_> {
             return Err(Error::new(
                 "limit",
                 span,
-                "source Meaning checking exceeds 100000 aggregate provider bytes",
+                "project source Meaning checking exceeds 100000 aggregate provider bytes",
             ));
         }
         self.budget
-            .charge(proposal.payload().len())
+            .charge_source(proposal.payload().len())
             .map_err(|e| Error::new("limit", span, e.to_string()))?;
         let check = (|| -> Result<(meanings::Leaf, Option<Arc<crate::contract::FunctionEvidence>>, Option<crate::AcceptedProgram>)> {
             if target.signature() != target.codomain() {
@@ -316,9 +327,10 @@ impl MeaningCollector<'_, '_> {
                     program.checked.resolution.path(id), required.sources.clone()), self.budget)
                 .map_err(|e| Error::new(if e.error.is_capacity() {"limit"} else {"contract"}, span, e.to_string()))?);
             let leaf = contracts::leaf(self.kernel, &receipt, self.budget, span)?;
+            observe_provider(self.bytes + self.witness_cells, leaf.payload().len());
             self.bytes = self.bytes.saturating_add(leaf.payload().len());
             if self.bytes.saturating_add(self.witness_cells) > MAX_CELLS {
-                return Err(Error::new("limit", span, "source Meaning checking exceeds 100000 aggregate provider bytes"));
+                return Err(Error::new("limit", span, "project source Meaning checking exceeds 100000 aggregate provider bytes"));
             }
             Ok((meanings::Leaf::Unitary(leaf), Some(receipt), Some(accepted)))
         })()
@@ -2427,7 +2439,7 @@ fn lower_inner_profile(
         // These checks bind the original source roles to decoded, freshly
         // accepted bytes. A valid whole body alone is not sector evidence.
         budget
-            .charge(proposal.artifact().len())
+            .charge_source(proposal.artifact().len())
             .map_err(|e| Error::new("limit", root.span(), e.to_string()))?;
         let accepted = kernel
             .accept(&proposal)

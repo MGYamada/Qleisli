@@ -117,10 +117,7 @@ impl Kernel {
                     "instrument request size overflow",
                 ))
             })?;
-        budget
-            .charge(storage)
-            .map_err(crate::contract::ContractError::from)
-            .map_err(map)?;
+        budget.charge_source(storage).map_err(map)?;
         let mut encoder = Encoder::new(Version::V2);
         let request = json::encode(&Value::object([
             ("format", Value::String("qleisli.native-contract".into())),

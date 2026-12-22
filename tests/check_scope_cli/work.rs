@@ -329,6 +329,105 @@ fn a_final_transformed_call_counts_during_raw_replay() {
     assert!(calls >= 2);
     assert_eq!(budget(&work, "raw_replay_calls").1, calls);
     assert!(budget(&work, "raw_access_steps").1 > 0);
+    // The temporary transform emitter reserves one operation. The caller
+    // later reserves two, so only the caller contributed to the peak pass.
+    source.write(
+        "main.qli",
+        "unitary fn turn(q:Q<Bit>)->Q<Bit>{h(q)}
+        pub unitary fn caller(q:Q<Bit>)->Q<Bit>{h(adjoint(turn)(q))}",
+    );
+    let work = report(selected(&source.0, "caller").arg("--ir-profile=raw"), 0);
+    assert_eq!(budget(&work, "raw_operations").1, 2);
+    let before = work.split_once("\"name\":\"raw_operations\"").unwrap().0;
+    let top = before.rsplit_once("\"contributors\":[").unwrap().1;
+    assert!(top.contains("\"function\":\"main::caller\""));
+    assert!(!top.contains("main::turn"));
+    assert_eq!(field(top, "used"), 2);
+}
+
+const EQUALITY: &str = "unitary fn probe(q:Q<Bit>)->Q<Bit>{h(q)} pub unitary fn client(q:Q<Bit>)->Q<Bit>{apply_contract(probe,probe,q)}";
+
+#[test]
+#[cfg_attr(
+    not(qleisli_native_tests),
+    ignore = "native-kernel gate: requires QLEISLI_KERNEL"
+)]
+fn source_bound_ports_and_contracts_keep_every_entry_counter_unchanged() {
+    const READ: &str = "observe fn read(q:Q<Bit>)->Bit{measure_z(q)}
+        pub observe fn main()->Bit{apply_contract(read,read,init0())}";
+    const NAMED: &str = include_str!(
+        "../fixtures/authoring_sessions/nominal-meaning-ports-v030/attempt-01/selected/main.qli"
+    );
+    const PROJECT: &str = include_str!(
+        "../fixtures/authoring_sessions/nominal-meaning-ports-v030/attempt-01/project/main.qli"
+    );
+    fn entries(report: &str) -> &str {
+        report
+            .split_once("\"work\":{\"entries\":")
+            .unwrap()
+            .1
+            .split_once(",\"shared\":")
+            .unwrap()
+            .0
+    }
+    for (source, name, profile, mutable) in [
+        (NAMED, Some("undo"), "raw", "source_snapshot_with_evidence"),
+        (PROJECT, None, "", "source_snapshot"),
+        (EQUALITY, Some("client"), "raw", "contract_artifacts"),
+        (EQUALITY, Some("client"), "hierarchy", "hierarchy_proposal"),
+        (READ, Some("main"), "raw", "source_identity"),
+        (READ, None, "", "source_identity"),
+    ] {
+        let root = SourceRoot::new(source);
+        let extra = root.0.join("extra.qli");
+        let check = || {
+            let Some(name) = name else {
+                return report(cli().arg("check").arg(&root.0).arg("--entry-only"), 0);
+            };
+            let mut command = selected(&root.0, name);
+            if extra.exists() {
+                command.arg(format!("--module=extra={}", extra.display()));
+            }
+            report(command.arg(format!("--ir-profile={profile}")), 0)
+        };
+        let original = check();
+        root.write("extra.qli", "pub fn unused()->Bit{1}");
+        root.write(
+            "main.qli",
+            &format!("{source}\n// \"quoted\"\nunitary fn unused(q:Q<Bit>)->Q<Bit>{{q}}"),
+        );
+        let extended = check();
+        assert_eq!(entries(&original), entries(&extended), "{name:?} {profile}");
+        assert!(row(&extended, mutable).contains("\"scope\":\"project\""));
+        assert!(budget(&extended, mutable).1 > budget(&original, mutable).1);
+        assert!(row(&extended, "native_source").contains("\"scope\":\"per_request\""));
+    }
+}
+
+#[test]
+#[cfg_attr(
+    not(qleisli_native_tests),
+    ignore = "native-kernel gate: requires QLEISLI_KERNEL"
+)]
+fn serialized_contract_retains_the_inclusive_aggregate_byte_limit() {
+    let root = SourceRoot::new(EQUALITY);
+    let check = |padding: &str, status| {
+        root.write("main.qli", &format!("{EQUALITY}\n//{padding}"));
+        checked(selected(&root.0, "client").arg("--ir-profile=raw"), status)
+    };
+    let original = check("", 0);
+    let (limit, _, remaining, _) = budget(&original, "contract_artifacts");
+    assert_eq!(limit, 100_000);
+    // JSON escapes a quote to two bytes. Fit the serialized evidence ceiling
+    // inside the smaller file-size ceiling without changing the circuit.
+    let padding = "\"".repeat(remaining / 2) + &"x".repeat(remaining % 2);
+    let full = check(&padding, 0);
+    same_work(&original, &full);
+    assert_eq!(budget(&full, "contract_artifacts"), (limit, limit, 0, None));
+    let refused = check(&(padding + "x"), 1);
+    let (_, used, _, next) = budget(&refused, "contract_artifacts");
+    assert_eq!(used + next.unwrap(), limit + 1);
+    assert!(budget(&refused, "exact_work").3.is_none());
 }
 
 #[test]

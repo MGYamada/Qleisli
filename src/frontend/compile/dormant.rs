@@ -153,11 +153,11 @@ impl<'a> Compiler<'a> {
                 return Ok(Bindings::new());
             };
             for (key, operation) in &current.operations {
-                self.charge_at(
+                self.charge_copy_at(
                     &mut work,
                     module,
                     span,
-                    key.name.len() + operation.copy_size() + 1,
+                    operation.copy_work().plus(key.name.len() + 1),
                 )?;
             }
             Ok(current.operations.clone())

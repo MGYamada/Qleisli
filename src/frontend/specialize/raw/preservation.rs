@@ -153,7 +153,7 @@ fn same_steps(
                 },
             ) => {
                 budget
-                    .charge(evidence.snapshot_key().len() + required.snapshot_key().len())
+                    .charge_source(evidence.snapshot_key().len() + required.snapshot_key().len())
                     .map_err(|e| site.error("limit", e.to_string()))?;
                 if a != b
                     || d != e
@@ -1543,7 +1543,7 @@ impl Replay<'_, '_> {
         let proposal = native::Proposal::from_raw(&raw, Some(&interface), Version::V2, None)
             .map_err(|error| site.invalid(error.to_string()))?;
         self.control_work
-            .charge(proposal.artifact().len())
+            .charge_source(proposal.artifact().len())
             .map_err(|error| site.error("limit", error.to_string()))?;
         pure_leaf::check_with_kernel(
             kernel,

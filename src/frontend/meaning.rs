@@ -196,13 +196,20 @@ impl Target {
         };
         let proposal = native::Proposal::from_raw(&raw, Some(&interface), Version::V2, None)
             .map_err(|e| ContractError::InvalidCircuit(e.to_string()))?;
+        crate::frontend::work::shared(
+            "meaning_target",
+            "bytes",
+            100_000,
+            *bytes,
+            proposal.artifact().len(),
+        );
         *bytes = bytes.saturating_add(proposal.artifact().len());
         if *bytes > 100_000 {
             return Err(ContractError::Limit(
-                "Meaning target exceeds 100000 aggregate artifact bytes",
+                "project Meaning target exceeds 100000 aggregate artifact bytes",
             ));
         }
-        budget.charge(proposal.artifact().len())?;
+        budget.charge_source(proposal.artifact().len())?;
         Ok(raw)
     }
     fn binary(&self, right: &Self, tensor: bool) -> Result<Self, ContractError> {
