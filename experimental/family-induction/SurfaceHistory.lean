@@ -40,16 +40,19 @@ variable {K : Type} [Field K]
 
 /-- Enumerate all eight-bit outcomes for the next ancilla sweep over each
 prefix. No renormalization and no postselection on the last word. -/
-def sumHistories : Nat → (History → K) → K
-  | 0, f => f (fun _ => zeros 8)
-  | n + 1, f =>
-    sumWords 8 (fun t => sumHistories n (fun h => f (record h n t)))
+def sumHistories (r : Nat) : (History → K) → K :=
+  Nat.rec (motive := fun _ => (History → K) → K) (fun f => f (fun _ => zeros 8))
+    (fun n prefixSum f => sumWords 8 (fun t => prefixSum (fun h => f (record h n t)))) r
+
+theorem sumHistories_succ (n : Nat) (f : History → K) :
+    sumHistories (n+1) f =
+      sumWords 8 (fun t => sumHistories n (fun h => f (record h n t))) := rfl
 
 theorem sumHistories_zero (n : Nat) :
     sumHistories n (fun _ => (0 : K)) = 0 := by
   induction n with
   | zero => rfl
-  | succ n ih => simp only [sumHistories, ih, sumWords_zero]
+  | succ n ih => simp only [sumHistories_succ, ih, sumWords_zero]
 
 /-- Among all histories, exactly one consists of copies of a specified
 syndrome. This statement also covers the empty prefix. -/
@@ -58,7 +61,7 @@ theorem sumHistories_constant (n : Nat) (s : Syndrome) (a : K) :
   induction n with
   | zero => rfl
   | succ n ih =>
-    rw [sumHistories]
+    rw [sumHistories_succ]
     refine Eq.trans ?_ (sumWords_one 8 s a)
     congr 1
     funext t

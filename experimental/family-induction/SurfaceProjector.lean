@@ -11,7 +11,7 @@ theorem parity_xor (qs : List Nat) (x y : Data) :
   induction qs with
   | nil => rfl
   | cons i qs ih =>
-    simp only [parity, BitVec.getLsbD_xor, ih]
+    simp only [parity_cons, BitVec.getLsbD_xor, ih]
     exact (by decide : ∀ a b c d : Bool, (a ^^ b ^^ (c ^^ d)) = (a ^^ c ^^ (b ^^ d)))
       _ _ _ _
 

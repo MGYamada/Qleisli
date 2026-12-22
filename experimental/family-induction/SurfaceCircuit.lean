@@ -88,7 +88,7 @@ private theorem targets (qs : List Nat) (v : Ancilla E K) (a : Bool) (x : Joint 
   induction qs generalizing v with
   | nil => cases a <;> simp [mask]
   | cons q qs ih =>
-    simp only [List.map_cons, List.foldl_cons, ih, pulse, mask]
+    simp only [List.map_cons, List.foldl_cons, ih, pulse, mask_cons]
     cases a <;> simp [BitVec.xor_assoc, BitVec.xor_comm (mask qs)]
 
 private theorem controls (qs : List Nat) (v : Ancilla E K) (a : Bool) (x : Joint E) :
@@ -96,7 +96,7 @@ private theorem controls (qs : List Nat) (v : Ancilla E K) (a : Bool) (x : Joint
   induction qs generalizing v with
   | nil => simp [parity]
   | cons q qs ih =>
-    simp only [List.map_cons, List.foldl_cons, ih, pulse, parity]
+    simp only [List.map_cons, List.foldl_cons, ih, pulse, parity_cons]
     rw [Bool.xor_assoc, Bool.xor_comm (parity qs x.1)]
 
 variable [IsCharP K 0]
@@ -108,7 +108,8 @@ theorem ancilla_readout (kind : Bool) (qs : List Nat) (b : Bool) (v : Ket E K) (
       localPauli, projector, Pauli.act, flip, Bool.false_xor]
     cases b <;> cases parity qs x.1 <;> simp [sign] <;> grind
   · simp only [pulses, ↓reduceIte, readout, List.foldl_append, List.foldl_cons,
-      List.foldl_nil, pulse, targets, fresh, localPauli, projector, Pauli.act, parity, flip]
+      List.foldl_nil, pulse, targets, fresh, localPauli, projector, Pauli.act, parity,
+      List.foldr_nil, flip]
     cases b <;> simp [sign] <;> grind
 
 theorem local_readout (i : Index) (b : Bool) (v : Ket E K) (x : Joint E) :

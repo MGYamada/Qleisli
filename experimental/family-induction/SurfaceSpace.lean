@@ -10,9 +10,15 @@ open Lean.Grind
 
 variable {E K : Type} [Field K]
 
-def patch : (is : List Index) → Word is.length → Operator E K
-  | [], _ => id
-  | i :: is, s => fun v => patch is s.2 (Q i s.1 v)
+def patch (is : List Index) : Word is.length → Operator E K :=
+  Nat.rec (motive := fun n => (Fin n → Index) → Word n → Operator E K)
+    (fun _ _ => id)
+    (fun _ tail atIndex s v =>
+      tail (fun j => atIndex j.succ) s.2 (Q (atIndex 0) s.1 v))
+    is.length is.get
+
+theorem patch_cons (i : Index) (is : List Index) (s : Word (i::is).length) (v : Ket E K) :
+    patch (i::is) s v = patch is s.2 (Q i s.1 v) := rfl
 
 def P (s : Syndrome) : Operator E K := patch order s
 
@@ -22,7 +28,7 @@ theorem patch_zero (is : List Index) (s : Word is.length) :
     patch is s (zeroKet : Ket E K) = zeroKet := by
   induction is with
   | nil => rfl
-  | cons i is ih => simp only [patch, Q_zero, ih]
+  | cons i is ih => simp only [patch_cons, Q_zero, ih]
 
 theorem patch_commute (is : List Index) (s : Word is.length)
     (j : Index) (b : Bool) (v : Ket E K) :
@@ -90,7 +96,7 @@ theorem patch_mul (is : List Index) (s t : Word is.length) (v : Ket E K) :
   | cons i is ih =>
     rcases s with ⟨b,s⟩
     rcases t with ⟨c,t⟩
-    simp only [patch, patch_commute, Q_mul, ih, List.length_cons, word_eq]
+    simp only [patch_cons, patch_commute, Q_mul, ih, List.length_cons]
     by_cases same : b = c
     · subst b
       simp
@@ -106,7 +112,7 @@ theorem patch_complete (is : List Index) (v : Ket E K) (x : Joint E) :
   | nil => rfl
   | cons i is ih =>
     change sumWords (is.length + 1) (fun s => patch is s.2 (Q i s.1 v) x) = _
-    rw [sumWords]
+    rw [sumWords_succ]
     change sumWords is.length (fun t => patch is t (Q i false v) x) +
       sumWords is.length (fun t => patch is t (Q i true v) x) = v x
     rw [ih, ih, Q_complete]

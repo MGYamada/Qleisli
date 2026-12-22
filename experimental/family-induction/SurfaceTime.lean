@@ -37,7 +37,7 @@ theorem run_zero (checks : List (List Pulse)) (ρ : Matrix E K) (h : History) :
 
 theorem run_next (checks : List (List Pulse)) (ρ : Matrix E K) (h : History) (k : Nat) :
     run checks ρ h (k+1) = step checks h k (run checks ρ h k) := by
-  simp only [run, runSteps, Nat.zero_add]
+  simp only [run, runSteps_succ, Nat.zero_add]
 
 def Invariant (ρ : Matrix E K) (h : History) : Nat → Carry E K → Prop
   | 0, c => c = initial ρ

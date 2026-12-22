@@ -70,13 +70,19 @@ structure Artifact where
 def surface_code_d3 (r : Nat) : Artifact :=
   ⟨.observe, r, rawChecks⟩
 
-/-- First read the actual gates and verify the order of the output bits.
-Success here is an experimental denotation and grants no kernel handle. -/
+/-- Only interpret this checked fragment. A syntactically decodable gate
+list could still leave a nonzero second coefficient at readout. Binding
+precedes the gate interpreter and grants no production kernel handle. -/
 def interpret (a : Artifact) (ρ : Matrix E K) :
     Option (Syndrome → Bool → Matrix E K) :=
-  if a.effect = .observe then
+  if IsInstance a surface_code_d3 a.rounds then
     (decode a.checks).map (fun gates => instrument gates a.rounds ρ)
   else none
+
+omit [IsCharP K 0] in
+theorem unbound {a : Artifact} (ρ : Matrix E K)
+    (mismatch : ¬ IsInstance a surface_code_d3 a.rounds) : interpret a ρ = none := by
+  rw [interpret, ite_eq_right mismatch]
 
 def expected (r : Nat) (ρ : Matrix E K) (s : Syndrome) (flag : Bool) : Matrix E K :=
   match r with
@@ -85,7 +91,7 @@ def expected (r : Nat) (ρ : Matrix E K) (s : Syndrome) (flag : Bool) : Matrix E
 
 theorem public_instrument (r : Nat) (ρ : Matrix E K) :
     interpret (surface_code_d3 r) ρ = some (expected r ρ) := by
-  simp only [interpret, surface_code_d3, ↓reduceIte, decode_round, Option.map_some]
+  simp only [interpret, IsInstance, surface_code_d3, ↓reduceIte, decode_round, Option.map_some]
   congr 1
   funext s flag
   cases r with

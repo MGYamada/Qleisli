@@ -18,13 +18,16 @@ def pauliTable : List String := ["XXIXXIIII", "IIIIXXIXX", "IXXIIIIII", "IIIIIIX
 def support (word : String) (letter : Char) : List Nat :=
   (List.range 9).filter fun i => word.toList[i]? == some letter
 
-def mask : List Nat → Data
-  | [] => 0
-  | i :: is => (1#9 <<< i) ^^^ mask is
+def mask (is : List Nat) : Data := is.foldr (fun i m => (1#9 <<< i) ^^^ m) 0
 
-def parity : List Nat → Data → Bool
-  | [], _ => false
-  | i :: is, x => x.getLsbD i ^^ parity is x
+def parity (is : List Nat) (x : Data) : Bool :=
+  is.foldr (fun i p => x.getLsbD i ^^ p) false
+
+theorem mask_cons (i : Nat) (is : List Nat) :
+    mask (i :: is) = (1#9 <<< i) ^^^ mask is := by rfl
+
+theorem parity_cons (i : Nat) (is : List Nat) (x : Data) :
+    parity (i :: is) x = (x.getLsbD i ^^ parity is x) := by rfl
 
 /-- Apply the diagonal sign at x and look up the coefficient at x XOR flips. -/
 structure Pauli where
