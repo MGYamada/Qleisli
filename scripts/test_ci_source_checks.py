@@ -16,6 +16,7 @@ import unittest
 from unittest.mock import patch
 
 import ci_source_checks as checks
+from check_lean_kernel import METADATA
 
 
 class SourceChecksTests(unittest.TestCase):
@@ -229,6 +230,20 @@ class SourceChecksTests(unittest.TestCase):
                 else:
                     with self.assertRaisesRegex(ValueError, 'toolchain mismatch'):
                         checks.toolchain(spec, {})
+
+    def test_native_version_probe_requires_reviewed_package_metadata(self):
+        spec = checks.describe("native-runtime")
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory).resolve()
+            package = root / "lean-kernel"
+            package.mkdir()
+            for name in METADATA:
+                (package / name).write_bytes((checks.ROOT / "lean-kernel" / name).read_bytes())
+            (package / "lakefile.lean").write_text("-- alternate configuration\n")
+            with patch.object(checks, "ROOT", root), patch.object(checks.subprocess, "run") as run:
+                with self.assertRaisesRegex(ValueError, "only lakefile.toml"):
+                    checks.toolchain(spec, {})
+                run.assert_not_called()
 
     def test_native_source_checks_require_the_approved_lean_build(self):
         spec = checks.describe("native-runtime")

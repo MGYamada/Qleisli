@@ -102,6 +102,10 @@ def plan(group, compiler=None, *, partition=None):
 
 
 def toolchain(spec, environment):
+    if 'lean' in spec['tools']:
+        # Lake loads the workspace even for an env lean --version probe.
+        from check_lean_kernel import source_paths
+        source_paths(ROOT)
     observed = {}
     for name, tool in spec['tools'].items():
         if set(tool) != {'command', 'pattern'}:
