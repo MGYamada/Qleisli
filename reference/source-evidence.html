@@ -38,7 +38,7 @@
             const path_to_root = "../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../searchindex-a7b3a7d8.js";
+            window.path_to_searchindex_js = "../searchindex-a7ef4a5c.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../toc-184f35fc.js"></script>
@@ -187,7 +187,8 @@ handoff with a bounded fixture. Stage 2 implements immutable evidence
 transport in the supported routes below. Stage 3 independently compares
 source judgments in the <a href="#stage-3-finite-project-fragment">finite project fragment</a>.
 Stage 4 checks <a href="#stage-4-structural-lowering">ordered occurrence intervals</a>
-against the same caller. The
+against that subject. Stage 5 compares <a href="#stage-5-usage-and-executable-access">usage and executable access</a>
+for the original declarations and those intervals. The
 <a href="production-boundary.html">production boundary</a> governs admission. The later
 stages establish correspondence between original <code>.qli</code> and a checked
 artifact under the supported source interpretation.</p>
@@ -441,7 +442,7 @@ suite. All three routes retain the existing native mode’s acceptance check.</p
 <p>The internal Lean comparison <code>Protocol.SourceJudgment.check</code> accepts an
 independent subject and a proposed list of typed rows. The subject binds the
 exact manifest, ordered source paths and UTF-8 text, entry and full QLR1
-request. The kernel first rechecks the finite caller decision, including
+request. The kernel first rechecks the selected finite decision, including
 the QLV3 edition, original QLV1, graph, caller view and alias indices.
 The decoded source table must equal the independently supplied table.
 The comparison does not rely on producer AST flags or digest equality.</p>
@@ -458,24 +459,33 @@ existing generic type checker. Ports retain symbolic owner, ordinary
 value, tuple and basis trees. Nonrecursive bodies admit literals, moves,
 grouping, calls, bindings, sequencing, basis preparation and ordinary
 and static conditionals under the existing rules. Both arms are visited.
-The structural extension also retains the original <code>qfor</code> bounds, index,
-carry pattern, initializer and body. Coherent selections retain the
+The structural extension retains static fold bounds, index,
+carry pattern, initializer and body. Source rows cover record construction,
+projection, enum variants, matches and workspace and access binders.
+Coherent selections retain the
 original selector, target, arm tokens and control duties.
 Whole-catalogue inference checks effect bounds, references and visibility.</li>
-<li>Static headers admit Nat and <code>Op&lt;Bit&gt;</code> with <code>Applicable</code>. The existing
+<li>Static headers admit Nat and <code>Op&lt;Bit&gt;</code> with independent <code>Applicable</code>,
+<code>Adjointable</code> and <code>Controllable</code> premises. The existing
 symbolic call checker transfers the original natural premises in caller
 scope. This fragment requires nonnegative constant normalized Nat
 actuals and direct named, nongeneric unitary bit providers. Calls retain
 their original token slices, scope, resolved target and mixed formal
 ordinals. Application requirements retain their origins. The comparison
-excludes Meaning obligations and adjoint duties. Control duties are
-limited to the named and primitive selection forms below.</li>
-<li>At most eight modules, 64 functions, 64 imports and 65 expression levels.
+excludes Meaning obligations. The executable subset is described below.</li>
+<li>At most eight modules, 64 functions, 64 auxiliary declarations and 65 expression levels.
 The sum of UTF-8 path and content sizes plus one per module and one for
 the project is at most 16,384. Reserve 128 work units per such unit from
 the native remainder before checking the catalogue and operation duties.
 The lexical, type, arithmetic and native limits apply independently.</li>
 </ul>
+<p>Two additional profiles bind typed execution requests for projects with
+the same entry and source limits. <code>finite-ordinary-project-judgments-v1</code>
+uses <code>--ordinary-root-check+R_infty</code> for nominal intermediates.
+<code>finite-workspace-project-judgments-v1</code> uses
+<code>--qmatch-source-v5-check+R_infty</code> for workspace scopes. Each checks
+the project selection and exact original module and entry against the
+typed request. A failed typed request cannot fall back to caller scope.</p>
 <p>The comparison regenerates the import rows, every declaration signature,
 preorder child paths and byte spans, resolved applications and operation
 premises. A strict ordered omission yields <code>missing</code>. Reordering, duplication,
@@ -510,20 +520,26 @@ interval. A shared provider has a distinct occurrence for every application.</p>
 <tr><th>Constructor</th><th>Required correspondence</th></tr>
 </thead>
 <tbody>
-<tr><td>Moves, bindings and tuples</td><td>Resolve original names and flat tuple patterns. Visit arguments, tuple components and statements left to right. Preserve the resulting port order.</td></tr>
+<tr><td>Moves, bindings and tuples</td><td>Resolve original names and visit operands left to right. Split parameter, let and fold patterns by the checked component types. An ordinary Unit takes no port, a quantum Unit takes one and a nested tuple retains all its leaves in order.</td></tr>
 <tr><td>Named calls</td><td>Check the original resolved target, token slice and mixed static ordinals. Bind each argument to the corresponding original parameter. Visit the body even for an empty interval.</td></tr>
-<tr><td>Operation formals</td><td>Match the exact one-bit contract step, evidence index, provider name, source rows and ports. Traverse the implementation and circuit specification separately at each use.</td></tr>
+<tr><td>Operation formals</td><td>Match the exact one-bit contract step, evidence index, provider name, source rows and ports. Include the original dependency modules and consulted reexports, even for an imported identity with no emitted instruction. Order each provider’s source indices by module name, independently of the artifact’s first-use order. Traverse the implementation and circuit specification separately at each use.</td></tr>
 <tr><td>Static selection and fold</td><td>Evaluate the written predicate or bounds with the closed natural bindings. Keep both arms in the source judgment. Check just the selected interval and every half-open iteration, including an unchanged carry for an empty range.</td></tr>
-<tr><td>Coherent selection</td><td>For a Bit selector, check the join, controlled actions and split. The supported labels are zero then one, with an identity provider or the primitive H in each arm. Check control polarity, target axis and step ranges even for an empty arm.</td></tr>
+<tr><td>Coherent selection</td><td>For a Bit selector, check the join, controlled actions and split. The supported labels are zero then one, with an identity provider or the primitive H in each arm. Check control polarity, target basis and step ranges even for an empty arm. Identity arms can preserve a zero-width target.</td></tr>
 <tr><td>Ordinary conditional</td><td>Match the condition, both blocks and the exact ordered merge of a single quantum or classical result.</td></tr>
-<tr><td>Primitive operations</td><td>Match unit packing, one-bit literal basis preparation, H, CNOT, join, discard, bit constants and Z measurement on the supported direct forms.</td></tr>
+<tr><td>Primitive operations</td><td>Match unit packing and finishing, one-bit literal basis preparation, H, CNOT, join, discard, bit constants, scalar eighth phases and Z measurement on the supported direct forms.</td></tr>
+<tr><td>Transforms</td><td>Check control polarity, target axes, contract index, reverse flag and both provider program bodies. A directly inlined scalar adjoint requires the exact inverse phase and the original named phase body.</td></tr>
+<tr><td>Temporary access</td><td>Replace the suspended owner’s token with the returned token for a whole-owner primitive. H requires <code>excl</code>. A scalar phase also permits <code>ctrl</code>.</td></tr>
+<tr><td>Nominal values</td><td>In the typed ordinary profile, follow the operands of the supported single-Bit record constructor and field projection through inlined helpers. Resolve a field against its actual receiver, including a returned record.</td></tr>
+<tr><td>Workspace</td><td>In the typed workspace profile, check the one-Bit data and scratch binders, H use and logical operation. Clean uses the actual certified-compute operation. Dirty uses the actual join, unitary application and split.</td></tr>
 </tbody>
 </table>
 </div>
 <p>The comparison admits up to 64 programs, 64 evidence entries, 96 nested
 expression and call levels and 64 iterations per fold. It allows at most
 512 visits, events and instructions combined. Each consumes 4,096 units
-from the work left after stage 3. The original native and catalogue
+from the work left after stage 3. Each provider’s original dependency
+traversal has a 512-step cap and draws on the same allowance,
+rounded up to a multiple of 4,096. The original native and catalogue
 limits also apply. Unsupported forms and exhausted budgets refuse.</p>
 <p>The <a href="https://github.com/MGYamada/Qleisli/tree/main/tests/fixtures/authoring_sessions/structural-lowering-v034">two caller examples</a>
 exercise 29 and 21 hand-listed events. Substituting the loop bound, static
@@ -534,12 +550,85 @@ reordering or changing one yields invalid evidence.</p>
 <p>On a mismatch, the diagnostic context contains only the initial events
 that agree with the independently checked intervals. Earlier failures
 supply no links. The comparison issues no execution handle and enables
-no public stack trace. Ownership, capability, exact Meaning, observation
-and full preservation proofs have separate obligations.</p>
+no public stack trace. Stage 5 separately checks ownership and capability.
+Exact Meaning, observation and full preservation require separate proofs.</p>
+<h2 id="stage-5-usage-and-executable-access"><a class="header" href="#stage-5-usage-and-executable-access">Stage 5 usage and executable access</a></h2>
+<p><code>Protocol.SourceUsage.check</code> takes the original subject and proposed
+<code>finite-source-usage-v1</code> evidence. It repeats the native, source and
+structural checks, then compares four ordered groups of rows.</p>
+<ol>
+<li>
+<p>Each original declaration has its identity, optional written effect
+and principal effect. Inference closes over dependencies of the
+original bodies, including helpers with no separate emitted program.
+<code>check_effects</code> proves that every declaration’s row occurs, the principal
+effect is within its written bound, and it is no greater than any lawful
+assignment to the same original effect equations. A private <code>observe</code>
+helper implementing H can have principal effect <code>unitary</code>.
+<code>check_unitary_sources</code> proves that a unitary annotation requires
+unitary direct effects throughout its reachable source dependencies.
+Public calls across module boundaries respect the visible declared bound.</p>
+</li>
+<li>
+<p>Every original body has ordered bindings, copies, moves, suspensions
+and returns. The key includes the declaration, name and binding location.
+Built-in classical scalars and recursively copyable tuples copy. Nominal
+records and enums move even at width zero. A copyable field read preserves
+a live record. Moving a noncopyable field consumes its whole root.
+Both arms start with the same bindings. A move on either arm makes
+the binding unavailable after the join. Quantum owners must agree and
+cannot be dropped. Static folds use an explicit carry. A captured affine
+move requires a closed range of at most one iteration in this profile.</p>
+</li>
+<li>
+<p>Every operation demand keeps its original tokens, mixed formal identity,
+actual suppliers and required paths. Applying an inverse requires the
+adjoint path. Applying a controlled value requires the control path.
+A closed provider must have a checked unary source implementation,
+limited here to identity, H, scalar eighth phase and direct chains to
+those leaves. Unselected code also needs evidence. Neither a unitary
+effect nor a mathematical Meaning supplies executable access.
+A call in a fold retains the invoking specialization’s static arguments.
+Each local index must match its separate iteration coordinate.</p>
+</li>
+<li>
+<p>Each active occurrence refers to one structural event. Input paths
+start with the argument ordinal and output paths start at the
+result root. Descending a tuple adds a component ordinal. Each quantum
+leaf carries the original basis and the actual token. In particular,
+<code>Q&lt;Unit&gt;</code> contributes one leaf and zero axes. A controlled scalar has
+a control and a target owner, and retains its exact phase.</p>
+<p>The checker reads the instructions in the actual branch interval and
+checks their effects against the original caller and callee. Active
+providers bind the formal demand and the original supplier to the
+corresponding evidence index and implementation and specification
+programs. Clean and dirty events additionally carry <strong>pending</strong>
+restoration premises. Typing alone cannot establish clean release on
+every input or restoration of a dirty owner correlated with a reference.</p>
+</li>
+</ol>
+<p>The profile caps source rows at 1,024, operation demands at 256, and
+original expression visits and ownership actions together at 2,048.
+Given <code>S</code> source rows and <code>E</code> structural events, it reserves
+<code>512 * 4096 + 1024 * (S + 1) + 4096 * (E + 1)</code> work units from the
+stage 3 remainder, including the full stage 4 allowance. Each original
+visit or action consumes 4,096 units from that budget. Invalid, duplicated or
+reordered rows fail. A strict ordered omission reports missing evidence.</p>
+<p>The <a href="https://github.com/MGYamada/Qleisli/tree/main/tests/fixtures/authoring_sessions/source-usage-v035">source sessions</a>
+exercise the original native requests. Changing <code>observe fn drop1</code> to
+<code>unitary fn drop1</code> in every source copy leaves the emitted Observe program
+unchanged. Independent source inference rejects its explicit discard.
+The <a href="https://github.com/MGYamada/Qleisli/tree/main/tests/fixtures/authoring_sessions/affine-ownership-v035">affine helper</a>
+has a pre-fix negative caller whose native and structural checks succeed.
+Stage 5 rejects the field read through the moved binding.</p>
+<p>This internal comparison issues no execution handle and adds no operation,
+register-view syntax or automatic cleanup rule. Its scope excludes mandatory
+source admission and the source-preservation theorem.</p>
 <h2 id="history"><a class="header" href="#history">History</a></h2>
 <p>The <a href="https://github.com/MGYamada/Qleisli/issues/630">Stage 3 comparison</a>
-feeds the occurrence mapping (#631). Separate follow-ups cover ownership and
-access (#632), mandatory admission (#636) and source preservation (#356).</p>
+feeds the occurrence mapping (#631) and the
+<a href="https://github.com/MGYamada/Qleisli/issues/632">usage and access comparison</a>.
+Separate follow-ups cover mandatory admission (#636) and source preservation (#356).</p>
 <p><a href="https://github.com/MGYamada/Qleisli/issues/628">Stage 1</a> and the
 <a href="https://github.com/MGYamada/Qleisli/issues/627">nine-stage decision</a> define
 this contract. The logical-width work is tracked in
