@@ -391,6 +391,7 @@ jobs:
         with:
           name: ${{ steps.support.outputs.profile == 'normal' && 'maintained-support' || 'support-experiment' }}-${{ github.sha }}-${{ github.run_attempt }}
           path: |
+            ${{ runner.temp }}/comparison-host.json
             ${{ runner.temp }}/maintained-support/*.json
             ${{ runner.temp }}/maintained-support/*.log
             ${{ runner.temp }}/maintained-support/package-target/package/qleisli-tooling-*.crate

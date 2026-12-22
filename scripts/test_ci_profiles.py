@@ -55,8 +55,14 @@ class CIProfiles(unittest.TestCase):
                 with self.subTest(change=change), self.assertRaises(ValueError):
                     ci_support_profile.main(env | change)
                 self.assertFalse(output.exists())
-            ci_support_profile.main(env)
+            with patch("ci_experiment_host.write") as write:
+                ci_support_profile.main(env)
+                write.assert_called_once_with(env, "opt0")
             self.assertEqual(output.read_text(), "profile=opt0\n")
+            source.write_text(json.dumps(dict(event, inputs={})))
+            with patch("ci_experiment_host.write") as write:
+                ci_support_profile.main(env | dict(GITHUB_EVENT_NAME="push", GITHUB_REF="refs/heads/main"))
+                write.assert_not_called()
 
     def test_smoke_binds_push_pr_dispatch_and_tag_without_full_validation_credit(self):
         from ci_profiles import smoke_plan

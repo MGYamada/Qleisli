@@ -189,6 +189,7 @@ class CIActions(unittest.TestCase):
                       './.github/actions/pinned-gmp', 'leanchecker --fresh QleisliKernel',
                       'leanchecker --fresh Main', 'shadow_native_drivers.py --first "$FIRST" --workers 4',
                       'shadow_maintained_support.py --head "$SOURCE_COMMIT" --base "$COMPARISON_BASE"',
+                      'python3 scripts/ci_experiment_host.py', '${{ runner.temp }}/comparison-host.json',
                       'if: always()', 'if-no-files-found: error', 'driver-shadow/*/*/trace/*',
                       'support-shadow/*/stdlib/reference.json'):
             self.assertIn(token, jobs)
@@ -204,6 +205,7 @@ class CIActions(unittest.TestCase):
         self.assertLess(block.index('run: python3 scripts/ci_support_profile.py'),
                         block.index('uses: ./.github/actions/pinned-gmp'))
         self.assertIn('SUPPORT_PROFILE: ${{ steps.support.outputs.profile }}', block)
+        self.assertIn('${{ runner.temp }}/comparison-host.json', block)
         audit = block.split('Audit maintained source with the verified support package\n')[1]
         script = textwrap.dedent(audit.split('        run: |\n')[1].split('\n      - ')[0])
         with tempfile.TemporaryDirectory() as tmp:

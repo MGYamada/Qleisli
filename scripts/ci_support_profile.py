@@ -39,6 +39,9 @@ def main(env):
     if profile != "normal" and any(k.startswith("CARGO_PROFILE_RELEASE_")
                                    or k in ("RUSTFLAGS", "CARGO_ENCODED_RUSTFLAGS") for k in env):
         raise ValueError("inherited support comparison compiler override")
+    if profile != "normal":
+        import ci_experiment_host
+        ci_experiment_host.write(env, profile)
     with Path(env["GITHUB_OUTPUT"]).open("a", encoding="utf-8") as output:
         output.write(f"profile={profile}\n")
     print(f"Selected support profile {profile} for {head}")

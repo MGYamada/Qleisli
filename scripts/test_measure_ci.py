@@ -1,6 +1,7 @@
 """Measured queue/runner accounting must not become an invented benchmark."""
 
 import copy
+import json
 import sys
 import os
 from pathlib import Path
@@ -10,10 +11,14 @@ import unittest
 
 sys.dont_write_bytecode = True
 from measure_ci import SMOKE_JOBS, summarize
+import ci_experiment_host as host
 import shadow_maintained_support as support
 
 
 class Measurements(unittest.TestCase):
+    facts = dict(image_version="20261218.1.0", architecture="x86_64", cpu_model="Example CPU @ 2.60GHz",
+                 logical_cpus=4, memory_limit_bytes=4 * 1024**3)
+
     def setUp(self):
         self.run = dict(id=1, html_url="https://example.invalid/run", status="completed", event="pull_request",
                         head_sha="a" * 40, conclusion="success", created_at="2026-10-02T00:00:00Z")
@@ -101,17 +106,63 @@ class Measurements(unittest.TestCase):
     def test_same_commit_smoke_comparisons_cannot_swap_attempts(self):
         branch = "codex/ci-shadow-case"
         run = self.run | dict(event="workflow_dispatch", path=".github/workflows/ci.yml", head_branch=branch,
-                              run_attempt=1)
-        rows = [self.jobs["jobs"][0] | dict(name=name, run_id=1, run_attempt=1) for name in SMOKE_JOBS]
+                              repository=dict(full_name="MGYamada/Qleisli"), run_attempt=1)
+        rows = [self.jobs["jobs"][0] | dict(name=name, run_id=1, run_attempt=1, labels=["ubuntu-24.04"])
+                for name in SMOKE_JOBS]
         jobs = dict(total_count=len(rows), jobs=rows)
         source = dict(event=run["event"], profile="smoke", proof_lane="source-and-qptl",
                       head=run["head_sha"], support_profile="baseline", ref="refs/heads/" + branch,
                       run_id="1", attempt="1")
-        self.assertEqual(summarize(run, jobs, source, smoke=True)["support_profile"], "baseline")
+        receipt = host.identity("baseline", run["head_sha"], "1", "1") | dict(host=self.facts)
+        result = summarize(run, jobs, source, smoke=True, comparison_host=receipt)
+        self.assertEqual(result["support_profile"], "baseline")
+        self.assertEqual(result["comparison_host"], self.facts)
         for mutation in (dict(run_id="2"), dict(attempt="2"), dict(ref="refs/heads/main"),
                          dict(support_profile="unknown"), dict(head="b" * 40)):
             with self.subTest(mutation=mutation), self.assertRaises(ValueError):
-                summarize(run, jobs, source | mutation, smoke=True)
+                summarize(run, jobs, source | mutation, smoke=True, comparison_host=receipt)
+        for mutation in (None, dict(profile="opt0"), dict(job="shadow"), dict(attempt="2"),
+                         dict(run_id="2"), dict(head="0" * 40), dict(version=True), dict(extra="unknown"),
+                         dict(host=self.facts | dict(machine_name="private")),
+                         dict(host=self.facts | dict(logical_cpus=True)),
+                         dict(host=self.facts | dict(memory_limit_bytes=0)),
+                         dict(host=self.facts | dict(image_version="missing"))):
+            with self.subTest(host=mutation), self.assertRaises(ValueError):
+                summarize(run, jobs, source, smoke=True,
+                          comparison_host=None if mutation is None else receipt | mutation)
+
+    def test_host_receipt_binds_the_actual_shadow_job_and_only_reviewed_machine_facts(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "proc").mkdir()
+            (root / "proc/cpuinfo").write_text("model name\t: Example CPU @ 2.60GHz\nserial: excluded\n")
+            (root / "proc/meminfo").write_text("MemTotal:        8388608 kB\n")
+            limit = root / "sys/fs/cgroup/memory.max"
+            limit.parent.mkdir(parents=True)
+            limit.write_text(str(4 * 1024**3))
+            env = dict(RUNNER_TEMP=tmp, ImageVersion=self.facts["image_version"], GITHUB_JOB="shadow",
+                       GITHUB_EVENT_NAME="workflow_dispatch", GITHUB_REPOSITORY="MGYamada/Qleisli",
+                       GITHUB_SHA=self.run["head_sha"], GITHUB_RUN_ID="1", GITHUB_RUN_ATTEMPT="1",
+                       OTHER_DETAIL="excluded")
+            with (patch("platform.machine", return_value="x86_64"),
+                  patch("os.sched_getaffinity", create=True, return_value=set(range(4)))):
+                facts = host.host(env, root)
+                self.assertEqual(facts, self.facts)
+                limit.write_text("max")
+                self.assertEqual(host.host(env, root)["memory_limit_bytes"], 8 * 1024**3)
+            with patch.object(host, "host", return_value=facts):
+                host.write(env, "drivers")
+                with self.assertRaises(FileExistsError):
+                    host.write(env, "drivers")
+            record = json.loads((root / "comparison-host.json").read_text())
+            self.assertNotIn("excluded", json.dumps(record))
+            run = self.run | dict(event="workflow_dispatch", path=".github/workflows/native-driver-shadow.yml",
+                                  run_attempt=1, repository=dict(full_name="MGYamada/Qleisli"))
+            row = self.jobs["jobs"][0] | dict(name="shadow", run_id=1, run_attempt=1, labels=["ubuntu-24.04"])
+            self.assertEqual(summarize(run, {"jobs": [row]}, comparison_host=record)["comparison_host"], facts)
+            for mutation in (dict(name="other"), dict(labels=["self-hosted"])):
+                with self.subTest(mutation=mutation), self.assertRaises(ValueError):
+                    summarize(run, {"jobs": [row | mutation]}, comparison_host=record)
 
     def test_shadow_requires_representative_impact_and_bound_ancestor(self):
         head, base = 'a' * 40, 'b' * 40

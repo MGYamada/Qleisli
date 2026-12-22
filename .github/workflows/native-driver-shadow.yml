@@ -58,6 +58,7 @@ jobs:
             --case "$CASE" --first "$FIRST" --dependencies "$DEPENDENCIES" --plan \
             --kernel lean-kernel/.lake/build/bin/qleisli-kernel --kernel-report "$RUNNER_TEMP/native-runtime/results.json" \
             --output "$RUNNER_TEMP/support-shadow"
+          python3 scripts/ci_experiment_host.py
       - uses: ./.github/actions/rust-toolchain
         with:
           toolchain: '1.99.1'
@@ -94,6 +95,7 @@ jobs:
         with:
           name: native-driver-shadow-${{ github.sha }}-${{ github.run_attempt }}
           path: |
+            ${{ runner.temp }}/comparison-host.json
             ${{ runner.temp }}/driver-shadow/**/*.json
             ${{ runner.temp }}/driver-shadow/**/*.log
             ${{ runner.temp }}/driver-shadow/*/*/trace/*

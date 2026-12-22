@@ -512,15 +512,31 @@ The workflow uses the `support-experiment` prefix for both. Omitting both
 inputs leaves normal behavior unchanged. Measure the run and all jobs for
 one exact attempt. Pass the corresponding `ci-selection.json` from the
 preflight artifact to bind the support profile to the run and attempt.
+Keep the artifact IDs and digests with each measurement. Select the exact
+name for that run, commit and attempt. Reject expired, missing or duplicate
+matches and verify the archive digest before relying on a download.
 
 ```sh
 gh api "repos/MGYamada/Qleisli/actions/runs/$run/attempts/$attempt" > "$out/run.json"
 gh api "repos/MGYamada/Qleisli/actions/runs/$run/attempts/$attempt/jobs?per_page=100" > "$out/jobs.json"
+gh api "repos/MGYamada/Qleisli/actions/runs/$run/artifacts?per_page=100" \
+  --jq '.artifacts[] | [.id, .name, .digest, .expired] | @tsv' > "$out/artifacts.tsv"
+gh run download "$run" -n "ci-preflight-$head-$attempt" -D "$out/preflight"
+gh run download "$run" -n "support-experiment-$head-$attempt" -D "$out/support"
 python3 scripts/measure_ci.py "$out/run.json" "$out/jobs.json" --smoke \
-  --validation "$out/ci-selection.json" --output "$out/summary.json"
+  --validation "$out/preflight/ci-selection.json" --comparison-host "$out/support/comparison-host.json" \
+  --output "$out/summary.json"
 ```
 
-Omit `--smoke` when measuring the separate experiment. The summary keeps
+For a separate paired driver run, use its own run and job snapshots,
+download `native-driver-shadow-$head-$attempt` and pass the top-level
+`comparison-host.json` to `--comparison-host`. Omit `--smoke` and
+`--validation` for this run. Only experimental jobs emit that host record.
+It binds the run, attempt, commit, job and selected arm to the runner image
+version, architecture, CPU model, available logical CPUs and memory limit.
+Compare like hosts and keep unmatched observations separate.
+
+The summary keeps
 initial queue, per-job start offsets, observed queue and step times, feedback
 and summed runner seconds distinct. Missing queue observations stay unknown.
 Before adoption compare matched source/proof, descriptive and manual runs

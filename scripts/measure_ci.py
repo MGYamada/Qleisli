@@ -48,7 +48,7 @@ def phase(name):
     return "other"
 
 
-def summarize(run: dict, jobs: dict, validation: dict | None = None, *, smoke=False) -> dict:
+def summarize(run: dict, jobs: dict, validation: dict | None = None, *, smoke=False, comparison_host=None) -> dict:
     if run["status"] != "completed" or not isinstance(jobs.get("jobs"), list):
         raise ValueError("only complete observed runs can be measured")
     entries = jobs["jobs"]
@@ -157,6 +157,11 @@ def summarize(run: dict, jobs: dict, validation: dict | None = None, *, smoke=Fa
             for name, item in needs.items() if name.startswith("check-") and name != "check-docs"
         }
         result["cache_observation"] = "observed required-check outputs; project build cache disabled"
+    experiment = ("drivers" if run.get("path") == ".github/workflows/native-driver-shadow.yml"
+                  else result.get("support_profile"))
+    if comparison_host is not None or experiment in ("drivers", "baseline", "opt0"):
+        import ci_experiment_host
+        result["comparison_host"] = ci_experiment_host.verify(comparison_host, run, entries, experiment)
     if any(value < 0 for value in [result["initial_queue_seconds"], result["feedback_seconds"], duration]):
         raise ValueError("inconsistent timestamps")
     return result
@@ -168,11 +173,17 @@ def main() -> int:
     parser.add_argument("jobs", type=Path)
     parser.add_argument("--validation", type=Path, help="validation artifact or ci-selection.json for --smoke")
     parser.add_argument("--smoke", action="store_true", help="require all current hosted checks to have passed")
+    parser.add_argument("--comparison-host", type=Path, help="comparison-host.json for an experimental dispatch")
     parser.add_argument("--output", type=Path)
     args = parser.parse_args()
     try:
+        host = None
+        if args.comparison_host:
+            from check_ratification_packet import json_object
+            host = json_object(args.comparison_host.read_bytes(), "comparison host")
         result = summarize(json.loads(args.run.read_text()), json.loads(args.jobs.read_text()),
-                           json.loads(args.validation.read_text()) if args.validation else None, smoke=args.smoke)
+                           json.loads(args.validation.read_text()) if args.validation else None, smoke=args.smoke,
+                           comparison_host=host)
         text = json.dumps(result, indent=2) + "\n"
         if args.output:
             args.output.write_text(text)
