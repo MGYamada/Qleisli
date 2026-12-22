@@ -21,8 +21,11 @@ def matrix(rows):
         factors.append((a, b, c, d))
     values = factors[0]
     if len(factors) == 2:
-        values = tuple(values[2*i+j] * factors[1][2*k+l]
-                       for i, k, j, l in product(range(2), repeat=4))
+        # Each ordinal is low + 2*high. Vary the first wire fastest on
+        # both axes of the row-major matrix used for witness coordinates.
+        low, high = factors
+        values = tuple(low[2*lo_row+lo_col] * high[2*hi_row+hi_col]
+                       for hi_row, lo_row, hi_col, lo_col in product(range(2), repeat=4))
     while exponent >= 2 and all(n % 2 == 0 for n in values):
         values = tuple(n // 2 for n in values)
         exponent -= 2

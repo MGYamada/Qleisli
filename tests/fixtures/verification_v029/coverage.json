@@ -552,7 +552,7 @@
       "evidence": ["tests/analysis_prototypes.rs","tests/fixtures/authoring_sessions/analysis-v032/README.md","tests/analysis_cli.rs","tests/fixtures/authoring_sessions/analysis-v033/README.md"],
       "proof_gates": ["S05-C1","S05-C2","S05-C3","S05-C4","S05-C5"],
       "cutover_gates": ["MIG-1","MIG-2","MIG-3","MIG-4","MIG-5"],
-      "surface_sha256": "497a88422a2222887a0714fb3adff03c4c0cb4ce92b56f3d0dc7c84527c9137d"
+      "surface_sha256": "e19fceee4182b8612293cd8fa04e379636cd7222937c08faeda8a8476cadb390"
     }
   ],
   "boundaries": [

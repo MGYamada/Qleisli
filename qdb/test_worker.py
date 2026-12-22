@@ -13,6 +13,8 @@ FIX = ROOT.parent/"tests/fixtures/authoring_sessions/analysis-v035"
 PARTS = ("environment", "search", "proof", "provider", "worker")
 worker = types.ModuleType("embedded_qdb")
 SOURCE = "\n".join((ROOT/f"{name}.py").read_text() for name in PARTS)
+# These live trials and their original replays predate the low-first fix.
+RECORDED_WORKER = "6779bb0aa8744c7d1afc3985a039a9edde9f7efcbe90f96977e4a77f106f7d97"
 # Only the fixed, checked-in Python sources above are executable.
 exec(compile(SOURCE, "embedded_qdb", "exec"), worker.__dict__)
 
@@ -26,6 +28,24 @@ def stats():
 
 
 class TestWorker(unittest.TestCase):
+    def test_low_first_witness_coordinates(self):
+        for layer, index in [("ZI", 1), ("IZ", 2)]:
+            with self.subTest(layer=layer):
+                goal = dict(matrix_product=[layer], width=2, claim="I", axis_order="low_first")
+                self.assertEqual(worker.difference(goal),
+                                 dict(row=index, column=index, actual="-1", expected="1"))
+
+    def test_low_first_off_diagonal_entries(self):
+        # XZ flips the selected bit and negates columns where it was set.
+        for flip, phase, mask in [("XI", "ZI", 1), ("IX", "IZ", 2)]:
+            with self.subTest(flip=flip):
+                entries, exponent = worker.matrix([flip, phase])
+                self.assertEqual(exponent, 0)
+                for row in range(4):
+                    for col in range(4):
+                        sign = -1 if col & mask else 1
+                        self.assertEqual(entries[4*row+col], sign if row == (col ^ mask) else 0)
+
     def test_phase_sensitive(self):
         self.assertEqual(worker.matrix("HXH"), worker.matrix("Z"))
         self.assertEqual(worker.matrix("HH"), worker.matrix("I"))
@@ -92,7 +112,12 @@ class TestWorker(unittest.TestCase):
             prior = trace(f"{name}-live-1")
             result = prior["result"]
             checked = trace(f"{name}-replay-1")["result"]
-            self.assertEqual(result["worker_sha256"], worker.digest(SOURCE))
+            self.assertEqual(result["worker_sha256"], RECORDED_WORKER)
+            self.assertEqual(checked["worker_sha256"], RECORDED_WORKER)
+            # Historical evidence can be inspected, but a new worker must
+            # refuse credit for a trace generated with a different identity.
+            with self.assertRaisesRegex(worker.Refusal, "stale_trace"):
+                worker.replay(dict(checked, worker_sha256=worker.digest(SOURCE)), prior)
             for field in ["obligation", "status", "reason", "environment", "evidence", "witness"]:
                 self.assertEqual(checked.get(field), result.get(field))
             self.assertNotIn("api", checked)
@@ -106,16 +131,21 @@ class TestWorker(unittest.TestCase):
     def test_stale_trace_fails_before_proof(self):
         original = trace("hh-live-1")
         result = original["result"]
-        job = dict(mode="replay", obligation=result["obligation"], worker_sha256=result["worker_sha256"],
+        job = dict(mode="replay", obligation=result["obligation"], worker_sha256=worker.digest(SOURCE),
                    obligation_sha256=result["obligation_sha256"], qptl="", native="", pin=result["environment"])
         with patch.object(worker, "inventory", return_value=(result["environment"], None, "")), \
                 patch.object(worker, "verify", side_effect=AssertionError), \
                 patch.object(worker, "invoke", side_effect=AssertionError):
+            # Use a fresh, locally rendered direct case as the matching control.
+            with patch.object(worker, "verify", return_value=[]):
+                control = dict(tool="qdb", result=worker.execute(dict(job, mode="direct")))
+                self.assertEqual(worker.execute(dict(job, replay=control))["status"], "proved")
+            self.assertEqual(worker.execute(dict(job, replay=original))["reason"], "stale_trace")
             for path in ["obligation.claim", "obligation.assumptions", "obligation.subject.artifact_sha256",
                          "obligation.subject.native_request_sha256", "obligation.subject.instance_sha256",
                          "obligation.subject.stdlib_sha256", "environment.packages.mathlib",
                          "evidence.lean_sha256", "evidence.proposition_sha256", "worker_sha256"]:
-                prior = deepcopy(original)
+                prior = deepcopy(control)
                 obj = prior["result"]
                 *keys, last = path.split(".")
                 for key in keys:

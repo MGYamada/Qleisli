@@ -470,7 +470,8 @@ For numerical mismatches, save the QLT JSON report. Run
 `qleisli debug ROOT --qlt-report=FILE --case=ID` with the original source
 and tests, adding `--qrate` for the same qrate layout. QDB reruns the suite
 and compares the complete case, including the written output order,
-measurement weights and tolerance. A reproduced difference remains numerical.
+measurement weights and tolerance. QDB reports a reproduced difference as a
+numerical observation.
 The handoff retains the original artifact and request inline up to a combined
 512 KiB. Larger inputs are identified by digest and reconstructed from source.
 

@@ -52,6 +52,7 @@ target/debug/qleisli debug "$example" --entry=main::hh --claim=I --qptl="$PWD/qp
 target/debug/qleisli debug "$example" --entry=main::hx --claim=Z --qptl="$PWD/qptl"
 target/debug/qleisli debug "$example" --entry=main::neg --claim=I --qptl="$PWD/qptl"
 python3 -I -S qdb/test_worker.py
+python3 scripts/test_qdb_experiment.py
 ```
 
 With no proof directory, the CLI reports the obligation only. With a
@@ -62,6 +63,8 @@ in the final axiom audit are `propext`, `Classical.choice` and `Quot.sound`.
 The worker never imports, evaluates or interpolates provider-supplied code.
 An equality requires the checked proof. A separate integer matrix calculation
 retains the common power of √2 and the sign to check an unequal entry.
+For two wires, row and column each use the first wire as the low bit.
+Against identity, IZ first differs at (2, 2) and ZI at (1, 1).
 A negative report can therefore have both a failed tactic and a witness.
 The `status` describes the result and `reason` describes the proof attempt.
 
@@ -101,6 +104,11 @@ The simplifier separately allows at most 4,096 steps per call.
 Replay uses `--replay=REPORT` with the same subject and proof environment.
 Only the proposal is reused. QDB reconstructs the goal and proof, compares
 their identities, and reruns Lean. A receipt does not authenticate authorship.
+Replay requires the same worker digest. The retained live trials and
+their matching replays were produced by the worker in commit
+`a570d4f943235fd0ad97546d2beda6d51f4cb885`. The low-first coordinate fix
+changed that digest. The offline tests inspect those historical proposals
+and verify that the current worker rejects the stale binding.
 
 ## Explicit paid search
 

@@ -9,6 +9,7 @@ development milestones from the scope of their evidence.
 - Add experimental `qleisli debug` and standalone `qdb` for checked finite
   obligations. The optional [QPTL worker](qdb/EXPERIMENT.md) checks a fixed
   proof language offline. Only explicit Thinking mode requests a model proposal.
+  Two-wire counterexamples use the first wire as the low bit in both indices.
 - Retain QLT numerical mismatch inputs for offline QDB reproduction. Add
   `qleisli profile --target=clifford-t` for a deterministic gate schedule
   with a structural T count and explicit unsupported outcomes.
