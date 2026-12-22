@@ -38,7 +38,7 @@
             const path_to_root = "../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../searchindex-95e89997.js";
+            window.path_to_searchindex_js = "../searchindex-a7b3a7d8.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../toc-184f35fc.js"></script>
@@ -272,13 +272,22 @@ call, the project-route <code>effect</code> diagnostic may carry one related not
 one note with the message <code>recursive expansion started at this call</code>.
 Its <code>location</code> points to the outer call in local source when available.
 The primary diagnostic describes the failed check.</li>
+<li>On both source routes, using a moved classical binding gives
+<code>ownership</code> at the offending name. A related note, <code>classical value moved here</code>, points to the earlier use that moved it. If several arms
+moved the same binding, the note identifies the first such arm in
+source order. This diagnostic has no quantum <code>ownership_boundary</code>.
+In Rust, <code>DiagnosticWithRelated::declaration</code> carries that location for
+project checks. Selected-source <code>Error::move_span()</code> retains the byte
+range even for in-memory source. <code>Error::move_location()</code> also gives
+the path and coordinates when loaded from a source file. The compact
+error text used by analysis commands includes both module byte ranges.</li>
 <li>Other project-route source diagnostics have an empty <code>related</code> array.</li>
 <li>An artifact diagnostic, such as one from <code>verify-ir</code>, has <code>primary</code> equal to
 <code>null</code>. Its <code>related</code> array holds one note whose <code>message</code> is
 <code>json_pointer: </code> followed by the pointer into the artifact, and whose
 <code>location</code> is <code>null</code>.</li>
 <li>A selected-entry diagnostic can carry up to two related notes. The array
-is empty when neither applies. A JSON pointer note, when present, comes
+is empty when none applies. A JSON pointer note, when present, comes
 first and has the same form as the artifact note above.</li>
 <li>When a selected hierarchy’s <code>coefficient_domain</code> refusal cannot identify
 a single phase, <code>primary</code> is <code>null</code>. A note with the message
@@ -519,6 +528,7 @@ project-route code first, and the selected-entry code where it differs.</p>
 <tr><td>Source form (<code>parse</code>)</td><td>Show the recognizable local grammar and the original byte span. The guidance for an invented statement such as <code>qlet</code> or <code>qreturn</code> can point to ordinary <code>let</code> and to the tail expression of the block. A rewritten example undergoes the name, type, effect and ownership checks like any other source.</td></tr>
 <tr><td>Project and names (<code>project</code>, <code>unknown_name</code> or <code>name</code>, <code>invalid_entry</code>)</td><td>State which manifest, edition, entry or binding is missing or incompatible. Resolve the declared source identity and use the canonical primitive or checked library path. A derived operation is defined in checked <code>.qli</code>.</td></tr>
 <tr><td>Interface and calls (<code>type_mismatch</code> or <code>type</code>, <code>arity</code>, <code>recursive_call</code> or <code>cycle</code>)</td><td>Identify the required and the supplied interface where available. Regroup a quantum product only when its leaf types and order agree. Thread existing owners through the corrected call or carry. Calls must meet the applicable finite termination rules.</td></tr>
+<tr><td>Classical move (<code>ownership</code>)</td><td>Read a copyable field before moving the record or have the consuming helper return it. See <a href="rust-boundary.html#migrating-v03x-classical-values">migrating v0.3.x classical values</a>.</td></tr>
 <tr><td>Ownership and access (<code>ownership</code>, <code>capability</code> or <code>access</code>)</td><td>Identify the live or consumed owner, or the access obligation. Use the owner that the consuming operation returns, or check the premise of the documented access mode and then supply that mode. Preserve linear accounting even for a zero-width owner. An unresolved disposal spelling gets conditional guidance about a live quantum owner.</td></tr>
 <tr><td>Workspace return (<code>ownership</code>, <code>contract</code>)</td><td>Explain the missing return role or the checked restoration equation. Return the clean scratch at zero, restore dirty scratch including its relationship with the reference, or return the owners that <code>with_computed</code> requires for checked uncomputation.</td></tr>
 <tr><td>Effects and observation (<code>effect</code>, <code>type_mismatch</code> or <code>type</code>)</td><td>State the effect of the body or of the callee, and the assertion that it exceeds. For ordinary control on a measurement result, use explicit observation in an <code>observe</code> context. For coherent control, retain the quantum selector, the checked arms and the phase.</td></tr>
@@ -568,6 +578,7 @@ addition to the wording.</p>
 <tbody>
 <tr><td>Invented quantum statements and malformed <code>qif</code>, <code>qmatch</code> or <code>qfor</code> headers</td><td><code>tests/parser.rs</code> and <code>tests/cli_json.rs</code> check the recognized local grammar and the original locations.</td></tr>
 <tr><td>Ordinary and coherent conditions, selectors and carries</td><td><code>tests/cli_json.rs</code> checks boundary reasons and rechecks legitimate corrections with explicit observation or returned owners.</td></tr>
+<tr><td>Classical use after move</td><td><code>tests/cli_json.rs</code> and <code>tests/rust_boundary_diagnostics.rs</code> check the original and offending spans through helper calls, public reexports and both source routes.</td></tr>
 <tr><td>Moved or duplicate owners, unresolved disposal and missing workspace return</td><td><code>tests/authoring_ergonomics.rs</code>, <code>tests/exclusive_access.rs</code>, <code>tests/rust_boundary_diagnostics.rs</code> and <code>tests/cli_json.rs</code> verify linear ownership, disposal conditions, and clean, dirty and computed return roles.</td></tr>
 <tr><td>False effect assertions, ordinary inspection of owners and wrong register shape</td><td><code>tests/body_effects.rs</code>, <code>tests/repair_diagnostics.rs</code> and <code>tests/cli_json.rs</code> check the effect cause, the ordered types and the source location.</td></tr>
 <tr><td>Phase or permutation counterexample and numerical residue</td><td><code>tests/cli_json.rs</code> checks exact labels and coordinates. With <code>tests/sim.rs</code>, it checks bounded exact-zero annotations and preservation of numeric outcomes.</td></tr>

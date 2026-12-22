@@ -38,7 +38,7 @@
             const path_to_root = "../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../searchindex-95e89997.js";
+            window.path_to_searchindex_js = "../searchindex-a7b3a7d8.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../toc-184f35fc.js"></script>
@@ -222,15 +222,18 @@ report some failures with different codes. For such a failure, a rule gives
 the project-route code first, as in <code>unknown_name</code> or <code>name</code>.
 <a href="diagnostics.html#codes">Codes</a> lists both vocabularies.</p>
 <h2 id="ordinary-data-may-be-ignored"><a class="header" href="#ordinary-data-may-be-ignored">Ordinary data may be ignored</a></h2>
-<p>This section covers the values that hold no quantum owner. Rust’s ordinary
-owned values are affine: a program uses each at most once and may leave it
-unused. Qleisli’s ordinary data is unrestricted: a program uses a value any
-number of times, or not at all. Ordinary data is <code>Bit</code>, <code>Unit</code> and products
-that contain only ordinary data. An unused ordinary value needs no physical
-operation.</p>
+<p>In v0.3.5 a classical record or enum has affine ownership. As in Rust,
+passing it by value transfers it to the callee. An unused ordinary value
+needs no physical operation.</p>
 <p>Rules:</p>
 <ul>
-<li>A program may reuse ordinary data, leave it unused, or match it with <code>_</code>.</li>
+<li>A program may leave an ordinary value unused or match it with <code>_</code>.
+It may reuse <code>Unit</code>, <code>Bit</code>, <code>Bits&lt;n&gt;</code> and tuples made entirely of
+copyable values. A measurement bit is an ordinary <code>Bit</code>.</li>
+<li>Every <code>struct</code> and <code>enum</code> moves by value, regardless of its fields or
+physical width. A tuple containing one moves too. The
+<a href="type-model.html#classical-moves">type model</a> defines projected fields,
+branch joins and the rule for mixed products.</li>
 <li>A program need not insert a physical <code>discard</code> for an unused classical
 <code>Bit</code>.</li>
 <li>A program that ignores an ordinary measurement result does not destroy
@@ -264,6 +267,35 @@ measurement:</p>
 </code></pre>
 <p>The function consumes its quantum input through its checked body. It is not a
 quantum destructor or an escape from effect inference.</p>
+<h3 id="migrating-v03x-classical-values"><a class="header" href="#migrating-v03x-classical-values">Migrating v0.3.x classical values</a></h3>
+<p>The v0.3.5 move rule is a <a href="#history">one-time exception</a> to patch
+compatibility. Earlier v0.3.x code could reuse a record or enum after
+passing it to a function.
+Check such calls in source order, including calls in classical helpers.</p>
+<p>For example, <code>(forward(t), t.valid)</code> moves <code>t</code> at the first argument and
+fails at the second use with <code>ownership</code>. The diagnostic points back to
+the first move. Read a copyable field before transferring the record.
+The function below can inspect the bit twice and then return the ticket.</p>
+<pre><code class="language-qli">struct Ticket { valid: Bit }
+
+classical fn inspect(t: Ticket) -&gt; (Bit, Bit, Ticket) {
+    (t.valid, t.valid, t)
+}
+</code></pre>
+<p>If the result must contain the ticket first, save the bit in a local
+before the move. A helper that needs the record can return it alongside
+its result. If two independent records are required, construct each
+explicitly from available fields. After an ordinary <code>match</code> consumes an
+enum, an arm can construct its own variant to pass on, as in the
+<a href="elaboration.html#nominal-values">record example</a>.</p>
+<p>This exception changes the source ownership check under QS-2026-01 in
+edition 2026. It adds no operation, cleanup permission, target realization,
+resource certificate or change to exact phase. PR-2026-01, RS-2026-01,
+EXACT-2026-01 and broader QS duties are pending. The two
+<a href="../design/initial-guarantees.html">scoped guarantees</a> concern the original
+decoded QLV1 root. This change preserves their subjects, premises and proofs.
+The source check runs before lowering. A valid lowered artifact alone
+cannot establish the legality of the source moves.</p>
 <h2 id="explicit-construction-instead-of-default"><a class="header" href="#explicit-construction-instead-of-default">Explicit construction instead of Default</a></h2>
 <p>In Rust, <code>T::default()</code> returns the default value of a type that implements
 <code>Default</code>. Qleisli has no such abstraction for a quantum-containing type. A
@@ -383,7 +415,7 @@ transition.</p>
 <tr><td><code>let _ = q;</code></td><td><code>_</code> binds nothing, and the value stays in <code>q</code>.</td><td><code>_</code> must not match a quantum-containing value.</td><td><code>ownership</code></td></tr>
 <tr><td><code>q;</code></td><td>The statement moves the value and drops it.</td><td>An expression statement must not abandon a quantum-containing value.</td><td><code>ownership</code></td></tr>
 <tr><td><code>let q = e;</code> over a live <code>q</code></td><td>The earlier binding stays alive until scope exit.</td><td>A binding must not shadow a live quantum-containing binding.</td><td><code>ownership</code></td></tr>
-<tr><td>A second use of a value</td><td>Rust rejects a use after a move unless the type is <code>Copy</code>.</td><td>A program must not copy a quantum-containing value.</td><td><code>ownership</code></td></tr>
+<tr><td>A second use of a value</td><td>A Rust binding becomes unavailable after a move.</td><td>A moved classical binding becomes unavailable. A program must also account for each quantum owner exactly once.</td><td><code>ownership</code></td></tr>
 </tbody>
 </table>
 </div>
@@ -736,7 +768,7 @@ unitary.</p>
 <p>A Rust programmer expects the language to drop a value that the program
 leaves unused. The source checker uses this familiar ownership intuition to
 explain a rejection, and it says where the Qleisli discipline differs. The
-three disciplines differ:</p>
+disciplines differ:</p>
 <div class="table-wrapper">
 <table>
 <thead>
@@ -744,7 +776,8 @@ three disciplines differ:</p>
 </thead>
 <tbody>
 <tr><td>A Rust ordinary owned value</td><td>Affine</td><td>Yes. Rust drops it.</td></tr>
-<tr><td>A Qleisli ordinary value, such as <code>Bit</code> or <code>Unit</code></td><td>Unrestricted</td><td>Yes</td></tr>
+<tr><td>A Qleisli <code>Unit</code>, <code>Bit</code>, <code>Bits&lt;n&gt;</code> or tuple of copyable values</td><td>Copyable in v0.3.5</td><td>Yes</td></tr>
+<tr><td>A Qleisli record, enum or ordinary tuple containing one</td><td>Affine</td><td>Yes</td></tr>
 <tr><td>A Qleisli value that contains a live <code>Q&lt;T&gt;</code></td><td>Linear, under its resource contract</td><td>No, including at scope exit</td></tr>
 </tbody>
 </table>
@@ -1077,7 +1110,7 @@ this chapter.</p>
 <tr><td><code>drop</code></td><td><code>drop(x)</code> takes ownership of <code>x</code>, and the destructor of the value runs.</td><td>No builtin and no generic quantum destruction exist. A program may ignore ordinary classical data. A resolved user consumer, including one named <code>drop</code>, must pass the normal checks.</td><td>An unresolved <code>drop</code> is <code>unknown_name</code> or <code>name</code>. Use an <a href="#quantum-owners-require-an-explicit-transition">explicit transition</a>.</td></tr>
 <tr><td>Implicit scope destruction</td><td>Rust drops a value that is live at the end of its scope.</td><td>A live quantum owner must leave through the result or an admitted explicit transition. Scope closure emits no hidden physical disposal.</td><td><code>ownership</code></td></tr>
 <tr><td><code>Clone</code></td><td><code>x.clone()</code> returns an explicit duplicate of <code>x</code>.</td><td>No trait and no builtin exist. A reusable static description does not contain a live owner.</td><td>A duplicate use of a live owner is <code>ownership</code>.</td></tr>
-<tr><td><code>Copy</code></td><td>A use of a value of a <code>Copy</code> type duplicates it, and the original stays usable.</td><td>A program may reuse ordinary data. A quantum-containing product is linear. No Rust marker trait is imported.</td><td>A second use of a consumed owner is <code>ownership</code>.</td></tr>
+<tr><td><code>Copy</code></td><td>A use of a value of a <code>Copy</code> type duplicates it, and the original stays usable.</td><td>Only the <a href="type-model.html#classical-moves">copyable types</a> allow repeated use. A quantum-containing product is linear. No Rust marker trait is imported.</td><td>A second use of a consumed binding is <code>ownership</code>.</td></tr>
 <tr><td><code>forget</code> / <code>mem::forget</code></td><td><code>mem::forget(x)</code> takes ownership of <code>x</code> and does not run its destructor.</td><td>No privileged forget operation exists. An ordinary resolved function cannot hide a live owner from the checks of its body.</td><td>An unresolved <code>forget</code> is <code>unknown_name</code> or <code>name</code>.</td></tr>
 <tr><td><code>ManuallyDrop</code></td><td><code>ManuallyDrop&lt;T&gt;</code> wraps a value so that Rust does not run its destructor automatically.</td><td>No wrapper type, no destructor suspension and no owner-accounting exception exist.</td><td>Account for the owner through the result or an explicit transition.</td></tr>
 <tr><td>Destructor-like trait hooks</td><td>The <code>Drop::drop</code> implementation of a type runs implicitly when Rust drops a value.</td><td>No trait or impl dispatch and no implicit cleanup hook exist.</td><td>Checked scoped cleanup has its <a href="#checked-cleanup-is-a-separate-contract">separate rule</a>.</td></tr>
@@ -1096,7 +1129,7 @@ this chapter.</p>
 <tr><td>Unchecked casts / <code>transmute</code></td><td><code>mem::transmute</code> reinterprets the bits of a value as another type of the same size. It is <code>unsafe</code>.</td><td>No unchecked cast and no verification bypass exist. The checker checks exact type trees, basis tags and ordered axes.</td><td>Convert through an explicit checked operation.</td></tr>
 <tr><td><code>as</code></td><td><code>e as T</code> casts a value to another type, for example between numeric types.</td><td>The contextual <code>as</code> in <code>basis q as p { e }</code> names an ordinary basis pattern for a checked <a href="coherent-basis.html">coherent map</a>. It is not a Rust value cast and not an implicit physical layout conversion. General casts are absent.</td><td>Convert through an explicit checked operation.</td></tr>
 <tr><td><code>Eq</code> / <code>Ord</code> / <code>Hash</code></td><td><code>==</code> uses <code>PartialEq</code>, <code>&lt;</code> uses <code>PartialOrd</code>, and hashing uses <code>Hash</code>. <code>Eq</code> and <code>Ord</code> add total equality and total order.</td><td>No ordinary relation exists on live quantum owners, including nested and zero-width owners. Internal IDs, ordinary values, explicit coherent comparison and state-testing procedures keep distinct meanings.</td><td>A runtime comparison operator is <code>parse</code>. See <a href="#ordinary-relations-and-live-quantum-owners">ordinary relations</a>.</td></tr>
-<tr><td>Wildcard and rest patterns</td><td><code>_</code> matches a value without binding it. <code>..</code> skips the other fields of a pattern.</td><td><code>_</code> may ignore only unrestricted data. Every quantum-containing matched field is linear. An ordinary tuple pattern keeps its exact immediate shape. Rest patterns are absent, and a later rest pattern must not hide owners.</td><td><code>_</code> on a quantum-containing value is <code>ownership</code>.</td></tr>
+<tr><td>Wildcard and rest patterns</td><td><code>_</code> matches a value without binding it. <code>..</code> skips the other fields of a pattern.</td><td><code>_</code> may ignore an ordinary value. An affine initializer moves. Every quantum-containing matched field is linear. An ordinary tuple pattern keeps its exact immediate shape. Rest patterns are absent, and a later rest pattern must not hide owners.</td><td><code>_</code> on a quantum-containing value is <code>ownership</code>.</td></tr>
 </tbody>
 </table>
 </div>
@@ -1313,6 +1346,9 @@ resource theorem and no release approval.</li>
 </ul>
 <h2 id="history"><a class="header" href="#history">History</a></h2>
 <ul>
+<li><a href="https://github.com/MGYamada/Qleisli/issues/1373">#1373</a> specifies the
+v0.3.5 exception for classical moves and its
+<a href="#migrating-v03x-classical-values">migration</a>.</li>
 <li>The chapter named its release as <code>0.3.0-beta</code> in its introduction and as
 0.3.0 in its section on <code>Default</code>.</li>
 <li>The chapter applies the ordinary

@@ -38,7 +38,7 @@
             const path_to_root = "../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../searchindex-95e89997.js";
+            window.path_to_searchindex_js = "../searchindex-a7b3a7d8.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../toc-184f35fc.js"></script>
@@ -220,8 +220,10 @@ until an operation consumes it.</p>
 <ul>
 <li>A tuple that contains an owner is linear. This includes an owner of zero
 physical width.</li>
-<li>A program may copy or drop an ordinary <code>Unit</code>, <code>Bit</code> or <code>Bits&lt;n&gt;</code> value, and
-a product that contains only ordinary fields.</li>
+<li>A program may copy an ordinary <code>Unit</code>, <code>Bit</code> or <code>Bits&lt;n&gt;</code> and a tuple
+containing only copyable elements. Other ordinary values
+<a href="type-model.html#classical-moves">move by value</a>. Any ordinary value
+may go unused.</li>
 <li>A program must move, return or explicitly consume an owner under an admitted
 rule. A second use of a consumed owner is an error (<code>ownership</code>).</li>
 <li>Holding two owners separately does not imply that their quantum states are

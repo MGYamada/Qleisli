@@ -38,7 +38,7 @@
             const path_to_root = "../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../searchindex-95e89997.js";
+            window.path_to_searchindex_js = "../searchindex-a7b3a7d8.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../toc-184f35fc.js"></script>
@@ -216,8 +216,10 @@ value can you use in both positions of the pair?</p>
 both uses of the ordinary bit. The outcomes are <code>00</code> and <code>11</code>, each with
 probability one half. There was one measurement, and both positions in
 the returned pair contain its result.</p>
-<p>An ordinary value such as <code>b</code> can be read as often as you like. An owner can
-be used once. The type tells you which of the two a name holds.</p>
+<p>You can read the ordinary <code>Bit</code> named <code>b</code> as often as you like. The quantum
+owner <code>q</code> can be measured only once. The type matters even for ordinary
+data. For example, you can read a bit from a record repeatedly until
+you <a href="../reference/rust-boundary.html#migrating-v03x-classical-values">move the record</a>.</p>
 <h2 id="pass-an-owner-through-a-gate"><a class="header" href="#pass-an-owner-through-a-gate">Pass an owner through a gate</a></h2>
 <p>Measurement is not the only operation that consumes an owner. Replace
 <code>main.qli</code> with this program and predict which line the checker rejects.</p>

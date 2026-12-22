@@ -38,7 +38,7 @@
             const path_to_root = "../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../searchindex-95e89997.js";
+            window.path_to_searchindex_js = "../searchindex-a7b3a7d8.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../toc-184f35fc.js"></script>
@@ -271,6 +271,9 @@ measurement, an ordinary runtime call or a nested coherent map.</li>
 <li>The runtime values of the body are the labels that the binder binds, and
 nothing else. The body must not capture an outer ordinary value or an outer
 quantum owner, even an immutable one. An outer value in the body is unbound.</li>
+<li>Labels follow the <a href="type-model.html#classical-moves">classical move rules</a>.
+A <code>Bit</code> label may occur twice. A record label moves by value even in
+a body that describes an injective map.</li>
 <li>Declared classical functions, and the static premises that their checking
 needs, keep their normal resolution and dependency checks. A retained static
 premise does not count as a capture of an outer runtime value.</li>

@@ -38,7 +38,7 @@
             const path_to_root = "../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../searchindex-95e89997.js";
+            window.path_to_searchindex_js = "../searchindex-a7b3a7d8.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../toc-184f35fc.js"></script>
@@ -265,10 +265,11 @@ fields are ordinary finite types too. <code>n</code> is a checked static natural
 <tr><th>Type</th><th>Value and ownership</th></tr>
 </thead>
 <tbody>
-<tr><td><code>Unit</code></td><td>Ordinary singleton, with value <code>()</code></td></tr>
-<tr><td><code>Bit</code></td><td>Ordinary finite bit, with values <code>0</code> and <code>1</code></td></tr>
-<tr><td><code>Bits&lt;n&gt;</code></td><td>Ordinary sequence of exactly <code>n</code> bits, retaining ordered positions</td></tr>
-<tr><td><code>(A,B)</code></td><td>One ordered product value, retaining its immediate arity and nesting</td></tr>
+<tr><td><code>Unit</code></td><td>Copyable singleton, with value <code>()</code></td></tr>
+<tr><td><code>Bit</code></td><td>Copyable bit, with values <code>0</code> and <code>1</code>, including a measurement result</td></tr>
+<tr><td><code>Bits&lt;n&gt;</code></td><td>Copyable sequence of exactly <code>n</code> bits, including <code>Bits&lt;0&gt;</code></td></tr>
+<tr><td>Classical tuple</td><td>Copyable exactly when every element is copyable, recursively. It retains its immediate arity, order and nesting.</td></tr>
+<tr><td>Classical <code>struct</code> or <code>enum</code></td><td>Affine, including an empty record, a singleton enum and a record with only copyable fields</td></tr>
 <tr><td><code>Q&lt;A&gt;</code></td><td>One linear quantum owner with basis <code>A</code></td></tr>
 <tr><td><code>(Q&lt;A&gt;,Q&lt;B&gt;)</code></td><td>Two linear owners, without any assumption of state separability</td></tr>
 </tbody>
@@ -276,12 +277,42 @@ fields are ordinary finite types too. <code>n</code> is a checked static natural
 </div>
 <p>Rules:</p>
 <ul>
-<li>An ordinary value may be copied or dropped.</li>
+<li>An ordinary value may go unused. Forgetting it performs no runtime action.</li>
 <li>A basis argument of <code>Q</code> must not contain a quantum owner.</li>
 <li>An ordinary tuple may mix ordinary fields and quantum owners. Each field
 that contains a quantum owner retains its linear obligations.</li>
 <li>No <code>C&lt;A&gt;</code> constructor exists.</li>
 </ul>
+<h3 id="classical-moves"><a class="header" href="#classical-moves">Classical moves</a></h3>
+<p>In v0.3.5 an <strong>affine</strong> binding permits zero or one consuming use on each
+execution path. A move transfers the value to its recipient. The recipient
+can move it again through any number of bindings or calls. A copy leaves
+the original binding available.</p>
+<ul>
+<li>The source checker uses resolved types and lexical binding identities
+before inlining or storage layout. An imported record keeps its identity
+through public reexports, even if its entire representation is one bit.</li>
+<li>Move an affine value when binding it with <code>let</code>, passing it by value,
+constructing an aggregate, destructuring it, selecting an ordinary
+<code>match</code> arm or returning it. This includes initializers bound to <code>_</code> and
+arguments ignored by the callee. A tuple pattern binds each component
+with its own obligations. Shadowing creates a distinct binding.</li>
+<li>A visible, copyable field can be read repeatedly through an available
+record, including through nested fields. Taking a noncopyable field
+consumes the enclosing binding. Partial moves are unavailable. In
+<code>forward(t).valid</code> the call already moved <code>t</code>, even when <code>valid</code> is a bit.</li>
+<li>An <code>if</code>, <code>if static</code> or ordinary <code>match</code> checks each arm independently.
+A binding stays available after the join only when every continuing arm
+kept it. Moving it in one arm alone is legal if it is never used again.
+An outer quantum owner requires the same live frame on every arm.</li>
+<li>A later use of a moved binding, including a field read, gives
+<a href="diagnostics.html#the-diagnostic-record"><code>ownership</code></a>. The rule applies to
+classical functions, basis expressions and classical data in quantum
+functions. No implicit operation disposes of a live quantum component.</li>
+</ul>
+<p>See <a href="rust-boundary.html#migrating-v03x-classical-values">migrating v0.3.x classical values</a>
+for examples and the compatibility exception. The Copy cases here are
+specific to v0.3.5. See <a href="#history">History</a> for the v0.4.0 proposal.</p>
 <h3 id="bit-literals"><a class="header" href="#bit-literals">Bit literals</a></h3>
 <p>A program writes a Bit literal as <code>0</code> / <code>1</code>. The spelling is the same in
 ordinary computations and in basis computations.</p>
@@ -474,7 +505,7 @@ and <code>Δ</code>.</p>
 <tr><th>Part</th><th>Content</th></tr>
 </thead>
 <tbody>
-<tr><td><code>Γ</code></td><td>Ordinary values and the separately classified static environment</td></tr>
+<tr><td><code>Γ</code></td><td>Ordinary bindings with their availability and the separately classified static environment</td></tr>
 <tr><td><code>Δ</code></td><td>Live linear quantum ownership, including quantum fields of ordinary products</td></tr>
 <tr><td><code>ε</code></td><td>The semantic effect computed from the complete body and its callees</td></tr>
 </tbody>
@@ -758,7 +789,7 @@ matches the exact shape of each child.</li>
 calling convention.</li>
 <li>Parameter names must be unique across the complete parameter list and
 distinct from static parameters.</li>
-<li>An ordinary wildcard may ignore unrestricted data. It cannot discard a
+<li>An ordinary wildcard may ignore an affine or copyable value. It cannot discard a
 quantum owner. This holds for an owner nested inside an ordinary product
 and for an owner of zero width.</li>
 <li>Empty parentheses are value and pattern syntax, and an empty argument list
@@ -966,7 +997,10 @@ is opaque. The identity of <code>A</code> is the binder of its resolved declarat
 its spelling or an inferred width.</p>
 <p>Rules:</p>
 <ul>
-<li>An ordinary value of the abstract type <code>A</code> may be copied.</li>
+<li>An ordinary value of abstract type <code>A</code> moves. An argument such as
+<code>type(Ticket)</code> could instantiate <code>A</code> with a record. A generic body
+cannot assume that its caller will supply a copyable type.
+A known <code>Bits&lt;n&gt;</code> is copyable for a symbolic <code>n</code>.</li>
 <li>A body may move and return a <code>Q&lt;A&gt;</code> owner. It may pass the owner to an
 operation that an explicit capability requirement justifies.</li>
 <li>A body must not inspect <code>A</code> as a tuple, assume a width or prepare a state
@@ -980,6 +1014,14 @@ refer only to earlier parameters.</li>
 bodies of folds with zero iterations. It does so before it considers any
 selected type binding or provider binding.</li>
 </ul>
+<p>The generic function below can pass any ordinary value on. Its caller
+can reuse <code>b</code> because the call takes a concrete <code>Bit</code>.</p>
+<pre><code class="language-qli">fn pass[const A: Basis](x: A) -&gt; A { x }
+fn pair(b: Bit) -&gt; (Bit, Bit) { (pass[type(Bit)](b), b) }
+</code></pre>
+<p>In the generic body, returning <code>(x, x)</code> with result type <code>(A, A)</code> fails
+with <code>ownership</code>. Use a concrete copyable input for that operation or
+accept two independently supplied values.</p>
 <h3 id="static-arguments-and-typet"><a class="header" href="#static-arguments-and-typet">Static arguments and <code>type(T)</code></a></h3>
 <p>A call supplies a Basis argument in one of two forms. A source call forwards
 a resolved opaque parameter by name. An explicit concrete static argument is
@@ -1081,6 +1123,7 @@ resulting type retains the declaration order and the nominal identity.</li>
 <li>The checker checks field privacy in the original declaring module. This
 holds for zero-width fields too.</li>
 <li>Projection checks its receiver once and requires an ordinary record.
+<a href="#classical-moves">Classical moves</a> apply to the selected field.
 <code>Q&lt;Record&gt;</code> is one owner, with no implicit decomposition or observation.</li>
 <li>A call in an initializer retains its normal effects, dependencies and
 ownership transitions. A Unitary or Isometry annotation cannot hide
@@ -1110,10 +1153,11 @@ complement patterns are outside this form.</li>
 <li>A normal arm may contain a block. A classical arm is an ordinary expression.</li>
 <li>Parenthesize a record literal in a scrutinee, to distinguish its braces from
 the arm list.</li>
-<li>The checker visits the scrutinee once and checks every arm. This includes
+<li>The checker takes the scrutinee by value and checks every arm. This includes
 the arms of a constant constructor in an unused function.</li>
 <li>All arms have the same complete result type tree. Each arm preserves the
-same outer owner frame, zero-width owners included.</li>
+same outer quantum owner frame, zero-width owners included. Ordinary
+bindings follow the <a href="#classical-moves">classical join rule</a>.</li>
 <li>Calls and observation in any arm contribute their normal dependencies and
 effects. Constant selection cannot hide an observing body behind a pure
 public label.</li>
@@ -2304,6 +2348,10 @@ proofs.</li>
 </ul>
 <h2 id="history"><a class="header" href="#history">History</a></h2>
 <ul>
+<li><a href="https://github.com/MGYamada/Qleisli/issues/1373">#1373</a> specifies the
+v0.3.5 <a href="#classical-moves">classical move rules</a>.
+<a href="https://github.com/MGYamada/Qleisli/issues/1374">#1374</a> proposes
+removing the Copy exceptions in v0.4.0.</li>
 <li>The <a href="#live-wire-invariant">live-wire invariant</a> records the v0.3.2 scope
 of <a href="https://github.com/MGYamada/Qleisli/issues/834">#834</a>. The Core and
 symbolic obligations are tracked in
