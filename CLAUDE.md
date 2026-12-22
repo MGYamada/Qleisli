@@ -86,7 +86,7 @@ Prefer batching related work in PRs and PRs into `main`. Review the combined hea
 Follow [size budgets](.github/ci/README.md#size-budgets). Never raise them to pass.
 Record decisions and friction in Issues. Keep one backlog. Before breaking
 changes, file the target, contracts, reason, migration and acceptance criteria.
-PATCH for compatible changes, MINOR for breaks. #276 is the exception.
+PATCH for compatibility, MINOR for breaks except #276 and #1373.
 Cargo.toml is authoritative. Sync Cargo.lock, lakefiles, Python metadata/runtime,
 std Qargo and research Cargo with `scripts/maintain_release.py`. Inspect its plan
 and source-review requirements. Keep dependency versions unchanged. Require

@@ -13,6 +13,7 @@ pub struct Error {
     pub(super) message: String,
     pub(super) boundary: Option<super::diagnostic::DiagnosticBoundary>,
     pub(super) location: Option<Box<SourceLocation>>,
+    pub(super) first_move: Option<Box<(Span, Option<SourceLocation>)>>,
 }
 impl Error {
     pub(in crate::frontend) fn new(
@@ -27,6 +28,7 @@ impl Error {
             message: message.into(),
             boundary: None,
             location: None,
+            first_move: None,
         }
     }
     pub(super) fn in_module(mut self, module: &str) -> Self {
@@ -43,6 +45,16 @@ impl Error {
     /// Location validated against the retained original bytes.
     pub fn location(&self) -> Option<&SourceLocation> {
         self.location.as_deref()
+    }
+
+    /// The earlier move in the same retained module, including in-memory source.
+    pub fn move_span(&self) -> Option<Span> {
+        self.first_move.as_ref().map(|site| site.0)
+    }
+
+    /// The earlier move with coordinates when the module has a source path.
+    pub fn move_location(&self) -> Option<&SourceLocation> {
+        self.first_move.as_ref()?.1.as_ref()
     }
 
     pub fn code(&self) -> &str {
@@ -63,15 +75,20 @@ impl Error {
 }
 impl fmt::Display for Error {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let module = self.module.as_deref().unwrap_or("<source>");
         write!(
             f,
-            "{}:{}..{}: {}: {}",
-            self.module.as_deref().unwrap_or("<source>"),
-            self.span.start,
-            self.span.end,
-            self.code,
-            self.message
-        )
+            "{module}:{}..{}: {}: {}",
+            self.span.start, self.span.end, self.code, self.message
+        )?;
+        if let Some(first) = self.move_span() {
+            write!(
+                f,
+                " ({module}:{}..{}: classical value moved here)",
+                first.start, first.end
+            )?;
+        }
+        Ok(())
     }
 }
 impl std::error::Error for Error {}

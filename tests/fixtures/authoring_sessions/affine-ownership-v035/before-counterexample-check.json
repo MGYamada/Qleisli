@@ -1,0 +1,27 @@
+{
+  "command": [
+    "target/debug/qleisli",
+    "check",
+    "tests/fixtures/authoring_sessions/affine-ownership-v035/counterexample",
+    "--format=json",
+    "--entry=main::main"
+  ],
+  "recorded_utc": "2026-12-22T11:41:33.502635+00:00",
+  "exit_code": 2,
+  "stdout": {
+    "format": "qleisli.result",
+    "version": 1,
+    "command": "check",
+    "outcome": "error",
+    "diagnostics": [
+      {
+        "code": "usage",
+        "severity": "error",
+        "message": "unexpected selected-source operand \"tests/fixtures/authoring_sessions/affine-ownership-v035/counterexample\"",
+        "primary": null,
+        "related": []
+      }
+    ],
+    "result": null
+  }
+}

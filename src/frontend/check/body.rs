@@ -65,11 +65,13 @@ fn unresolved_function_error(name: &Ident) -> SourceError {
 }
 
 mod aggregate;
+mod classical;
 mod matching;
 mod operations;
 mod places;
 mod quantum_matching;
 mod special;
+use classical::ClassicalPlace;
 
 struct PatternBinding<'a, 'ast> {
     scope: &'a mut Scope,
@@ -852,6 +854,7 @@ impl Checker<'_, '_> {
         self.program.budget.charge(block.span, scope.values.len())?;
         let initial = self.program.budget.values(block.span, &scope.values)?;
         let outer: BTreeSet<_> = initial.values().map(|b| b.identity).collect();
+        let first_local = scope.next_binding.get();
         let mut local_naturals = Vec::new();
         for (ordinal, statement) in block.statements.iter().enumerate() {
             self.tick(statement.span)?;
@@ -993,6 +996,7 @@ impl Checker<'_, '_> {
             .into_iter()
             .filter(|(_, b)| !scope.moved.contains(&b.identity))
             .collect();
+        scope.classical_moves.split_off(&first_local);
         Ok(result)
     }
     #[inline]
@@ -1007,6 +1011,19 @@ impl Checker<'_, '_> {
         expected: Option<&Ty>,
         boundary: Option<ControlFlowBoundary>,
     ) -> Result<Ty> {
+        let mut place = None;
+        let ty = self.projectable_expr(expr, scope, expected, boundary, &mut place)?;
+        self.by_value(scope, place, ty)
+    }
+
+    fn projectable_expr(
+        &mut self,
+        expr: &Expr,
+        scope: &mut Scope,
+        expected: Option<&Ty>,
+        boundary: Option<ControlFlowBoundary>,
+        place: &mut Option<ClassicalPlace>,
+    ) -> Result<Ty> {
         if self.depth >= 64 {
             return Err(SourceError::new(
                 "limit",
@@ -1017,7 +1034,7 @@ impl Checker<'_, '_> {
         self.depth += 1;
         let node = self.index().node_id_expr(expr);
         let previous_node = self.current_node.replace(node);
-        let result = self.expr_inner(expr, scope, expected, boundary);
+        let result = self.expr_inner(expr, scope, expected, boundary, place);
         let result = result.and_then(|ty| {
             self.retain_expression_statics(expr, scope)?;
             Ok(ty)
@@ -1032,6 +1049,7 @@ impl Checker<'_, '_> {
         scope: &mut Scope,
         expected: Option<&Ty>,
         boundary: Option<ControlFlowBoundary>,
+        place: &mut Option<ClassicalPlace>,
     ) -> Result<Ty> {
         let span = expr.span;
         self.tick(span)?;
@@ -1054,7 +1072,7 @@ impl Checker<'_, '_> {
                 })?
             }
             ExprKind::Field { receiver, field } => {
-                let ty = self.expr(receiver, scope, None)?;
+                let ty = self.projectable_expr(receiver, scope, None, None, place)?;
                 self.field_value(&ty, field)?
             }
             ExprKind::UnsupportedClosure(closure) => {
@@ -1101,6 +1119,8 @@ impl Checker<'_, '_> {
                 if ty.linear() {
                     scope.values.remove(key);
                     scope.moved.insert(identity);
+                } else {
+                    *place = Some(self.classical_place(scope, binding, name)?);
                 }
                 ty
             }
@@ -1505,9 +1525,11 @@ impl Checker<'_, '_> {
                 "branches must consume the same owners and preserve outer binding types",
             ));
         }
+        self.join_classical_moves(&mut a, b, span)?;
         self.program.budget.charge(span, a.moved.len())?;
         scope.values = a.values;
         scope.moved.extend(a.moved);
+        scope.classical_moves = a.classical_moves;
         if let Some(t) = expected {
             self.program.budget.copy_ty(span, t)
         } else {
@@ -1653,6 +1675,7 @@ impl Checker<'_, '_> {
                 end: Arc::clone(&original_end),
             },
         );
+        let first_local = inner.next_binding.get();
         bind(
             carry,
             self.program.budget.copy_ty(span, &carry_ty)?,
@@ -1677,6 +1700,8 @@ impl Checker<'_, '_> {
                 "fold body leaves a carry owner unconsumed",
             ));
         }
+        inner.classical_moves.split_off(&first_local);
+        self.fold_classical_moves(scope, inner, &start, &end, span)?;
         Ok(carry_ty)
     }
 }

@@ -3,6 +3,16 @@ use super::*;
 
 impl Checker<'_, '_> {
     pub(super) fn basis_expr(&mut self, expr: &BasisExpr, scope: &mut Scope) -> Result<Ty> {
+        let mut place = None;
+        let ty = self.projectable_basis_expr(expr, scope, &mut place)?;
+        self.by_value(scope, place, ty)
+    }
+    fn projectable_basis_expr(
+        &mut self,
+        expr: &BasisExpr,
+        scope: &mut Scope,
+        place: &mut Option<ClassicalPlace>,
+    ) -> Result<Ty> {
         if self.depth >= 64 {
             return Err(SourceError::new(
                 "limit",
@@ -11,11 +21,16 @@ impl Checker<'_, '_> {
             ));
         }
         self.depth += 1;
-        let result = self.basis_inner(expr, scope);
+        let result = self.basis_inner(expr, scope, place);
         self.depth -= 1;
         result
     }
-    fn basis_inner(&mut self, expr: &BasisExpr, scope: &mut Scope) -> Result<Ty> {
+    fn basis_inner(
+        &mut self,
+        expr: &BasisExpr,
+        scope: &mut Scope,
+        place: &mut Option<ClassicalPlace>,
+    ) -> Result<Ty> {
         self.tick(expr.span)?;
         let result = match &expr.kind {
             BasisExprKind::Match(selection) => {
@@ -36,7 +51,7 @@ impl Checker<'_, '_> {
                 })?
             }
             BasisExprKind::Field { receiver, field } => {
-                let ty = self.basis_expr(receiver, scope)?;
+                let ty = self.projectable_basis_expr(receiver, scope, place)?;
                 self.field_value(&ty, field)?
             }
             BasisExprKind::BitIndex {
@@ -80,6 +95,7 @@ impl Checker<'_, '_> {
                         "basis expression requires an ordinary value",
                     ));
                 }
+                *place = Some(self.classical_place(scope, value, name)?);
                 self.program.budget.copy_ty(name.span, &value.ty)?
             }
             BasisExprKind::Unit => Ty::unit(),
@@ -1012,6 +1028,9 @@ impl Checker<'_, '_> {
             region,
             "with_computed body must be unitary",
         ));
+        // A two-argument body can move a classical capture. The closed
+        // three-argument form leaves the copied outer state unchanged.
+        scope.classical_moves = inner.classical_moves;
         // Exact returned-register identity and clean release remain obligations
         // for the actual circuit/evidence consumer, not type/name evidence.
         Ok(source_ty)

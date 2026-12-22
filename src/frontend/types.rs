@@ -248,6 +248,15 @@ impl<N> Type<N> {
     pub(super) fn is_basis(&self) -> bool {
         !self.linear()
     }
+    /// The source Copy exceptions in v0.3.5. Opaque parameters can stand for
+    /// nominal types, whose representation never grants a copy.
+    pub(super) fn copyable(&self) -> bool {
+        match &self.kind {
+            Kind::Unit | Kind::Bit | Kind::Bits(_) => true,
+            Kind::Tuple(fields) => fields.iter().all(Self::copyable),
+            Kind::Q(_) | Kind::Parameter(_) | Kind::Nominal(_) => false,
+        }
+    }
     pub(super) fn linear(&self) -> bool {
         let mut pending = vec![self];
         while let Some(ty) = pending.pop() {

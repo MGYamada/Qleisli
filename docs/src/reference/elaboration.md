@@ -138,10 +138,10 @@ body of that function.
 | Source | Ordered runtime products, `let` patterns and parameter patterns, and resolved calls of ordinary functions |
 | Target | Bindings of the exact value tree and the checked body of the callee, as Raw operations or as supported selected source steps |
 | Evaluation order | Each right-hand side and each argument evaluates completely, once, from left to right, before binding. An argument list is not one automatically packed tuple. |
-| Owners | Each quantum leaf moves once. Destructuring `(Q<A>,Q<B>)` never splits `Q<(A,B)>`. The expansion preserves pending arguments and the suspended owners of the caller. Ordinary leaves may be copied or ignored. |
+| Owners | Each quantum leaf moves once. Destructuring `(Q<A>,Q<B>)` never splits `Q<(A,B)>`. The expansion preserves pending arguments and the suspended owners of the caller. Ordinary leaves may be ignored. A whole ordinary product moves unless every field is copyable. |
 | Exact phase | Binding, grouping and call expansion insert no gate and no phase. The expansion preserves the action of the callee and its ordered interface. |
 | Source spans | The expansion keeps the original spans of the parameter, the right-hand side and the call. A failure of an argument identifies the argument or the call. Emitted operations of the callee retain their origins in its original body. |
-| Refusal | A mismatch of the exact arity or tree; duplicate names within one pattern or parameter list; a wildcard, an implicit drop or a reuse of a live quantum owner; an unresolved callee; an invalid body; an unsupported projection. Ordinary runtime shadowing keeps its lexical rules. |
+| Refusal | A mismatch of the exact arity or tree, duplicate names within one pattern or parameter list, use of a moved binding, a wildcard or an implicit drop of a live quantum owner, an unresolved callee, an invalid body or an unsupported projection. Ordinary runtime shadowing keeps its lexical rules. |
 | Open obligations | The emitted ownership, scope and effect rules and the dependencies need an independent check. Call expansion needs correspondence with the original body. The validity of fresh IR alone does not supply it. |
 
 See [exact trees](type-model.md#structural-equality-coherence-and-physical-maps)
@@ -207,7 +207,8 @@ Rules:
   checker rejects an unreturned local owner at its binding. It rejects a
   discarded quantum expression at that expression. Both routes report the
   code `ownership`.
-- Ordinary Bit, Unit and product values may be ignored.
+- Ordinary values may be ignored. An initializer such as `let _ = t;`
+  takes `t` by value under the [classical move rules](type-model.md#classical-moves).
 - The language has no observable classical destructor and no quantum drop
   glue.
 - The exit from a scope cannot choose measurement, discard, reset or clean
@@ -479,16 +480,15 @@ unitary fn unused(q:Q<Bits<2>>)->Q<Bits<2>>{h(excl q[2]);q}pub unitary fn f(q:Q<
 
 ## Ordinary expressions and classical functions
 
-This section covers the classical computation of a program. An ordinary
-expression computes a Unit, Bit or product value. A `classical fn` is a total
-function on ordinary values.
+This section covers the classical computation of a program. A `classical fn`
+is a total function on ordinary values.
 
 | Field | Contract |
 | --- | --- |
-| Source | Ordinary expressions of Unit, Bit or product type, the eager operators `not`, `and` and `xor`, and supported calls of a `classical fn` |
+| Source | Ordinary expressions, including nominal values, the eager operators `not`, `and` and `xor`, and supported calls of a `classical fn` |
 | Target | Ordinary evaluation and Raw classical operations, including selected Raw register transport where the target supports it. No truth table is substituted at runtime. |
 | Evaluation order | Operands and complete arguments evaluate once, in source order. `and` is eager, including its right operand. |
-| Owners | An ordinary result has no quantum owner. Input expressions keep their effects and their quantum consumption. Ignoring a result cannot omit its measurement. |
+| Owners | An ordinary result has no quantum owner. An affine argument moves even if the callee ignores it. The checker checks each binding before inlining. Input expressions keep their effects and their quantum consumption. Ignoring a result cannot omit its measurement. |
 | Exact phase | Ordinary Boolean evaluation inserts no quantum action. Input expressions keep their complete action or instrument. |
 | Source spans | The expansion keeps the original byte spans of the operand, the call, the parameter and the definition. |
 | Refusal | Wrong exact types or arity; a forbidden capture; an invalid classical body or dependency; unavailable transport. A live `Q<A>` is not an ordinary `A` argument. |
@@ -518,7 +518,7 @@ one field of an ordinary record.
 | Source | Fieldless `Type::Variant`, explicit `Type { field: expression, ... }` and ordinary `value.field`, in runtime blocks and in classical bodies |
 | Target | Ordinary values that keep their nominal type. A variant becomes one Raw classical constant for each tag coordinate. A record keeps its field values in declaration order. A projection selects the stored field. |
 | Evaluation order | Record initializers evaluate in written order. The record type keeps declaration order. A projection evaluates its receiver once. |
-| Owners | Every field has an ordinary finite type. `Q<Record>` is one owner, with no implicit decomposition or observation. Initializer calls keep their ownership transitions. |
+| Owners | Every field has an ordinary finite type. Moving a record, an enum or a noncopyable field consumes the whole binding. A direct read of a visible copyable field leaves the record available. `Q<Record>` is one owner, with no implicit decomposition or observation. Initializer calls keep their ownership transitions. |
 | Exact phase | Construction and projection are ordinary computation and insert no quantum action. Initializer calls keep their effects and dependencies, so observation cannot hide behind a Unitary or Isometry annotation. |
 | Source spans | Type references use the original occurrence table, including public reexports and local shadowing. Member names and diagnostics retain their original source spans. |
 | Refusal | A missing or repeated field; a field value of another type; a private field outside its declaring module; a projection from a value that is not an ordinary record; a local Basis name or runtime name in place of a global type with the same spelling; a payload variant; an imported bare variant; shorthand, record update and method forms. |
@@ -527,8 +527,10 @@ one field of an ordinary record.
 The [type model](type-model.md#opaque-basis-specialization-in-the-selected-profile)
 specifies these forms and their routes.
 
-The project route accepts this program. The initializers of `Result` are
-written in an order other than the declaration order:
+The project route accepts this program. The `match` moves `tag`. Each arm
+constructs a fresh variant alongside the bit, and the tuple pattern binds
+that variant to `tag`. The initializers of `Result` appear in a different order
+from their declarations.
 
 ```qli
 enum Tri { Zero, One, Other }
@@ -539,7 +541,11 @@ pub observe fn main() -> Result {
     let q = basis unit(()) as _ { 0 };
     let bit = measure_z(h(q));
     let tag = if bit { Tri::One } else { Tri::Zero };
-    let flag = match tag { Tri::Zero => 0, Tri::One => 1, Tri::Other => 0 };
+    let (tag, flag) = match tag {
+        Tri::Zero => (Tri::Zero, 0),
+        Tri::One => (Tri::One, 1),
+        Tri::Other => (Tri::Other, 0)
+    };
     Result { empty: Empty {}, flag: flag, choice: tag }
 }
 ```
@@ -558,7 +564,7 @@ and from static selection.
 | Source | `if condition { ... } else { ... }` with an ordinary Bit condition |
 | Target | Raw `ClassicalBranch` with both operation lists and simultaneous classical and quantum phis, or the supported selected branch representation |
 | Evaluation order | The condition evaluates once. Runtime executes the selected arm. Source checking visits both arms. |
-| Owners | Both arms agree on the exact returned trees and on outer consumption. The join merges the returned leaves and the complete surviving frame of the caller and of pending arguments. IDs are globally fresh across arms. Phi renaming prepares no state and loses no reference correlation. |
+| Owners | Both arms agree on the exact returned trees and outer quantum consumption. A classical binding that moves on either arm is unavailable after the join. The join merges the returned leaves and the complete surviving quantum frame of the caller and of pending arguments. IDs are globally fresh across arms. Phi renaming prepares no state and loses no reference correlation. |
 | Exact phase | The expansion preserves the action and the unnormalized outcome weight of each arm. It inserts no coherent superposition and no branch normalization. |
 | Source spans | The operations of an arm retain their original spans and their nested branch-index paths. An inserted join uses the span of the branch. |
 | Refusal | A quantum condition; different types or owner frames; lost branch-local owners; invalid phis or an invalid body; an unsupported target. |
@@ -592,7 +598,7 @@ An ordinary `match` selects one arm by the variant of an ordinary enum value.
 | Source | `match value { Type::A => expression, ... }` on an ordinary enum value. Every declared variant occurs exactly once, as an exact qualified label. A runtime arm is an expression or a block. A classical arm is an ordinary expression. |
 | Target | Ordinary comparisons of the tag coordinates, and nested Raw `ClassicalBranch` operations with their joins |
 | Evaluation order | The scrutinee evaluates once. Runtime executes the arm of its variant. The common checker checks every arm, including the arms of a constant constructor in an unused function. |
-| Owners | The scrutinee is an ordinary enum value. All arms return the same complete type tree and preserve the same outer owner frame, including zero-width owners. |
+| Owners | Selecting a variant moves the ordinary enum scrutinee. All arms return the same complete type tree and preserve the same outer quantum owner frame, including zero-width owners. A later use of a classical binding requires every arm to preserve it. |
 | Exact phase | The tag comparison is ordinary computation and inserts no quantum action. Each arm keeps its dependencies and effects. A constant scrutinee cannot hide an observing arm behind a pure public label. |
 | Source spans | Labels resolve through their original type declarations and visibility. Member names and diagnostics retain their original source spans. |
 | Refusal | A scrutinee that is not an ordinary enum, including a live `Q<T>`; a missing or repeated variant; a label of a foreign enum, even with equal spelling, width or cardinality; a wildcard, payload or complement pattern; more than 64 arms; arms with different type trees or owner frames; an unsupported target. |
@@ -704,7 +710,7 @@ carry from each iteration to the next. `for static` carries ordinary values.
 | Source | `for static` for ordinary values or `qfor static` for quantum owners, with an explicit range, carry pattern, initializer and `yield` |
 | Target | Closed finite iteration of existing fold and source steps, then a supported Raw or hierarchy proposal |
 | Evaluation order | The initializer evaluates once. The carry threads in increasing index order over `[start,end)`. Zero iterations return the evaluated initial value. |
-| Owners | The expansion preserves the exact carry tree. `qfor` carries a quantum owner, including empty-width owners. An owner outside the carry cannot be a hidden capture. The expansion inserts no discard at exit and no reassembly. |
+| Owners | The expansion preserves the exact carry tree. `qfor` carries a quantum owner, including empty-width owners. A quantum owner outside the carry cannot be captured. A repeated body may read a copyable field but must thread an affine value through the carry to move it on each iteration. The expansion inserts no discard at exit and no reassembly. |
 | Exact phase | Serial composition retains the phase of every iteration. An empty iteration sequence is the identity on the retained carry. |
 | Source spans | The expansion keeps the spans of the bound, the carry, the body and the yield in every instance. |
 | Refusal | An invalid range or a runtime bound; the wrong fold category; a carry-tree mismatch; a missing `yield`; a hidden capture; an invalid zero-count body. A limit failure keeps its category. |

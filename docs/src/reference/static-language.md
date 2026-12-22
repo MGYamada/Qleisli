@@ -590,8 +590,14 @@ Rules:
 - The initializer is evaluated once.
 - The carried value has the same exact type tree in every iteration
   (`type`). A fold converts no carry shape.
-- Each iteration receives its declared carry owners. The body must not
-  capture an unrelated live owner as hidden carry (`ownership`).
+- Each iteration binds the carry afresh. It may move an affine argument
+  received in the carry and yield the next value of that type.
+- Both fold forms may read an outer copyable value or a visible copyable
+  field through an available record. Moving a captured affine value requires
+  a static proof of `end <= start + 1` (`ownership`). If the checker can
+  prove that the range is empty, this move has no effect outside the body.
+  Otherwise the capture is unavailable after the fold. For a repeated
+  transfer, pass the value through the explicit carry.
 - A quantum owner outside the carry stays in the caller frame. The body must
   not access it.
 - Both arms of a branch in the body must preserve the required owner

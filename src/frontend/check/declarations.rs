@@ -217,6 +217,7 @@ fn interface(p: &Program<'_>, id: DefId) -> Result<Interface> {
         context,
         values: BTreeMap::new(),
         moved: BTreeSet::new(),
+        classical_moves: BTreeMap::new(),
         next_binding: Rc::new(Cell::new(0)),
     };
     let mut numeric_premises = Vec::new();
@@ -496,6 +497,7 @@ pub(super) fn scope(
         context: budget.copy_context(span, &interface.premises)?,
         values: BTreeMap::new(),
         moved: BTreeSet::new(),
+        classical_moves: BTreeMap::new(),
         next_binding: Rc::new(Cell::new(0)),
     };
     for formal in &interface.statics {

@@ -1,0 +1,46 @@
+{
+  "command": [
+    "target/debug/qleisli",
+    "check",
+    "--entry=main::main",
+    "--module=main=tests/fixtures/authoring_sessions/affine-ownership-v035/counterexample/main.qli",
+    "--format=json"
+  ],
+  "recorded_utc": "2026-12-22T11:52:47.014663+00:00",
+  "exit_code": 1,
+  "stdout": {
+    "format": "qleisli.result",
+    "version": 1,
+    "command": "check",
+    "outcome": "error",
+    "diagnostics": [
+      {
+        "code": "ownership",
+        "severity": "error",
+        "message": "use of moved classical value `t`",
+        "primary": {
+          "module": "main",
+          "path": "tests/fixtures/authoring_sessions/affine-ownership-v035/counterexample/main.qli",
+          "start": 261,
+          "end": 262,
+          "line": 9,
+          "column": 13
+        },
+        "related": [
+          {
+            "message": "classical value moved here",
+            "location": {
+              "module": "main",
+              "path": "tests/fixtures/authoring_sessions/affine-ownership-v035/counterexample/main.qli",
+              "start": 258,
+              "end": 259,
+              "line": 9,
+              "column": 10
+            }
+          }
+        ]
+      }
+    ],
+    "result": null
+  }
+}

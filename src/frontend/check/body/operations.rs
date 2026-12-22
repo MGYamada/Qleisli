@@ -402,6 +402,7 @@ impl Checker<'_, '_> {
             context: self.program.budget.copy_context(span, &scope.context)?,
             values: BTreeMap::new(),
             moved: BTreeSet::new(),
+            classical_moves: BTreeMap::new(),
             next_binding: Rc::clone(&scope.next_binding),
         };
         for (formal, arg) in interface.statics.iter().zip(args) {

@@ -666,6 +666,8 @@ Rules:
   to other classical functions.
 - The body may also use the nominal forms `Type::Variant`, a record literal
   and `.field`, and an ordinary `match` on exact qualified enum labels.
+  Arguments and projected fields follow the
+  [classical move rules](type-model.md#classical-moves).
   [The body of a coherent basis map](coherent-basis.md#the-body) tabulates
   every form.
 - `empty_bits()` is the ordinary language primitive constructor that takes no

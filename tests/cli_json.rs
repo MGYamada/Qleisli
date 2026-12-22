@@ -183,6 +183,66 @@ fn source_check_json(root: &std::path::Path, entry: &str, selected: bool, status
     ignore = "native-kernel gate: requires QLEISLI_KERNEL"
 )]
 #[test]
+fn affine_helper_moves_survive_inlining_on_both_source_routes() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("tests/fixtures/authoring_sessions/affine-ownership-v035");
+    let good = root.join("attempt-01");
+    let bad = root.join("counterexample");
+    let source = std::fs::read_to_string(bad.join("main.qli")).unwrap();
+    assert_eq!(
+        source.replace("keep(t, t.valid)", "keep(t, u.valid)"),
+        std::fs::read_to_string(good.join("main.qli")).unwrap()
+    );
+    let first = source.find("t, t.valid").unwrap();
+    let second = source.find("t.valid").unwrap();
+    for selected in [false, true] {
+        let accepted = source_check_json(&good, "main", selected, 0);
+        assert!(
+            accepted.contains(r#""ordinary_result_checked":true"#),
+            "{accepted}"
+        );
+        let rejected = source_check_json(&bad, "main", selected, 1);
+        let (primary, related) = rejected.split_once(r#""related":"#).unwrap();
+        assert!(primary.contains(r#""code":"ownership""#), "{rejected}");
+        assert!(primary.contains("use of moved classical value `t`"));
+        assert!(primary.contains(&format!(
+            r#""start":{second},"end":{},"line":9,"column":13"#,
+            second + 1
+        )));
+        assert!(related.contains("classical value moved here"));
+        assert!(related.contains(&format!(
+            r#""start":{first},"end":{},"line":9,"column":10"#,
+            first + 1
+        )));
+        assert!(!rejected.contains("ownership_boundary"), "{rejected}");
+        let mut command = Command::new(env!("CARGO_BIN_EXE_qleisli"));
+        command.arg("check");
+        if selected {
+            command
+                .arg("--entry=main::main")
+                .arg(format!("--module=main={}", bad.join("main.qli").display()));
+        } else {
+            command.arg(&bad);
+        }
+        let output = command.output().unwrap();
+        assert_eq!(output.status.code(), Some(1));
+        let text = String::from_utf8(output.stderr).unwrap();
+        assert!(
+            text.contains("main.qli:9:13: ownership: use of moved classical value `t`"),
+            "{text}"
+        );
+        assert!(
+            text.contains("main.qli:9:10: note: classical value moved here"),
+            "{text}"
+        );
+    }
+}
+
+#[cfg_attr(
+    not(qleisli_native_tests),
+    ignore = "native-kernel gate: requires QLEISLI_KERNEL"
+)]
+#[test]
 fn ownership_boundary_json_preserves_rejection_scope_and_locations() {
     for (source, rejected, name_error, reason) in [
         (

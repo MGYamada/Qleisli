@@ -46,16 +46,19 @@ the project-route code first, as in `unknown_name` or `name`.
 
 ## Ordinary data may be ignored
 
-This section covers the values that hold no quantum owner. Rust's ordinary
-owned values are affine: a program uses each at most once and may leave it
-unused. Qleisli's ordinary data is unrestricted: a program uses a value any
-number of times, or not at all. Ordinary data is `Bit`, `Unit` and products
-that contain only ordinary data. An unused ordinary value needs no physical
-operation.
+In v0.3.5 a classical record or enum has affine ownership. As in Rust,
+passing it by value transfers it to the callee. An unused ordinary value
+needs no physical operation.
 
 Rules:
 
-- A program may reuse ordinary data, leave it unused, or match it with `_`.
+- A program may leave an ordinary value unused or match it with `_`.
+  It may reuse `Unit`, `Bit`, `Bits<n>` and tuples made entirely of
+  copyable values. A measurement bit is an ordinary `Bit`.
+- Every `struct` and `enum` moves by value, regardless of its fields or
+  physical width. A tuple containing one moves too. The
+  [type model](type-model.md#classical-moves) defines projected fields,
+  branch joins and the rule for mixed products.
 - A program need not insert a physical `discard` for an unused classical
   `Bit`.
 - A program that ignores an ordinary measurement result does not destroy
@@ -95,6 +98,42 @@ observe fn drop(q: Q<Bit>) -> Bit {
 
 The function consumes its quantum input through its checked body. It is not a
 quantum destructor or an escape from effect inference.
+
+### Migrating v0.3.x classical values
+
+The v0.3.5 move rule is a [one-time exception](#history) to patch
+compatibility. Earlier v0.3.x code could reuse a record or enum after
+passing it to a function.
+Check such calls in source order, including calls in classical helpers.
+
+For example, `(forward(t), t.valid)` moves `t` at the first argument and
+fails at the second use with `ownership`. The diagnostic points back to
+the first move. Read a copyable field before transferring the record.
+The function below can inspect the bit twice and then return the ticket.
+
+```qli
+struct Ticket { valid: Bit }
+
+classical fn inspect(t: Ticket) -> (Bit, Bit, Ticket) {
+    (t.valid, t.valid, t)
+}
+```
+
+If the result must contain the ticket first, save the bit in a local
+before the move. A helper that needs the record can return it alongside
+its result. If two independent records are required, construct each
+explicitly from available fields. After an ordinary `match` consumes an
+enum, an arm can construct its own variant to pass on, as in the
+[record example](elaboration.md#nominal-values).
+
+This exception changes the source ownership check under QS-2026-01 in
+edition 2026. It adds no operation, cleanup permission, target realization,
+resource certificate or change to exact phase. PR-2026-01, RS-2026-01,
+EXACT-2026-01 and broader QS duties are pending. The two
+[scoped guarantees](../design/initial-guarantees.md) concern the original
+decoded QLV1 root. This change preserves their subjects, premises and proofs.
+The source check runs before lowering. A valid lowered artifact alone
+cannot establish the legality of the source moves.
 
 ## Explicit construction instead of Default
 
@@ -219,7 +258,7 @@ The first table lists the Rust habits that lose or duplicate a value.
 | `let _ = q;` | `_` binds nothing, and the value stays in `q`. | `_` must not match a quantum-containing value. | `ownership` |
 | `q;` | The statement moves the value and drops it. | An expression statement must not abandon a quantum-containing value. | `ownership` |
 | `let q = e;` over a live `q` | The earlier binding stays alive until scope exit. | A binding must not shadow a live quantum-containing binding. | `ownership` |
-| A second use of a value | Rust rejects a use after a move unless the type is `Copy`. | A program must not copy a quantum-containing value. | `ownership` |
+| A second use of a value | A Rust binding becomes unavailable after a move. | A moved classical binding becomes unavailable. A program must also account for each quantum owner exactly once. | `ownership` |
 
 The second table lists the explicit operations that end or replace an owner.
 Its signatures are interface descriptions, not first-class arrow syntax.
@@ -596,12 +635,13 @@ unitary.
 A Rust programmer expects the language to drop a value that the program
 leaves unused. The source checker uses this familiar ownership intuition to
 explain a rejection, and it says where the Qleisli discipline differs. The
-three disciplines differ:
+disciplines differ:
 
 | Value | Discipline | May be left unused |
 | --- | --- | --- |
 | A Rust ordinary owned value | Affine | Yes. Rust drops it. |
-| A Qleisli ordinary value, such as `Bit` or `Unit` | Unrestricted | Yes |
+| A Qleisli `Unit`, `Bit`, `Bits<n>` or tuple of copyable values | Copyable in v0.3.5 | Yes |
+| A Qleisli record, enum or ordinary tuple containing one | Affine | Yes |
 | A Qleisli value that contains a live `Q<T>` | Linear, under its resource contract | No, including at scope exit |
 
 Rules:
@@ -962,7 +1002,7 @@ this chapter.
 | `drop` | `drop(x)` takes ownership of `x`, and the destructor of the value runs. | No builtin and no generic quantum destruction exist. A program may ignore ordinary classical data. A resolved user consumer, including one named `drop`, must pass the normal checks. | An unresolved `drop` is `unknown_name` or `name`. Use an [explicit transition](#quantum-owners-require-an-explicit-transition). |
 | Implicit scope destruction | Rust drops a value that is live at the end of its scope. | A live quantum owner must leave through the result or an admitted explicit transition. Scope closure emits no hidden physical disposal. | `ownership` |
 | `Clone` | `x.clone()` returns an explicit duplicate of `x`. | No trait and no builtin exist. A reusable static description does not contain a live owner. | A duplicate use of a live owner is `ownership`. |
-| `Copy` | A use of a value of a `Copy` type duplicates it, and the original stays usable. | A program may reuse ordinary data. A quantum-containing product is linear. No Rust marker trait is imported. | A second use of a consumed owner is `ownership`. |
+| `Copy` | A use of a value of a `Copy` type duplicates it, and the original stays usable. | Only the [copyable types](type-model.md#classical-moves) allow repeated use. A quantum-containing product is linear. No Rust marker trait is imported. | A second use of a consumed binding is `ownership`. |
 | `forget` / `mem::forget` | `mem::forget(x)` takes ownership of `x` and does not run its destructor. | No privileged forget operation exists. An ordinary resolved function cannot hide a live owner from the checks of its body. | An unresolved `forget` is `unknown_name` or `name`. |
 | `ManuallyDrop` | `ManuallyDrop<T>` wraps a value so that Rust does not run its destructor automatically. | No wrapper type, no destructor suspension and no owner-accounting exception exist. | Account for the owner through the result or an explicit transition. |
 | Destructor-like trait hooks | The `Drop::drop` implementation of a type runs implicitly when Rust drops a value. | No trait or impl dispatch and no implicit cleanup hook exist. | Checked scoped cleanup has its [separate rule](#checked-cleanup-is-a-separate-contract). |
@@ -976,7 +1016,7 @@ this chapter.
 | Unchecked casts / `transmute` | `mem::transmute` reinterprets the bits of a value as another type of the same size. It is `unsafe`. | No unchecked cast and no verification bypass exist. The checker checks exact type trees, basis tags and ordered axes. | Convert through an explicit checked operation. |
 | `as` | `e as T` casts a value to another type, for example between numeric types. | The contextual `as` in `basis q as p { e }` names an ordinary basis pattern for a checked [coherent map](coherent-basis.md). It is not a Rust value cast and not an implicit physical layout conversion. General casts are absent. | Convert through an explicit checked operation. |
 | `Eq` / `Ord` / `Hash` | `==` uses `PartialEq`, `<` uses `PartialOrd`, and hashing uses `Hash`. `Eq` and `Ord` add total equality and total order. | No ordinary relation exists on live quantum owners, including nested and zero-width owners. Internal IDs, ordinary values, explicit coherent comparison and state-testing procedures keep distinct meanings. | A runtime comparison operator is `parse`. See [ordinary relations](#ordinary-relations-and-live-quantum-owners). |
-| Wildcard and rest patterns | `_` matches a value without binding it. `..` skips the other fields of a pattern. | `_` may ignore only unrestricted data. Every quantum-containing matched field is linear. An ordinary tuple pattern keeps its exact immediate shape. Rest patterns are absent, and a later rest pattern must not hide owners. | `_` on a quantum-containing value is `ownership`. |
+| Wildcard and rest patterns | `_` matches a value without binding it. `..` skips the other fields of a pattern. | `_` may ignore an ordinary value. An affine initializer moves. Every quantum-containing matched field is linear. An ordinary tuple pattern keeps its exact immediate shape. Rest patterns are absent, and a later rest pattern must not hide owners. | `_` on a quantum-containing value is `ownership`. |
 
 ### Control flow and failure
 
@@ -1179,6 +1219,9 @@ Limits of the profiles:
 
 ## History
 
+- [#1373](https://github.com/MGYamada/Qleisli/issues/1373) specifies the
+  v0.3.5 exception for classical moves and its
+  [migration](#migrating-v03x-classical-values).
 - The chapter named its release as `0.3.0-beta` in its introduction and as
   0.3.0 in its section on `Default`.
 - The chapter applies the ordinary

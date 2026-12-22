@@ -16,10 +16,40 @@ pub observe fn main() -> Result {
     let q = basis unit(()) as _ { 0 };
     let bit = measure_z(h(q));
     let tag = if bit { Tri::One } else { Tri::Zero };
-    let flag = match tag { Tri::Zero => 0, Tri::One => 1, Tri::Other => 0 };
+    let (tag, flag) = match tag {
+        Tri::Zero => (Tri::Zero, 0),
+        Tri::One => (Tri::One, 1),
+        Tri::Other => (Tri::Other, 0)
+    };
     Result { empty: Empty {}, flag: flag, choice: tag }
 }
 "#;
+
+#[test]
+#[cfg_attr(
+    not(qleisli_native_tests),
+    ignore = "native-kernel gate: requires QLEISLI_KERNEL"
+)]
+fn affine_captures_follow_the_specialized_trip_count() {
+    let root = SourceRoot::new(
+        "struct Ticket { valid: Bit }
+        fn empty[const n:Nat](t:Ticket)->Ticket {
+            let _=for static i in n..n carry b=0 {let _=t; yield b;};
+            t
+        }
+        fn count[const n:Nat](t:Ticket)->Bit requires n<=1 {
+            for static i in 0..n carry b=0 {let u=t; yield u.valid;}
+        }
+        pub observe fn main()->(Bit,Bit) {
+            (count[0](Ticket{valid:1}),count[1](empty[2](Ticket{valid:1})))
+        }",
+    );
+    let program = compile_project(&root.0).unwrap();
+    assert_eq!(
+        run_closed(&program, SimulationLimits::default()).unwrap(),
+        std::collections::BTreeMap::from([(vec![false, true], 1.0)])
+    );
+}
 
 #[test]
 #[cfg_attr(
@@ -425,7 +455,7 @@ pub observe fn main() -> Tri {
 struct Empty {}
 struct Row { tag: Tri, flag: Bit, empty: Empty }
 pub observe fn flip(row: Row) -> Row {
-    Row { empty: row.empty, flag: not row.flag, tag: row.tag }
+    Row { empty: Empty {}, flag: not row.flag, tag: row.tag }
 }
 pub observe fn main() -> Row {
     flip(Row { empty: Empty {}, flag: 0, tag: Tri::C })

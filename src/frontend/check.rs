@@ -492,15 +492,19 @@ struct Scope {
     operations: BTreeMap<BinderKey, Operation>,
     context: Context,
     values: BTreeMap<BinderKey, Binding>,
+    // Quantum moves remove the live owner from values. Classical moves
+    // retain the type and original move span through shadowing and joins.
     moved: BTreeSet<usize>,
+    classical_moves: BTreeMap<usize, Span>,
     next_binding: Rc<Cell<usize>>,
 }
 impl Scope {
     fn copy(&self, budget: &Budget, span: Span) -> Result<Self> {
         let mut copied = self.basis_scope(budget, span)?;
-        budget.charge(span, self.moved.len())?;
+        budget.charge(span, self.moved.len() + self.classical_moves.len())?;
         copied.values = budget.values(span, &self.values)?;
         copied.moved = self.moved.clone();
+        copied.classical_moves = self.classical_moves.clone();
         Ok(copied)
     }
     /// Coherent labels have a closed ordinary-value context. Retain static
@@ -546,6 +550,7 @@ impl Scope {
             context: budget.copy_context(span, &self.context)?,
             values: BTreeMap::new(),
             moved: BTreeSet::new(),
+            classical_moves: BTreeMap::new(),
             next_binding: Rc::clone(&self.next_binding),
         })
     }

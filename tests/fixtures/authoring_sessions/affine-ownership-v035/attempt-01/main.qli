@@ -1,0 +1,15 @@
+//! Copyright 2026 Qleisli Project Contributors. SPDX-License-Identifier: Apache-2.0
+#![no_implicit_prelude]
+
+struct Ticket { valid: Bit }
+
+classical fn keep(_: Ticket, b: Bit) -> Bit { b }
+
+classical fn source_helper(t: Ticket, u: Ticket) -> Bit {
+    keep(t, u.valid)
+}
+
+pub observe fn main() -> Bit {
+    let b = measure_z(basis unit(()) as _ { 0 });
+    source_helper(Ticket { valid: b }, Ticket { valid: b })
+}
