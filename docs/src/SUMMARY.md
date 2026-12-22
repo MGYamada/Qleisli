@@ -49,6 +49,7 @@
 - [Entry checks and work limits](reference/work.md)
 - [Prelude, imports and qualified names](reference/prelude.md)
 - [Qrates, source identity and external artifacts](reference/packages-and-artifacts.md)
+- [Command support by example](reference/command-support.md)
 - [Surface-to-core elaboration](reference/elaboration.md)
 - [Ordinary types, quantum owners and equality](reference/type-model.md)
 - [Static values, constraints and bounded specialization](reference/static-language.md)

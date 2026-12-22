@@ -1,0 +1,111 @@
+{
+  "base": "d352d28d9b1318d1f4f6d08675af522bdf2f8fe4",
+  "manifest": "Qlirgo.toml",
+  "refusals": [
+    {
+      "source": "first/basis.qli",
+      "sha256": "a4d955a9b9ad86ceae1c78fc868f46344bbb75f173819c3f12c84493a3b59130",
+      "argv": [
+        "qleisli",
+        "profile",
+        ".",
+        "--entry=main::apply",
+        "--format=json"
+      ],
+      "exit": 1,
+      "diagnostic": "main.qli:3:5: hierarchical transport does not support coherent basis tables"
+    },
+    {
+      "source": "first/ctrl.qli",
+      "sha256": "cfb7299db32343febe15de041e15cd138ade0f380b902184b866cd34d9961677",
+      "argv": [
+        "qleisli",
+        "profile",
+        ".",
+        "--entry=main::apply",
+        "--format=json",
+        "--lifetimes"
+      ],
+      "exit": 1,
+      "diagnostic": "operation has no prototype depth rule"
+    },
+    {
+      "source": "computed.qli",
+      "sha256": "aafb68ccddbcec98f4f0c70134a4c314e0dc1cee93079c09f5c45d46b9b689a2",
+      "argv": [
+        "qleisli",
+        "profile",
+        ".",
+        "--entry=main::apply",
+        "--format=json"
+      ],
+      "exit": 1,
+      "diagnostic": "main.qli:2:45: sized preparation profile: unsupported runtime expression (with_computed requires finite native checking)"
+    },
+    {
+      "source": "computed.qli",
+      "sha256": "aafb68ccddbcec98f4f0c70134a4c314e0dc1cee93079c09f5c45d46b9b689a2",
+      "argv": [
+        "qleisli",
+        "profile",
+        ".",
+        "--entry=main::wrapped",
+        "--format=json"
+      ],
+      "exit": 1,
+      "diagnostic": "main.qli:2:45: sized preparation profile: unsupported runtime expression (with_computed requires finite native checking)"
+    },
+    {
+      "source": "first/phase3.qli",
+      "sha256": "b4d820a9471956b8058c6cc91413af5c3228e774bd4dbc17b73a8a145ec9943d",
+      "argv": [
+        "qleisli",
+        "run",
+        "--entry=main::main",
+        "--module=main=main.qli",
+        "--ir-profile=hierarchy",
+        "--paradigm=R_infty"
+      ],
+      "exit": 1,
+      "diagnostic": "main.qli:2:1: unsupported: selected sized lowering profile requires an observe root returning exactly one Bits value"
+    },
+    {
+      "source": "first/phase4.qli",
+      "sha256": "914f895201978f1194c1cf0e38e5a922b28152b19bb29db516e7c4077535f211",
+      "argv": [
+        "qleisli",
+        "run",
+        "--entry=main::main",
+        "--module=main=main.qli",
+        "--ir-profile=hierarchy",
+        "--paradigm=R_infty"
+      ],
+      "exit": 1,
+      "diagnostic": "main.qli:2:1: unsupported: selected sized lowering profile requires an observe root returning exactly one Bits value"
+    },
+    {
+      "source": "word8.qli",
+      "sha256": "7aa297059167b08843572e061034bbc9c1769c7854e211790aa4da7a6b1705ae",
+      "argv": [
+        "qleisli",
+        "run",
+        "--entry=main::main",
+        "--module=main=main.qli"
+      ],
+      "exit": 1,
+      "diagnostic": "main.qli:19:1: limit: carrier profile exceeds six physical bits while checking main::main"
+    },
+    {
+      "source": "word9.qli",
+      "sha256": "4e2131eb4ffdcc70da6ae86b5fe6e2bda47bd0ee9a834b94843e037f028a8615",
+      "argv": [
+        "qleisli",
+        "run",
+        "--entry=main::main",
+        "--module=main=main.qli"
+      ],
+      "exit": 1,
+      "diagnostic": "main.qli:4:24: limit: selected ordinary words exceed eight bits"
+    }
+  ]
+}

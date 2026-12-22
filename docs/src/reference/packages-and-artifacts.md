@@ -151,6 +151,10 @@ executable images.
 
 #### Development commands
 
+The [command support matrix](command-support.md) compares project and named
+entries, QLT probabilities, both QCP metrics and tested documentation on
+the same sources. It includes size limits and coefficient choices.
+
 The development build accepts `qleisli test ROOT`, `qleisli debug ROOT --entry=MODULE::FUNCTION --claim=I|Z` and
 `qleisli profile ROOT --entry=MODULE::FUNCTION [--nat=NAME=N]... [--paradigm=R_3|R_infty] [--lifetimes | --target=clifford-t]`.
 [Standalone builds](https://github.com/MGYamada/Qleisli/blob/main/qdb/PLAN.md#development-cargo-environments)

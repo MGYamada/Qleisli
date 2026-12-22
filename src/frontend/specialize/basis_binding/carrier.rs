@@ -90,7 +90,7 @@ pub(in crate::frontend) fn describe(
             return Err(Error::new(
                 "limit",
                 span,
-                "carrier profile exceeds six physical bits",
+                crate::frontend::diagnostic::CARRIER_WIDTH,
             ));
         }
     }

@@ -1,0 +1,11 @@
+classical fn add_low((a,b): (Bit,Bit)) -> (Bit,Bit) { (a, a xor b) }
+pub unitary fn apply(q: Q<(Bit,Bit)>) -> Q<(Bit,Bit)> {
+    basis q as z { add_low(z) }
+}
+
+pub observe fn main() -> (Bit, Bit, Bit, Bit) {
+    let (a, left) = cnot(h(init0()), init0());
+    let (b, right) = cnot(h(init0()), init0());
+    let (lo, hi) = split(apply(join(left, right)));
+    (measure_z(a), measure_z(b), measure_z(lo), measure_z(hi))
+}

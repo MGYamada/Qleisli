@@ -1,0 +1,13 @@
+pub unitary fn apply(q: Q<Bit>) -> Q<Bit> { phase[1,4](q) }
+pub observe fn main() -> Bit {
+    let q = h(init0());
+    let q = apply(q);
+    let q = apply(q);
+    let q = apply(q);
+    let q = apply(q);
+    let q = apply(q);
+    let q = apply(q);
+    let q = apply(q);
+    let q = apply(q);
+    measure_z(h(q))
+}

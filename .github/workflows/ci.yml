@@ -82,6 +82,12 @@ jobs:
           python3 scripts/check_constitution.py "${base_args[@]}"
           python3 scripts/check_schema_registry.py --source-only
           python3 scripts/check_initial_guarantees.py
+      - name: Compare command coverage with the event base
+        env:
+          COMPARISON_BASE: ${{ steps.select.outputs.base }}
+        run: |
+          python3 scripts/test_check_route_matrix.py
+          python3 scripts/check_route_matrix.py --check-scope --base-ref "$COMPARISON_BASE"
       - name: Check the current source inventory and its coverage bindings
         run: |
           python3 scripts/check_verification_inventory.py
@@ -422,6 +428,12 @@ jobs:
             > "$work/support.metadata.json"
           python3 scripts/check_wide_dependencies.py \
             --compiler "$work/compiler.metadata.json" --support "$work/support.metadata.json"
+      - name: Measure command support on the shared source corpus
+        shell: bash
+        run: |
+          work="$RUNNER_TEMP/maintained-support"
+          python3 scripts/check_route_matrix.py --compiler target/debug/qleisli \
+            --qlirgo "$work/target/release/qlirgo" --report "$work/route-matrix.json"
       - name: Retain maintained source and pinned workspace evidence
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

@@ -1,0 +1,1394 @@
+{
+  "version": 1,
+  "scope": {
+    "edition": "2026",
+    "entry": "main::main",
+    "domains": {
+      "R_3": "eighth-turn grid",
+      "R_infty": "exact dyadic coefficients"
+    },
+    "limits": {
+      "project": {
+        "file_bytes": 1048576,
+        "project_bytes": 16777216,
+        "producer_work": 1000000
+      },
+      "selected": {
+        "local_modules": 57,
+        "module_bytes": 65536,
+        "source_bytes": 1048576,
+        "producer_work": 100000,
+        "typed_word_bits": 8,
+        "carrier_bits": 6
+      },
+      "exact_work": 20000000,
+      "qlt": {
+        "max_amplitude_cells": 65536,
+        "max_components": 256,
+        "max_execution_steps": 1000000,
+        "max_qubits": 8,
+        "absolute_tolerance": "0.000000000001",
+        "normalization_tolerance": "0.0000000001"
+      },
+      "qlt_suite": {
+        "steps": 10000000,
+        "output_bits": 8
+      },
+      "qcp": {
+        "work": 8192,
+        "workspace_live_wires": 16
+      },
+      "doc": {
+        "max_amplitude_cells": 1048576,
+        "max_components": 256,
+        "max_execution_steps": 1000000,
+        "max_qubits": 16,
+        "max_result_bits": 256,
+        "probability_tolerance": 1e-09
+      },
+      "comparison": {
+        "absolute_tolerance": 1e-12
+      }
+    },
+    "manifest_sha256": "680bb4c9356ba638c4fe2dbeba1bd53c0dff644a3b7a5a985fc4cb89eec63b37",
+    "profiles": {
+      "project-check-R_3": {
+        "route": "project",
+        "domain": "R_3",
+        "stage": "check",
+        "argv": [
+          "qleisli",
+          "check",
+          ".",
+          "--paradigm=R_3",
+          "--format=json"
+        ]
+      },
+      "project-run-R_3": {
+        "route": "project",
+        "domain": "R_3",
+        "stage": "execution",
+        "argv": [
+          "qleisli",
+          "run",
+          ".",
+          "--paradigm=R_3",
+          "--format=json"
+        ]
+      },
+      "entry-check-R_3": {
+        "route": "entry",
+        "domain": "R_3",
+        "stage": "check",
+        "argv": [
+          "qleisli",
+          "check",
+          "--entry=main::main",
+          "--module=main=main.qli",
+          "--paradigm=R_3",
+          "--ir-profile=auto",
+          "--format=json"
+        ]
+      },
+      "entry-run-R_3": {
+        "route": "entry",
+        "domain": "R_3",
+        "stage": "execution",
+        "argv": [
+          "qleisli",
+          "run",
+          "--entry=main::main",
+          "--module=main=main.qli",
+          "--paradigm=R_3",
+          "--ir-profile=auto",
+          "--format=json"
+        ]
+      },
+      "project-check-R_infty": {
+        "route": "project",
+        "domain": "R_infty",
+        "stage": "check",
+        "argv": [
+          "qleisli",
+          "check",
+          ".",
+          "--paradigm=R_infty",
+          "--format=json"
+        ]
+      },
+      "project-run-R_infty": {
+        "route": "project",
+        "domain": "R_infty",
+        "stage": "execution",
+        "argv": [
+          "qleisli",
+          "run",
+          ".",
+          "--paradigm=R_infty",
+          "--format=json"
+        ]
+      },
+      "entry-check-R_infty": {
+        "route": "entry",
+        "domain": "R_infty",
+        "stage": "check",
+        "argv": [
+          "qleisli",
+          "check",
+          "--entry=main::main",
+          "--module=main=main.qli",
+          "--paradigm=R_infty",
+          "--ir-profile=auto",
+          "--format=json"
+        ]
+      },
+      "entry-run-R_infty": {
+        "route": "entry",
+        "domain": "R_infty",
+        "stage": "execution",
+        "argv": [
+          "qleisli",
+          "run",
+          "--entry=main::main",
+          "--module=main=main.qli",
+          "--paradigm=R_infty",
+          "--ir-profile=auto",
+          "--format=json"
+        ]
+      },
+      "project-entry-R_3": {
+        "route": "project",
+        "domain": "R_3",
+        "stage": "check",
+        "argv": [
+          "qleisli",
+          "check",
+          ".",
+          "--entry-only",
+          "--paradigm=R_3",
+          "--format=json"
+        ]
+      },
+      "project-entry-R_infty": {
+        "route": "project",
+        "domain": "R_infty",
+        "stage": "check",
+        "argv": [
+          "qleisli",
+          "check",
+          ".",
+          "--entry-only",
+          "--paradigm=R_infty",
+          "--format=json"
+        ]
+      },
+      "qlt": {
+        "route": "qlt",
+        "domain": "R_3",
+        "stage": "probabilities",
+        "argv": [
+          "qleisli",
+          "test",
+          ".",
+          "--format=json"
+        ]
+      },
+      "qcp": {
+        "route": "qcp",
+        "domain": "R_3",
+        "stage": "logical",
+        "argv": [
+          "qleisli",
+          "profile",
+          ".",
+          "--entry={profile_entry}",
+          "--format=json"
+        ]
+      },
+      "qcp-wide": {
+        "route": "qcp",
+        "domain": "R_infty",
+        "stage": "logical",
+        "argv": [
+          "qleisli",
+          "profile",
+          ".",
+          "--entry={profile_entry}",
+          "--paradigm=R_infty",
+          "--format=json"
+        ]
+      },
+      "lifetimes": {
+        "route": "qcp",
+        "domain": "R_3",
+        "stage": "workspace",
+        "argv": [
+          "qleisli",
+          "profile",
+          ".",
+          "--entry={profile_entry}",
+          "--lifetimes",
+          "--format=json"
+        ]
+      },
+      "doc": {
+        "route": "doc",
+        "domain": "R_3",
+        "stage": "example",
+        "argv": [
+          "qlirgo",
+          "doc",
+          "--test",
+          "examples.md",
+          "--format=json"
+        ]
+      },
+      "hierarchy": {
+        "route": "entry",
+        "domain": "R_infty",
+        "stage": "execution",
+        "argv": [
+          "qleisli",
+          "run",
+          "--entry=main::main",
+          "--module=main=main.qli",
+          "--ir-profile=hierarchy",
+          "--paradigm=R_infty",
+          "--format=json"
+        ]
+      }
+    },
+    "fixtures": {
+      "basis": {
+        "feature": "basis",
+        "required": true,
+        "source": "tests/fixtures/authoring_sessions/command-routes-v035/basis.qli",
+        "sha256": "cae5fa42614270e6f6984d2a3821d7f225f671d433180f0c2dc3376ba710ab28",
+        "verification": "native-validity",
+        "word": 0,
+        "qlt_sha256": "ecb4536c5317fc7202530e609da869c8c301944f2d5f405d918f8b5258b4ab0b",
+        "doc_sha256": "a8d70c29930a6fe46d5981e6867eab426f07b1608c171a47d4ad1a3b7ae9d548",
+        "expectation": {
+          "0000": 0.25,
+          "1011": 0.25,
+          "0101": 0.25,
+          "1110": 0.25
+        },
+        "profile_entry": "main::apply",
+        "logical": {
+          "data_width": 2,
+          "logical_actions": 1,
+          "dependency_depth": 1,
+          "peak_live": 2,
+          "peak_workspace": 0,
+          "lifetimes": [],
+          "expected_depth": null,
+          "expected_depth_reason": "no branch probability model"
+        },
+        "workspace": {
+          "data_width": 2,
+          "logical_actions": 1,
+          "dependency_depth": 1,
+          "peak_live": 2,
+          "peak_workspace": 0,
+          "lifetimes": [],
+          "expected_depth": null,
+          "expected_depth_reason": "no branch probability model"
+        },
+        "applicable": {
+          "project-check-R_3": true,
+          "project-run-R_3": true,
+          "entry-check-R_3": true,
+          "entry-run-R_3": true,
+          "project-check-R_infty": true,
+          "project-run-R_infty": true,
+          "entry-check-R_infty": true,
+          "entry-run-R_infty": true,
+          "project-entry-R_3": true,
+          "project-entry-R_infty": true,
+          "qlt": true,
+          "qcp": true,
+          "qcp-wide": true,
+          "lifetimes": true,
+          "doc": true
+        }
+      },
+      "computed": {
+        "feature": "with_computed",
+        "required": true,
+        "source": "tests/fixtures/authoring_sessions/command-routes-v035/computed.qli",
+        "sha256": "aafb68ccddbcec98f4f0c70134a4c314e0dc1cee93079c09f5c45d46b9b689a2",
+        "verification": "finite-ordinary-root-v2",
+        "word": 0,
+        "qlt_sha256": "cdc925c61d2356c2831b7d74af0147048a94844825c9e551065dba0359d469a5",
+        "doc_sha256": "0717eb0fdc674705ab54d65e73b36da73ef0a330ca5d07c19a6c2210324bede8",
+        "expectation": {
+          "1": 1.0
+        },
+        "profile_entry": "main::apply",
+        "logical": {
+          "data_width": 1,
+          "logical_actions": 3,
+          "dependency_depth": 3,
+          "peak_live": 2,
+          "peak_workspace": 1,
+          "lifetimes": [
+            {
+              "first_layer": 1,
+              "last_layer": 3,
+              "operation": 0,
+              "scope_form": "structural_xor",
+              "slot": 0,
+              "wire": 1
+            }
+          ],
+          "expected_depth": null,
+          "expected_depth_reason": "no branch probability model"
+        },
+        "workspace": {
+          "data_width": 1,
+          "logical_actions": 3,
+          "dependency_depth": 3,
+          "peak_live": 2,
+          "peak_workspace": 1,
+          "lifetimes": [
+            {
+              "first_layer": 1,
+              "last_layer": 3,
+              "operation": 0,
+              "scope_form": "structural_xor",
+              "slot": 0,
+              "wire": 1
+            }
+          ],
+          "expected_depth": null,
+          "expected_depth_reason": "no branch probability model"
+        },
+        "applicable": {
+          "project-check-R_3": true,
+          "project-run-R_3": true,
+          "entry-check-R_3": true,
+          "entry-run-R_3": true,
+          "project-check-R_infty": true,
+          "project-run-R_infty": true,
+          "entry-check-R_infty": true,
+          "entry-run-R_infty": true,
+          "project-entry-R_3": true,
+          "project-entry-R_infty": true,
+          "qlt": true,
+          "qcp": true,
+          "qcp-wide": true,
+          "lifetimes": true,
+          "doc": true
+        }
+      },
+      "wrapped": {
+        "feature": "with_computed",
+        "required": true,
+        "source": "tests/fixtures/authoring_sessions/command-routes-v035/wrapped.qli",
+        "sha256": "35352947870c1197b6e435dba438ec9e1333eeec7f8a363ab2b644d34f6d6720",
+        "verification": "finite-ordinary-root-v2",
+        "word": 0,
+        "qlt_sha256": "cdc925c61d2356c2831b7d74af0147048a94844825c9e551065dba0359d469a5",
+        "doc_sha256": "d855b77e8be6cbea11ae5a192e8247f95d84d7f8b792bfeafd1fcebc8c12335b",
+        "expectation": {
+          "1": 1.0
+        },
+        "profile_entry": "main::wrapped",
+        "logical": {
+          "data_width": 1,
+          "logical_actions": 3,
+          "dependency_depth": 3,
+          "peak_live": 2,
+          "peak_workspace": 1,
+          "lifetimes": [
+            {
+              "first_layer": 1,
+              "last_layer": 3,
+              "operation": 0,
+              "scope_form": "xor_table",
+              "slot": 0,
+              "wire": 1
+            }
+          ],
+          "expected_depth": null,
+          "expected_depth_reason": "no branch probability model"
+        },
+        "workspace": {
+          "data_width": 1,
+          "logical_actions": 3,
+          "dependency_depth": 3,
+          "peak_live": 2,
+          "peak_workspace": 1,
+          "lifetimes": [
+            {
+              "first_layer": 1,
+              "last_layer": 3,
+              "operation": 0,
+              "scope_form": "xor_table",
+              "slot": 0,
+              "wire": 1
+            }
+          ],
+          "expected_depth": null,
+          "expected_depth_reason": "no branch probability model"
+        },
+        "applicable": {
+          "project-check-R_3": true,
+          "project-run-R_3": true,
+          "entry-check-R_3": true,
+          "entry-run-R_3": true,
+          "project-check-R_infty": true,
+          "project-run-R_infty": true,
+          "entry-check-R_infty": true,
+          "entry-run-R_infty": true,
+          "project-entry-R_3": true,
+          "project-entry-R_infty": true,
+          "qlt": true,
+          "qcp": true,
+          "qcp-wide": true,
+          "lifetimes": true,
+          "doc": true
+        }
+      },
+      "if": {
+        "feature": "runtime-if",
+        "required": true,
+        "source": "tests/fixtures/authoring_sessions/command-routes-v035/if.qli",
+        "sha256": "b004a2a989b2a03b6f24971c090334f135247314084d4810ddf69b90e53f890a",
+        "verification": "finite-ordinary-root-v2",
+        "word": 0,
+        "qlt_sha256": "ca62a31c4e9bdf5c31a030ce3abe959f223679dbd52497ea942c7f93a287eba4",
+        "doc_sha256": "6b5856387a5e301892d8f4326dc7264bce4133870e220c43b9c016beba8bc44a",
+        "expectation": {
+          "00": 0.5,
+          "11": 0.5
+        },
+        "profile_entry": "main::main",
+        "logical": null,
+        "workspace": null,
+        "applicable": {
+          "project-check-R_3": true,
+          "project-run-R_3": true,
+          "entry-check-R_3": true,
+          "entry-run-R_3": true,
+          "project-check-R_infty": true,
+          "project-run-R_infty": true,
+          "entry-check-R_infty": true,
+          "entry-run-R_infty": true,
+          "project-entry-R_3": true,
+          "project-entry-R_infty": true,
+          "qlt": true,
+          "qcp": "Measurement has no pure unitary or straight-line workspace metric.",
+          "qcp-wide": "Measurement has no pure unitary or straight-line workspace metric.",
+          "lifetimes": "Measurement has no pure unitary or straight-line workspace metric.",
+          "doc": true
+        }
+      },
+      "word6": {
+        "feature": "runtime-if",
+        "required": true,
+        "source": "tests/fixtures/authoring_sessions/command-routes-v035/word6.qli",
+        "sha256": "d2914278637c4aa78fd72cb078010857ded8fa8b54f11e186ae19cb7702b386b",
+        "verification": "finite-ordinary-root-v2",
+        "word": 6,
+        "qlt_sha256": "60d18af793828937f6f3893032c19d1f6c41b4a42a9c3c49a8e9e9f72270047a",
+        "doc_sha256": "cb3b3cd30ea4a1c156f5454be95e4a2a5779416544dd43244cf5ca28b721b91c",
+        "expectation": {
+          "000000": 0.5,
+          "100000": 0.5
+        },
+        "profile_entry": "main::main",
+        "logical": null,
+        "workspace": null,
+        "applicable": {
+          "project-check-R_3": true,
+          "project-run-R_3": true,
+          "entry-check-R_3": true,
+          "entry-run-R_3": true,
+          "project-check-R_infty": true,
+          "project-run-R_infty": true,
+          "entry-check-R_infty": true,
+          "entry-run-R_infty": true,
+          "project-entry-R_3": true,
+          "project-entry-R_infty": true,
+          "qlt": true,
+          "qcp": "Measurement has no pure unitary or straight-line workspace metric.",
+          "qcp-wide": "Measurement has no pure unitary or straight-line workspace metric.",
+          "lifetimes": "Measurement has no pure unitary or straight-line workspace metric.",
+          "doc": true
+        }
+      },
+      "narrow7": {
+        "feature": "runtime-if",
+        "required": true,
+        "source": "tests/fixtures/authoring_sessions/command-routes-v035/narrow7.qli",
+        "sha256": "4f95549e4ba1201fe31d60d2994c37d946c72b02444277a47b549b4950f01175",
+        "verification": "finite-ordinary-root-v2",
+        "word": 7,
+        "qlt_sha256": "b9fcd5644fd1473fcce4e8289303f3c04e4495507ef5c9257a25efeca3c7dc3b",
+        "doc_sha256": "0b0bf18ab0c642a6b13718053cbf8f182755263d61b16bb2035d18f2813ac11d",
+        "expectation": {
+          "0": 0.5,
+          "1": 0.5
+        },
+        "profile_entry": "main::main",
+        "logical": null,
+        "workspace": null,
+        "applicable": {
+          "project-check-R_3": true,
+          "project-run-R_3": true,
+          "entry-check-R_3": true,
+          "entry-run-R_3": true,
+          "project-check-R_infty": true,
+          "project-run-R_infty": true,
+          "entry-check-R_infty": true,
+          "entry-run-R_infty": true,
+          "project-entry-R_3": true,
+          "project-entry-R_infty": true,
+          "qlt": true,
+          "qcp": "Measurement has no pure unitary or straight-line workspace metric.",
+          "qcp-wide": "Measurement has no pure unitary or straight-line workspace metric.",
+          "lifetimes": "Measurement has no pure unitary or straight-line workspace metric.",
+          "doc": true
+        }
+      },
+      "word8": {
+        "feature": "runtime-if",
+        "required": true,
+        "source": "tests/fixtures/authoring_sessions/command-routes-v035/word8.qli",
+        "sha256": "7aa297059167b08843572e061034bbc9c1769c7854e211790aa4da7a6b1705ae",
+        "verification": "finite-ordinary-root-v2",
+        "word": 8,
+        "qlt_sha256": "98679dfcc82855c4bd3081f37c4611d0bf804918ebae34a9aa7013ac33be617b",
+        "doc_sha256": "d5c703fe68e1d4d93b0e2ef5c9564b5225474e7740b7ec3c7741898fbb381c6f",
+        "expectation": {
+          "00000000": 0.5,
+          "10000000": 0.5
+        },
+        "profile_entry": "main::main",
+        "logical": null,
+        "workspace": null,
+        "applicable": {
+          "project-check-R_3": true,
+          "project-run-R_3": true,
+          "entry-check-R_3": "The result exceeds the six-bit ordinary carrier.",
+          "entry-run-R_3": "The result exceeds the six-bit ordinary carrier.",
+          "project-check-R_infty": true,
+          "project-run-R_infty": true,
+          "entry-check-R_infty": "The result exceeds the six-bit ordinary carrier.",
+          "entry-run-R_infty": "The result exceeds the six-bit ordinary carrier.",
+          "project-entry-R_3": true,
+          "project-entry-R_infty": true,
+          "qlt": "The result exceeds the six-bit ordinary carrier.",
+          "qcp": "Measurement has no pure unitary or straight-line workspace metric.",
+          "qcp-wide": "Measurement has no pure unitary or straight-line workspace metric.",
+          "lifetimes": "Measurement has no pure unitary or straight-line workspace metric.",
+          "doc": "The result exceeds the six-bit ordinary carrier."
+        }
+      },
+      "word9": {
+        "feature": "runtime-if",
+        "required": true,
+        "source": "tests/fixtures/authoring_sessions/command-routes-v035/word9.qli",
+        "sha256": "4e2131eb4ffdcc70da6ae86b5fe6e2bda47bd0ee9a834b94843e037f028a8615",
+        "verification": "finite-ordinary-root-v2",
+        "word": 9,
+        "qlt_sha256": "181d795874804d5c0eea0f817c6474bd3e6c3d23e0cdf8668d7ba15eca9f8148",
+        "doc_sha256": "ed8c8677c138a2e81096b21bb0678621e45b5bae8ccbbc3f03dce64c19d1a176",
+        "expectation": {
+          "000000000": 0.5,
+          "100000000": 0.5
+        },
+        "profile_entry": "main::main",
+        "logical": null,
+        "workspace": null,
+        "applicable": {
+          "project-check-R_3": true,
+          "project-run-R_3": true,
+          "entry-check-R_3": "Word exceeds eight typed bits and the result exceeds six carrier bits.",
+          "entry-run-R_3": "Word exceeds eight typed bits and the result exceeds six carrier bits.",
+          "project-check-R_infty": true,
+          "project-run-R_infty": true,
+          "entry-check-R_infty": "Word exceeds eight typed bits and the result exceeds six carrier bits.",
+          "entry-run-R_infty": "Word exceeds eight typed bits and the result exceeds six carrier bits.",
+          "project-entry-R_3": true,
+          "project-entry-R_infty": true,
+          "qlt": "Word exceeds eight typed bits and the result exceeds six carrier bits.",
+          "qcp": "Measurement has no pure unitary or straight-line workspace metric.",
+          "qcp-wide": "Measurement has no pure unitary or straight-line workspace metric.",
+          "lifetimes": "Measurement has no pure unitary or straight-line workspace metric.",
+          "doc": "Word exceeds eight typed bits and the result exceeds six carrier bits."
+        }
+      },
+      "ctrl": {
+        "feature": "ctrl",
+        "required": true,
+        "source": "tests/fixtures/authoring_sessions/command-routes-v035/ctrl.qli",
+        "sha256": "34ddb9617ef1113fe1a646c5c430f81e9895fd0d64959bd19f8dc38eca008c51",
+        "verification": "native-validity",
+        "word": 0,
+        "qlt_sha256": "61abdef7e2686f7ac5a404b9279e09ebaa5937af560d7801231e514bb08411f5",
+        "doc_sha256": "f90b8fad8d2d83499e7b23bf5369a308de4da02d8a35bce3e2c39a23f7d83422",
+        "expectation": {
+          "000": 0.5,
+          "111": 0.5
+        },
+        "profile_entry": "main::apply",
+        "logical": {
+          "logical_width": 2,
+          "primitive_operations": 3,
+          "controls": 1,
+          "stored_primitive_operations": 3,
+          "stored_primitives": [
+            {
+              "definition": 0,
+              "gate": "h",
+              "operation": 0
+            },
+            {
+              "definition": 1,
+              "gate": "dyadic_phase",
+              "j": 1,
+              "k": 1
+            },
+            {
+              "definition": 8,
+              "gate": "h",
+              "operation": 0
+            }
+          ],
+          "iterations": 0,
+          "repetitions": 0,
+          "compact_definitions": 24,
+          "definition_calls": 23,
+          "stored_definition_counts": {
+            "control": 1,
+            "dyadic_phase": 1,
+            "leaf": 2,
+            "rewire": 10,
+            "sequence": 10
+          },
+          "entry_source_call_sites": 1
+        },
+        "workspace": {
+          "data_width": 2,
+          "logical_actions": 3,
+          "dependency_depth": 3,
+          "peak_live": 2,
+          "peak_workspace": 0,
+          "lifetimes": [],
+          "expected_depth": null,
+          "expected_depth_reason": "no branch probability model"
+        },
+        "applicable": {
+          "project-check-R_3": true,
+          "project-run-R_3": true,
+          "entry-check-R_3": true,
+          "entry-run-R_3": true,
+          "project-check-R_infty": true,
+          "project-run-R_infty": true,
+          "entry-check-R_infty": true,
+          "entry-run-R_infty": true,
+          "project-entry-R_3": true,
+          "project-entry-R_infty": true,
+          "qlt": true,
+          "qcp": true,
+          "qcp-wide": true,
+          "lifetimes": true,
+          "doc": true
+        }
+      },
+      "plain": {
+        "feature": "ctrl",
+        "required": true,
+        "source": "tests/fixtures/authoring_sessions/command-routes-v035/plain.qli",
+        "sha256": "9edc313ea4fb3a8a648aa2758dd8ec333374df8822b83a6514e9e278142605be",
+        "verification": "native-validity",
+        "word": 0,
+        "qlt_sha256": "b9fcd5644fd1473fcce4e8289303f3c04e4495507ef5c9257a25efeca3c7dc3b",
+        "doc_sha256": "8e3cbdd880d11348a49e55e66091d9ca587a84af939b96e1733f2145923a1011",
+        "expectation": {
+          "0": 0.5,
+          "1": 0.5
+        },
+        "profile_entry": "main::apply",
+        "logical": {
+          "logical_width": 1,
+          "primitive_operations": 1,
+          "controls": 0,
+          "stored_primitive_operations": 1,
+          "stored_primitives": [
+            {
+              "definition": 0,
+              "gate": "h",
+              "operation": 0
+            }
+          ],
+          "iterations": 0,
+          "repetitions": 0,
+          "compact_definitions": 2,
+          "definition_calls": 1,
+          "stored_definition_counts": {
+            "leaf": 1,
+            "sequence": 1
+          },
+          "entry_source_call_sites": 0
+        },
+        "workspace": {
+          "data_width": 1,
+          "logical_actions": 1,
+          "dependency_depth": 1,
+          "peak_live": 1,
+          "peak_workspace": 0,
+          "lifetimes": [],
+          "expected_depth": null,
+          "expected_depth_reason": "no branch probability model"
+        },
+        "applicable": {
+          "project-check-R_3": true,
+          "project-run-R_3": true,
+          "entry-check-R_3": true,
+          "entry-run-R_3": true,
+          "project-check-R_infty": true,
+          "project-run-R_infty": true,
+          "entry-check-R_infty": true,
+          "entry-run-R_infty": true,
+          "project-entry-R_3": true,
+          "project-entry-R_infty": true,
+          "qlt": true,
+          "qcp": true,
+          "qcp-wide": true,
+          "lifetimes": true,
+          "doc": true
+        }
+      },
+      "unused": {
+        "feature": "ctrl",
+        "required": true,
+        "source": "tests/fixtures/authoring_sessions/command-routes-v035/unused.qli",
+        "sha256": "91b12a737cc2d6e15fb11cff118ca32f3818348a96d404614968841cf3bf41dd",
+        "verification": "native-validity",
+        "word": 0,
+        "qlt_sha256": "b9fcd5644fd1473fcce4e8289303f3c04e4495507ef5c9257a25efeca3c7dc3b",
+        "doc_sha256": "c286c5335726451a9e8b973d2c0874013dd74b7c4e5530effc5c13e279f96a01",
+        "expectation": {
+          "0": 0.5,
+          "1": 0.5
+        },
+        "profile_entry": "main::apply",
+        "logical": {
+          "logical_width": 1,
+          "primitive_operations": 1,
+          "controls": 0,
+          "stored_primitive_operations": 1,
+          "stored_primitives": [
+            {
+              "definition": 0,
+              "gate": "h",
+              "operation": 0
+            }
+          ],
+          "iterations": 0,
+          "repetitions": 0,
+          "compact_definitions": 2,
+          "definition_calls": 1,
+          "stored_definition_counts": {
+            "leaf": 1,
+            "sequence": 1
+          },
+          "entry_source_call_sites": 0
+        },
+        "workspace": {
+          "data_width": 1,
+          "logical_actions": 1,
+          "dependency_depth": 1,
+          "peak_live": 1,
+          "peak_workspace": 0,
+          "lifetimes": [],
+          "expected_depth": null,
+          "expected_depth_reason": "no branch probability model"
+        },
+        "applicable": {
+          "project-check-R_3": true,
+          "project-run-R_3": true,
+          "entry-check-R_3": true,
+          "entry-run-R_3": true,
+          "project-check-R_infty": true,
+          "project-run-R_infty": true,
+          "entry-check-R_infty": true,
+          "entry-run-R_infty": true,
+          "project-entry-R_3": true,
+          "project-entry-R_infty": true,
+          "qlt": true,
+          "qcp": true,
+          "qcp-wide": true,
+          "lifetimes": true,
+          "doc": true
+        }
+      },
+      "phase3": {
+        "feature": "phase-1/8",
+        "required": false,
+        "source": "tests/fixtures/authoring_sessions/command-routes-v035/phase3.qli",
+        "sha256": "8b0a4162525ee521e837472bda458134f42e249e8c0f37a817e4d8167bd8fd9b",
+        "verification": "producer-consistency",
+        "word": 0,
+        "qlt_sha256": "cdc925c61d2356c2831b7d74af0147048a94844825c9e551065dba0359d469a5",
+        "doc_sha256": "85debcf76de95567f0631762a753ee8d4f4fc30d2d2afa4a71c6cc1d84cd0f66",
+        "expectation": {
+          "1": 1.0
+        },
+        "profile_entry": "main::apply",
+        "logical": {
+          "logical_width": 1,
+          "primitive_operations": 1,
+          "controls": 0,
+          "stored_primitive_operations": 1,
+          "stored_primitives": [
+            {
+              "definition": 0,
+              "gate": "dyadic_phase",
+              "j": 1,
+              "k": 3
+            }
+          ],
+          "iterations": 0,
+          "repetitions": 0,
+          "compact_definitions": 4,
+          "definition_calls": 3,
+          "stored_definition_counts": {
+            "dyadic_phase": 1,
+            "rewire": 1,
+            "sequence": 2
+          },
+          "entry_source_call_sites": 0
+        },
+        "workspace": {
+          "data_width": 1,
+          "logical_actions": 1,
+          "dependency_depth": 1,
+          "peak_live": 1,
+          "peak_workspace": 0,
+          "lifetimes": [],
+          "expected_depth": null,
+          "expected_depth_reason": "no branch probability model"
+        },
+        "applicable": {
+          "project-check-R_3": true,
+          "project-run-R_3": true,
+          "entry-check-R_3": true,
+          "entry-run-R_3": true,
+          "project-check-R_infty": true,
+          "project-run-R_infty": true,
+          "entry-check-R_infty": true,
+          "entry-run-R_infty": true,
+          "project-entry-R_3": true,
+          "project-entry-R_infty": true,
+          "qlt": true,
+          "qcp": true,
+          "qcp-wide": true,
+          "lifetimes": true,
+          "doc": true,
+          "hierarchy": true
+        }
+      },
+      "phase4": {
+        "feature": "phase-1/16",
+        "required": false,
+        "source": "tests/fixtures/authoring_sessions/command-routes-v035/phase4.qli",
+        "sha256": "2d672a04eee3589092bd8b9808c2b7f2d0f7c455560130062e4891434602689c",
+        "verification": "producer-consistency",
+        "word": 0,
+        "qlt_sha256": "cdc925c61d2356c2831b7d74af0147048a94844825c9e551065dba0359d469a5",
+        "doc_sha256": "5bc6e9ceeebbb50c268334170446c9c406c025271cc5e3d8f90975d81ee5b345",
+        "expectation": {
+          "1": 1.0
+        },
+        "profile_entry": "main::apply",
+        "logical": {
+          "logical_width": 1,
+          "primitive_operations": 1,
+          "controls": 0,
+          "stored_primitive_operations": 1,
+          "stored_primitives": [
+            {
+              "definition": 0,
+              "gate": "dyadic_phase",
+              "j": 1,
+              "k": 4
+            }
+          ],
+          "iterations": 0,
+          "repetitions": 0,
+          "compact_definitions": 4,
+          "definition_calls": 3,
+          "stored_definition_counts": {
+            "dyadic_phase": 1,
+            "rewire": 1,
+            "sequence": 2
+          },
+          "entry_source_call_sites": 0
+        },
+        "workspace": {
+          "data_width": 1,
+          "logical_actions": 1,
+          "dependency_depth": 1,
+          "peak_live": 1,
+          "peak_workspace": 0,
+          "lifetimes": [],
+          "expected_depth": null,
+          "expected_depth_reason": "no branch probability model"
+        },
+        "applicable": {
+          "project-check-R_3": "A sixteenth turn is outside the exact eighth-turn grid.",
+          "project-run-R_3": "A sixteenth turn is outside the exact eighth-turn grid.",
+          "entry-check-R_3": "A sixteenth turn is outside the exact eighth-turn grid.",
+          "entry-run-R_3": "A sixteenth turn is outside the exact eighth-turn grid.",
+          "project-check-R_infty": true,
+          "project-run-R_infty": true,
+          "entry-check-R_infty": true,
+          "entry-run-R_infty": true,
+          "project-entry-R_3": "A sixteenth turn is outside the exact eighth-turn grid.",
+          "project-entry-R_infty": true,
+          "qlt": "A sixteenth turn is outside the exact eighth-turn grid.",
+          "qcp": "A sixteenth turn is outside the exact eighth-turn grid.",
+          "qcp-wide": true,
+          "lifetimes": "A sixteenth turn is outside the exact eighth-turn grid.",
+          "doc": "A sixteenth turn is outside the exact eighth-turn grid.",
+          "hierarchy": true
+        }
+      },
+      "affine": {
+        "feature": "affine",
+        "required": true,
+        "source": "tests/fixtures/authoring_sessions/affine-ownership-v035/attempt-01/main.qli",
+        "sha256": "3da205ffe0d08fbb4987ad7d7c6d90c281604f8801fb551bb69fe11f1f156a76",
+        "verification": "finite-ordinary-root-v2",
+        "word": 0,
+        "qlt_sha256": "20711bdbd4c8b16fa911fb8b9f61796ee6d155c932d486ead1596483719c3a3c",
+        "doc_sha256": "53d00d1cfe79a22a439edaf9a76f83dcaff0f0577306073008c752e321cc18e7",
+        "expectation": {
+          "0": 1.0
+        },
+        "profile_entry": "main::main",
+        "logical": null,
+        "workspace": null,
+        "applicable": {
+          "project-check-R_3": true,
+          "project-run-R_3": true,
+          "entry-check-R_3": true,
+          "entry-run-R_3": true,
+          "project-check-R_infty": true,
+          "project-run-R_infty": true,
+          "entry-check-R_infty": true,
+          "entry-run-R_infty": true,
+          "project-entry-R_3": true,
+          "project-entry-R_infty": true,
+          "qlt": true,
+          "qcp": "Measurement has no pure unitary or straight-line workspace metric.",
+          "qcp-wide": "Measurement has no pure unitary or straight-line workspace metric.",
+          "lifetimes": "Measurement has no pure unitary or straight-line workspace metric.",
+          "doc": true
+        }
+      },
+      "double-move": {
+        "feature": "affine",
+        "required": true,
+        "source": "tests/fixtures/authoring_sessions/affine-ownership-v035/counterexample/main.qli",
+        "sha256": "c6f5fdaaa920596f046716b7d3d1055664596bd47d475088ee3971a6c0d6314e",
+        "verification": "ownership",
+        "word": 0,
+        "qlt_sha256": "20711bdbd4c8b16fa911fb8b9f61796ee6d155c932d486ead1596483719c3a3c",
+        "doc_sha256": "bcfbe9d510afffbf72741865cf10f12910c4b8d60962d45db0a57a823f093962",
+        "expectation": "ownership",
+        "profile_entry": "main::main",
+        "logical": null,
+        "workspace": null,
+        "applicable": {
+          "project-check-R_3": true,
+          "project-run-R_3": true,
+          "entry-check-R_3": true,
+          "entry-run-R_3": true,
+          "project-check-R_infty": true,
+          "project-run-R_infty": true,
+          "entry-check-R_infty": true,
+          "entry-run-R_infty": true,
+          "project-entry-R_3": true,
+          "project-entry-R_infty": true,
+          "qlt": true,
+          "qcp": true,
+          "qcp-wide": true,
+          "lifetimes": true,
+          "doc": true
+        }
+      }
+    }
+  },
+  "cells": {
+    "basis": {
+      "project-check-R_3": "accepted",
+      "project-run-R_3": "accepted",
+      "entry-check-R_3": "accepted",
+      "entry-run-R_3": "accepted",
+      "project-check-R_infty": "accepted",
+      "project-run-R_infty": "accepted",
+      "entry-check-R_infty": "accepted",
+      "entry-run-R_infty": "accepted",
+      "project-entry-R_3": "accepted",
+      "project-entry-R_infty": "accepted",
+      "qlt": "accepted",
+      "qcp": "accepted",
+      "qcp-wide": "accepted",
+      "lifetimes": "accepted",
+      "doc": "accepted"
+    },
+    "computed": {
+      "project-check-R_3": "accepted",
+      "project-run-R_3": "accepted",
+      "entry-check-R_3": "accepted",
+      "entry-run-R_3": "accepted",
+      "project-check-R_infty": "accepted",
+      "project-run-R_infty": "accepted",
+      "entry-check-R_infty": "accepted",
+      "entry-run-R_infty": "accepted",
+      "project-entry-R_3": "accepted",
+      "project-entry-R_infty": "accepted",
+      "qlt": "accepted",
+      "qcp": "accepted",
+      "qcp-wide": "accepted",
+      "lifetimes": "accepted",
+      "doc": "accepted"
+    },
+    "wrapped": {
+      "project-check-R_3": "accepted",
+      "project-run-R_3": "accepted",
+      "entry-check-R_3": "accepted",
+      "entry-run-R_3": "accepted",
+      "project-check-R_infty": "accepted",
+      "project-run-R_infty": "accepted",
+      "entry-check-R_infty": "accepted",
+      "entry-run-R_infty": "accepted",
+      "project-entry-R_3": "accepted",
+      "project-entry-R_infty": "accepted",
+      "qlt": "accepted",
+      "qcp": "accepted",
+      "qcp-wide": "accepted",
+      "lifetimes": "accepted",
+      "doc": "accepted"
+    },
+    "if": {
+      "project-check-R_3": "accepted",
+      "project-run-R_3": "accepted",
+      "entry-check-R_3": "accepted",
+      "entry-run-R_3": "accepted",
+      "project-check-R_infty": "accepted",
+      "project-run-R_infty": "accepted",
+      "entry-check-R_infty": "accepted",
+      "entry-run-R_infty": "accepted",
+      "project-entry-R_3": "accepted",
+      "project-entry-R_infty": "accepted",
+      "qlt": "accepted",
+      "qcp": "unsupported",
+      "qcp-wide": "unsupported",
+      "lifetimes": "unsupported",
+      "doc": "accepted"
+    },
+    "word6": {
+      "project-check-R_3": "accepted",
+      "project-run-R_3": "accepted",
+      "entry-check-R_3": "accepted",
+      "entry-run-R_3": "accepted",
+      "project-check-R_infty": "accepted",
+      "project-run-R_infty": "accepted",
+      "entry-check-R_infty": "accepted",
+      "entry-run-R_infty": "accepted",
+      "project-entry-R_3": "accepted",
+      "project-entry-R_infty": "accepted",
+      "qlt": "accepted",
+      "qcp": "unsupported",
+      "qcp-wide": "unsupported",
+      "lifetimes": "unsupported",
+      "doc": "accepted"
+    },
+    "narrow7": {
+      "project-check-R_3": "accepted",
+      "project-run-R_3": "accepted",
+      "entry-check-R_3": "accepted",
+      "entry-run-R_3": "accepted",
+      "project-check-R_infty": "accepted",
+      "project-run-R_infty": "accepted",
+      "entry-check-R_infty": "accepted",
+      "entry-run-R_infty": "accepted",
+      "project-entry-R_3": "accepted",
+      "project-entry-R_infty": "accepted",
+      "qlt": "accepted",
+      "qcp": "unsupported",
+      "qcp-wide": "unsupported",
+      "lifetimes": "unsupported",
+      "doc": "accepted"
+    },
+    "word8": {
+      "project-check-R_3": "accepted",
+      "project-run-R_3": "accepted",
+      "entry-check-R_3": "capacity",
+      "entry-run-R_3": "capacity",
+      "project-check-R_infty": "accepted",
+      "project-run-R_infty": "accepted",
+      "entry-check-R_infty": "capacity",
+      "entry-run-R_infty": "capacity",
+      "project-entry-R_3": "accepted",
+      "project-entry-R_infty": "accepted",
+      "qlt": "capacity",
+      "qcp": "unsupported",
+      "qcp-wide": "unsupported",
+      "lifetimes": "capacity",
+      "doc": "capacity"
+    },
+    "word9": {
+      "project-check-R_3": "accepted",
+      "project-run-R_3": "accepted",
+      "entry-check-R_3": "capacity",
+      "entry-run-R_3": "capacity",
+      "project-check-R_infty": "accepted",
+      "project-run-R_infty": "accepted",
+      "entry-check-R_infty": "capacity",
+      "entry-run-R_infty": "capacity",
+      "project-entry-R_3": "accepted",
+      "project-entry-R_infty": "accepted",
+      "qlt": "capacity",
+      "qcp": "unsupported",
+      "qcp-wide": "unsupported",
+      "lifetimes": "capacity",
+      "doc": "capacity"
+    },
+    "ctrl": {
+      "project-check-R_3": "accepted",
+      "project-run-R_3": "accepted",
+      "entry-check-R_3": "accepted",
+      "entry-run-R_3": "accepted",
+      "project-check-R_infty": "accepted",
+      "project-run-R_infty": "accepted",
+      "entry-check-R_infty": "accepted",
+      "entry-run-R_infty": "accepted",
+      "project-entry-R_3": "accepted",
+      "project-entry-R_infty": "accepted",
+      "qlt": "accepted",
+      "qcp": "accepted",
+      "qcp-wide": "accepted",
+      "lifetimes": "accepted",
+      "doc": "accepted"
+    },
+    "plain": {
+      "project-check-R_3": "accepted",
+      "project-run-R_3": "accepted",
+      "entry-check-R_3": "accepted",
+      "entry-run-R_3": "accepted",
+      "project-check-R_infty": "accepted",
+      "project-run-R_infty": "accepted",
+      "entry-check-R_infty": "accepted",
+      "entry-run-R_infty": "accepted",
+      "project-entry-R_3": "accepted",
+      "project-entry-R_infty": "accepted",
+      "qlt": "accepted",
+      "qcp": "accepted",
+      "qcp-wide": "accepted",
+      "lifetimes": "accepted",
+      "doc": "accepted"
+    },
+    "unused": {
+      "project-check-R_3": "accepted",
+      "project-run-R_3": "accepted",
+      "entry-check-R_3": "accepted",
+      "entry-run-R_3": "accepted",
+      "project-check-R_infty": "accepted",
+      "project-run-R_infty": "accepted",
+      "entry-check-R_infty": "accepted",
+      "entry-run-R_infty": "accepted",
+      "project-entry-R_3": "accepted",
+      "project-entry-R_infty": "accepted",
+      "qlt": "accepted",
+      "qcp": "accepted",
+      "qcp-wide": "accepted",
+      "lifetimes": "accepted",
+      "doc": "accepted"
+    },
+    "phase3": {
+      "project-check-R_3": "accepted",
+      "project-run-R_3": "accepted",
+      "entry-check-R_3": "accepted",
+      "entry-run-R_3": "accepted",
+      "project-check-R_infty": "accepted",
+      "project-run-R_infty": "accepted",
+      "entry-check-R_infty": "accepted",
+      "entry-run-R_infty": "accepted",
+      "project-entry-R_3": "accepted",
+      "project-entry-R_infty": "accepted",
+      "qlt": "accepted",
+      "qcp": "accepted",
+      "qcp-wide": "accepted",
+      "lifetimes": "accepted",
+      "doc": "accepted",
+      "hierarchy": "accepted"
+    },
+    "phase4": {
+      "project-check-R_3": "unsupported",
+      "project-run-R_3": "unsupported",
+      "entry-check-R_3": "unsupported",
+      "entry-run-R_3": "unsupported",
+      "project-check-R_infty": "unsupported",
+      "project-run-R_infty": "unsupported",
+      "entry-check-R_infty": "accepted",
+      "entry-run-R_infty": "accepted",
+      "project-entry-R_3": "unsupported",
+      "project-entry-R_infty": "unsupported",
+      "qlt": "unsupported",
+      "qcp": "unsupported",
+      "qcp-wide": "accepted",
+      "lifetimes": "unsupported",
+      "doc": "unsupported",
+      "hierarchy": "accepted"
+    },
+    "affine": {
+      "project-check-R_3": "accepted",
+      "project-run-R_3": "accepted",
+      "entry-check-R_3": "accepted",
+      "entry-run-R_3": "accepted",
+      "project-check-R_infty": "accepted",
+      "project-run-R_infty": "accepted",
+      "entry-check-R_infty": "accepted",
+      "entry-run-R_infty": "accepted",
+      "project-entry-R_3": "accepted",
+      "project-entry-R_infty": "accepted",
+      "qlt": "accepted",
+      "qcp": "unsupported",
+      "qcp-wide": "unsupported",
+      "lifetimes": "unsupported",
+      "doc": "accepted"
+    },
+    "double-move": {
+      "project-check-R_3": "ownership",
+      "project-run-R_3": "ownership",
+      "entry-check-R_3": "ownership",
+      "entry-run-R_3": "ownership",
+      "project-check-R_infty": "ownership",
+      "project-run-R_infty": "ownership",
+      "entry-check-R_infty": "ownership",
+      "entry-run-R_infty": "ownership",
+      "project-entry-R_3": "ownership",
+      "project-entry-R_infty": "ownership",
+      "qlt": "ownership",
+      "qcp": "ownership",
+      "qcp-wide": "ownership",
+      "lifetimes": "ownership",
+      "doc": "ownership"
+    }
+  },
+  "diagnostics": {
+    "if/qcp": "main.qli:4:13: sized preparation profile: unsupported runtime expression. The default profile requires a pure unitary entry.",
+    "if/qcp-wide": "main.qli:4:13: sized preparation profile: unsupported runtime expression. The default profile requires a pure unitary entry.",
+    "if/lifetimes": "expected a straight-line unitary circuit",
+    "word6/qcp": "main.qli:14:5: sized preparation profile: unsupported runtime expression. The default profile requires a pure unitary entry.",
+    "word6/qcp-wide": "main.qli:14:5: sized preparation profile: unsupported runtime expression. The default profile requires a pure unitary entry.",
+    "word6/lifetimes": "expected a straight-line unitary circuit",
+    "narrow7/qcp": "main.qli:15:5: sized preparation profile: unsupported runtime expression. The default profile requires a pure unitary entry.",
+    "narrow7/qcp-wide": "main.qli:15:5: sized preparation profile: unsupported runtime expression. The default profile requires a pure unitary entry.",
+    "narrow7/lifetimes": "expected a straight-line unitary circuit",
+    "word8/entry-check-R_3": "main.qli:16:5: carrier profile exceeds six physical bits while checking main::main. This runtime `if` returns Q<Bits<8>> and selects the typed profile. Width checked at main.qli:19:1.",
+    "word8/entry-run-R_3": "main.qli:16:5: carrier profile exceeds six physical bits while checking main::main. This runtime `if` returns Q<Bits<8>> and selects the typed profile. Width checked at main.qli:19:1.",
+    "word8/entry-check-R_infty": "main.qli:16:5: carrier profile exceeds six physical bits while checking main::main. This runtime `if` returns Q<Bits<8>> and selects the typed profile. Width checked at main.qli:19:1.",
+    "word8/entry-run-R_infty": "main.qli:16:5: carrier profile exceeds six physical bits while checking main::main. This runtime `if` returns Q<Bits<8>> and selects the typed profile. Width checked at main.qli:19:1.",
+    "word8/qlt": "main.qli:16:5: limit: carrier profile exceeds six physical bits while checking main::main. This runtime `if` returns Q<Bits<8>> and selects the typed profile. Width checked at main.qli:19:1.",
+    "word8/qcp": "main.qli:16:5: sized preparation profile: unsupported runtime expression. The default profile requires a pure unitary entry.",
+    "word8/qcp-wide": "main.qli:16:5: sized preparation profile: unsupported runtime expression. The default profile requires a pure unitary entry.",
+    "word8/lifetimes": "main.qli:16:5: limit: carrier profile exceeds six physical bits while checking main::main. This runtime `if` returns Q<Bits<8>> and selects the typed profile. Width checked at main.qli:19:1.",
+    "word8/doc": "main.qli:16:5: limit: carrier profile exceeds six physical bits while checking main::main. This runtime `if` returns Q<Bits<8>> and selects the typed profile. Width checked at main.qli:19:1.",
+    "word9/entry-check-R_3": "main.qli:17:5: selected ordinary words exceed eight bits. This runtime `if` returns Q<Bits<9>> and selects the typed profile. Width checked at main.qli:4:24.",
+    "word9/entry-run-R_3": "main.qli:17:5: selected ordinary words exceed eight bits. This runtime `if` returns Q<Bits<9>> and selects the typed profile. Width checked at main.qli:4:24.",
+    "word9/entry-check-R_infty": "main.qli:17:5: selected ordinary words exceed eight bits. This runtime `if` returns Q<Bits<9>> and selects the typed profile. Width checked at main.qli:4:24.",
+    "word9/entry-run-R_infty": "main.qli:17:5: selected ordinary words exceed eight bits. This runtime `if` returns Q<Bits<9>> and selects the typed profile. Width checked at main.qli:4:24.",
+    "word9/qlt": "main.qli:17:5: limit: selected ordinary words exceed eight bits. This runtime `if` returns Q<Bits<9>> and selects the typed profile. Width checked at main.qli:4:24.",
+    "word9/qcp": "main.qli:17:5: sized preparation profile: unsupported runtime expression. The default profile requires a pure unitary entry.",
+    "word9/qcp-wide": "main.qli:17:5: sized preparation profile: unsupported runtime expression. The default profile requires a pure unitary entry.",
+    "word9/lifetimes": "main.qli:17:5: limit: selected ordinary words exceed eight bits. This runtime `if` returns Q<Bits<9>> and selects the typed profile. Width checked at main.qli:4:24.",
+    "word9/doc": "main.qli:17:5: limit: selected ordinary words exceed eight bits. This runtime `if` returns Q<Bits<9>> and selects the typed profile. Width checked at main.qli:4:24.",
+    "phase4/project-check-R_3": "main.qli:1:45: finite Raw phase is not an exact multiple of one eighth. For finer dyadic phases, use --entry=MODULE::FUNCTION --module=NAME=PATH --ir-profile=hierarchy --paradigm=R_infty.",
+    "phase4/project-run-R_3": "main.qli:1:45: finite Raw phase is not an exact multiple of one eighth. For finer dyadic phases, use --entry=MODULE::FUNCTION --module=NAME=PATH --ir-profile=hierarchy --paradigm=R_infty.",
+    "phase4/entry-check-R_3": "coefficient_domain: Lean composition-instrument checking: a coefficient lies outside the selected domain R_3; sized instrument profile, producer-consistency contract",
+    "phase4/entry-run-R_3": "coefficient_domain: Lean composition-instrument checking: a coefficient lies outside the selected domain R_3; sized instrument profile, producer-consistency contract",
+    "phase4/project-check-R_infty": "main.qli:1:45: finite Raw phase is not an exact multiple of one eighth. For finer dyadic phases, use --entry=MODULE::FUNCTION --module=NAME=PATH --ir-profile=hierarchy --paradigm=R_infty.",
+    "phase4/project-run-R_infty": "main.qli:1:45: finite Raw phase is not an exact multiple of one eighth. For finer dyadic phases, use --entry=MODULE::FUNCTION --module=NAME=PATH --ir-profile=hierarchy --paradigm=R_infty.",
+    "phase4/project-entry-R_3": "main.qli:1:45: finite Raw phase is not an exact multiple of one eighth. For finer dyadic phases, use --entry=MODULE::FUNCTION --module=NAME=PATH --ir-profile=hierarchy --paradigm=R_infty.",
+    "phase4/project-entry-R_infty": "main.qli:1:45: finite Raw phase is not an exact multiple of one eighth. For finer dyadic phases, use --entry=MODULE::FUNCTION --module=NAME=PATH --ir-profile=hierarchy --paradigm=R_infty.",
+    "phase4/qlt": "main.qli:1:45: finite Raw phase is not an exact multiple of one eighth",
+    "phase4/qcp": "main.qli:1:1: coefficient_domain: Lean composition-request checking: a coefficient lies outside the selected domain R_3",
+    "phase4/lifetimes": "main.qli:1:45: finite Raw phase is not an exact multiple of one eighth",
+    "phase4/doc": "main.qli:1:45: unsupported: finite source lowering requires an exact integral eighth-turn phase; this dyadic phase needs its explicit target support",
+    "affine/qcp": "main.qli:14:19: sized preparation profile: ordinary nominal values require their typed native transport. The default profile requires a pure unitary entry.",
+    "affine/qcp-wide": "main.qli:14:19: sized preparation profile: ordinary nominal values require their typed native transport. The default profile requires a pure unitary entry.",
+    "affine/lifetimes": "expected a straight-line unitary circuit",
+    "double-move/project-check-R_3": "main.qli:9:13: use of moved classical value `t`",
+    "double-move/project-run-R_3": "main.qli:9:13: use of moved classical value `t`",
+    "double-move/entry-check-R_3": "main.qli:9:13: use of moved classical value `t`",
+    "double-move/entry-run-R_3": "main.qli:9:13: use of moved classical value `t`",
+    "double-move/project-check-R_infty": "main.qli:9:13: use of moved classical value `t`",
+    "double-move/project-run-R_infty": "main.qli:9:13: use of moved classical value `t`",
+    "double-move/entry-check-R_infty": "main.qli:9:13: use of moved classical value `t`",
+    "double-move/entry-run-R_infty": "main.qli:9:13: use of moved classical value `t`",
+    "double-move/project-entry-R_3": "main.qli:9:13: use of moved classical value `t`",
+    "double-move/project-entry-R_infty": "main.qli:9:13: use of moved classical value `t`",
+    "double-move/qlt": "main:261..262: ownership: use of moved classical value `t` (main:258..259: classical value moved here)",
+    "double-move/qcp": "main:261..262: ownership: use of moved classical value `t` (main:258..259: classical value moved here)",
+    "double-move/qcp-wide": "main:261..262: ownership: use of moved classical value `t` (main:258..259: classical value moved here)",
+    "double-move/lifetimes": "main:261..262: ownership: use of moved classical value `t` (main:258..259: classical value moved here)",
+    "double-move/doc": "main.qli:9:13: ownership: use of moved classical value `t`"
+  },
+  "ceiling": 3,
+  "mismatches": [
+    "phase4/project-check-R_infty",
+    "phase4/project-entry-R_infty",
+    "phase4/project-run-R_infty"
+  ],
+  "per_feature": {
+    "basis": 0,
+    "with_computed": 0,
+    "runtime-if": 0,
+    "ctrl": 0,
+    "phase-1/8": 0,
+    "phase-1/16": 3,
+    "affine": 0
+  },
+  "per_profile": {
+    "project-check-R_3": 0,
+    "project-run-R_3": 0,
+    "entry-check-R_3": 0,
+    "entry-run-R_3": 0,
+    "project-check-R_infty": 1,
+    "project-run-R_infty": 1,
+    "entry-check-R_infty": 0,
+    "entry-run-R_infty": 0,
+    "project-entry-R_3": 0,
+    "project-entry-R_infty": 1,
+    "qlt": 0,
+    "qcp": 0,
+    "qcp-wide": 0,
+    "lifetimes": 0,
+    "doc": 0,
+    "hierarchy": 0
+  },
+  "per_route": {
+    "project": 3,
+    "entry": 0,
+    "qlt": 0,
+    "qcp": 0,
+    "doc": 0
+  },
+  "per_stage": {
+    "check": 2,
+    "execution": 1,
+    "probabilities": 0,
+    "logical": 0,
+    "workspace": 0,
+    "example": 0
+  }
+}

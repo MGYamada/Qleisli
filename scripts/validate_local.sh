@@ -151,6 +151,10 @@ distribution() {
     python3 scripts/check_maintained_support.py --commit "$head" --kernel "$QLEISLI_KERNEL" \
       --kernel-report "$out/native-runtime/results.json" --work "$out/maintained-support" \
       ${reference[@]+"${reference[@]}"}
+    if [[ $mode == full || $mode == release ]]; then
+      python3 scripts/check_route_matrix.py --base-ref "$base" --compiler target/debug/qleisli \
+        --qlirgo "$out/maintained-support/target/release/qlirgo" --report "$out/route-matrix.json"
+    fi
     return
   fi
   if [[ -z ${QLEISLI_KERNEL:-} ]]; then group native-runtime; fi

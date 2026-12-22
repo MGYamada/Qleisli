@@ -269,6 +269,14 @@ def test_instrument_requests(kernel, run):
             assert reply.error == error, output
 
     check(accepted=True)
+    # A narrow input leaves enough work for the full seven-bit residual
+    # equation. The original observing contract caps both graphs separately.
+    for width in (6, 7, 8):
+        outputs = list(range(1, width + 1))
+        operations = [op("discard", input=0)] + [op("init0", output=i, wire=i) for i in outputs]
+        prepared = artifact(program([port(0, [0])], operations=operations, outputs=outputs))
+        wide = dict(input=bit, result=dict(tag="tuple", fields=[qbit] * width))
+        check(prepared, prepared, wide, accepted=width <= 7, error="limit" if width > 7 else None)
     hh = artifact(program([port(0, [0])], operations=[op("gate", gate="h", input=0, output=1),
         op("gate", gate="h", input=1, output=2), op("measure_z", input=2, output=0)], results=[0]))
     phase = artifact(program([port(0, [0])], operations=[op("gate", gate="t", input=0, output=1),

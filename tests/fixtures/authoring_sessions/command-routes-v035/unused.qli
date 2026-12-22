@@ -1,0 +1,8 @@
+pub unitary fn apply(q: Q<Bit>) -> Q<Bit> { h(q) }
+
+pub observe fn main() -> Bit { measure_z(apply(init0())) }
+
+pub unitary fn cx_reg(q: Q<Bits<2>>) -> Q<Bits<2>> {
+    cnot(ctrl q[0], excl q[1]);
+    q
+}
