@@ -1530,7 +1530,39 @@ example : Qirf.Validity.sourcesUsedWithSources data rows = true := by decide_cbv
 example : accepts (Qirf.Validity.checkRoot data #[0]) = false := by
   change ((Qirf.Validity.checkRoot data #[0]).run 2000000).1.isOk = false
   exact ordinary_refuses data #[0] (by decide_cbv) 2000000
-example : accepts (typed data) = true := by decide_cbv
+
+-- Expose the actual owner-code result before reducing the rest of the check.
+-- Reducing the dependent witness directly repeats the original computation.
+private theorem shared_witness {α : Type} {action : Finite.WorkM α} {before after : Nat} {value : α}
+    (ok : action.run before = (.ok value,after)) :
+    (Finite.SourceBudget.shared.run (SourceTypes.NaturalAffine.witness action)).run before =
+      (.ok (⟨value,before,after,ok⟩,.shared),after) := by
+  have step : (SourceTypes.NaturalAffine.witness action).run before =
+      (.ok ⟨value,before,after,ok⟩,after) := by
+    simp only [ExceptT.run,SourceTypes.NaturalAffine.witness]
+    split <;> rename_i _ _ h <;> have result := ok.symm.trans h <;> cases result
+    rfl
+  simp only [Finite.SourceBudget.run,ExceptT.run] at *
+  rw [step]
+  rfl
+
+example : accepts (typed data) = true := by
+  have originalChecked :
+      (Protocol.Carrier.checkSources data.sources request).run 2000000 = (.ok (),1998448) := by cbv
+  have input : (Qirf.Carrier.ownerCode interface.inputs).run 1998448 =
+      (.ok (encoding ⟨2,[0,1,2]⟩),1997768) := by cbv
+  have output : (Qirf.Carrier.ownerCode interface.outputs).run 1997768 =
+      (.ok (encoding ⟨2,[0,1,2]⟩),1997088) := by cbv
+  unfold accepts typed
+  rw [Finite.bind_run,originalChecked]
+  change ((Qirf.Carrier.check data #[0] interface interface identity).run 1998448).1.isOk = true
+  unfold Qirf.Carrier.check
+  rw [Finite.bind_run,shared_witness input]
+  simp only
+  rw [Finite.bind_run,shared_witness output]
+  simp only
+  decide_cbv
+
 -- The policy compares complete module/text rows, not labels or width alone.
 example : Qirf.Validity.sourcesUsedWithSources
     (artifact #[("other",original)]) rows = false := by decide_cbv
