@@ -583,3 +583,6 @@ mod tests {
         );
     }
 }
+
+#[cfg(test)]
+mod surface_d3;
