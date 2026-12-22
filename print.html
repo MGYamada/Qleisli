@@ -39,7 +39,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-27a2ecac.js";
+            window.path_to_searchindex_js = "searchindex-2fd4622b.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-184f35fc.js"></script>
@@ -6439,10 +6439,10 @@ supplies the compiler release and checker compatibility decision. Portable
 replay and wire encoding require a versioned protocol that binds both actual
 executable images.</p>
 <h4 id="development-commands"><a class="header" href="#development-commands">Development commands</a></h4>
-<p>The development build accepts <code>qleisli test ROOT</code> and
-<code>qleisli profile ROOT --entry=MODULE::FUNCTION [--nat=NAME=N]... [--paradigm=R_3|R_infty] [--lifetimes]</code>.
+<p>The development build accepts <code>qleisli test ROOT</code>, <code>qleisli debug ROOT --entry=MODULE::FUNCTION --claim=I|Z</code> and
+<code>qleisli profile ROOT --entry=MODULE::FUNCTION [--nat=NAME=N]... [--paradigm=R_3|R_infty] [--lifetimes | --target=clifford-t]</code>.
 <a href="https://github.com/MGYamada/Qleisli/blob/main/qdb/PLAN.md#development-cargo-environments">Standalone builds</a>
-provide <code>qlt ROOT</code> and <code>qcp ROOT --entry=MODULE::FUNCTION</code> with the same
+provide <code>qlt ROOT</code>, <code>qdb ROOT --entry=MODULE::FUNCTION --claim=I|Z</code> and <code>qcp ROOT --entry=MODULE::FUNCTION</code> with the same
 options. Choose a source directory with the ordinary edition manifest.
 For source builds, set <code>QLEISLI_KERNEL</code> to the matching native checker or use
 <code>--lean-kernel=PATH</code>. Packaged builds use their bundled checker and reject
@@ -6617,6 +6617,14 @@ profiler does not retry the request. For example, the
 <a href="https://github.com/MGYamada/Qleisli/blob/main/tests/fixtures/authoring_sessions/qcp-profiles-v033/attempt-01/fourier/main.qli">four-wire Fourier transform</a>
 requires the wider domain. Its logical width is four. The profile supplies
 no exact target decomposition or target T count.</p>
+<p>With <code>--target=clifford-t</code>, QCP schedules H, X, Z, T and positive CNOT on
+a fully connected target with at most four wires and 8,192 emitted gates.
+The identity layout reserves no ancillas. The earliest free layer on every
+operand determines the unit-duration gate’s layer. The JSON artifact records
+the output permutation and schedule. Its digest covers the compact sorted
+UTF-8 JSON plus one LF. The target binding includes the logical subject.
+Unsupported mapping exits 1 and preserves the logical report. A null T count
+is distinct from zero. No synthesis, approximation or target proof is implied.</p>
 <p>Counts refer to the selected implementation. Source checking includes
 the whole loaded project. In particular, every original <code>ctrl</code> access
 requires its own checked interval. A declaration outside the selected
@@ -6708,8 +6716,19 @@ coefficients for the checked artifact. QDB can later start from that observation
 and its assertion identity. A source location requires a map tied to the
 same captured bytes and IR node. The <a href="https://github.com/MGYamada/Qleisli/blob/main/qptl/README.md#ordered-finite-circuit-equations">QPTL finite circuit model</a>
 has separate kernel-checked examples with exact phase and tensor axis order.
-Linking an obligation from an actual artifact to a Lean proposition is part
-of the planned QDB integration.</p>
+The <a href="https://github.com/MGYamada/Qleisli/blob/main/qdb/EXPERIMENT.md">experimental debugger</a>
+reconstructs a bounded operator claim from a native-checked hierarchy.
+Inspection without <code>--qptl</code> exits 0 with an inconclusive proof status.
+An explicitly selected proof run exits 0 on a checked proof or exact
+counterexample. Only explicit <code>--thinking</code> can contact a model.</p>
+<p>For numerical mismatches, save the QLT JSON report. Run
+<code>qleisli debug ROOT --qlt-report=FILE --case=ID</code> with the original source
+and tests, adding <code>--qrate</code> for the same qrate layout. QDB reruns the suite
+and compares the complete case, including the written output order,
+measurement weights and tolerance. QDB reports a reproduced difference as a
+numerical observation.
+The handoff retains the original artifact and request inline up to a combined
+512 KiB. Larger inputs are identified by digest and reconstructed from source.</p>
 <h3 id="generated-source"><a class="header" href="#generated-source">Generated source</a></h3>
 <p>Some source is written by a program and not by a person. A generator may
 produce <code>.qli</code> source or typed program structure.</p>
@@ -7337,7 +7356,7 @@ that the releases fit together. Select one complete release of each product.</p>
 bundles used <code>qlinties</code> or <code>qlippy</code> for the linter and <code>qargo</code> for the project
 tool. The current Qleisli release inventory comprises the compiler, the
 checker and std. The <a href="#development-commands">development commands</a> are
-available in source builds. The QDB executable provides help and version output.</p>
+available in source builds. QDB proof checking requires a separately provisioned development environment.</p>
 <p>A supported official install, update or rollback selects a complete snapshot
 of a product. Verify the inventory of that snapshot before switching the
 active selection to it. Each bundled component inherits the full version of
@@ -7457,8 +7476,8 @@ accepted handles.</li>
 </ul>
 <p>Limits of the implementation:</p>
 <ul>
-<li>QLT and QCP support the bounded development profiles above. The QDB
-executable does not yet connect these observations to Lean obligations.</li>
+<li>QLT and QCP support the bounded development profiles above. QDB checks a
+restricted one- or two-wire exact fragment and replays numerical mismatches.</li>
 <li>The preferred in-language generator is a typed static and meta layer. The
 <a href="#static-values-constraints-and-bounded-specialization">bounded static fragment</a> does not implement that
 general system.</li>
