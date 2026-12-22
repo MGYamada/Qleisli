@@ -111,6 +111,93 @@ all probabilities while failing the exact matrix test. Other controls
 remove the base, assert a false invariant, change metadata and exhaust
 the bounded checker after a successful instance comparison.
 
+## Repeated distance-3 syndrome extraction
+
+The round count `r` indexes this family. The observing example
+`surface_code_d3[r]` carries nine data qubits, eight bits for the latest
+syndrome and one consistency bit. Each check prepares, measures and
+consumes a fresh ancilla. The proof allows the
+data to be entangled with an arbitrary external reference `E`. It assumes
+ideal gates without intervening noise or feedback. It covers neither
+decoding nor fault tolerance.
+
+Number the data axes in row-major order from `q0` to `q8`. Read each
+positive Pauli string left to right in that order. A zero outcome
+denotes eigenvalue +1. The
+[reference fixture](https://github.com/MGYamada/Qleisli/blob/main/experimental/family-induction/SurfaceFixture.lean)
+lists the operators independently of the gate schedule.
+
+| Syndrome bit | Generator | Syndrome bit | Generator |
+| --- | --- | --- | --- |
+| 0 | `XXIXXIIII` | 4 | `IZZIZZIII` |
+| 1 | `IIIIXXIXX` | 5 | `IIIZZIZZI` |
+| 2 | `IXXIIIIII` | 6 | `ZIIZIIIII` |
+| 3 | `IIIIIIXXI` | 7 | `IIIIIZIIZ` |
+
+### One round
+
+For an X check, prepare the ancilla in zero, apply H, use the ancilla
+as control for a CNOT to each listed data axis, apply H again and read
+in Z. For a Z check, each data axis controls a CNOT targeting the
+fresh zero ancilla. Read it directly in Z. Thus each local circuit
+has two or four data qubits and one ancilla. Each leaves the rest of
+the joint system untouched.
+
+[The local proof](https://github.com/MGYamada/Qleisli/blob/main/experimental/family-induction/SurfaceCircuit.lean)
+interprets the ordered Raw gates on coefficients of the form
+`u + w/√2`. Multiplication by `1/√2` sends `(u,w)` to `(w/2,u)`.
+Both coordinates survive until the proof that `w = 0` at readout.
+The Kraus operator for bit `b` is `Q(i,b) = (I + (−1)^b Sᵢ)/2`.
+The proof works over any field of characteristic zero. Its normalized
+amplitude equation uses the Hadamard coefficient with square `1/2`.
+
+[Composition](https://github.com/MGYamada/Qleisli/blob/main/experimental/family-induction/SurfaceSpace.lean)
+uses those same nine data axes for all eight checks. The generators
+square to identity and commute by their even X/Z overlap. Their
+projectors are real and symmetric. For syndrome `s`, the product
+`Pₛ = Q(7,s[7]) ⋯ Q(0,s[0])` satisfies `Pₛ² = Pₛ` and `PₛPₜ = 0`
+for `s ≠ t`. Summing all 256 projectors gives identity.
+The unnormalized map is `Φₛ(ρ) = (Pₛ ⊗ I_E) ρ (Pₛ ⊗ I_E)`.
+
+### Repeated rounds and public outcomes
+
+[The invariant](https://github.com/MGYamada/Qleisli/blob/main/experimental/family-induction/SurfaceTime.lean)
+indexes each branch by its whole history. At zero rounds, the unchanged
+carry is `(input, 00000000, 1)`. The first measurement replaces that
+placeholder without comparing it. Applying Z to `q0` of encoded zero gives
+`10000000`, with the flag set. Each later iteration compares all
+eight bits with the previous word before replacing it. Repetition
+preserves the first projected matrix. A changed bit clears the flag
+permanently and gives the zero matrix.
+
+[The public instrument](https://github.com/MGYamada/Qleisli/blob/main/experimental/family-induction/SurfacePublic.lean)
+sums every private history with the same returned result, keeping
+its original weight. At every positive round count, branch `(s, 1)`
+has map `Φₛ` and branch `(s, 0)` is zero. On the code space the
+result is always `(00000000, 1)` and the joint state is unchanged.
+
+Logical X is `XIIXIIXII` and logical Z is `ZZZIIIIII`.
+All three [mutations](https://github.com/MGYamada/Qleisli/blob/main/experimental/family-induction/SurfaceMutations.lean)
+preserve the syndrome statistics. Logical X on encoded zero reverses
+the logical Z expectation. Logical Z on encoded plus reverses the
+logical X expectation. Measuring logical Z on a logical–reference Bell
+pair and forgetting the outcome keeps the logical marginal maximally
+mixed, yet lowers the expectation of `X̄ ⊗ X_E` from one to zero.
+
+The proof command checks a literal substitution of the Raw gate
+schedule, output labels, observing effect and round count under the
+fixed carry rule. The checked subject is a loop with a list of
+`Raw.UnitaryStep` gates for each ancilla. Changing the result label or
+leaving a lone H on the ancilla fails binding even when the gates can
+be decoded.
+
+For the separate
+[executable trials](https://github.com/MGYamada/Qleisli/tree/main/tests/fixtures/authoring_sessions/surface-d3-v035),
+run `python3 scripts/run_kernel_tests.py -- cargo test --locked --lib --test qfor surface_d3`.
+This exercise caps each local native comparison at six live qubits.
+The ten-qubit runs test concrete instances without reconstructing a
+dense instrument for the whole patch.
+
 ## Status and limits
 
 The family theorems cover the Raw programs at every width under the

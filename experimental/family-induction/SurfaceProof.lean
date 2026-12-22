@@ -26,6 +26,13 @@ theorem compare_agrees (n : Nat) (ok : Bool) (s t : Word n) :
     rw [ih, word_eq]
     cases a <;> cases b <;> simp
 
+theorem step_flag {E K : Type} [Field K] (checks : List (List Pulse))
+    (h : History) (k : Nat) (c : Carry E K) :
+    (step checks h k c).consistent =
+      if k = 0 then c.consistent else compareBits 8 c.consistent c.last (h k) := by
+  rw [compare_agrees]
+  rfl
+
 theorem complete_instrument {E K : Type} [Field K] [IsCharP K 0]
     (v : Ket E K) (x : Joint E) :
     sumWords 8 (fun s => P s (P s v) x) = v x := by
