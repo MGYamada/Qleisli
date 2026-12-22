@@ -1,0 +1,90 @@
+{
+  "cli_sha256": "dc26a3535922cf6114be4b1727173f89b6f1069b84507d70dea9258a0ebebb64",
+  "checker_sha256": "88043cc3035d13d373881e7065515d2fc6a480ed34550c020957a11d340d9223",
+  "results": [
+    {
+      "project": "quantum_katas/dj_preparation3",
+      "action": "check",
+      "argv": [
+        "target/debug/qleisli",
+        "check",
+        "corpus/quantum_katas/dj_preparation3",
+        "--format=json"
+      ],
+      "started_utc": "2026-12-22T03:15:49.483153+00:00",
+      "stdout": "{\"format\":\"qleisli.result\",\"version\":1,\"command\":\"check\",\"outcome\":\"ok\",\"diagnostics\":[],\"result\":{\"checker_paths\":[\"<checkout>/lean-kernel/.lake/build/bin/qleisli-kernel\"],\"checker_identity\":\"unpinned\",\"native_decisions\":{\"count\":69,\"requests_checked\":2,\"complete\":true},\"entry\":{\"present\":true,\"request_checked\":false,\"ordinary_result_checked\":false,\"runtime_result_checked\":false},\"concrete_ir_roots\":{\"local\":2,\"bundled\":32},\"source_preservation_verified\":false,\"coefficient_paradigm\":\"R_infty\"}}\n",
+      "stderr": "",
+      "exit_code": 0
+    },
+    {
+      "project": "quantum_katas/grover_iteration2",
+      "action": "check",
+      "argv": [
+        "target/debug/qleisli",
+        "check",
+        "corpus/quantum_katas/grover_iteration2",
+        "--format=json"
+      ],
+      "started_utc": "2026-12-22T03:15:50.956325+00:00",
+      "stdout": "{\"format\":\"qleisli.result\",\"version\":1,\"command\":\"check\",\"outcome\":\"ok\",\"diagnostics\":[],\"result\":{\"checker_paths\":[\"<checkout>/lean-kernel/.lake/build/bin/qleisli-kernel\"],\"checker_identity\":\"unpinned\",\"native_decisions\":{\"count\":87,\"requests_checked\":10,\"complete\":true},\"entry\":{\"present\":true,\"request_checked\":false,\"ordinary_result_checked\":false,\"runtime_result_checked\":false},\"concrete_ir_roots\":{\"local\":3,\"bundled\":32},\"source_preservation_verified\":false,\"coefficient_paradigm\":\"R_infty\"}}\n",
+      "stderr": "",
+      "exit_code": 0
+    },
+    {
+      "project": "qualtran/comparison_flags4",
+      "action": "check",
+      "argv": [
+        "target/debug/qleisli",
+        "check",
+        "corpus/qualtran/comparison_flags4",
+        "--format=json"
+      ],
+      "started_utc": "2026-12-22T03:15:51.125464+00:00",
+      "stdout": "{\"format\":\"qleisli.result\",\"version\":1,\"command\":\"check\",\"outcome\":\"ok\",\"diagnostics\":[],\"result\":{\"checker_paths\":[\"<checkout>/lean-kernel/.lake/build/bin/qleisli-kernel\"],\"checker_identity\":\"unpinned\",\"native_decisions\":{\"count\":79,\"requests_checked\":2,\"complete\":true},\"entry\":{\"present\":true,\"request_checked\":false,\"ordinary_result_checked\":false,\"runtime_result_checked\":false},\"concrete_ir_roots\":{\"local\":2,\"bundled\":32},\"source_preservation_verified\":false,\"coefficient_paradigm\":\"R_infty\"}}\n",
+      "stderr": "",
+      "exit_code": 0
+    },
+    {
+      "project": "qualtran/signed_control4",
+      "action": "check",
+      "argv": [
+        "target/debug/qleisli",
+        "check",
+        "corpus/qualtran/signed_control4",
+        "--format=json"
+      ],
+      "started_utc": "2026-12-22T03:15:51.300493+00:00",
+      "stdout": "{\"format\":\"qleisli.result\",\"version\":1,\"command\":\"check\",\"outcome\":\"ok\",\"diagnostics\":[],\"result\":{\"checker_paths\":[\"<checkout>/lean-kernel/.lake/build/bin/qleisli-kernel\"],\"checker_identity\":\"unpinned\",\"native_decisions\":{\"count\":79,\"requests_checked\":2,\"complete\":true},\"entry\":{\"present\":true,\"request_checked\":false,\"ordinary_result_checked\":false,\"runtime_result_checked\":false},\"concrete_ir_roots\":{\"local\":4,\"bundled\":32},\"source_preservation_verified\":false,\"coefficient_paradigm\":\"R_infty\"}}\n",
+      "stderr": "",
+      "exit_code": 0
+    },
+    {
+      "project": "pennylane_demos/lcu_y_projector2",
+      "action": "check",
+      "argv": [
+        "target/debug/qleisli",
+        "check",
+        "corpus/pennylane_demos/lcu_y_projector2",
+        "--format=json"
+      ],
+      "started_utc": "2026-12-22T03:15:51.486246+00:00",
+      "stdout": "{\"format\":\"qleisli.result\",\"version\":1,\"command\":\"check\",\"outcome\":\"ok\",\"diagnostics\":[],\"result\":{\"checker_paths\":[\"<checkout>/lean-kernel/.lake/build/bin/qleisli-kernel\"],\"checker_identity\":\"unpinned\",\"native_decisions\":{\"count\":77,\"requests_checked\":2,\"complete\":true},\"entry\":{\"present\":true,\"request_checked\":false,\"ordinary_result_checked\":false,\"runtime_result_checked\":false},\"concrete_ir_roots\":{\"local\":3,\"bundled\":32},\"source_preservation_verified\":false,\"coefficient_paradigm\":\"R_infty\"}}\n",
+      "stderr": "",
+      "exit_code": 0
+    },
+    {
+      "project": "pennylane_demos/vqe_half_excitation4",
+      "action": "check",
+      "argv": [
+        "target/debug/qleisli",
+        "check",
+        "corpus/pennylane_demos/vqe_half_excitation4",
+        "--format=json"
+      ],
+      "started_utc": "2026-12-22T03:15:51.652209+00:00",
+      "stdout": "{\"format\":\"qleisli.result\",\"version\":1,\"command\":\"check\",\"outcome\":\"error\",\"diagnostics\":[{\"code\":\"arity\",\"severity\":\"error\",\"message\":\"std::gate::id requires explicit static parameters [A: Basis]; received 0 arguments\",\"primary\":{\"path\":\"kernel.qli\",\"start\":978,\"end\":980,\"line\":22,\"column\":14},\"related\":[]}],\"result\":null}\n",
+      "stderr": "",
+      "exit_code": 1
+    }
+  ]
+}

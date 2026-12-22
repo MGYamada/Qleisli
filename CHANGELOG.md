@@ -6,6 +6,10 @@ development milestones from the scope of their evidence.
 
 ## Unreleased
 
+- Add six [finite corpus kernels](corpus/authoring/finite-controls/README.md)
+  and six type-correct faults. Probe both occupied rows of sparse two-level
+  rotations to catch a reversed angle with unchanged Z probabilities.
+
 - Give each row of a coherent `basis` table its own 10000 label steps in a
   selected entry and release the row's cells and calls before the next row.
   Several different five-bit tables fit in one entry. The project refusal

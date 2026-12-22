@@ -1,0 +1,26 @@
+// Copyright 2023 Google LLC
+// QLI translation/modifications: Copyright 2026 Qleisli Project Contributors
+// SPDX-License-Identifier: Apache-2.0
+// Modified from https://github.com/quantumlib/Qualtran/blob/8db02b8b3fb39d69d2900dcc7b52d9d6a36834c3/qualtran/bloqs/arithmetic/comparison.py
+// Selected symbol(s): CLinearDepthGreaterThan
+
+use std::gate::{toffoli, x};
+
+unitary fn compare(q: Q<((Bit, Bit), Bit)>) -> Q<((Bit, Bit), Bit)> {
+    let (pair, target) = split(q);
+    let (a, b) = split(pair);
+    let ((a, b), target) = toffoli(x(a), b, target);
+    join(join(x(a), b), target)
+}
+
+unitary fn keep(q: Q<((Bit, Bit), Bit)>) -> Q<((Bit, Bit), Bit)> { q }
+
+pub unitary fn kernel(q: Q<(((Bit, Bit), Bit), Bit)>) -> Q<(((Bit, Bit), Bit), Bit)> {
+    let (triple, target) = split(q);
+    let (pair, b) = split(triple);
+    let (control, a) = split(pair);
+    let (control, data) = qif(control, join(join(a, b), target)) { 0 => compare, 1 => keep };
+    let (pair, target) = split(data);
+    let (a, b) = split(pair);
+    join(join(join(control, a), b), target)
+}

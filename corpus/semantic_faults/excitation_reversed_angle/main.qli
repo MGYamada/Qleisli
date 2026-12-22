@@ -1,0 +1,18 @@
+// Upstream authors (repository usernames): adgran. See upstream metadata.
+// QLI translation/modifications: Copyright 2026 Qleisli Project Contributors
+// SPDX-License-Identifier: Apache-2.0
+// Modified from https://github.com/PennyLaneAI/demos/blob/3a04df83a16af3a2f0fd9398c0b5cc2c060ebedd/demonstrations_v2/tutorial_vqe/demo.py
+// Selected symbol(s): circuit / DoubleExcitation
+// Deliberate semantic fault: Reverse the rotation angle while keeping the Z probabilities.
+
+use kernel::kernel;
+use std::gate::x;
+use std::state::init0;
+
+observe fn main() -> (((Bit, Bit), Bit), Bit) {
+    let q = kernel(join(join(join(x(init0()), x(init0())), init0()), init0()));
+    let (triple, d) = split(q);
+    let (pair, c) = split(triple);
+    let (a, b) = split(pair);
+    (((measure_z(a), measure_z(b)), measure_z(c)), measure_z(d))
+}

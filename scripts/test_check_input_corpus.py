@@ -27,7 +27,7 @@ class IntakeTests(unittest.TestCase):
         path.write_text(json.dumps(manifest))
 
     def test_current_intake_passes(self):
-        self.assertEqual(len(corpus.check_manifest(self.root)["cases"]), 109)
+        self.assertEqual(len(corpus.check_manifest(self.root)["cases"]), 115)
 
     def test_qmatch_qrom_faults_are_discovered_without_rewriting_historical_manifest(self):
         before = (self.root / "semantic_faults/manifest.json").read_bytes()
@@ -1001,6 +1001,49 @@ class OracleTests(unittest.TestCase):
         self.assertAlmostEqual(corpus.reference_column(case, 0)[0], (1 + 1j) / 2)
         self.assertAlmostEqual(corpus.reference_column(case, 3)[2], (-1 + 1j) / 2)
 
+    def test_preparation_and_iteration_preserve_relative_signs(self):
+        prepare = {"id": "quantum_katas/dj_preparation3", "qubits": 3}
+        for answer in (0, 1):
+            col = corpus.reference_column(prepare, answer << 2)
+            for row in range(4):
+                self.assertAlmostEqual(col[row], 1 / math.sqrt(8))
+                self.assertAlmostEqual(col[row + 4], (2 * answer - 1) * col[row])
+        # One iteration on the uniform state must return the marked label.
+        iterate = {"id": "quantum_katas/grover_iteration2", "qubits": 2}
+        columns = [corpus.reference_column(iterate, x) for x in range(4)]
+        self.assertEqual([sum(row) / 2 for row in zip(*columns)], [0, 1, 0, 0])
+
+    def test_comparison_flags_and_signed_control(self):
+        flags = {"id": "qualtran/comparison_flags4", "qubits": 4}
+        signed = {"id": "qualtran/signed_control4", "qubits": 4}
+        for x in range(16):
+            # Low inputs 00, 10, 01, 11 with printed low wire first.
+            output = [2, 9, 4, 3][x & 3] ^ (x & 12)
+            self.assertEqual(corpus.reference_column(flags, x)[output], 1)
+            # Only control=0, a=0, b=-1 exchanges the two target labels.
+            row = {4: 12, 12: 4}.get(x, x)
+            self.assertEqual(corpus.reference_column(signed, x)[row], 1)
+
+    def test_projector_blocks_and_sparse_excitation_phase(self):
+        projector = {"id": "pennylane_demos/lcu_y_projector2", "qubits": 2}
+        for sign in (-1, 1):
+            # The selector distinguishes the two Y eigenstates with certainty.
+            zero, one = (corpus.reference_column(projector, x) for x in (0, 2))
+            result = [a + sign * 1j * b for a, b in zip(zero, one)]
+            self.assertEqual(result, [1, 0, 1j, 0] if sign == 1 else [0, 1, 0, -1j])
+        excitation = {"id": "pennylane_demos/vqe_half_excitation4", "qubits": 4, "kind": "unitary"}
+        for x, y in [(3, 12), (12, 3)]:
+            col = corpus.reference_column(excitation, x)
+            self.assertAlmostEqual(col[y], (-1 if x == 3 else 1) / math.sqrt(2))
+            self.assertEqual(corpus.sampled_rows(col, x), [0, 3, 12, 15])
+            reversed_angle = col.copy()
+            reversed_angle[y] *= -1
+            self.assertEqual(corpus.probabilities(col), corpus.probabilities(reversed_angle))
+            self.assertNotEqual(corpus.interference(col, y, "x"),
+                                corpus.interference(reversed_angle, y, "x"))
+        self.assertEqual(corpus.semantic_probe_count(excitation, False), 112)
+        self.assertEqual(corpus.sampled_rows([0.5] * 4, 1), [0, 1, 3])
+
     def test_oracle_columns_are_unitary(self):
         # This guards transcription of the independent mathematical reference,
         # not the QLI implementation. Measurement cases have separate oracles.
@@ -1027,7 +1070,7 @@ class ReportTests(unittest.TestCase):
             if case["id"] in selected:
                 self.assertTrue(all(0 <= index < 1 << case["qubits"] for index in selected[case["id"]]))
         full = sum(corpus.semantic_probe_count(case, True) for case in cases if case["kind"] == "unitary")
-        self.assertEqual(full, 18944)
+        self.assertEqual(full, 20736)
         self.assertLess((len(cases) + 2 * len(selected)) / full, 0.01)
 
     def test_quick_case_checks_shipped_output_and_both_complex_axes(self):
@@ -1056,11 +1099,11 @@ class ReportTests(unittest.TestCase):
             with patch.object(corpus, "check_case", side_effect=check), patch.object(corpus, "check_semantic_fault", side_effect=lambda f, *a: dict(id=f["id"])) as faults, patch.object(corpus, "check_negative", side_effect=lambda c, b: dict(id=c["id"])):
                 self.assertEqual(corpus.main([__file__, "--quick", "--report", str(path)]), 0)
             report = json.loads(path.read_text())
-            self.assertEqual(len(report["cases"]), 109)
+            self.assertEqual(len(report["cases"]), 115)
             self.assertEqual(sum(row["semantic_probes"] for row in report["cases"]), 40)
             self.assertEqual(faults.call_count, 9)
             self.assertEqual(set(report["expected_ids"]["semantic_faults"]), corpus.QUICK_FAULT_IDS)
-            self.assertEqual(len(report["omitted_semantic_fault_ids"]), 75)
+            self.assertEqual(len(report["omitted_semantic_fault_ids"]), 81)
             self.assertEqual(len(report["negative_cases"]), 4)
             self.assertEqual(report["validation_mode"], "quick-representative-v1")
             self.assertFalse(report["exhaustive_unitary_entries"])

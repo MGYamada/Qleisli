@@ -410,6 +410,34 @@ def reference_column(case, column):
     n = case["qubits"]
     dim = 1 << n
     state = [complex(i == column) for i in range(dim)]
+    if name == "dj_preparation3":
+        # Walsh column after complementing the answer coordinate.
+        return [(-1) ** ((column ^ 4) & row).bit_count() / math.sqrt(8) for row in range(8)]
+    if name == "grover_iteration2":
+        sign = -1 if column == 1 else 1
+        return [sign * (0.5 - (row == column)) for row in range(4)]
+    if name == "comparison_flags4":
+        a, b = column & 1, (column >> 1) & 1
+        flags = (a == b) << 1 | (a < b) << 2 | (a > b) << 3
+        row = (column & 0b1101) ^ flags
+        return [complex(i == row) for i in range(16)]
+    if name == "signed_control4":
+        control = column & 1
+        a, b = -((column >> 1) & 1), -((column >> 2) & 1)
+        row = column ^ (8 if control == 0 and a > b else 0)
+        return [complex(i == row) for i in range(16)]
+    if name == "lcu_y_projector2":
+        # Blocks (I ± Y)/2, with the selector in the least significant bit.
+        selector, data = column & 1, column >> 1
+        y = -1j if data else 1j
+        return [0.5 if row >> 1 == data else y * (-1) ** ((row & 1) ^ selector) / 2
+                for row in range(4)]
+    if name == "vqe_half_excitation4":
+        # The first wire has weight one, so |1100> and |0011> index 3 and 12.
+        if column in (3, 12):
+            state[3] = 1 / math.sqrt(2)
+            state[12] = (-1 if column == 3 else 1) / math.sqrt(2)
+        return state
     if name == "majority4":
         return permute(state, lambda i: i ^ (int((i & 7).bit_count() >= 2) << 3))
     if name == "prefix_parity3":
@@ -864,7 +892,7 @@ def host_observables(case, values):
     results = {"Z0": z0}
     if name in {"kernel_overlap2", "kernel_crossed2"}:
         results["kernel_overlap"] = values.get((False, False), 0)
-    if name in {"lcu_projector", "lcu_pauli_pair3"}:
+    if name in {"lcu_projector", "lcu_pauli_pair3", "lcu_y_projector2"}:
         results["zero_selector_probability"] = sum(p for b, p in values.items() if not b[0])
     if name == "maxcut_two_rounds2":
         results["expected_cut_edges"] = sum(p for b, p in values.items() if b[0] != b[1])
@@ -908,6 +936,15 @@ def current_project(case, corpus=None):
     return project
 
 
+def sampled_rows(column, x):
+    """Keep the boundary and diagonal probes, plus every one- or two-level image."""
+    rows = {0, x, len(column) - 1}
+    support = [i for i, amplitude in enumerate(column) if abs(amplitude) > TOLERANCE]
+    if len(support) <= 2:
+        rows.update(support)
+    return sorted(rows)
+
+
 def check_case(case, binary, exhaustive, project=None, quick_probe=None):
     started = time.monotonic()
     print(f"[corpus] start {case['id']}", file=sys.stderr, flush=True)
@@ -932,7 +969,7 @@ def check_case(case, binary, exhaustive, project=None, quick_probe=None):
             for x in ([] if quick_probe is not None else range(dim)):
                 column = reference_column(case, x)
                 execute(driver(n, x), probabilities(column), f"column {x}")
-                rows = range(dim) if exhaustive else sorted({0, x, dim - 1})
+                rows = range(dim) if exhaustive else sampled_rows(column, x)
                 for y in rows:
                     for axis in "xy":
                         execute(driver(n, x, y, axis), interference(column, y, axis), f"entry {y},{x} {axis}")
@@ -1265,7 +1302,7 @@ def semantic_probe_count(case, exhaustive):
     dim = 1 << case["qubits"]
     if exhaustive:
         return dim + 2 * dim * dim
-    return sum(1 + 2 * len({0, x, dim - 1}) for x in range(dim))
+    return sum(1 + 2 * len(sampled_rows(reference_column(case, x), x)) for x in range(dim))
 
 
 QUICK_FAULT_IDS = {"rx_missing_scalar", "swapped_bell_labels", "missing_add_two", "incomplete_swap",
