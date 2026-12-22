@@ -59,7 +59,7 @@ class ProductionCoverage(unittest.TestCase):
         group = 'analysis-observation'
         self.assertEqual({row['path'] for row in self.inventory['sources'] if row['group'] == group},
                          {'src/analysis.rs', 'src/analysis/commands.rs', 'src/analysis/hierarchy.rs',
-                          'src/analysis/simulation.rs', 'src/analysis/suite.rs',
+                          'src/analysis/simulation.rs', 'src/analysis/suite.rs', 'src/frontend/work.rs',
                           'src/analysis/straight.rs', 'qcp/src/logical.rs', 'qcp/src/target.rs',
                           'qdb/src/debug.rs', 'qdb/macos-arm64.json', 'qdb/environment.py',
                           'qdb/search.py', 'qdb/proof.py', 'qdb/provider.py', 'qdb/worker.py',
@@ -458,6 +458,16 @@ class ProductionCoverage(unittest.TestCase):
                 coverage.check(coverage.ROOT, self.data, self.inventory)
             else:
                 checker(coverage.ROOT)
+
+    def test_selected_contracts_and_control_require_the_entry_closure(self):
+        for path, marker in (
+            ('src/frontend/specialize/elaborate.rs', 'self.instance.obligations().find(|obligation| {'),
+            ('src/frontend/specialize.rs', '.is_none_or(|scope| scope.declarations.contains(&id))'),
+            ('src/frontend/specialize.rs', '.filter(|item| self.includes(item.definition))'),
+            ('src/frontend/specialize.rs', '.filter(|(id, _)| self.includes(**id))'),
+        ):
+            with self.subTest(marker=marker), self.assertRaisesRegex(ValueError, 'source binding changed'):
+                self.check_changed_source(path, marker, 'removed reviewed binding')
 
     def test_current_native_dispatch_uses_all_canonical_modes(self):
         self.assertEqual(coverage.check_native_dispatch(coverage.ROOT),
