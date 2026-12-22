@@ -32,6 +32,11 @@ def stats():
     return dict(candidates=0, work=0)
 
 
+def envelope(result):
+    return dict(tool="qdb", draft_version=1, result=result,
+                outcome="failed" if result["status"] == "inconclusive" else "ok")
+
+
 class TestWorker(unittest.TestCase):
     def test_short_products_against_basis_vector_evolution(self):
         for width, bound in [(1, 6), (2, 3)]:
@@ -200,13 +205,19 @@ class TestWorker(unittest.TestCase):
                 patch.object(worker, "invoke", side_effect=AssertionError):
             # Use a fresh, locally rendered direct case as the matching control.
             with patch.object(worker, "verify", return_value=[]):
-                control = dict(tool="qdb", result=worker.execute(dict(job, mode="direct")))
+                control = envelope(worker.execute(dict(job, mode="direct")))
                 self.assertEqual(worker.execute(dict(job, replay=control))["status"], "proved")
             self.assertEqual(worker.execute(dict(job, replay=original))["reason"], "stale_trace")
-            for path in ["obligation.claim", "obligation.assumptions", "obligation.subject.artifact_sha256",
+            for path in ["obligation.claim", "obligation.assumptions", "obligation.phase",
+                         "obligation.axis_order", "obligation.matrix_product",
+                         "obligation.subject.source_sha256", "obligation.subject.artifact_sha256",
                          "obligation.subject.native_request_sha256", "obligation.subject.instance_sha256",
-                         "obligation.subject.stdlib_sha256", "environment.packages.mathlib",
-                         "evidence.lean_sha256", "evidence.proposition_sha256", "worker_sha256"]:
+                         "obligation.subject.stdlib_sha256", "obligation.subject.compiler_release",
+                         "obligation.subject.coefficient_paradigm", "environment.packages.mathlib",
+                         "environment.checker", "environment.native", "environment.modules",
+                         "environment.qptl_commit", "environment.runtime", "environment.lean",
+                         "evidence.lean_sha256", "evidence.proposition_sha256", "worker_sha256",
+                         "obligation_sha256", "reason", "status"]:
                 prior = deepcopy(control)
                 obj = prior["result"]
                 *keys, last = path.split(".")
@@ -214,8 +225,13 @@ class TestWorker(unittest.TestCase):
                     obj = obj[key]
                 obj[last] = "changed"
                 self.assertEqual(worker.execute(dict(job, replay=prior))["reason"], "stale_trace")
-            changed = dict(job, pin={}, mode="live")
-            self.assertEqual(worker.execute(changed)["reason"], "environment_unavailable")
+            for edit in (dict(tool="qlt"), dict(draft_version=True), dict(outcome="failed")):
+                self.assertEqual(worker.execute(dict(job, replay=dict(control, **edit)))["reason"],
+                                 "stale_trace")
+            for field in job["pin"]:
+                with self.subTest(pin=field):
+                    changed = dict(job, pin={**job["pin"], field: "changed"}, mode="live")
+                    self.assertEqual(worker.execute(changed)["reason"], "environment_unavailable")
 
     def test_provider_receipts(self):
         api = {}
@@ -230,6 +246,69 @@ class TestWorker(unittest.TestCase):
             worker.receipt([dict(type="item.completed", item=dict(type="command_execution"))], {})
         with self.assertRaises(worker.Refusal):
             worker.unique([("action", "abstain"), ("action", "unitary_equiv")])
+        for event in ("item.started", "item.completed"):
+            with self.assertRaisesRegex(worker.Refusal, "unapproved_item"):
+                worker.receipt([dict(type=event, item=dict(type="command_execution")), msg, usage], {})
+        for cause, reason in (("401", "authentication"), ("quota", "quota"),
+                              ("connection reset", "transport"), ("model_not_found", "model_unavailable")):
+            with self.assertRaisesRegex(worker.Refusal, reason):
+                worker.receipt([msg, dict(type="turn.failed", message=cause), usage], {})
+        for stream in ([msg], [msg, usage, usage],
+                       [msg, dict(type="turn.completed", usage=dict(usage["usage"], cached_input_tokens=21))],
+                       [msg, dict(type="turn.completed", usage=dict(usage["usage"], input_tokens=True))]):
+            with self.assertRaisesRegex(worker.Refusal, "usage_unavailable"):
+                worker.receipt(stream, {})
+
+    def test_provider_failure_does_not_change_the_next_ordinary_result(self):
+        ref = trace("hh-direct")["result"]
+        job = dict(mode="live", obligation=ref["obligation"], worker_sha256=worker.digest(SOURCE),
+                   obligation_sha256=ref["obligation_sha256"], qptl="", native="", codex="",
+                   pin=ref["environment"])
+        with patch.object(worker, "inventory", return_value=(job["pin"], None, "")), \
+                patch.object(worker, "verify", return_value=ref["axioms"]) as verify, \
+                patch.object(worker, "invoke") as fake:
+            for reason in ("provider_timeout", "quota", "credential_unavailable", "authentication",
+                           "provider_failed", "usage_unavailable", "invalid_proposal", "work_limit"):
+                fake.side_effect = worker.Refusal(reason)
+                rejected = worker.execute(job)
+                self.assertEqual((rejected["status"], rejected["reason"]), ("inconclusive", reason))
+                self.assertNotIn("evidence", rejected)
+                verify.assert_not_called()
+                ordinary = worker.execute(dict(job, mode="direct"))
+                self.assertEqual(ordinary["status"], "proved")
+                self.assertEqual(ordinary["evidence"], ref["evidence"])
+                self.assertNotIn("api", ordinary)
+                fake.assert_called_once()
+                fake.reset_mock()
+                verify.reset_mock()
+            fake.side_effect = None
+            for text in ("unsafe def", "sorry", "axiom", "run_tac", "import X", "secret-marker"):
+                fake.return_value = dict(action=text, prefix=0, suffix=0, rhs=[], pairs=[])
+                rejected = worker.execute(job)
+                self.assertEqual(rejected["reason"], "invalid_proposal")
+                self.assertNotIn(text, worker.canonical(rejected))
+            verify.assert_not_called()
+
+    def test_mismatched_environment_never_reaches_a_proposal_or_proof(self):
+        ref = trace("hh-direct")["result"]
+        job = dict(mode="live", obligation=ref["obligation"], worker_sha256=worker.digest(SOURCE),
+                   obligation_sha256=ref["obligation_sha256"], qptl="/missing", native="/missing",
+                   codex="", pin=ref["environment"])
+        with patch.object(worker, "verify", side_effect=AssertionError), \
+                patch.object(worker, "invoke", side_effect=AssertionError), \
+                patch.object(subprocess, "run", side_effect=AssertionError):
+            self.assertEqual(worker.execute(job)["reason"], "environment_unavailable")
+            with patch.object(worker, "inventory", side_effect=subprocess.TimeoutExpired("git", 30)):
+                self.assertEqual(worker.execute(job)["reason"], "environment_timeout")
+        with worker.tempfile.TemporaryDirectory() as work:
+            root = Path(work)
+            (root/"lakefile.toml").write_text('version = "0.3.5"')
+            with patch.object(worker, "git", side_effect=[b"qptl/", b"", b"a"*40]):
+                self.assertEqual(worker.qptl_revision(root, "0.3.5"), "a"*40)
+            for git, release in (([b"qptl/", b""], "0.3.4"), ([b"qptl/", b" M QPTL.lean"], "0.3.5"),
+                                 ([b"qptl/", b"", b""], "0.3.5")):
+                with patch.object(worker, "git", side_effect=git), self.assertRaises(ValueError):
+                    worker.qptl_revision(root, release)
 
     def test_discovery_input_contains_only_indexed_word_and_goal(self):
         instructions = None
@@ -300,7 +379,7 @@ class TestWorker(unittest.TestCase):
             self.assertEqual(result["status"], "proved")
             self.assertEqual(result["evidence"]["selection"], selection)
             self.assertEqual(result["stats"]["reuse"], 1)
-            stored = dict(tool="qdb", result=deepcopy(result))
+            stored = envelope(deepcopy(result))
             replay = dict(job, mode="replay", replay=stored)
             self.assertEqual(worker.execute(replay)["evidence"], result["evidence"])
             invoke.assert_called_once()

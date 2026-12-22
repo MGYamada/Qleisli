@@ -31,7 +31,7 @@ pub(super) fn usage() -> &'static str {
     "Usage: qleisli debug <source-root> --entry=MODULE::FUNCTION [--nat=NAME=N]... --claim=I|Z [options]
        qleisli debug <source-root> --qlt-report=FILE --case=ID [--qrate] [--format=json]
        qleisli debug --artifact=FILE --request=FILE --edition=2026 --claim=I|Z [options]
-Experimental QDB. Options: --format=json --lean-kernel=PATH --qptl=DIR
+Experimental QDB. Options: --format=json --lean-kernel=PATH --qptl=DIR --expect-obligation=SHA256
   --method=direct|enumerate | --replay=REPORT | --thinking --codex=ABSOLUTE_PATH
 Only --thinking starts live gpt-6-luna proposal search. Without --qptl, report the reconstructed obligation only."
 }
@@ -186,6 +186,7 @@ pub(super) fn execute(args: &[OsString]) -> Result<Report, Failure> {
     let live = flags.contains("--thinking");
     let qptl = options.remove("qptl");
     let codex = options.remove("codex");
+    let expected = options.remove("expect-obligation");
     let replay = options.remove("replay");
     let method = options.remove("method");
     if live != codex.is_some()
@@ -248,6 +249,11 @@ pub(super) fn execute(args: &[OsString]) -> Result<Report, Failure> {
         ("binding", string("qdb.hierarchy.v1")),
     ]);
     let digest = sha256(&json::encode(&obligation)?);
+    // A comparison must stop before invoking a provider if a checked input,
+    // request, specialization, or requested equality changed since its control.
+    if expected.is_some_and(|value| value != digest) {
+        return Err(super::Error::StaleSubject.into());
+    }
     let Some(dir) = qptl else {
         return Ok(Report {
             ok: true,
@@ -298,7 +304,7 @@ pub(super) fn execute(args: &[OsString]) -> Result<Report, Failure> {
     if ok && mode == "replay" && !reproduced(input.field("replay")?, &data) {
         return Err(Failure(
             "invalid_replay",
-            format!("could not reconstruct the recorded proposal ({reason})"),
+            format!("could not reproduce the recorded evidence ({reason})"),
         ));
     }
     let mut summary = format!("Experimental QDB {mode}: {status} ({reason}, {digest})\n");
@@ -315,10 +321,13 @@ pub(super) fn execute(args: &[OsString]) -> Result<Report, Failure> {
 }
 
 fn reproduced(prior: &Value, result: &Value) -> bool {
-    let Ok(expected) = prior.field("result").and_then(|r| r.field("evidence")) else {
+    let Ok(expected) = prior.field("result") else {
         return false;
     };
-    matches!(expected, Value::Object(_)) && result.field("evidence").is_ok_and(|v| v == expected)
+    matches!(expected.field("evidence"), Ok(Value::Object(_)))
+        && ["status", "reason", "evidence", "axioms", "witness"]
+            .iter()
+            .all(|key| result.field(key).ok() == expected.field(key).ok())
 }
 
 const WORKER: &str = concat!(
@@ -372,5 +381,26 @@ mod tests {
         assert!(!reproduced(&prior, &rejected));
         assert!(!reproduced(&prior, &changed));
         assert!(reproduced(&prior, prior.field("result").unwrap()));
+    }
+
+    #[test]
+    fn a_matching_proposal_cannot_certify_a_different_conclusion() {
+        let original = json::parse(
+            br#"{"status":"counterexample","reason":"abstained","witness":{"row":0},"evidence":{"proposal":"abstain"}}"#,
+        )
+        .unwrap();
+        let prior = Value::object([("result", original.clone())]);
+        assert!(reproduced(&prior, &original));
+        for change in [
+            r#"{"status":"proved","reason":"kernel_checked","evidence":{"proposal":"abstain"}}"#,
+            r#"{"status":"counterexample","reason":"abstained","witness":{"row":1},"evidence":{"proposal":"abstain"}}"#,
+            r#"{"status":"counterexample","reason":"proof_failed","witness":{"row":0},"evidence":{"proposal":"abstain"}}"#,
+            r#"{"status":"counterexample","reason":"abstained","witness":{"row":0},"evidence":{"proposal":"abstain"},"axioms":[]}"#,
+        ] {
+            assert!(!reproduced(
+                &prior,
+                &json::parse(change.as_bytes()).unwrap()
+            ));
+        }
     }
 }
