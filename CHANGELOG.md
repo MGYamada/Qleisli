@@ -17,6 +17,12 @@ development milestones from the scope of their evidence.
   Add a 22-circuit source survey and reject a malformed replay even
   when the independent matrix check finds a counterexample.
 
+- Add an opt-in CI comparison for eleven Lean drivers and six independent
+  Rust clients. It checks the same inputs and oracle results and measures
+  a shared Cargo build directory scoped to a single run. A separate smoke
+  comparison measures how the compiler optimization level affects the
+  build time for companion tools. Release builds keep their existing settings.
+
 - Add experimental `qleisli debug` and standalone `qdb` for checked finite
   obligations. The optional [QPTL worker](qdb/EXPERIMENT.md) checks a fixed
   proof language offline. Only explicit Thinking mode requests a model proposal.
