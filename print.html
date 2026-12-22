@@ -39,7 +39,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-2fd4622b.js";
+            window.path_to_searchindex_js = "searchindex-95e89997.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-184f35fc.js"></script>
@@ -5932,6 +5932,60 @@ retained bytes. A missing manifest names the manifest path that was searched.
 When a failure supplies only a module name, <code>path</code> comes from its <code>--module</code>
 binding if available. Unavailable coordinates are omitted.</li>
 </ul>
+<h2 id="source-bound-edits"><a class="header" href="#source-bound-edits">Source-bound edits</a></h2>
+<p>A review tool can propose an edit to one captured source file. This is a
+separate contract for tools. The CLI result envelope and diagnostic record
+above stay unchanged. Explanations, line numbers and examples alone never
+authorize a write.</p>
+<p>Consider <code>src/lib.qli</code> with the following bytes and no trailing newline.</p>
+<pre><code class="language-text">use std::gate::z; use std::gate::x; unitary fn flip(q:Q&lt;Bit&gt;)-&gt;Q&lt;Bit&gt;{x(q)}
+</code></pre>
+<p>If the private import of <code>z</code> is unused, removing just its declaration
+leaves the space before the second import in place.</p>
+<pre><code class="language-json">{
+  "format": "qleisli.source-edit",
+  "version": 1,
+  "path": "src/lib.qli",
+  "source_sha256": "sha256:84ee6e24024d52d74d8cf4002e8840af2fee614dd58936dc2db153b4d21ed0b9",
+  "start": 0,
+  "end": 17,
+  "replacement": "",
+  "applicability": "machine_applicable"
+}
+</code></pre>
+<p>Each edit is a closed JSON object. Require all eight fields exactly once
+with the types shown. Require this format and integer version. Reject
+unknown fields, duplicate keys and unsupported values.</p>
+<ul>
+<li><code>path</code> names a captured regular <code>.qli</code> file relative to the owning qrate.
+Use <code>/</code> between nonempty components. Refuse absolute paths, drive prefixes,
+<code>.</code>, <code>..</code>, backslashes, NUL, symlinks and paths outside that capture.</li>
+<li><code>source_sha256</code> is <code>sha256:</code> followed by the 64 lowercase hexadecimal
+digits of the SHA-256 digest of the entire original file. Preserve the
+original UTF-8 bytes, including the exact line endings.</li>
+<li><code>start</code> and <code>end</code> are integers with <code>0 ≤ start &lt; end ≤ file size</code> in
+bytes. Replace the half-open range <code>[start, end)</code> with the UTF-8 encoding
+of <code>replacement</code>. An empty string deletes that range. Neither boundary
+may split a Unicode scalar value or a CRLF pair.</li>
+<li><code>review_only</code> requires human revision. Reserve <code>machine_applicable</code> for
+mechanically established intent. The initial repairs cover an unused
+standalone private import and a double negation of a simple classical
+<code>Bit</code> binding such as <code>not not b</code>. Preserve comments. Refuse conflicting
+advice or ambiguous resolution. Changes to quantum operations, ownership,
+measurement, cleanup, effects or contracts always require human revision.</li>
+</ul>
+<p>Preview reads the captured file without changing it. For a batch, require
+one path and one digest, reject duplicate or overlapping ranges and use
+the original offsets for every edit. Reject the whole batch on failure.</p>
+<p>Application requires an explicit request for a particular finding. Bind it
+to the same qrate, inputs, tool and lint policy. Recompute the repair from
+the current resolved source and require exact agreement with the preview.
+Validate the candidate with the ordinary checker and lint rules. Recheck
+the file identity and contents immediately before replacing the file.
+Refuse stale input, unsupported repairs and any validation failure without
+writing. After applying, rerun the ordinary checks and lint on the resulting
+input and report their outcomes. Only the ordinary checker can issue an
+accepted handle for the revised input.</p>
 <h2 id="codes"><a class="header" href="#codes">Codes</a></h2>
 <p>The <code>code</code> of a record is its stable category. The common checker classifies
 each source failure. The project route maps that
