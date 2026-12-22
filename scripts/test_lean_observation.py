@@ -433,7 +433,7 @@ def native(records, log, lean_source=LEAN):
         (project/'Main.lean').write_text(lean_source)
         binary = native_harness.build(project, log, driver='lean-observation')
         payload='\n'.join(finite.dumps({k:v for k,v in c.items() if k in {'artifact','classical','budget','mode'}}) for c in records)+'\n'
-        run=subprocess.run(native_harness.argv(binary),input=payload,text=True,capture_output=True,timeout=180)
+        run=native_harness.run_driver(binary, log, payload=payload, timeout=180)
         assert run.returncode==0,run.stderr
         observed=[json.loads(line) for line in run.stdout.splitlines()]
         bindings=dict(lean_binary_sha256=hashlib.sha256(binary.read_bytes()).hexdigest(),

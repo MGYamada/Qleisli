@@ -17,6 +17,7 @@ ROOT = Path(__file__).resolve().parents[1]
 PACKAGE = ROOT / 'lean-kernel'
 LIBRARY = PACKAGE / '.lake/build/lib/libqleisli__kernel_QleisliKernel.a'
 BUILD_ENV = 'QLEISLI_NATIVE_BUILD'
+TRACE_ENV = 'QLEISLI_NATIVE_TRACE'
 
 
 def digest(path):
@@ -86,9 +87,48 @@ def argv(binary):
     return [str(binary), binary.selector] if isinstance(binary, Driver) else [str(binary)]
 
 
+def trace_directory():
+    path = Path(os.environ[TRACE_ENV])
+    if not path.is_absolute() or path.resolve().is_relative_to(ROOT):
+        raise ValueError('select a fresh trace directory outside the checkout')
+    return path
+
+
+def trace_write(name, data):
+    with (trace_directory() / name).open('xb') as stream:
+        stream.write(data)
+    return hashlib.sha256(data).hexdigest()
+
+
+def run_driver(binary, log, *, payload=None, cwd=None, timeout):
+    """Retain raw process I/O for the paired experiment before decoding it."""
+    command = argv(binary)
+    if TRACE_ENV not in os.environ:
+        return subprocess.run(command, input=payload, cwd=cwd, text=True,
+                              capture_output=True, timeout=timeout)
+    executable = Path(command[0])
+    identity = digest(executable)
+    data = None if payload is None else payload.encode()
+    files = {'stdin': trace_write('stdin', data or b'')}
+    started = time.monotonic()
+    result = subprocess.run(command, input=data, cwd=cwd, capture_output=True, timeout=timeout)
+    elapsed = time.monotonic() - started
+    files.update(stdout=trace_write('stdout', result.stdout), stderr=trace_write('stderr', result.stderr))
+    if digest(executable) != identity:
+        raise ValueError('native driver changed during execution')
+    log.append(dict(trace='lean', command=command, seconds=elapsed, exit=result.returncode,
+                    executable_sha256=identity, files=files))
+    result.stdout = result.stdout.decode()
+    result.stderr = result.stderr.decode()
+    return result
+
+
 def build(project, log, timeout=240, *, driver=None, shadow_small=False):
     """Select an explicitly bound regression driver, or compile freshly."""
     import native_driver_bundle
+    if TRACE_ENV in os.environ:
+        trace_directory().mkdir()
+        trace_write('Main.lean', (project / 'Main.lean').read_bytes())
     if native_driver_bundle.ENVIRONMENT & os.environ.keys():
         return native_driver_bundle.selected(project, log, driver, shadow_small=shadow_small)
     return compile_driver(project, log, timeout)

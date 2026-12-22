@@ -84,7 +84,7 @@ def native(cases, log, semantic=False, *, shadow_small=False):
         (project / "Main.lean").write_text(driver_source(cases, semantic))
         binary = native_harness.build(project, log, driver=('lean-qft-semantic' if semantic else 'lean-qft'),
                                       shadow_small=shadow_small)
-        run = subprocess.run(native_harness.argv(binary), capture_output=True, text=True, timeout=15)
+        run = native_harness.run_driver(binary, log, timeout=15)
         log.append(dict(command=["qft-test"], exit=run.returncode, stderr=run.stderr,
                         executable_sha256=hashlib.sha256(binary.read_bytes()).hexdigest()))
         assert run.returncode == 0, run.stderr

@@ -15,6 +15,7 @@ from pathlib import Path
 import re
 import subprocess
 import sys
+import tempfile
 import time
 import native_harness
 import native_driver_bundle
@@ -26,6 +27,13 @@ run_task = partial(run_ci_task, require_rust_tests=True)
 ROOT = Path(__file__).resolve().parents[1]
 MANIFEST = ROOT / ".github/ci/native-comparisons.json"
 TASK_ENVIRONMENT = {"QLEISLI_HIERARCHY_KERNEL", "QLEISLI_KERNEL"}
+# Independent generated Cargo clients have distinct package and binary names.
+# Only these commands may share a *fresh* dependency target in the opt-in arm.
+RUST_CLIENTS = {
+    'lean-exact': 'exact-test', 'lean-finite': 'finite-test', 'lean-raw': 'raw-test',
+    'lean-observation': 'observation-test', 'lean-raw-completion': 'raw-completion',
+    'lean-branch-function': 'branch-functions',
+}
 
 
 def load_tasks(path: Path) -> list[dict]:
@@ -111,7 +119,9 @@ def verify_coverage(report: dict, tasks: list[dict], binding: dict, manifest_has
             raise ValueError(f"failed or incomplete comparison: {task['id']}")
         for observed, template in zip(result["commands"], task["commands"]):
             command = record_command(template, Path(result["log"]).parent)
-            if observed.get("command") != command or observed.get("executed_command") != launch_command(command) or observed.get("exit_code") != 0:
+            if (observed.get("command") != command or observed.get("executed_command") != launch_command(command)
+                    or observed.get("status") != "passed" or type(observed.get("exit_code")) is not int
+                    or observed["exit_code"] != 0):
                 raise ValueError(f"wrong or failed comparison command: {task['id']}")
             if is_cargo_test(launch_command(command)):
                 count = observed.get("tests_passed")
@@ -133,20 +143,30 @@ def canonical_task_environment(task: dict, root: Path) -> dict:
 
 
 def execute(tasks: list[dict], root: Path, directory: Path, workers: int, timeout: float,
-            environment: dict | None = None, drivers=None) -> list[dict]:
+            environment: dict | None = None, drivers=None, *, trace_drivers=False) -> list[dict]:
     if workers not in (1, 2, 4):
         raise ValueError("workers must be 1, 2 or 4")
     results = []
     environment = execution_environment() if environment is None else environment
     if any(task.get("env", {}).keys() - TASK_ENVIRONMENT for task in tasks):
         raise ValueError("comparison environment is not in the reviewed allowlist")
+    if (native_driver_bundle.ENVIRONMENT | {native_harness.TRACE_ENV, 'CARGO_TARGET_DIR'}) & environment.keys():
+        raise ValueError("the native runner owns the driver target and selection")
+
     def task_environment(task):
-        if drivers is not None and task['id'] in native_driver_bundle.MODULES:
+        if task['id'] not in native_driver_bundle.MODULES:
+            return environment
+        selected = environment.copy()
+        if trace_drivers:
+            selected[native_harness.TRACE_ENV] = str(directory / task['id'] / 'trace')
+        if drivers is not None:
             path, checksum = drivers
-            return environment | {native_driver_bundle.BUNDLE_ENV: str(path),
-                                  native_driver_bundle.DIGEST_ENV: checksum,
-                                  native_driver_bundle.SELECTOR_ENV: task['id']}
-        return environment
+            selected.update({native_driver_bundle.BUNDLE_ENV: str(path),
+                             native_driver_bundle.DIGEST_ENV: checksum,
+                             native_driver_bundle.SELECTOR_ENV: task['id']})
+            if task['id'] in RUST_CLIENTS:
+                selected['CARGO_TARGET_DIR'] = target
+        return selected
 
     def record(result):
         results.append(result)
@@ -161,7 +181,10 @@ def execute(tasks: list[dict], root: Path, directory: Path, workers: int, timeou
         if task["id"] == "native-paths":
             record(run_task(canonical_task_environment(task, root), root,
                             directory / task["id"], timeout, task_environment(task)))
-    with ThreadPoolExecutor(max_workers=workers) as pool:
+    # A new target per execution keeps Cargo's dependency lock local to the
+    # six clients. Never share the host tool's target or retain client binaries.
+    with (tempfile.TemporaryDirectory(dir=directory, prefix=".oracle-") as target,
+          ThreadPoolExecutor(max_workers=workers) as pool):
         futures = {pool.submit(run_task, canonical_task_environment(task, root), root,
                                directory / task["id"], timeout, task_environment(task)): task
                    for task in tasks if task["id"] != "native-paths"}
@@ -192,9 +215,11 @@ def main() -> int:
             created_output = True
         all_tasks = load_tasks(MANIFEST)
         tasks = select_tasks(all_tasks, args.task, os.environ.get("GITHUB_ACTIONS") == "true")
-        if native_driver_bundle.ENVIRONMENT & os.environ.keys():
+        if (native_driver_bundle.ENVIRONMENT | {native_harness.BUILD_ENV, native_harness.TRACE_ENV}) & os.environ.keys():
             raise ValueError('the native runner owns its fresh driver selection')
         selected_drivers = native_driver_bundle.task_ids(tasks) if args.shared_drivers else []
+        if args.shared_drivers and not args.task and set(selected_drivers) != set(native_driver_bundle.MODULES):
+            raise ValueError('incomplete shared native driver inventory')
         report.update(coverage="selected-local-groups" if args.task else "complete-native-manifest",
                       driver_harness='shared-opt-in' if args.shared_drivers else 'fresh-standalone',
                       selected_drivers=selected_drivers,
@@ -220,9 +245,12 @@ def main() -> int:
         drivers = None
         if args.shared_drivers:
             report['driver_build_commands'] = []
+            preparation = time.monotonic()
             drivers = native_driver_bundle.prepare(args.output / 'drivers', selected_drivers,
                                                   report['driver_build_commands'], build_path)
             report['driver_preparation'] = dict(status='prepared-not-executed',
+                                              seconds=time.monotonic() - preparation,
+                                              rust_clients=sorted(set(selected_drivers) & RUST_CLIENTS.keys()),
                                               record=str(drivers[0]), sha256=drivers[1])
         # Every source driver sees the same compiler before workers start. This
         # removes an implicit dependency on whichever comparison first happens

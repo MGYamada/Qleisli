@@ -18,6 +18,8 @@ import struct
 import subprocess
 import sys
 import tempfile
+import time
+import tomllib
 
 from sparse_matrix_fixture import finite_coordinates
 
@@ -307,7 +309,23 @@ fn main(){
 
 
 def command(cmd, cwd, log, timeout=180):
-    run = subprocess.run(cmd, cwd=cwd, text=True, capture_output=True, timeout=timeout)
+    if cmd == ["cargo", "run", "--offline", "--quiet"] and native_harness.TRACE_ENV in os.environ:
+        inputs = ["Cargo.toml", "main.rs", *sorted(p.name for p in cwd.glob("source-*.qirf"))]
+        files = {name: native_harness.trace_write(name, (cwd / name).read_bytes()) for name in inputs}
+        started = time.monotonic()
+        run = subprocess.run(cmd, cwd=cwd, capture_output=True, timeout=timeout)
+        elapsed = time.monotonic() - started
+        files["rust.stdout"] = native_harness.trace_write("rust.stdout", run.stdout)
+        files["rust.stderr"] = native_harness.trace_write("rust.stderr", run.stderr)
+        if run.returncode == 0:
+            files["Cargo.lock"] = native_harness.trace_write("Cargo.lock", (cwd / "Cargo.lock").read_bytes())
+            executable, = tomllib.loads((cwd / "Cargo.toml").read_text())["bin"]
+            binary = cargo_binary(cwd, executable["name"])
+            log.append(dict(trace="rust", command=cmd, seconds=elapsed, exit=run.returncode, files=files,
+                            binary=binary.name, executable_sha256=native_harness.digest(binary)))
+        run.stdout, run.stderr = run.stdout.decode(), run.stderr.decode()
+    else:
+        run = subprocess.run(cmd, cwd=cwd, text=True, capture_output=True, timeout=timeout)
     retain_stdout = run.returncode or cmd[-1] in ["--version", "-vV"]
     log.append(dict(command=cmd, exit=run.returncode, stdout=run.stdout if retain_stdout else "",
                     stderr=run.stderr))
@@ -340,7 +358,11 @@ def native(all_cases, log):
         project = Path(directory)
         (project / "Main.lean").write_text(driver_source(all_cases))
         binary = native_harness.build(project, log, driver='lean-exact')
-        lean = [json.loads(line) for line in command(native_harness.argv(binary), project, log).splitlines()]
+        run = native_harness.run_driver(binary, log, cwd=project, timeout=180)
+        log.append(dict(command=native_harness.argv(binary), exit=run.returncode,
+                        stdout=run.stdout if run.returncode else "", stderr=run.stderr))
+        assert run.returncode == 0, run.stdout + run.stderr
+        lean = [json.loads(line) for line in run.stdout.splitlines()]
         (project / "Cargo.toml").write_text('[package]\nname="qleisli_exact_test"\nversion="0.0.0"\n'
             'edition="2024"\n[dependencies]\nqleisli={path=' + json.dumps(str(ROOT)) + '}\n'
             '[[bin]]\nname="exact-test"\npath="main.rs"\n')
