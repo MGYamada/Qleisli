@@ -37,6 +37,12 @@ inductive Kind where
   | primitive (name : String)
   | invoke (declaration : DefId) (actuals : Actuals)
   | provider (formal : String) (declaration : DefId) (entry implementation specification : Nat)
+  | transformed (access : SourceRuntimeTransformSyntax.Access) (formal : Option String)
+      (declaration : DefId) (entry implementation specification : Nat)
+  | inversePhase (declaration : DefId)
+  | access (primitive owner : String) (control : Bool)
+  | workspace (dirty : Bool)
+  | workspaceUse (step : Nat)
   | staticChoice (chosen : Bool)
   | fold (start stop : Nat)
   | coherent (keyword : String)
@@ -129,6 +135,12 @@ def moved (env : Environment) (term : QuantumMoves.Term) : ReadM Ports := do
 def bindPattern (env : Environment) (pattern : QuantumMoves.Term) (ports : Ports) : ReadM Environment := do
   match pattern with
   | [.name name] => return (name,ports) :: env
+  | [.wildcard] =>
+    require (ports.all (fun p => p matches .classical _))
+    return env
+  | [.tuple 0] =>
+    require ports.isEmpty
+    return env
   | .tuple n :: names =>
     require (names.length == n && ports.length == n)
     let fields ← (names.zip ports).mapM fun pair => do
@@ -176,6 +188,14 @@ def literal (name : String) (args : List Ports) : ReadM Ports := do
   | "unit",[[]] =>
     let .pure (.packUnit out) ← instruction | throw .invalid
     return [.quantum out]
+  | "finish",[[.quantum q]] =>
+    let .pure (.unpackUnit a) ← instruction | throw .invalid
+    require (q == a)
+    return []
+  | "global_phase_eighth",[[.quantum q]] =>
+    let .pure (.applyUnitary a b [⟨[],.monomial [] [0] [1]⟩]) ← instruction | throw .invalid
+    require (q == a)
+    return [.quantum b]
   | "h",[[.quantum q]] =>
     let .pure (.gate .h a out) ← instruction | throw .invalid
     require (q == a)

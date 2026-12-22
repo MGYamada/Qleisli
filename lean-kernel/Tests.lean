@@ -165,6 +165,7 @@ import QleisliKernel.Qirf.ControlAccess
 import Protocol.NativeContext.Bindings
 import Protocol.SourceJudgment
 import Protocol.StructuralLowering
+import Protocol.SourceUsage
 
 /-! Pure kernel regressions. Copyright 2026 Qleisli Project Contributors. Apache-2.0. -/
 
@@ -2578,3 +2579,300 @@ private def change (before after : String) : SourceJudgment.Subject :=
 #print axioms Protocol.StructuralLowering.check_unique
 #print axioms Protocol.StructuralLowering.agreed_prefix
 end QleisliKernel.Tests.SourceJudgment.Lowering
+
+namespace QleisliKernel.Tests.SourceJudgment.Usage
+open QleisliKernel.Protocol QleisliKernel.SourceTypes Protocol.SourceUsage
+open Fixture.Usage
+
+private def operations : SourceJudgment.Subject :=
+  ⟨SourceJudgment.profile,Fixture.Usage.manifest,("main","main"),
+    #[("main",Fixture.Usage.entry)],request (decodePacket caller)⟩
+
+private def nominal (file packet : String) : SourceJudgment.Subject :=
+  ⟨SourceJudgment.typedProfile,affineManifest,("main","main"),#[("main",file)],
+    request (decodePacket packet) exactWorkLimit "--ordinary-root-check+R_infty"⟩
+
+private def scopes : SourceJudgment.Subject :=
+  ⟨SourceJudgment.workspaceProfile,Fixture.Usage.manifest,("main","main"),#[("main",workspace)],
+    request (decodePacket workspacePacket) exactWorkLimit "--qmatch-source-v5-check+R_infty"⟩
+
+private def lowering (s : SourceJudgment.Subject) : Option StructuralLowering.Evidence := do
+  let d ← (SourceJudgment.derive s).toOption
+  let events ← (StructuralLowering.read d).toOption
+  return ⟨StructuralLowering.profile,⟨s,d.rows⟩,events⟩
+
+/- Independently assert the expected ownership, provider substitutions,
+   effects, phase and workspace obligations below. For adverse comparisons,
+   reuse all the other rows from the actual successful read. -/
+private def sample (s : SourceJudgment.Subject) (expected : String)
+    (inspect : SourceUsage.Evidence → Bool) : Bool := Id.run do
+  let some lower := lowering s | return false
+  let .ok d := SourceJudgment.derive s | return false
+  if d.input.value.body.data != expected.toUTF8.data then return false
+  let .ok trace := SourceUsage.read d lower.events | return false
+  let claims : SourceUsage.Evidence := ⟨SourceUsage.profile,lower,trace.rows⟩
+  let .ok _ := SourceUsage.check s claims | return false
+  return inspect claims
+
+private def refuses (e : SourceUsage.Evidence) (reason : SourceUsage.Failure) : Bool :=
+  match SourceUsage.check e.lowering.original.subject e with
+  | .error error => error == reason
+  | .ok _ => false
+
+private def instances (e : SourceUsage.Evidence) : List Instance := e.rows.filterMap fun
+  | .occurrence step => some step
+  | _ => none
+
+private def usage (e : SourceUsage.Evidence) : List SourceOwners.Event := e.rows.filterMap fun
+  | .usage action => some action
+  | _ => none
+
+private def demands (e : SourceUsage.Evidence) : List SourceProviders.Demand := e.rows.filterMap fun
+  | .demand request => some request
+  | _ => none
+
+private def inspectOperations (e : SourceUsage.Evidence) : Bool := Id.run do
+  let actual := instances e
+  let bounds := e.rows.filterMap fun
+    | .bound b => some (b.declaration.2,b.declared,b.principal)
+    | _ => none
+  if bounds != [("drop1",some .observe,.observe),("wider",some .observe,.unitary),
+      ("turn",some .unitary,.unitary),("scalar",some .unitary,.unitary),
+      ("guarded",some .unitary,.unitary),("apply",some .unitary,.unitary),
+      ("main",some .observe,.observe)] then return false
+  if actual.length != 28 || (usage e).length != 36 || (demands e).length != 10 then return false
+  let some phase := actual[7]? | return false
+  let some inverse := actual[10]? | return false
+  let some drop := actual[25]? | return false
+  let some wider := actual[4]? | return false
+  let routes := actual.filterMap fun i => i.provider.map fun p =>
+    (i.event,p.mode,p.demand,p.supplier,p.implementation.provider.2,p.programs,i.phaseEighths)
+  if routes != [(7,.controlled,6,6,"scalar",some (0,1,2),some 1),
+      (10,.adjoint,7,7,"scalar",none,some 7),(15,.forward,3,8,"turn",some (1,3,4),some 1),
+      (18,.adjoint,5,8,"turn",some (1,3,4),some 7),(22,.controlled,1,9,"turn",some (1,3,4),some 1)]
+    then return false
+  let loans := (usage e).filterMap fun u => match u.action with
+    | .suspend _ | .resume _ => some (u.cell.name,u.action)
+    | _ => none
+  return loans == [("c",.suspend true),("c",.resume true),("c",.suspend false),("c",.resume false)] &&
+    phase.inputs == [⟨[0],[.fixed .bit],4⟩,⟨[1],[.fixed .unit],5⟩] &&
+    phase.outputs == [⟨[0],[.fixed .bit],8⟩,⟨[1],[.fixed .unit],9⟩] &&
+    inverse.inputs == [⟨[0],[.fixed .unit],9⟩] && inverse.outputs == [⟨[],[.fixed .unit],10⟩] &&
+    wider.callee == some ⟨("main","wider"),some .observe,.unitary⟩ && wider.effect == .unitary &&
+    drop.callee == some ⟨("main","drop1"),some .observe,.observe⟩ &&
+    drop.effect == .observe && drop.inputs == [⟨[0],[.fixed .bit],18⟩] && drop.outputs.isEmpty
+
+#guard sample operations Fixture.Usage.original inspectOperations
+
+#guard sample scopes workspaceOriginal fun e =>
+  let pending := e.rows.filterMap fun
+    | .restoration premise => some premise
+    | _ => none
+  let withoutPremises := e.rows.filter fun row => !(row matches .restoration _)
+  (instances e).length == 10 && (usage e).length == 18 &&
+    pending == [.clean 4 1 4 2,.dirty 6 4 3 7 8] && refuses {e with rows := withoutPremises} .missing
+
+#guard sample (nominal affine affinePacket) affineOriginal fun e =>
+  let actions := (usage e).map fun u => (u.declaration.2,u.cell.name,u.fields,u.action)
+  (instances e).length == 5 && actions == [
+    ("keep","b",[],.introduce),("keep","b",[],.copy),
+    ("source_helper","t",[],.introduce),("source_helper","u",[],.introduce),
+    ("source_helper","t",[],.move),("source_helper","u",["valid"],.copy),
+    ("main","b",[],.introduce),("main","b",[],.copy),("main","b",[],.copy)]
+
+-- The same pre-fix compiler emitted both callers. Even the moved-from
+-- case must still pass the original typed request and structural checks.
+#guard Id.run do
+  let s := nominal moved movedPacket
+  let some lower := lowering s | return false
+  let .ok _ := StructuralLowering.check s lower | return false
+  return refuses ⟨SourceUsage.profile,lower,[]⟩ (.ownership .ownership)
+
+#guard sample operations Fixture.Usage.original fun e =>
+  let change := fun (rows : List Row) => ({e with rows} : SourceUsage.Evidence)
+  let noLoan := e.rows.filter fun
+    | .usage action => !(action.action matches .resume false)
+    | _ => true
+  let wrongPhase := e.rows.map fun
+    | .occurrence i => Row.occurrence (if i.event == 7 then {i with phaseEighths := none} else i)
+    | row => row
+  let missingOwner := e.rows.map fun
+    | .occurrence i => Row.occurrence (if i.event == 7 then {i with inputs := i.inputs.take 1} else i)
+    | row => row
+  let changedSupplier := e.rows.map fun
+    | .occurrence i => Row.occurrence (if i.event == 18 then
+        {i with provider := i.provider.map (fun p => {p with supplier := 9})} else i)
+    | row => row
+  refuses (change e.rows.tail) .missing &&
+    refuses (change (e.rows.filter fun r => !(r matches .occurrence _))) .missing &&
+    refuses (change (e.rows.filter fun r => !(r matches .demand _))) .missing &&
+    refuses (change noLoan) .missing &&
+    refuses (change (e.rows.set 0 (.bound ⟨("main","drop1"),none,.observe⟩))) .invalid &&
+    refuses (change (e.rows ++ e.rows.take 1)) .invalid &&
+    refuses (change wrongPhase) .invalid && refuses (change missingOwner) .invalid &&
+    refuses (change changedSupplier) .invalid
+
+-- Earlier caller profiles also use this checker. The two specializations
+-- of the same provider must retain the actual supplier in each call.
+#guard sample Lowering.first Fixture.Structural.original fun e =>
+  let used := (instances e).filterMap fun i => i.provider.bind fun p =>
+    if p.formal.isSome then some (p.supplier,p.implementation.chain) else none
+  let chain := [("main","forward"),("leaf","turn")]
+  used == [(2,chain),(3,chain)]
+
+#guard sample Lowering.other Fixture.Structural.conditional fun e =>
+  (instances e).length == 21 && (demands e).length == 4
+
+private def replaceBytes (packet : ByteArray) (before after : String) : ByteArray := Id.run do
+  let fromBytes := before.toUTF8.data
+  let bytes := packet.data
+  let positions := (List.range bytes.size).filter fun i =>
+    bytes.extract i (i+fromBytes.size) == fromBytes
+  return ⟨bytes.mapIdx fun i b =>
+    match positions.find? (fun pos => pos ≤ i && i < pos + fromBytes.size) with
+    | some pos => after.toUTF8.data[i-pos]?.getD b
+    | none => b⟩
+
+private def change (edits : List (String × String)) : SourceJudgment.Subject :=
+  let text := edits.foldl (fun s (a,b) => s.replace a b) Fixture.Usage.entry
+  let packet := edits.foldl (fun p (a,b) => replaceBytes p a b) (decodePacket caller)
+  {operations with sources := #[("main",text)],request := request packet}
+
+-- Keep every original byte copy consistent, including the caller's
+-- aliases. The actual Observe artifact and all its effects stay unchanged.
+#guard SourceJudgment.derive (change [("observe fn drop1","unitary fn drop1")]) matches
+  .error (.source .request)
+#guard SourceJudgment.derive (change [("observe fn wider","unitary fn wider")]) matches .ok _
+
+#guard Id.run do
+  let s := change [("fn turn","fn spin"),("[turn]","[spin]")]
+  let .ok d := SourceJudgment.derive s | return false
+  return StructuralLowering.read d matches .error .invalid
+
+#guard Id.run do
+  let s := change [("h(excl c)","h(ctrl c)")]
+  let .ok d := SourceJudgment.derive s | return false
+  return StructuralLowering.read d matches .error .invalid
+
+#guard SourceUsage.outputs [.tuple 2,.owner [.fixed .bit],.owner [.fixed .bit]]
+  [.quantum 3,.quantum 3] matches .error .shape
+
+-- Two applications of the same operation may nest. The inner supplier
+-- lies inside the outer span but cannot justify the outer specialization.
+#guard
+  let text := "apply[turn](apply[turn](q))"
+  let outer : StructuralLowering.Site := ⟨{declaration := ("main","main")},[],⟨0,text.utf8ByteSize⟩⟩
+  let inner := {outer with span := ⟨12,text.utf8ByteSize-1⟩}
+  let occurrence : SourceProviders.Occurrence := ⟨("main","main"),slice text 12 23⟩
+  beginsAt inner occurrence && !beginsAt outer occurrence
+
+#print axioms Protocol.SourceUsage.check_binding
+#print axioms Protocol.SourceUsage.check_effects
+#print axioms Protocol.SourceUsage.check_unitary_sources
+#print axioms Protocol.SourceUsage.check_unique
+#print axioms Protocol.SourceUsage.zero_width_input
+#print axioms Protocol.SourceUsage.missing_unit_owner
+#print axioms SourceOwners.owner_not_copyable
+#print axioms SourceOwners.record_not_copyable
+#print axioms SourceOwners.enum_not_copyable
+#print axioms SourceOwners.merge_left
+#print axioms SourceProviders.covers_adjoint
+#print axioms SourceProviders.covers_control
+
+end QleisliKernel.Tests.SourceJudgment.Usage
+
+namespace QleisliKernel.Tests.SourceJudgment.Bodies
+open QleisliKernel.Protocol.SourceJudgment QleisliKernel.SourceTypes
+
+/- Check additional complete original catalogues directly. These are
+   tests of the source subjudgments, without an execution claim. -/
+private inductive Result where
+  | accepted | source | unsupported | ownership | access | provider | other
+  deriving BEq
+
+private def audit (declarations : String) : Result := Id.run do
+  let text := "#![no_implicit_prelude]\n" ++ declarations ++
+    "\npub observe fn main() -> Bit { measure_z(basis unit(()) as _ { 0 }) }"
+  match ((GenericCatalogue.read #[("main",text)]).run exactWorkLimit).1 with
+  | .error .request => return .source
+  | .error _ => return .other
+  | .ok c =>
+    let .ok rows := Judgment.rows c | return .unsupported
+    match SourceOwners.read c rows 2048 with
+    | .error .ownership => return .ownership
+    | .error .access => return .access
+    | .error _ => return .other
+    | .ok _ =>
+      let .ok _ := SourceProviders.read c rows | return .provider
+      return .accepted
+
+private def ticket (decl : String) := audit ("struct Ticket { valid: Bit } " ++ decl)
+private def pack (decl : String) := ticket ("struct Pack { inner: Ticket } " ++ decl)
+private def capture (endAt result : String) :=
+  ticket ("fn capture(t:Ticket)->Ticket{let x = for static i in 0.." ++ endAt ++
+    " carry f = Ticket{valid:0} {yield t;};" ++ result ++ "}")
+
+#guard audit "classical fn repeat(b:Bit)->(Bit,Bit){(b,b)}" == .accepted
+#guard audit "classical fn twice(t:(Unit,(Bit,Bits<0>)))->((Unit,(Bit,Bits<0>)),(Unit,(Bit,Bits<0>))){(t,t)}" == .accepted
+#guard audit "classical fn twice(t:(Unit,(Bit,Bits<7>)))->((Unit,(Bit,Bits<7>)),(Unit,(Bit,Bits<7>))){(t,t)}" == .accepted
+#guard ticket "classical fn inspect(t:Ticket)->(Bit,Bit,Ticket){(t.valid,t.valid,t)}" == .accepted
+#guard ticket "classical fn inspect(t:Ticket)->(Ticket,Bit){(t,t.valid)}" == .ownership
+#guard ticket "classical fn inspect(t:Ticket)->(Ticket,Ticket){(t,t)}" == .ownership
+#guard ticket "classical fn twice(t:(Unit,(Bit,Ticket)))->((Unit,(Bit,Ticket)),(Unit,(Bit,Ticket))){(t,t)}" == .ownership
+#guard ticket "fn pair(t:Ticket,u:Ticket)->Bit{0} fn call(t:Ticket)->Bit{pair(t,t)}" == .ownership
+#guard ticket "fn hold(t:Ticket)->Ticket{let x = t; let y = x; y}" == .accepted
+#guard pack "fn take(p:Pack)->(Bit,Pack){(p.inner.valid,p)}" == .accepted
+#guard pack "fn take(p:Pack)->(Ticket,Pack){(p.inner,p)}" == .ownership
+#guard audit "struct Empty {} classical fn twice(e:Empty)->(Empty,Empty){(e,e)}" == .ownership
+#guard audit "struct Empty {} classical fn ignore(e:Empty)->Bit{0}" == .accepted
+#guard audit "enum Flag { Ready } classical fn twice(e:Flag)->(Flag,Flag){(e,e)}" == .ownership
+#guard audit "enum Flag { Ready } classical fn ignore(e:Flag)->Bit{0}" == .accepted
+#guard audit "enum Flag { Ready, Used } classical fn twice(e:Flag)->(Flag,Flag){(e,e)}" == .ownership
+#guard audit "enum Flag { Ready } fn inspect(e:Flag)->Flag{let p=match e { Flag::Ready => 0 };e}" == .ownership
+
+-- Join by original binding identity. A move on one branch prevents use
+-- after the join. A local shadow in that branch has a different identity.
+#guard ticket "fn hold(t:Ticket,b:Bit)->Ticket{if b { t } else { t }}" == .accepted
+#guard ticket "fn choose(t:Ticket,b:Bit)->Ticket{let p = if b { t } else { Ticket{valid:0} };p}" == .accepted
+#guard ticket "fn choose(t:Ticket,b:Bit)->Bit{let p = if b { t } else { Ticket{valid:0} };t.valid}" == .ownership
+#guard ticket "fn choose(t:Ticket,b:Bit)->Bit{let p = if b { let t = Ticket{valid:0}; t } else { Ticket{valid:0} };t.valid}" == .accepted
+#guard ticket "fn bad[const n:Nat](t:Ticket)->(Ticket,Ticket){if static n == 0 { (t,Ticket{valid:0}) } else { (t,t) }}" == .ownership
+#guard ticket "fn carry(t:Ticket)->Ticket{let x = for static i in 0..2 carry f = t {yield f;};x}" == .accepted
+#guard capture "0" "t" == .accepted
+#guard capture "1" "x" == .accepted
+#guard capture "1" "t" == .ownership
+#guard capture "2" "x" == .ownership
+#guard ticket "fn hold(t:(Ticket,Q<Unit>))->Unit{let (_,q) = t; finish(q)}" == .accepted
+#guard ticket "fn hold(t:(Ticket,Q<Unit>))->Unit{let (ticket,q) = t; ()}" == .source
+#guard audit "unitary fn hold(q:Q<Unit>)->(Q<Unit>,Q<Unit>){(q,q)}" == .source
+#guard audit "unitary fn hold(q:Q<Unit>)->Unit{()}" == .source
+
+-- Effect ceiling, access lifetime and independent executable permissions.
+#guard audit "observe fn hidden(q:Q<Bit>)->Unit{discard(q);()}" == .accepted
+#guard audit "unitary fn hidden(q:Q<Bit>)->Unit{discard(q);()}" == .source
+#guard audit "isometry fn alloc()->Q<Bit>{basis unit(()) as _ {0}}" == .accepted
+#guard audit "unitary fn alloc()->Q<Bit>{basis unit(()) as _ {0}}" == .source
+#guard audit "unitary fn grow(q:Q<Bit>)->Q<(Bit,Bit)>{basis q as b {(b,b)}}" == .source
+#guard audit "unitary fn flip(q:excl Q<Bit>)->Unit{h(excl q);()}" == .accepted
+#guard audit "unitary fn unreturned(q:excl Q<Bit>)->Q<Bit>{q}" == .source
+#guard audit "unitary fn flip(q:ctrl Q<Bit>)->Unit{h(excl q);()}" == .access
+#guard audit "unitary fn flip(q:Q<Bit>)->Q<Bit>{h(ctrl q);q}" == .access
+#guard audit "unitary fn flip(q:Q<Bit>)->Q<Bit>{global_phase_eighth(ctrl q);q}" == .accepted
+#guard audit "unitary fn bad[const U:Op<Bit>](q:Q<Bit>)->Q<Bit>{U(q)}" == .source
+#guard audit "unitary fn bad[const U:Op<Bit>](q:Q<Bit>)->Q<Bit> requires Applicable(U){adjoint(U)(q)}" == .source
+#guard audit "unitary fn bad[const U:Op<Bit>](c:Q<Bit>,q:Q<Bit>)->(Q<Bit>,Q<Bit>) requires Applicable(U){controlled(U)(c,q)}" == .source
+
+private def meaning (decl : String) :=
+  audit ("unitary fn keep(q:Q<Bit>)->Q<Bit>{q} meaning Identity:Bit=reference(keep); " ++ decl)
+#guard meaning "unitary fn ok[const U:Op<Bit,Identity>](q:Q<Bit>)->Q<Bit> requires Applicable(U){U(q)}" == .unsupported
+#guard meaning "unitary fn bad[const U:Op<Bit,Identity>](q:Q<Bit>)->Q<Bit>{U(q)}" == .source
+#guard meaning "unitary fn bad[const U:Op<Bit,Identity>](q:Q<Bit>)->Q<Bit>{adjoint(U)(q)}" == .source
+#guard meaning "unitary fn bad[const U:Op<Bit,Identity>](c:Q<Bit>,q:Q<Bit>)->(Q<Bit>,Q<Bit>){controlled(U)(c,q)}" == .source
+
+private def dormant (decl : String) :=
+  audit (decl ++ " unitary fn apply[const U:Op<Bit>](q:Q<Bit>)->Q<Bit> requires Applicable(U){U(q)} " ++
+    "unitary fn caller(q:Q<Bit>)->Q<Bit>{apply[over](q)}")
+#guard dormant "observe fn over(q:Q<Bit>)->Q<Bit>{h(q)}" == .accepted
+#guard dormant "unitary fn over(q:Q<Bit>)->Q<Bit>{let q=h(q);h(q)}" == .provider
+
+end QleisliKernel.Tests.SourceJudgment.Bodies

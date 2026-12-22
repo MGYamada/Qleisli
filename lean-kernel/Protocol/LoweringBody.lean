@@ -24,39 +24,89 @@ private def program {s} (d : SourceJudgment.Derivation s) (index : Nat) :
   return body
 
 private def providerBody {s} (d : SourceJudgment.Derivation s) (next : Visitor)
-    (id : DefId) (caller index : Nat) : ReadM Unit := do
+    (id : DefId) (caller index bits : Nat) : ReadM Unit := do
   let body ← definition d id
   let p ← program d index
   let [input] := p.inputs | throw .invalid
-  require (input.bits == 1 && p.classicalInputs.isEmpty && p.classicalOutputs.isEmpty && p.effect == .unitary)
+  require (input.bits == bits && p.classicalInputs.isEmpty && p.classicalOutputs.isEmpty && p.effect == .unitary)
   let env ← parameters body [[.quantum input.token]]
   let result ← block ⟨⟨index,[]⟩,0,p.operations⟩
     (next {declaration := id, caller := some caller} [] env body.tree)
   require (result == p.outputs.map Port.quantum && result.length == 1)
 
+private def interface {s} (d : SourceJudgment.Derivation s) (id : DefId) :
+    ReadM Semantics.Finite.Basis := do
+  let body ← definition d id
+  require (body.definition.original.header.formals.isEmpty &&
+    body.definition.parameters == [body.definition.result] && body.definition.declared.isNone)
+  match body.definition.result with
+  | [.owner [.fixed .unit]] => return [.unit]
+  | [.owner [.fixed .bit]] => return [.bit]
+  | _ => throw .unsupported
+
 /-- Both roles refer to the original provider in this fragment. Even if
-its declaration is shared, replay both programs at every actual use. -/
+its declaration is shared, replay both programs at every actual use. The
+ordered target can have no axes while still having a live input owner. -/
 private def applied {s} (d : SourceJudgment.Derivation s) (next : Visitor)
-    (site : Site) (formal : String) (id : DefId) (args : List Ports) : ReadM Ports := do
-  let [[.quantum input]] := args | throw .unsupported
+    (site : Site) (formal : Option String) (id : DefId) (args : List Ports)
+    (access : SourceRuntimeTransformSyntax.Access) : ReadM Ports := do
+  let basis ← interface d id
+  let bits := Semantics.Finite.width basis
+  let controlled := access == .controlled
   let cursor := (← get).cursor
-  let .pure (.applyUnitary _ _ [⟨[],.contract [0] index false⟩]) :: _ := cursor.pending | throw .invalid
+  let offset : Nat := if controlled then 1 else 0
+  let some (.pure (.applyUnitary _ _ [⟨controls,.contract axes index reverse⟩])) :=
+    cursor.pending[offset]? | throw .invalid
+  require (reverse == (access == .adjoint) && controls == (if controlled then [⟨0,true⟩] else []) &&
+    axes == List.range' (if controlled then 1 else 0) bits)
   let some entry := d.input.value.artifact.entries[index]? | throw .invalid
-  let .circuit target := entry.target | throw .unsupported
+  let .circuit target := entry.target | throw .invalid
   let name := id.1 ++ "::" ++ id.2
-  require (entry.implementationName == name && entry.specificationName == name && entry.signature == [.bit])
-  interval site (.provider formal id index entry.implementation target) args.flatten fun caller => do
+  require (entry.implementationName == name && entry.specificationName == name && entry.signature == basis)
+  let kind := match formal,access with
+    | some f,.forward => Kind.provider f id index entry.implementation target
+    | _,_ => Kind.transformed access formal id index entry.implementation target
+  interval site kind args.flatten fun caller => do
+    let input ← if controlled then do
+        let [[.quantum c],[.quantum t]] := args | throw .invalid
+        let .pure (.join x y joined) ← instruction | throw .invalid
+        require (c == x && t == y)
+        pure joined
+      else do
+        let [[.quantum t]] := args | throw .invalid
+        pure t
     let .pure (.applyUnitary a b _) ← instruction | throw .invalid
     require (input == a)
     modify fun st => {st with entries := index :: st.entries}
     let before := (← get).events.size
-    providerBody d next id caller entry.implementation
-    providerBody d next id caller target
+    providerBody d next id caller entry.implementation bits
+    providerBody d next id caller target bits
     let visited := (← get).events.toList.drop before
     let owners := id.1 :: visited.map (·.site.frame.declaration.1)
     let sourceRows := s.sources.toList.zipIdx.filterMap fun (row,i) =>
       if owners.contains row.1 then some i else none
     require (entry.sources == sourceRows)
+    if controlled then
+      let .pure (.split arg x y 1) ← instruction | throw .invalid
+      require (arg == b)
+      return [.quantum x,.quantum y]
+    return [.quantum b]
+
+/-- The direct adjoint lowering in this profile inlines the reversed scalar.
+Read the actual named provider body as well as the exact inverse step. -/
+private def inversePhase {s} (d : SourceJudgment.Derivation s) (site : Site)
+    (id : DefId) (args : List Ports) : ReadM Ports := do
+  let _ ← interface d id
+  let body ← definition d id
+  let .call parsed children := body.tree | throw .unsupported
+  let written := parsed.call.callee
+  require (written.map (·.text) == ["global_phase_eighth"] && (← named d id written).isNone)
+  let [⟨_,.move _ term _⟩] := children.trees | throw .unsupported
+  let [[.quantum q]] := args | throw .invalid
+  require ((← moved (← parameters body args) term) == [.quantum q])
+  interval site (.inversePhase id) [.quantum q] fun _ => do
+    let .pure (.applyUnitary a b [⟨[],.monomial [] [0] [7]⟩]) ← instruction | throw .invalid
+    require (a == q)
     return [.quantum b]
 
 private def call {s} (d : SourceJudgment.Derivation s) (next : Visitor) (site : Site)
@@ -67,18 +117,94 @@ private def call {s} (d : SourceJudgment.Derivation s) (next : Visitor) (site : 
     let env ← parameters body args
     return ← interval site (.invoke target actuals) args.flatten fun caller =>
       next ⟨target,some caller,actuals,[]⟩ [] env body.tree
-  let [name] := written.map (·.text) | throw .unsupported
+  let .ok transform := SourceRuntimeTransformSyntax.read written | throw .invalid
+  let (base,access) ← match transform with
+    | none => pure (written,SourceRuntimeTransformSyntax.Access.forward)
+    | some op => do
+      if !op.counts.isEmpty then throw .unsupported
+      pure (op.base.1,op.access)
+  if let some (target,actuals) ← named d frame.declaration base then
+    require (actuals == {})
+    if access == .adjoint then return ← inversePhase d site target args
+    if access != .controlled then throw .unsupported
+    return ← applied d next site none target args access
+  let [name] := base.map (·.text) | throw .unsupported
   if let some provider := frame.actuals.providers.lookup name then
     let body ← definition d frame.declaration
     let some f := body.definition.original.header.formals.find? (·.name == name) | throw .invalid
     let key : Semantics.SymbolicBasis.Parameter := ⟨body.owner,body.name,f.ordinal⟩
-    require (d.rows.contains (.applicable body.id body.id site.span.startByte .application (.formal key)))
-    return ← applied d next site name provider args
+    let paths : OperationPaths.Paths := ⟨true,false,false⟩
+    let duty := match access with
+      | .forward => Judgment.Row.applicable body.id body.id site.span.startByte .application (.formal key)
+      | .adjoint => .capability body.id body.id site.span.startByte .application paths [.formal key,.inverse 0]
+      | .controlled => .capability body.id body.id site.span.startByte .application paths [.formal key,.controlled 0]
+    require (d.rows.contains duty)
+    return ← applied d next site (some name) provider args access
+  if access != .forward then throw .unsupported
   interval site (.primitive name) args.flatten fun _ => literal name args
 
 private def lookupOperand (env : Environment) (tokens : List LocatedToken) : ReadM Ports := do
   let .ok term := QuantumMoves.parse 65 (tokens.map (·.text)) | throw .unsupported
   moved env term
+
+/-- A temporary whole-owner call replaces exactly the suspended SSA token
+in the caller. In this primitive subset only the scalar phase preserves
+all control sectors. Distinct logical owners survive even at width zero. -/
+private def accessCall {s tokens} (d : SourceJudgment.Derivation s) (site : Site)
+    (env : Environment) (call : AccessSyntax.CheckedAccessCall tokens) : ReadM Environment := do
+  let [⟨_,arg⟩] := call.arguments | throw .unsupported
+  let .whole := arg.selection | throw .unsupported
+  let written := call.parsed.call.callee
+  if (← named d site.frame.declaration written).isSome || call.hasOrdinary then throw .unsupported
+  let [name] := written.map (·.text) | throw .unsupported
+  if site.frame.actuals.providers.lookup name |>.isSome then throw .unsupported
+  if !["h","global_phase_eighth"].contains name then throw .unsupported
+  let owner := arg.owner.text
+  let control := arg.role == .ctrl
+  require (!control || name == "global_phase_eighth")
+  let some [.quantum input] := env.lookup owner | throw .invalid
+  let out ← interval site (.access name owner control) [.quantum input] fun _ =>
+    literal name [[.quantum input]]
+  let [.quantum _] := out | throw .invalid
+  return (owner,out) :: env.filter (·.1 != owner)
+
+/-- Read the two one-bit workspace forms that implement H on the data
+and return the named scratch owner. A clean scope retains the physical
+ancilla and exact use/logical steps. A dirty scope retains both ports. -/
+private def workspace {s tokens bodyTokens} (d : SourceJudgment.Derivation s) (site : Site)
+    (written : SourceWorkspaceSyntax.Checked tokens) (data scratch : Ports)
+    (body : SourceSyntax.Tree bodyTokens) : ReadM Ports := do
+  let .workspace .. := d.input | throw .unsupported
+  let p := written.parts
+  let [.quantum q] := data | throw .unsupported
+  let .group _ fields := body | throw .unsupported
+  let [⟨callTokens,.call call args⟩,⟨_,.move _ returned _⟩] := fields.trees | throw .unsupported
+  let [⟨_,.move _ used _⟩] := args.trees | throw .unsupported
+  require (used == [.name p.dataBinder.text] && returned == [.name p.scratchBinder.text])
+  for callee in [p.logical.tokens,call.call.callee] do
+    if callee.map (·.text) != ["h"] || (← named d site.frame.declaration callee).isSome then
+      throw .unsupported
+  let dirty := p.dirty.isSome
+  let steps : List Semantics.Finite.Step := [⟨[],.hadamard 0⟩]
+  interval site (.workspace dirty) (data ++ scratch) fun parent => do
+    let child ← atSite {site.frame with caller := some parent} (site.path ++ [2,0]) callTokens
+    if dirty then
+      let [.quantum r] := scratch | throw .invalid
+      let .pure (.join a b joined) ← instruction | throw .invalid
+      require (a == q && b == r)
+      let [.quantum out] ← interval child (.workspaceUse 0) [.quantum joined] (fun _ => do
+        let .pure (.applyUnitary x out actual) ← instruction | throw .invalid
+        require (x == joined && actual == steps)
+        return [.quantum out]) | throw .invalid
+      let .pure (.split arg x y 1) ← instruction | throw .invalid
+      require (arg == out)
+      return [.quantum x,.quantum y]
+    else
+      require scratch.isEmpty
+      interval child (.workspaceUse 0) data fun _ => do
+        let .pure (.certifiedCompute a b [_] [0,0] physical logical) ← instruction | throw .invalid
+        require (a == q && physical == steps && logical == steps)
+        return [.quantum b]
 
 /-- The two admitted arm bodies are an original identity and the primitive H.
 Check both resolutions and the written labels even for an empty interval. -/
@@ -171,6 +297,10 @@ private def visit {s} (d : SourceJudgment.Derivation s) : Nat → Visitor :=
       let localEnv ← bindPattern env pattern rhs
       next frame (path ++ [1]) localEnv rest
     | .sequence _ first rest =>
+      if let .exclusive written _ := first then
+        let here ← atSite frame (path ++ [0]) written.parsed.call.render
+        let updated ← accessCall d here env written
+        return ← next frame (path ++ [1]) updated rest
       require (← child 0 first).isEmpty
       child 1 rest
     | .literal _ value _ =>
@@ -186,6 +316,25 @@ private def visit {s} (d : SourceJudgment.Derivation s) : Nat → Visitor :=
         let .pure (.liftBasis a b [_] [v]) ← instruction | throw .invalid
         require (a == q && v == (if value then 1 else 0))
         return [.quantum b]
+    | .record written fields =>
+      let .ordinary .. := d.input | throw .unsupported
+      if written.initializers.length > 1 then throw .unsupported
+      return (← children fields.trees).flatten
+    | .projection written receiver =>
+      let .ordinary .. := d.input | throw .unsupported
+      -- A projection onto the only Bit field has no packing operation.
+      -- Wider active records require their own storage correspondence.
+      let matchesField := d.rows.filterMap fun
+        | .nominal _ (.record _ names :: fields) =>
+          if names.contains written.member.text then some (names.length,fields) else none
+        | _ => none
+      if matchesField.isEmpty || !matchesField.all (· == (1,[.bit])) then throw .unsupported
+      let [.classical bit] ← child 0 receiver | throw .invalid
+      return [.classical bit]
+    | .workspace written data dirty body =>
+      let q ← child 0 data
+      let scratch ← dirty.trees.mapM fun t => child 1 t.2
+      workspace d (← site) written q scratch.flatten body
     | .call parsed args =>
       let values ← children args.trees
       call d next (← site) parsed.call.callee values

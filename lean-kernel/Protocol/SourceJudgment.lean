@@ -9,6 +9,8 @@ namespace QleisliKernel.Protocol.SourceJudgment
 open SourceTypes ExecutionView
 
 def profile := "finite-project-judgments-v1"
+def typedProfile := "finite-ordinary-project-judgments-v1"
+def workspaceProfile := "finite-workspace-project-judgments-v1"
 def manifest := "schema-version = 2\n\n[qrate]\nedition = \"2026\"\n"
 
 /-- Supplied independently of the derivation. The canonical single qrate has
@@ -65,14 +67,103 @@ private def original (s : Subject) : Except Error (Original s) :=
     else .error (.judgment .unsupported)
   | _ => .error (.judgment .unsupported)
 
+/-- Nominal intermediates and workspace scopes require the corresponding
+typed execution gate. Never retry a failed request in caller scope. -/
+structure Execution (s : Subject) (mode : NativeContext.Mode) where
+  selection : VerificationRequest.FiniteSelection mode
+  work : Nat
+  packet : ByteArray
+  decoded : VerificationRequest.read s.request = .ok ⟨mode,some selection,work,packet⟩
+  domain : selection.choice = .membership .rInfinity
+  decision : NativeContext.Decision mode
+  left : Nat
+  accepted : VerificationRequest.check ⟨mode,some selection,work,packet⟩ = (.ok decision,left)
+
+private def execution (s : Subject) (mode : NativeContext.Mode) : Except Error (Execution s mode) :=
+  match decoded : VerificationRequest.read s.request with
+  | .error e => .error (.native e)
+  | .ok ⟨selected,some selection,work,packet⟩ =>
+    if same : selected = mode then
+      if domain : selection.choice = .membership .rInfinity then
+        match accepted : VerificationRequest.check ⟨selected,some selection,work,packet⟩ with
+        | (.error e,_) => .error (.native e)
+        | (.ok decision,left) =>
+          .ok (same ▸ (⟨selection,work,packet,decoded,domain,decision,left,accepted⟩ : Execution s selected))
+      else .error (.judgment .unsupported)
+    else .error (.judgment .unsupported)
+  | _ => .error (.judgment .unsupported)
+
+structure Typed (s : Subject) extends Execution s .ordinaryRoot where
+  bound : decision.value.artifact.sources = s.sources
+  project : decision.value.request.selection = .project
+  entry : (decision.value.request.moduleName,decision.value.request.declarationName) = s.entry
+
+private def typed (s : Subject) : Except Error (Typed s) := do
+  let e ← execution s .ordinaryRoot
+  let request := e.decision.value.request
+  if bound : e.decision.value.artifact.sources = s.sources then
+    if project : request.selection = .project then
+      if entry : (request.moduleName,request.declarationName) = s.entry then
+        return ⟨e,bound,project,entry⟩
+      else throw .identity
+    else throw (.judgment .unsupported)
+  else throw .identity
+
+structure Workspace (s : Subject) extends Execution s .qmatchSourceV5 where
+  bound : decision.value.2.artifact.sources = s.sources
+  project : decision.value.2.request.runtime.selection = .project
+  entry : (decision.value.2.request.runtime.moduleName,decision.value.2.request.runtime.declarationName) = s.entry
+
+private def workspace (s : Subject) : Except Error (Workspace s) := do
+  let e ← execution s .qmatchSourceV5
+  let request := e.decision.value.2.request.runtime
+  if bound : e.decision.value.2.artifact.sources = s.sources then
+    if project : request.selection = .project then
+      if entry : (request.moduleName,request.declarationName) = s.entry then
+        return ⟨e,bound,project,entry⟩
+      else throw .identity
+    else throw (.judgment .unsupported)
+  else throw .identity
+
+inductive Input (s : Subject) where
+  | caller (selected : s.fragment = profile) (original : Original s)
+  | ordinary (selected : s.fragment = typedProfile) (typed : Typed s)
+  | workspace (selected : s.fragment = workspaceProfile) (typed : Workspace s)
+
+structure Graph where
+  body : ByteArray
+  artifact : QleisliKernel.Qirf.Artifact
+
+def Input.value {s} : Input s → Graph
+  | .caller _ o => ⟨o.value.body,o.value.artifact⟩
+  | .ordinary _ t => ⟨t.decision.value.body,t.decision.value.artifact⟩
+  | .workspace _ t => ⟨t.decision.value.2.body,t.decision.value.2.artifact⟩
+
+def Input.left {s} : Input s → Nat
+  | .caller _ o => o.left
+  | .ordinary _ t => t.left
+  | .workspace _ t => t.left
+
+theorem Input.bound {s} (i : Input s) : i.value.artifact.sources = s.sources := by
+  cases i with
+  | caller _ o => exact o.bound
+  | ordinary _ t => exact t.bound
+  | workspace _ t => exact t.bound
+
+private def select (s : Subject) : Except Error (Input s) := do
+  if caller : s.fragment = profile then return .caller caller (← original s)
+  if ordinary : s.fragment = typedProfile then return .ordinary ordinary (← typed s)
+  if selected : s.fragment = workspaceProfile then return .workspace selected (← workspace s)
+  throw (.judgment .unsupported)
+
 private def reserve (s : Subject) : Nat :=
   128 * (1 + (s.sources.toList.map fun row => row.1.utf8ByteSize + row.2.utf8ByteSize + 1).sum)
 
 /-- The remaining allowance of the same decision pays for source checking.
 The comparison has separate finite byte, module, declaration and depth caps. -/
 structure Derivation (s : Subject) where
-  input : Original s
-  supported : s.fragment = profile ∧ s.qrate = manifest ∧ s.entry = ("main","main")
+  input : Input s
+  supported : s.qrate = manifest ∧ s.entry = ("main","main")
   capacity : s.sources.size ≤ 8 ∧ reserve s ≤ 128 * 16384 ∧ reserve s ≤ input.left
   catalogue : GenericCatalogue.Checked s.sources
   afterSource : Nat
@@ -84,9 +175,9 @@ structure Derivation (s : Subject) where
   computed : Judgment.rows catalogue = .ok rows
 
 def derive (s : Subject) : Except Error (Derivation s) := do
-  if supported : s.fragment = profile ∧ s.qrate = manifest ∧ s.entry = ("main","main") then
+  if supported : s.qrate = manifest ∧ s.entry = ("main","main") then
     if s.sources.size > 8 || reserve s > 128 * 16384 then throw (.judgment .capacity)
-    let input ← original s
+    let input ← select s
     if capacity : s.sources.size ≤ 8 ∧ reserve s ≤ 128 * 16384 ∧ reserve s ≤ input.left then
       match parsed : (GenericCatalogue.read s.sources).run (input.left - reserve s) with
       | (.error e,_) => throw (.source e)
@@ -150,6 +241,33 @@ theorem Original.caller_binding {s} (o : Original s) :
     (.ok (.caller o.value),o.left) at returned
   cases returned
   exact ⟨input,read,inputCaller,CheckedCaller.finite_binding _ _ _ _ _ _ _ compared⟩
+
+/-- The fragment selects the native obligation and original packet scope.
+Both cases expose the binding of that obligation's actual compared bytes. -/
+def Input.NativeBinding {s} : Input s → Prop
+  | .caller _ o => ∃ input, Packet.read o.packet = .ok input ∧ input.scope = .caller ∧
+      Nonempty (CheckedCaller.FiniteBinding input.original input.graph input.caller input.indices
+        o.value o.work o.left)
+  | .ordinary _ t => ∃ input, Packet.read t.packet = .ok input ∧ input.scope = .execution ∧
+      Nonempty (CheckedOrdinaryRoot.Binding input.original input.graph t.decision.value t.work t.left)
+  | .workspace _ t =>
+    let checked := t.decision.value
+    Packet.read t.packet = .ok checked.1 ∧ checked.1.scope = .execution ∧
+      Nonempty (CheckedQmatchV5.Binding checked.1.original checked.1.graph checked.2 t.work t.left)
+
+theorem Input.native_binding {s} (i : Input s) : i.NativeBinding := by
+  cases i with
+  | caller _ o => exact o.caller_binding
+  | ordinary _ t =>
+    let r : VerificationRequest.Request := ⟨.ordinaryRoot,some t.selection,t.work,t.packet⟩
+    obtain ⟨_,⟨_,_,_,_,checked,_⟩,_,_⟩ :=
+      VerificationRequest.finite_binding r t.selection rfl t.decision t.left t.accepted
+    exact CheckedOrdinaryRoot.run_binding t.packet t.decision.value t.work t.left checked
+  | workspace _ t =>
+    let r : VerificationRequest.Request := ⟨.qmatchSourceV5,some t.selection,t.work,t.packet⟩
+    obtain ⟨_,⟨_,_,_,_,checked,_⟩,_,_⟩ :=
+      VerificationRequest.finite_binding r t.selection rfl t.decision t.left t.accepted
+    exact CheckedQmatchV5.run_binding t.packet t.decision.value t.work t.left checked
 
 /-- A shorter ordered list of genuine judgments cannot cover the subject,
 even when all envelope fields are byte-for-byte correct. -/
