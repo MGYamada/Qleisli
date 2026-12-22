@@ -461,6 +461,10 @@ class ProductionCoverage(unittest.TestCase):
 
     def test_selected_contracts_and_control_require_the_entry_closure(self):
         for path, marker in (
+            ('src/frontend/compile/selected.rs', '                requires_operation_closure,'),
+            ('src/frontend/compile/selected.rs', '.map_err(|error| explain_word_limit(&compiler, &closure, error))?;'),
+            ('src/frontend/specialize/runtime_selection.rs', 'runtime |= roots.runtime.contains(&callee);'),
+            ('src/frontend/specialize/runtime_selection.rs', 'computed |= roots.computed.contains(&callee);'),
             ('src/frontend/specialize/elaborate.rs', 'self.instance.obligations().find(|obligation| {'),
             ('src/frontend/specialize.rs', '.is_none_or(|scope| scope.declarations.contains(&id))'),
             ('src/frontend/specialize.rs', '.filter(|item| self.includes(item.definition))'),
