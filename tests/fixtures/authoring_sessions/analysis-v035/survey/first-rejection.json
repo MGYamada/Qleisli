@@ -1,0 +1,1 @@
+{"draft_version":1,"outcome":"error","result":{"code":"source_error","message":"parse: `adjoint(U)(q)` and `power(U, n)(q)` take one owner. Use `join(a, b)` or give `U` one product owner."},"tool":"qdb"}

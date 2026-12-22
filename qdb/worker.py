@@ -10,6 +10,8 @@ def replay(result, prior):
     for field in ("obligation", "obligation_sha256", "environment", "worker_sha256"):
         require(canonical(stored.get(field)) == canonical(result[field]), "stale_trace")
     require("evidence" in stored and type(stored["evidence"]) is dict, "stale_trace")
+    if stored["mode"] == "live":
+        require("selection" in stored["evidence"], "stale_trace")
     return stored["evidence"]
 
 
@@ -32,24 +34,32 @@ def execute(job):
         stored = replay(result, job["replay"]) if mode == "replay" else None
         stage = "proposal"
         stats["candidates"] = 1
-        if mode == "live":
-            result["api"] = {}
-            with tempfile.TemporaryDirectory() as tmp:
-                plan = invoke(goal, job["codex"], result["api"], Path(tmp))
+        rows = goal["matrix_product"]
+        selected = mode == "live" or (stored is not None and "selection" in stored)
+        if selected:
+            if mode == "live":
+                result["api"] = {}
+                with tempfile.TemporaryDirectory() as tmp:
+                    selection = invoke(goal, job["codex"], result["api"], Path(tmp), stats)
+            else:
+                selection = stored["selection"]
+            plan = expand_selection(len(rows), selection)
         elif stored is not None:
             plan = stored.get("proposal")
         elif mode == "enumerate":
             stats["candidates"] = 0
-            plan = enumerate_plans(goal["matrix_product"], stats)
+            plan = enumerate_plans(rows, stats)
         else:
             require(mode == "direct")
             plan = simple("unitary_equiv")
         # No invalid response text can reach the log, Lean or a shell.
         source = None if plan == simple("abstain") else render(goal, plan, stats)
         if source is None:
-            decode(goal["matrix_product"], plan, stats)
+            decode(rows, plan, stats)
         evidence = dict(proposal=plan, lean_sha256=digest(source) if source else None,
                         proposition_sha256=job["obligation_sha256"])
+        if selected:
+            evidence["selection"] = selection
         require(stored is None or canonical(stored) == canonical(evidence), "stale_trace")
         result["evidence"] = evidence
         require(source is not None, "abstained")
