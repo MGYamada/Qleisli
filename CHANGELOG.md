@@ -6,6 +6,19 @@ development milestones from the scope of their evidence.
 
 ## Unreleased
 
+- Rehearse unsigned v0.3.5 packages and recipient relinking on both Mac
+  architectures and Ubuntu, compare the original artifacts with the reviewed
+  tooling crate, and check the staged site against the retained mirror.
+  An owner-approved measurement compares two fresh builds of each native
+  companion without adding a signing or publication path.
+
+- Prepare v0.3.5 release checks while keeping the current product and
+  pinned companion unchanged. Replay the version-specific source diagnostic,
+  check the original candidate and its independently approved requirements,
+  and bind native trials to the selected tooling archive, companion commit,
+  tree and four unchanged workspace locks. Retain the historical verification
+  routes and reject unreviewed versions.
+
 - Hardened experimental QDB replay and the [candidate comparison](qdb/EXPERIMENT.md#candidate-study-for-v035) for [#457](https://github.com/MGYamada/Qleisli/issues/457). The CLI checks the original obligation before search and compares replayed evidence and outcomes. The opt-in harness records both offline controls, caps the fixed study at 30 model launches with no harness retries, and separately audits reconstructed proofs with the pinned Lean checker. Existing 0.3.4 records stay historical.
 
 - Proved the repeated distance-three syndrome instrument for every round count in the separate Mathlib-free family experiment. The proofs preserve external references, sum all hidden histories and detect three logical-state mutations. Production verification and work limits are unchanged. Refs #750.
