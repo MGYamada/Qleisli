@@ -570,6 +570,40 @@ fn unused_import_sibling_module_and_reordered_roots_do_not_spend_the_entry_budge
     not(qleisli_native_tests),
     ignore = "native-kernel gate: requires QLEISLI_KERNEL"
 )]
+fn selected_exact_refusal_identifies_the_request_and_its_scope() {
+    let root = SourceRoot::new("");
+    let check = |body: &str, status| {
+        root.write(
+            "main.qli",
+            &format!(
+                "unitary fn helper(q:Q<Bit>)->Q<Bit>{{
+                qfor static i in 0..1000 carry q = q {{ yield {body}; }}
+            }}
+            observe fn main()->Bit{{ measure_z(helper(init0())) }}"
+            ),
+        );
+        report(cli().arg("check").arg(&root.0).arg("--entry-only"), status)
+    };
+    let fits = check("h(h(h(q)))", 0);
+    assert!(budget(&fits, "exact_work").1 > 18_000_000);
+    let refused = check("h(h(h(h(q))))", 1);
+    let (limit, used, remaining, next) = budget(&refused, "exact_work");
+    assert_eq!(limit, 20_000_000);
+    let requested = next.unwrap();
+    assert!(refused.contains(&format!("The selected entry was charged {used} of {limit}")));
+    assert!(refused.contains(&format!(
+        "requested {requested} units with {remaining} remaining"
+    )));
+    assert!(row(&refused, "exact_work").contains("\"requested_by\":\"main::main at main:"));
+    assert!(budget(&refused, "native_exact").3.is_none());
+    assert!(refused.contains("main::helper at main:1:1"));
+}
+
+#[test]
+#[cfg_attr(
+    not(qleisli_native_tests),
+    ignore = "native-kernel gate: requires QLEISLI_KERNEL"
+)]
 fn expensive_expansion_is_scoped_even_near_the_project_ceiling() {
     let source = SourceRoot::new("use live::run; fn main()->Bit{run()}");
     let live = include_str!(
@@ -593,4 +627,5 @@ fn expensive_expansion_is_scoped_even_near_the_project_ceiling() {
     let reachable = report(cli().arg("check").arg(&source.0).arg("--entry-only"), 1);
     assert!(budget(&reachable, "source_expansion").3.is_some());
     assert!(reachable.contains("spare::") || reachable.contains("live::"));
+    assert!(!reachable.contains("outside main::main's source dependencies"));
 }

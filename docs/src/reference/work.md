@@ -96,7 +96,8 @@ observed. These observations give no proof of a program's resource bound.
 - `exact_work` records debits to the enclosing exact budget. `native_exact`
   shows the largest individual native request, or the failed request.
   `requests` counts measured replies and `request_total` sums their reported
-  charges. The enclosing budget includes native charges where required.
+  charges. The native contributors show each function's share of
+  `request_total`. The enclosing budget includes native charges where required.
   Keep these rows separate. A wide pure-leaf check can also hit a nested
   root ceiling whose subtotal is unavailable.
 - `source_judgment` and `retained_scope` cover the supplied source.

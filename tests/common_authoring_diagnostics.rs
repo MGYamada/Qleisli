@@ -651,6 +651,7 @@ fn project_exact_work_separates_computed_lowering_from_the_refused_root_charge()
     let err = qleisli::frontend::compile::check_project_diagnostic(&project.0).unwrap_err();
     assert_eq!(err.code, "limit", "{err:?}");
     let message = &err.message;
+    assert!(message.contains("The project was charged"), "{message}");
     let request = message
         .split_once("native root check requested ")
         .unwrap()
