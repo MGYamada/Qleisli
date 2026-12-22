@@ -103,6 +103,16 @@ class Measurements(unittest.TestCase):
         with self.assertRaises(ValueError):
             summarize(run, jobs, smoke=True)
 
+    def test_smoke_rejects_omitted_audit_even_when_total_count_matches(self):
+        run = self.run | dict(path=".github/workflows/ci.yml")
+        rows = [self.jobs["jobs"][0] | dict(name=name, run_id=1, run_attempt=1)
+                for name in sorted(SMOKE_JOBS)]
+        self.assertIn("check-source-audit", {row["name"] for row in rows})
+        for absent in sorted(SMOKE_JOBS):
+            partial = [row for row in rows if row["name"] != absent]
+            with self.subTest(missing=absent), self.assertRaises(ValueError):
+                summarize(run, dict(total_count=len(partial), jobs=partial), smoke=True)
+
     def test_same_commit_smoke_comparisons_cannot_swap_attempts(self):
         branch = "codex/ci-shadow-case"
         run = self.run | dict(event="workflow_dispatch", path=".github/workflows/ci.yml", head_branch=branch,
