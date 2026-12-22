@@ -38,18 +38,26 @@ fn field(row: &str, key: &str) -> usize {
         .unwrap()
 }
 
-fn row<'a>(report: &'a str, name: &str) -> &'a str {
+fn rows<'a>(report: &'a str, name: &str) -> impl Iterator<Item = &'a str> {
     let label = format!("\"name\":\"{name}\"");
     report
         .split("],\"limit\":")
         .skip(1)
         .map(|rest| rest.split_once('}').unwrap().0)
-        .find(|row| row.contains(&label))
+        .filter(move |row| row.contains(&label))
+}
+
+fn row<'a>(report: &'a str, name: &str) -> &'a str {
+    rows(report, name)
+        .next()
         .unwrap_or_else(|| panic!("no {name} in {report}"))
 }
 
 fn budget(report: &str, name: &str) -> (usize, usize, usize, Option<usize>) {
-    let row = row(report, name);
+    amounts(row(report, name))
+}
+
+fn amounts(row: &str) -> (usize, usize, usize, Option<usize>) {
     let limit = row.split_once(',').unwrap().0.parse::<usize>().unwrap();
     let used = field(row, "used");
     let remaining = field(row, "remaining");
@@ -241,6 +249,22 @@ fn selected_qcp_profile_and_work_report_measure_the_same_subject() {
         let used = field(result, "work_used");
         assert_eq!(used, 4);
         assert_eq!(budget(work, "qcp_logical"), (8192, used, 8192 - used, None));
+        let finite = profile == "finite-logical-v1";
+        let expansions: Vec<_> = rows(work, "source_expansion").collect();
+        assert_eq!(expansions.len(), if finite { 2 } else { 1 });
+        let amount = |unit: &str| {
+            let key = format!("\"unit\":\"{unit}\"");
+            let mut found = expansions.iter().filter(|s| s.contains(&key));
+            let amount = amounts(found.next().unwrap());
+            assert!(found.next().is_none());
+            amount
+        };
+        assert_eq!(amount("work_units"), (100_000, 1_696, 98_304, None));
+        if finite {
+            assert_eq!(amount("retained_cells"), (100_000, 502, 99_498, None));
+        }
+        assert_eq!(rows(work, "selected_calls").count(), 1);
+        assert_eq!(budget(work, "selected_calls").1, if finite { 2 } else { 1 });
     }
 }
 

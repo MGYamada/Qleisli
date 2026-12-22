@@ -90,7 +90,12 @@ observed. These observations give no proof of a program's resource bound.
 
 - `source_expansion` measures the producer's source work or retained cells.
   `selected_calls`, `fold_iterations`, `source_steps`, `basis_evaluation`
-  and `basis_row` show the corresponding specialization limits. A typed
+  and `basis_row` show the corresponding specialization limits. Within
+  an entry, identify a counter by its name, unit and limit. For example,
+  QCP can elaborate a reversible `basis` table and then check its finite
+  implementation. The two `source_expansion` rows measure retained cells
+  and work units separately. The single `selected_calls` row reports the
+  peak across the two independent passes. A typed
   root can continue under a larger `source_with_evidence` ceiling after
   its own producer check. Those readings share the same running total.
 - `exact_work` records debits to the enclosing exact budget. `native_exact`
