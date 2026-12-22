@@ -117,7 +117,7 @@
       "surface_sha256": "d8a51b20fe26a9aea646780792cfbaef01ccd4559194afbdb5c3bd0c447708b9"
     },
     {"id":"foreign","status":"mixed-boundary","blocker":"Full-profile Soundness, source/native/decoder/runtime correspondence and independent specification review remain open; release checks are separate from implementation authority.","evidence":["tests/interop.rs"],"proof_gates":["S05-C1","S05-C2","S05-C3","S05-C4","S05-C5"],"cutover_gates":["MIG-1","MIG-2","MIG-3","MIG-4","MIG-5"],"surface_sha256":"589ec0662b80063f8e1d09b0dd4648981e363e1546a268a59a351b7c5a1ffffc"},
-    {"id":"hierarchy","status":"mixed-boundary","blocker":"Full-profile Soundness, source/native/decoder/runtime correspondence and independent specification review remain open; release checks are separate from implementation authority.","evidence":["tests/hierarchical_host.rs"],"proof_gates":["S05-C1","S05-C2","S05-C3","S05-C4","S05-C5"],"cutover_gates":["MIG-1","MIG-2","MIG-3","MIG-4","MIG-5"],"surface_sha256":"1fdd494566b877fa7da83df5e25f1e2a95e1084ce2fc0b3d35bf12b6392a783b"},
+    {"id":"hierarchy","status":"mixed-boundary","blocker":"Full-profile Soundness, source/native/decoder/runtime correspondence and independent specification review remain open; release checks are separate from implementation authority.","evidence":["tests/hierarchical_host.rs"],"proof_gates":["S05-C1","S05-C2","S05-C3","S05-C4","S05-C5"],"cutover_gates":["MIG-1","MIG-2","MIG-3","MIG-4","MIG-5"],"surface_sha256":"bfdd4101d2215d28ff1b464315ca0ee5d60f7cac9a086cb56ee0b45c620bcd3d"},
     {
       "id": "execution",
       "status": "untrusted-host",
