@@ -38,10 +38,10 @@
             const path_to_root = "../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../searchindex-8df6ccb4.js";
+            window.path_to_searchindex_js = "../searchindex-e10e7c6f.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="../toc-dffef460.js"></script>
+        <script src="../toc-0aa5eb83.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -270,7 +270,12 @@ observed. These observations give no proof of a program’s resource bound.</p>
 <ul>
 <li><code>source_expansion</code> measures the producer’s source work or retained cells.
 <code>selected_calls</code>, <code>fold_iterations</code>, <code>source_steps</code>, <code>basis_evaluation</code>
-and <code>basis_row</code> show the corresponding specialization limits. A typed
+and <code>basis_row</code> show the corresponding specialization limits. Within
+an entry, identify a counter by its name, unit and limit. For example,
+QCP can elaborate a reversible <code>basis</code> table and then check its finite
+implementation. The two <code>source_expansion</code> rows measure retained cells
+and work units separately. The single <code>selected_calls</code> row reports the
+peak across the two independent passes. A typed
 root can continue under a larger <code>source_with_evidence</code> ceiling after
 its own producer check. Those readings share the same running total.</li>
 <li><code>exact_work</code> records debits to the enclosing exact budget. <code>native_exact</code>

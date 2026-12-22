@@ -38,10 +38,10 @@
             const path_to_root = "../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../searchindex-8df6ccb4.js";
+            window.path_to_searchindex_js = "../searchindex-e10e7c6f.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="../toc-dffef460.js"></script>
+        <script src="../toc-0aa5eb83.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -327,6 +327,9 @@ supplies the compiler release and checker compatibility decision. Portable
 replay and wire encoding require a versioned protocol that binds both actual
 executable images.</p>
 <h4 id="development-commands"><a class="header" href="#development-commands">Development commands</a></h4>
+<p>The <a href="command-support.html">command support matrix</a> compares project and named
+entries, QLT probabilities, both QCP metrics and tested documentation on
+the same sources. It includes size limits and coefficient choices.</p>
 <p>The development build accepts <code>qleisli test ROOT</code>, <code>qleisli debug ROOT --entry=MODULE::FUNCTION --claim=I|Z</code> and
 <code>qleisli profile ROOT --entry=MODULE::FUNCTION [--nat=NAME=N]... [--paradigm=R_3|R_infty] [--lifetimes | --target=clifford-t]</code>.
 <a href="https://github.com/MGYamada/Qleisli/blob/main/qdb/PLAN.md#development-cargo-environments">Standalone builds</a>
@@ -518,10 +521,30 @@ covers all loaded declarations. Concrete obligations follow the selected
 implementation, its original dependencies and the evidence they require.
 The profile needs no retained instance for an unrelated <code>ctrl</code>
 declaration. Each applicable <code>ctrl</code> requires its own checked interval. Use <code>qleisli check &lt;source-root&gt;</code> to check every concrete root.</p>
-<p>The default CLI profile, <code>hierarchy-logical-v1</code>, requires a pure unitary
-entry. It cannot count coherent <code>basis</code> tables or <code>with_computed</code> scopes.
-For supported computed scopes, use <code>--lifetimes</code> to examine workspace and
-depth. The profiler has no <code>--ir-profile</code> option.</p>
+<p>The default CLI command requires an exported pure unitary entry. Read the
+<code>profile</code> field before comparing reports. QCP selects the representation
+before native checking. A failed check ends the request. The profiler has
+no <code>--ir-profile</code> option.</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Profile</th><th>When selected</th><th>Main count</th></tr>
+</thead>
+<tbody>
+<tr><td><code>hierarchy-logical-v1</code></td><td>Default for compact implementations, including structural <a href="coherent-basis.html#concrete-profiles-and-proof-boundary">zero-width basis conversions</a></td><td>Expanded <code>primitive_operations</code></td></tr>
+<tr><td><code>finite-logical-v1</code></td><td>Default for a resolved call graph containing <code>with_computed</code> or a specialized <code>basis</code> table outside the hierarchy transport</td><td>Scheduled Raw <code>logical_actions</code></td></tr>
+<tr><td><code>raw-workspace-v1</code></td><td>Explicit <code>--lifetimes</code></td><td>Scheduled Raw <code>logical_actions</code></td></tr>
+</tbody>
+</table>
+</div>
+<p>Both finite profiles use the selected runtime compiler and bind the actual
+Raw artifact and native request. The default honors the chosen coefficient
+domain. The finite emitter requires phases in multiples of one eighth
+of a turn even in <code>R_infty</code>. Explicit <code>--lifetimes</code> requires <code>R_3</code> and
+measures a straight-line unitary Raw body even when the entry declares a
+more general effect. A schedule grants no additional operation access. A
+Clifford+T target request on <code>finite-logical-v1</code> preserves the logical
+report, marks the mapping unsupported and exits 1 with a null target T count.</p>
 <p>The hierarchy counts the checked implementation.
 It summarizes each stored definition once in dependency order. Every child
 reference contributes one definition call per invocation. A repeat scales
@@ -561,10 +584,29 @@ one unit per input owner, input wire and Raw operation, with a ceiling of
 8,192 units. Other Raw operations receive an explicit unsupported outcome.
 The target T count is unavailable without a target decomposition. The future
 QLT <code>cost(f)</code> uses these logical metric names, identity and units.</p>
-<p>Pass <code>--lifetimes</code> to select <code>raw-workspace-v1</code> instead of the hierarchy
-profile. This requests ordinary runtime checking on the original R₃
-source and binds the resulting Raw artifact and native request. It uses
-the straight-line wire rules above and supports two kinds of scope.</p>
+<p>The two finite CLI profiles use the straight-line wire rules above. Both
+report <code>data_width</code>, <code>logical_actions</code>, <code>dependency_depth</code>, <code>peak_live</code>,
+<code>peak_workspace</code> and scratch intervals. For <code>finite-logical-v1</code>,
+<code>logical_width</code> equals the input data width. The following rules count
+actions on the checked implementation.</p>
+<ul>
+<li>A reversible <code>LiftBasis</code> table costs one action on all its input wires.
+The zero-width identity costs zero. For example, the two-bit map
+<code>(a, b) ↦ (a, a xor b)</code> takes one layer with two live wires and no scratch.</li>
+<li>For a flat <code>ApplyUnitary</code> circuit, each Hadamard or monomial step costs
+one action on its target axes and controls. A checked function call
+expands its implementation circuit in the given axis order. An adjoint
+reverses step order. Every enclosed action depends on the outer controls.
+Thus a call of the standard CNOT uses three layers for the controlled
+H, phase and H. Calls with internal workspace or branch operations
+receive no schedule because circuit extraction can hide their costs.</li>
+<li>The same 8,192-unit limit charges each visited circuit step, each target
+and control axis including inherited controls, and each Raw operation
+inspected in a called implementation. A table is charged as one operation,
+independently of its size. The source and native checks have separate
+limits for constructing and checking the table.</li>
+</ul>
+<p>Two kinds of computed scope have explicit workspace rules.</p>
 <ul>
 <li>For <code>ComputeUseUncompute</code>, each forward and inverse XOR table is one
 logical action on the entire source and its fresh scratch wires.</li>
@@ -593,7 +635,8 @@ control against the same 8,192 units. Each structural XOR step adds one
 unit for the step, one for its scratch target and one per control. Arithmetic overflow fails
 the request.</p>
 <p>Unsupported operations, wireless scalar actions, measurement, classical
-feedback and coherent branches receive no schedule. The report leaves
+feedback and Raw <code>QuantumIf</code> branches receive no schedule. A source <code>qif</code>
+lowered to flat controlled steps uses the circuit rule above. The report leaves
 expected depth unavailable without a branch probability model. Logical
 action counts exclude synthesis, routing and device timing. For example,
 two disjoint H gates have depth one. Two H gates on one wire have depth
@@ -1492,7 +1535,7 @@ compatibility refusals come from
                                 <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M41.4 233.4c-12.5 12.5-12.5 32.8 0 45.3l160 160c12.5 12.5 32.8 12.5 45.3 0s12.5-32.8 0-45.3L109.3 256 246.6 118.6c12.5-12.5 12.5-32.8 0-45.3s-32.8-12.5-45.3 0l-160 160z"/></svg></span>
                             </a>
 
-                            <a rel="next prefetch" href="../reference/elaboration.html" class="mobile-nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                            <a rel="next prefetch" href="../reference/command-support.html" class="mobile-nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
                                 <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M278.6 233.4c12.5 12.5 12.5 32.8 0 45.3l-160 160c-12.5 12.5-32.8 12.5-45.3 0s-12.5-32.8 0-45.3L210.7 256 73.4 118.6c-12.5-12.5-12.5-32.8 0-45.3s32.8-12.5 45.3 0l160 160z"/></svg></span>
                             </a>
 
@@ -1506,7 +1549,7 @@ compatibility refusals come from
                         <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M41.4 233.4c-12.5 12.5-12.5 32.8 0 45.3l160 160c12.5 12.5 32.8 12.5 45.3 0s12.5-32.8 0-45.3L109.3 256 246.6 118.6c12.5-12.5 12.5-32.8 0-45.3s-32.8-12.5-45.3 0l-160 160z"/></svg></span>
                     </a>
 
-                    <a rel="next prefetch" href="../reference/elaboration.html" class="nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                    <a rel="next prefetch" href="../reference/command-support.html" class="nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
                         <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M278.6 233.4c12.5 12.5 12.5 32.8 0 45.3l-160 160c-12.5 12.5-32.8 12.5-45.3 0s-12.5-32.8 0-45.3L210.7 256 73.4 118.6c-12.5-12.5-12.5-32.8 0-45.3s32.8-12.5 45.3 0l160 160z"/></svg></span>
                     </a>
             </nav>

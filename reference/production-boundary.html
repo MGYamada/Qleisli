@@ -38,10 +38,10 @@
             const path_to_root = "../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../searchindex-8df6ccb4.js";
+            window.path_to_searchindex_js = "../searchindex-e10e7c6f.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="../toc-dffef460.js"></script>
+        <script src="../toc-0aa5eb83.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -762,11 +762,15 @@ the full types of the source or prove their preservation.</li>
 <tr><td>Aggregate identity bytes</td><td>1 MiB</td></tr>
 <tr><td>Depth of a result tree</td><td>64</td></tr>
 <tr><td>Nodes of a result tree</td><td>4,096</td></tr>
-<tr><td>Dense reconstruction</td><td>Six bits, with the shared work and JSON limits</td></tr>
+<tr><td>Dense reconstruction</td><td>Seven quantum bits for the input, residual output and each event matrix, subject to the shared work and JSON limits</td></tr>
 <tr><td>Transport</td><td>16 MiB</td></tr>
 </tbody>
 </table>
 </div>
+<p>The <a href="https://github.com/MGYamada/Qleisli/blob/main/scripts/test_native_verification.py">native boundary test</a>
+discards a one-bit input and prepares fresh output bits in the zero state.
+Comparing the two original graphs succeeds with six or seven output bits.
+Eight exceed this contract’s limit.</p>
 <blockquote>
 <p><strong>Implementation note.</strong> The private Rust instrument handle retains both
 original accepted artifacts, the complete signature, the source identity and
@@ -937,7 +941,10 @@ independent ordinary-value relation.</li>
 <li>An invalid enum code, a changed nominal identity, a reordered field or axis,
 or a hidden Observe under a pure label refuses.</li>
 <li>A declared public Observe bound is retained even for a pure implementation.</li>
-<li>The six-bit instrument limit and the carrier and work limits apply.</li>
+<li>Ordinary input and result carriers each hold at most six physical bits.
+Internal Raw instrument reconstruction has its own eight-bit dense ceiling.
+Work and operation-specific limits can stop reconstruction earlier. See
+<a href="command-support.html#choosing-a-route">the measured correction examples</a>.</li>
 </ul>
 <p>Rules for source rows:</p>
 <ul>
@@ -1050,7 +1057,9 @@ input and of the output, and their complete logical Gram sum.</li>
 <li>Physical padding may not leak into a logical result.</li>
 <li>Observation stays Observe, and a Unitary label requires equal logical
 dimensions.</li>
-<li>The six-bit dense component limit and the work limits apply.</li>
+<li>The input and output codes each have a six-physical-bit limit. The
+separate eight-bit ceiling for dense Raw instrument reconstruction and
+the operation-specific and work limits also apply.</li>
 <li>QLV3 uses the <code>finite-runtime-root-evidence-v2</code> QDV view. In order, it
 compares a SHA-256 digest of the original QIRF bytes, a SHA-256 digest of
 the original request bytes, the actual retained graph and all typed request

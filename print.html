@@ -39,10 +39,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-8df6ccb4.js";
+            window.path_to_searchindex_js = "searchindex-e10e7c6f.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-dffef460.js"></script>
+        <script src="toc-0aa5eb83.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -1320,6 +1320,9 @@ only the last lines of their output. This lesson goes through the commands
 one at a time on a single small program. At the end you will know what each
 command reports, and which questions the report leaves for the next part of
 the book.</p>
+<p>The <a href="#command-support-by-example">command support matrix</a> shows when
+one example can also run by name, in QLT or in a documentation test, and
+which part of it you can profile.</p>
 <h2 id="a-program-to-work-on"><a class="header" href="#a-program-to-work-on">A program to work on</a></h2>
 <p>Replace <code>bit-lab/main.qli</code> with a coin flip. The lines that begin with <code>//!</code>
 and <code>///</code> are documentation comments.</p>
@@ -6267,7 +6270,12 @@ observed. These observations give no proof of a program’s resource bound.</p>
 <ul>
 <li><code>source_expansion</code> measures the producer’s source work or retained cells.
 <code>selected_calls</code>, <code>fold_iterations</code>, <code>source_steps</code>, <code>basis_evaluation</code>
-and <code>basis_row</code> show the corresponding specialization limits. A typed
+and <code>basis_row</code> show the corresponding specialization limits. Within
+an entry, identify a counter by its name, unit and limit. For example,
+QCP can elaborate a reversible <code>basis</code> table and then check its finite
+implementation. The two <code>source_expansion</code> rows measure retained cells
+and work units separately. The single <code>selected_calls</code> row reports the
+peak across the two independent passes. A typed
 root can continue under a larger <code>source_with_evidence</code> ceiling after
 its own producer check. Those readings share the same running total.</li>
 <li><code>exact_work</code> records debits to the enclosing exact budget. <code>native_exact</code>
@@ -6657,6 +6665,9 @@ supplies the compiler release and checker compatibility decision. Portable
 replay and wire encoding require a versioned protocol that binds both actual
 executable images.</p>
 <h4 id="development-commands"><a class="header" href="#development-commands">Development commands</a></h4>
+<p>The <a href="#command-support-by-example">command support matrix</a> compares project and named
+entries, QLT probabilities, both QCP metrics and tested documentation on
+the same sources. It includes size limits and coefficient choices.</p>
 <p>The development build accepts <code>qleisli test ROOT</code>, <code>qleisli debug ROOT --entry=MODULE::FUNCTION --claim=I|Z</code> and
 <code>qleisli profile ROOT --entry=MODULE::FUNCTION [--nat=NAME=N]... [--paradigm=R_3|R_infty] [--lifetimes | --target=clifford-t]</code>.
 <a href="https://github.com/MGYamada/Qleisli/blob/main/qdb/PLAN.md#development-cargo-environments">Standalone builds</a>
@@ -6848,10 +6859,30 @@ covers all loaded declarations. Concrete obligations follow the selected
 implementation, its original dependencies and the evidence they require.
 The profile needs no retained instance for an unrelated <code>ctrl</code>
 declaration. Each applicable <code>ctrl</code> requires its own checked interval. Use <code>qleisli check &lt;source-root&gt;</code> to check every concrete root.</p>
-<p>The default CLI profile, <code>hierarchy-logical-v1</code>, requires a pure unitary
-entry. It cannot count coherent <code>basis</code> tables or <code>with_computed</code> scopes.
-For supported computed scopes, use <code>--lifetimes</code> to examine workspace and
-depth. The profiler has no <code>--ir-profile</code> option.</p>
+<p>The default CLI command requires an exported pure unitary entry. Read the
+<code>profile</code> field before comparing reports. QCP selects the representation
+before native checking. A failed check ends the request. The profiler has
+no <code>--ir-profile</code> option.</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Profile</th><th>When selected</th><th>Main count</th></tr>
+</thead>
+<tbody>
+<tr><td><code>hierarchy-logical-v1</code></td><td>Default for compact implementations, including structural <a href="#concrete-profiles-and-proof-boundary">zero-width basis conversions</a></td><td>Expanded <code>primitive_operations</code></td></tr>
+<tr><td><code>finite-logical-v1</code></td><td>Default for a resolved call graph containing <code>with_computed</code> or a specialized <code>basis</code> table outside the hierarchy transport</td><td>Scheduled Raw <code>logical_actions</code></td></tr>
+<tr><td><code>raw-workspace-v1</code></td><td>Explicit <code>--lifetimes</code></td><td>Scheduled Raw <code>logical_actions</code></td></tr>
+</tbody>
+</table>
+</div>
+<p>Both finite profiles use the selected runtime compiler and bind the actual
+Raw artifact and native request. The default honors the chosen coefficient
+domain. The finite emitter requires phases in multiples of one eighth
+of a turn even in <code>R_infty</code>. Explicit <code>--lifetimes</code> requires <code>R_3</code> and
+measures a straight-line unitary Raw body even when the entry declares a
+more general effect. A schedule grants no additional operation access. A
+Clifford+T target request on <code>finite-logical-v1</code> preserves the logical
+report, marks the mapping unsupported and exits 1 with a null target T count.</p>
 <p>The hierarchy counts the checked implementation.
 It summarizes each stored definition once in dependency order. Every child
 reference contributes one definition call per invocation. A repeat scales
@@ -6891,10 +6922,29 @@ one unit per input owner, input wire and Raw operation, with a ceiling of
 8,192 units. Other Raw operations receive an explicit unsupported outcome.
 The target T count is unavailable without a target decomposition. The future
 QLT <code>cost(f)</code> uses these logical metric names, identity and units.</p>
-<p>Pass <code>--lifetimes</code> to select <code>raw-workspace-v1</code> instead of the hierarchy
-profile. This requests ordinary runtime checking on the original R₃
-source and binds the resulting Raw artifact and native request. It uses
-the straight-line wire rules above and supports two kinds of scope.</p>
+<p>The two finite CLI profiles use the straight-line wire rules above. Both
+report <code>data_width</code>, <code>logical_actions</code>, <code>dependency_depth</code>, <code>peak_live</code>,
+<code>peak_workspace</code> and scratch intervals. For <code>finite-logical-v1</code>,
+<code>logical_width</code> equals the input data width. The following rules count
+actions on the checked implementation.</p>
+<ul>
+<li>A reversible <code>LiftBasis</code> table costs one action on all its input wires.
+The zero-width identity costs zero. For example, the two-bit map
+<code>(a, b) ↦ (a, a xor b)</code> takes one layer with two live wires and no scratch.</li>
+<li>For a flat <code>ApplyUnitary</code> circuit, each Hadamard or monomial step costs
+one action on its target axes and controls. A checked function call
+expands its implementation circuit in the given axis order. An adjoint
+reverses step order. Every enclosed action depends on the outer controls.
+Thus a call of the standard CNOT uses three layers for the controlled
+H, phase and H. Calls with internal workspace or branch operations
+receive no schedule because circuit extraction can hide their costs.</li>
+<li>The same 8,192-unit limit charges each visited circuit step, each target
+and control axis including inherited controls, and each Raw operation
+inspected in a called implementation. A table is charged as one operation,
+independently of its size. The source and native checks have separate
+limits for constructing and checking the table.</li>
+</ul>
+<p>Two kinds of computed scope have explicit workspace rules.</p>
 <ul>
 <li>For <code>ComputeUseUncompute</code>, each forward and inverse XOR table is one
 logical action on the entire source and its fresh scratch wires.</li>
@@ -6923,7 +6973,8 @@ control against the same 8,192 units. Each structural XOR step adds one
 unit for the step, one for its scratch target and one per control. Arithmetic overflow fails
 the request.</p>
 <p>Unsupported operations, wireless scalar actions, measurement, classical
-feedback and coherent branches receive no schedule. The report leaves
+feedback and Raw <code>QuantumIf</code> branches receive no schedule. A source <code>qif</code>
+lowered to flat controlled steps uses the circuit rule above. The report leaves
 expected depth unavailable without a branch probability model. Logical
 action counts exclude synthesis, routing and device timing. For example,
 two disjoint H gates have depth one. Two H gates on one wire have depth
@@ -7813,6 +7864,180 @@ compatibility refusals come from
 <a href="https://github.com/MGYamada/Qleisli/issues/823">#823</a>.</li>
 </ul>
 <p>Copyright 2026 Qleisli Project Contributors. SPDX-License-Identifier: Apache-2.0.</p>
+<div style="break-before: page; page-break-before: always;"></div>
+<h1 id="command-support-by-example"><a class="header" href="#command-support-by-example">Command support by example</a></h1>
+<p>A program that runs in its project may hit a size limit in an
+example or require a different exact coefficient domain. The tables below
+use the same source file on every command. Follow a fixture link to see the
+complete input, including its readout.</p>
+<h2 id="reading-the-tables"><a class="header" href="#reading-the-tables">Reading the tables</a></h2>
+<ul>
+<li><strong>S</strong> means the command succeeded and its result passed the checks below.</li>
+<li><strong>C</strong> means the same, at a boundary described below. <code>word6</code> uses the
+full ordinary result width, <code>narrow7</code> returns only the corrected bit
+and <code>phase4</code> needs wider coefficients.</li>
+<li><strong>U</strong> means the operation is in scope and the implementation refuses it.</li>
+<li><strong>B</strong> would indicate an exhausted budget in scope.</li>
+<li><strong>N</strong> means the requested operation, domain or declared capacity excludes
+the case. CI runs that command and checks its refusal.</li>
+<li><strong>R</strong> marks the required ownership error in the invalid <code>double-move</code> control.</li>
+</ul>
+<p>Project check and run use <code>qleisli check .</code> and <code>qleisli run .</code>. Entry only
+adds <code>--entry-only</code> to project checking. Named check and run instead supply
+<code>--entry=main::main --module=main=main.qli --ir-profile=auto</code>. Each of these
+commands selects the indicated <code>--paradigm</code>. The explicit hierarchy probe
+changes only the named IR profile.</p>
+<p>The first table uses <code>R_3</code> on project, named and QCP commands. QLT and the
+finite documentation runner use their own fixed profiles with the same
+eighth-turn restriction. The other tables use <code>R_infty</code>. QCP measures the
+pure operation called by <code>main</code>, normally <code>main::apply</code> and for <code>wrapped</code>
+the entry <code>main::wrapped</code>. Where there is no such operation, the probe
+submits <code>main::main</code> itself. Every input is closed, with no static arguments.</p>
+<!-- route-matrix:start -->
+<p>CI counts <strong>3 mismatches</strong> across the following command profiles.</p>
+<h3 id="eighth-turn-profiles"><a class="header" href="#eighth-turn-profiles">Eighth-turn profiles</a></h3>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Fixture</th><th>Project check</th><th>Entry only</th><th>Project run</th><th>Named check</th><th>Named run</th><th>QLT</th><th>QCP</th><th>Lifetimes</th><th>Doc test</th></tr>
+</thead>
+<tbody>
+<tr><td><a href="https://github.com/MGYamada/Qleisli/blob/main/tests/fixtures/authoring_sessions/command-routes-v035/basis.qli">basis</a></td><td>S</td><td>S</td><td>S</td><td>S</td><td>S</td><td>S</td><td>S</td><td>S</td><td>S</td></tr>
+<tr><td><a href="https://github.com/MGYamada/Qleisli/blob/main/tests/fixtures/authoring_sessions/command-routes-v035/computed.qli">computed</a></td><td>S</td><td>S</td><td>S</td><td>S</td><td>S</td><td>S</td><td>S</td><td>S</td><td>S</td></tr>
+<tr><td><a href="https://github.com/MGYamada/Qleisli/blob/main/tests/fixtures/authoring_sessions/command-routes-v035/wrapped.qli">wrapped</a></td><td>S</td><td>S</td><td>S</td><td>S</td><td>S</td><td>S</td><td>S</td><td>S</td><td>S</td></tr>
+<tr><td><a href="https://github.com/MGYamada/Qleisli/blob/main/tests/fixtures/authoring_sessions/command-routes-v035/if.qli">if</a></td><td>S</td><td>S</td><td>S</td><td>S</td><td>S</td><td>S</td><td>N</td><td>N</td><td>S</td></tr>
+<tr><td><a href="https://github.com/MGYamada/Qleisli/blob/main/tests/fixtures/authoring_sessions/command-routes-v035/word6.qli">word6</a></td><td>S</td><td>S</td><td>S</td><td>C</td><td>C</td><td>C</td><td>N</td><td>N</td><td>C</td></tr>
+<tr><td><a href="https://github.com/MGYamada/Qleisli/blob/main/tests/fixtures/authoring_sessions/command-routes-v035/narrow7.qli">narrow7</a></td><td>S</td><td>S</td><td>S</td><td>C</td><td>C</td><td>C</td><td>N</td><td>N</td><td>C</td></tr>
+<tr><td><a href="https://github.com/MGYamada/Qleisli/blob/main/tests/fixtures/authoring_sessions/command-routes-v035/word8.qli">word8</a></td><td>S</td><td>S</td><td>S</td><td>N</td><td>N</td><td>N</td><td>N</td><td>N</td><td>N</td></tr>
+<tr><td><a href="https://github.com/MGYamada/Qleisli/blob/main/tests/fixtures/authoring_sessions/command-routes-v035/word9.qli">word9</a></td><td>S</td><td>S</td><td>S</td><td>N</td><td>N</td><td>N</td><td>N</td><td>N</td><td>N</td></tr>
+<tr><td><a href="https://github.com/MGYamada/Qleisli/blob/main/tests/fixtures/authoring_sessions/command-routes-v035/ctrl.qli">ctrl</a></td><td>S</td><td>S</td><td>S</td><td>S</td><td>S</td><td>S</td><td>S</td><td>S</td><td>S</td></tr>
+<tr><td><a href="https://github.com/MGYamada/Qleisli/blob/main/tests/fixtures/authoring_sessions/command-routes-v035/plain.qli">plain</a></td><td>S</td><td>S</td><td>S</td><td>S</td><td>S</td><td>S</td><td>S</td><td>S</td><td>S</td></tr>
+<tr><td><a href="https://github.com/MGYamada/Qleisli/blob/main/tests/fixtures/authoring_sessions/command-routes-v035/unused.qli">unused</a></td><td>S</td><td>S</td><td>S</td><td>S</td><td>S</td><td>S</td><td>S</td><td>S</td><td>S</td></tr>
+<tr><td><a href="https://github.com/MGYamada/Qleisli/blob/main/tests/fixtures/authoring_sessions/command-routes-v035/phase3.qli">phase3</a></td><td>S</td><td>S</td><td>S</td><td>S</td><td>S</td><td>S</td><td>S</td><td>S</td><td>S</td></tr>
+<tr><td><a href="https://github.com/MGYamada/Qleisli/blob/main/tests/fixtures/authoring_sessions/command-routes-v035/phase4.qli">phase4</a></td><td>N</td><td>N</td><td>N</td><td>N</td><td>N</td><td>N</td><td>N</td><td>N</td><td>N</td></tr>
+<tr><td><a href="https://github.com/MGYamada/Qleisli/blob/main/tests/fixtures/authoring_sessions/affine-ownership-v035/attempt-01/main.qli">affine</a></td><td>S</td><td>S</td><td>S</td><td>S</td><td>S</td><td>S</td><td>N</td><td>N</td><td>S</td></tr>
+<tr><td><a href="https://github.com/MGYamada/Qleisli/blob/main/tests/fixtures/authoring_sessions/affine-ownership-v035/counterexample/main.qli">double-move</a></td><td>R</td><td>R</td><td>R</td><td>R</td><td>R</td><td>R</td><td>R</td><td>R</td><td>R</td></tr>
+</tbody>
+</table>
+</div>
+<h3 id="wider-dyadic-profiles"><a class="header" href="#wider-dyadic-profiles">Wider dyadic profiles</a></h3>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Fixture</th><th>Project check</th><th>Entry only</th><th>Project run</th><th>Named check</th><th>Named run</th><th>QCP</th></tr>
+</thead>
+<tbody>
+<tr><td><a href="https://github.com/MGYamada/Qleisli/blob/main/tests/fixtures/authoring_sessions/command-routes-v035/basis.qli">basis</a></td><td>S</td><td>S</td><td>S</td><td>S</td><td>S</td><td>S</td></tr>
+<tr><td><a href="https://github.com/MGYamada/Qleisli/blob/main/tests/fixtures/authoring_sessions/command-routes-v035/computed.qli">computed</a></td><td>S</td><td>S</td><td>S</td><td>S</td><td>S</td><td>S</td></tr>
+<tr><td><a href="https://github.com/MGYamada/Qleisli/blob/main/tests/fixtures/authoring_sessions/command-routes-v035/wrapped.qli">wrapped</a></td><td>S</td><td>S</td><td>S</td><td>S</td><td>S</td><td>S</td></tr>
+<tr><td><a href="https://github.com/MGYamada/Qleisli/blob/main/tests/fixtures/authoring_sessions/command-routes-v035/if.qli">if</a></td><td>S</td><td>S</td><td>S</td><td>S</td><td>S</td><td>N</td></tr>
+<tr><td><a href="https://github.com/MGYamada/Qleisli/blob/main/tests/fixtures/authoring_sessions/command-routes-v035/word6.qli">word6</a></td><td>S</td><td>S</td><td>S</td><td>C</td><td>C</td><td>N</td></tr>
+<tr><td><a href="https://github.com/MGYamada/Qleisli/blob/main/tests/fixtures/authoring_sessions/command-routes-v035/narrow7.qli">narrow7</a></td><td>S</td><td>S</td><td>S</td><td>C</td><td>C</td><td>N</td></tr>
+<tr><td><a href="https://github.com/MGYamada/Qleisli/blob/main/tests/fixtures/authoring_sessions/command-routes-v035/word8.qli">word8</a></td><td>S</td><td>S</td><td>S</td><td>N</td><td>N</td><td>N</td></tr>
+<tr><td><a href="https://github.com/MGYamada/Qleisli/blob/main/tests/fixtures/authoring_sessions/command-routes-v035/word9.qli">word9</a></td><td>S</td><td>S</td><td>S</td><td>N</td><td>N</td><td>N</td></tr>
+<tr><td><a href="https://github.com/MGYamada/Qleisli/blob/main/tests/fixtures/authoring_sessions/command-routes-v035/ctrl.qli">ctrl</a></td><td>S</td><td>S</td><td>S</td><td>S</td><td>S</td><td>S</td></tr>
+<tr><td><a href="https://github.com/MGYamada/Qleisli/blob/main/tests/fixtures/authoring_sessions/command-routes-v035/plain.qli">plain</a></td><td>S</td><td>S</td><td>S</td><td>S</td><td>S</td><td>S</td></tr>
+<tr><td><a href="https://github.com/MGYamada/Qleisli/blob/main/tests/fixtures/authoring_sessions/command-routes-v035/unused.qli">unused</a></td><td>S</td><td>S</td><td>S</td><td>S</td><td>S</td><td>S</td></tr>
+<tr><td><a href="https://github.com/MGYamada/Qleisli/blob/main/tests/fixtures/authoring_sessions/command-routes-v035/phase3.qli">phase3</a></td><td>S</td><td>S</td><td>S</td><td>S</td><td>S</td><td>S</td></tr>
+<tr><td><a href="https://github.com/MGYamada/Qleisli/blob/main/tests/fixtures/authoring_sessions/command-routes-v035/phase4.qli">phase4</a></td><td>U</td><td>U</td><td>U</td><td>C</td><td>C</td><td>C</td></tr>
+<tr><td><a href="https://github.com/MGYamada/Qleisli/blob/main/tests/fixtures/authoring_sessions/affine-ownership-v035/attempt-01/main.qli">affine</a></td><td>S</td><td>S</td><td>S</td><td>S</td><td>S</td><td>N</td></tr>
+<tr><td><a href="https://github.com/MGYamada/Qleisli/blob/main/tests/fixtures/authoring_sessions/affine-ownership-v035/counterexample/main.qli">double-move</a></td><td>R</td><td>R</td><td>R</td><td>R</td><td>R</td><td>R</td></tr>
+</tbody>
+</table>
+</div>
+<h3 id="explicit-wider-phase-commands"><a class="header" href="#explicit-wider-phase-commands">Explicit wider phase commands</a></h3>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Fixture</th><th>Named hierarchy run</th></tr>
+</thead>
+<tbody>
+<tr><td><a href="https://github.com/MGYamada/Qleisli/blob/main/tests/fixtures/authoring_sessions/command-routes-v035/phase3.qli">phase3</a></td><td>S</td></tr>
+<tr><td><a href="https://github.com/MGYamada/Qleisli/blob/main/tests/fixtures/authoring_sessions/command-routes-v035/phase4.qli">phase4</a></td><td>C</td></tr>
+</tbody>
+</table>
+</div>
+<!-- route-matrix:end -->
+<h2 id="choosing-a-route"><a class="header" href="#choosing-a-route">Choosing a route</a></h2>
+<p><strong>Finer phases.</strong> Both phase examples start with a Hadamard and accumulate
+a half turn before the final Hadamard. A correct run observes <code>1</code>. The
+eighth-turn example needs four applications and the sixteenth needs eight.
+The latter cannot run exactly in <code>R_3</code>. No tested QLT, lifetime or
+documentation profile supports that finer phase. Project checking and
+execution require eighth-turn Raw phases even under <code>R_infty</code>.
+Those refusals count as gaps because the named route accepts the same
+source in the wider domain.</p>
+<p>For that example, copy <a href="https://github.com/MGYamada/Qleisli/blob/main/tests/fixtures/authoring_sessions/command-routes-v035/Qlirgo.toml">the manifest</a>
+and <a href="https://github.com/MGYamada/Qleisli/blob/main/tests/fixtures/authoring_sessions/command-routes-v035/phase4.qli">the sixteenth-turn input</a>
+into an empty directory, naming the source <code>main.qli</code>. With the matching
+tools and checker, run these tested commands there. The first executes the
+whole example. The second counts the phase operation once.</p>
+<pre><code class="language-sh">qleisli run --entry=main::main --module=main=main.qli --ir-profile=hierarchy --paradigm=R_infty --format=json
+qleisli profile . --entry=main::apply --paradigm=R_infty --format=json
+</code></pre>
+<p><strong>Measured control.</strong> The <code>if</code> example measures the flag and the selected
+qubit. Only <code>00</code> and <code>11</code> occur, each with probability one half. In the
+word examples the first measured output bit varies and the rest stay zero.</p>
+<p>The selected ordinary carrier holds at most six result bits. A typed word
+can have at most eight bits. <code>word8</code> hits the carrier limit and <code>word9</code> hits
+the word limit. The <code>narrow7</code> fixture uses seven qubits internally but
+returns just the corrected bit. It fits the carrier. In both wider
+full-readout cases the message points to the selecting <code>if</code>
+and retains the location where checking reached the limit. The same files
+run with <code>qleisli run . --paradigm=R_infty --format=json</code>. For these full
+readouts there is no tested named, QLT or documentation route above six.
+A smaller result can exhaust other work budgets.</p>
+<p><strong>Profiling measurement.</strong> None of the selected QCP metrics describes
+the measurement-dependent arms, or the observing ownership example.
+There is no supported schedule for those entries in these profiles. The
+ownership counterexample must fail the common source check before the
+profiler considers a metric.</p>
+<h2 id="what-a-passing-cell-checks"><a class="header" href="#what-a-passing-cell-checks">What a passing cell checks</a></h2>
+<ul>
+<li><code>basis</code> preserves two reference bits and reports the image of every
+two-bit input under <code>(a,b) ↦ (a,a xor b)</code>. The four joint results
+<code>0000</code>, <code>1011</code>, <code>0101</code> and <code>1110</code> have equal probability.</li>
+<li><code>computed</code> and <code>wrapped</code> put a phase on a computed copy between
+Hadamards. Omitting the phase changes the result from <code>1</code> to <code>0</code>.</li>
+<li><code>ctrl</code> measures the original reference, the retained control and the
+target. The equal outcomes <code>000</code> and <code>111</code> test both control settings.
+Adding the unused register helper to <code>plain</code> must keep its verdict,
+probabilities and profile counts, including work, unchanged.</li>
+<li><code>affine</code> uses two distinct classical owners and returns <code>0</code>.
+<code>double-move</code> reads a field of the owner just transferred to a function.</li>
+</ul>
+<p>For <a href="#development-commands">QLT and QCP</a>, each QLT
+assertion uses <code>probabilities(main)</code> in <code>closed-probabilities-f64-v2</code>.
+The test compares the complete basis vector in ordinal order. CI also
+checks that vector, project and named results and the observed
+<code>qlirgo doc --test</code> distribution against the same written-order reference
+to absolute tolerance <code>10^-12</code>. The finite documentation runner’s own
+tolerance is <code>10^-9</code>. These are numerical regression tests. They do not
+establish source preservation or relax any exact checking obligation.</p>
+<p>The default QCP profile checks the gates, calls, controls and width of
+<code>hierarchy-logical-v1</code> or the checked finite schedule in <code>finite-logical-v1</code>.
+The <code>--lifetimes</code> column uses <code>raw-workspace-v1</code>, restricted to <code>R_3</code>.
+On <code>basis</code> the finite metrics count one two-bit action and no scratch.
+Each computed oracle has three dependent actions and one scratch wire
+live from layer 1 through 3. The controlled operation has one hierarchy
+control over three primitives and three dependent actions on two live
+wires in the lifetime schedule. These are structural measurements.</p>
+<h2 id="limits-and-comparison-rules"><a class="header" href="#limits-and-comparison-rules">Limits and comparison rules</a></h2>
+<p>The typed selected producer has a 100,000-unit allowance. Project
+production uses 1,000,000 units. The exact work allowance is 20,000,000.
+QLT allows eight live qubits, eight output bits, one million steps per
+simulation and ten million reserved steps per suite. Documentation examples
+allow 16 qubits, 256 result bits and one million steps. QCP allows 8,192
+analysis work units, with at most 16 live wires in a lifetime schedule.
+See <a href="#checking-the-budget">checking the budget</a> for the counters.</p>
+<p>The <a href="https://github.com/MGYamada/Qleisli/blob/main/.github/ci/route-matrix.json">machine-readable matrix</a>
+fixes applicability, domains, limits, wrapper identities and expected
+measurements before the commands run. An applicable refusal counts once
+when another comparable route accepts the same valid input in the same
+domain. <a href="https://github.com/MGYamada/Qleisli/blob/main/.github/ci/README.md#command-support">CI</a>
+reports the cells and diagnostics, protects prior successes and requires
+the exact set and ceiling to fall with each fix. Missing checks, incorrect
+results and refusals on the four required constructs fail independently.</p>
 <div style="break-before: page; page-break-before: always;"></div>
 <h1 id="surface-to-core-elaboration"><a class="header" href="#surface-to-core-elaboration">Surface-to-core elaboration</a></h1>
 <p>An <strong>elaboration</strong> is the expansion of one surface form of a <code>.qli</code> program
@@ -21858,11 +22083,15 @@ the full types of the source or prove their preservation.</li>
 <tr><td>Aggregate identity bytes</td><td>1 MiB</td></tr>
 <tr><td>Depth of a result tree</td><td>64</td></tr>
 <tr><td>Nodes of a result tree</td><td>4,096</td></tr>
-<tr><td>Dense reconstruction</td><td>Six bits, with the shared work and JSON limits</td></tr>
+<tr><td>Dense reconstruction</td><td>Seven quantum bits for the input, residual output and each event matrix, subject to the shared work and JSON limits</td></tr>
 <tr><td>Transport</td><td>16 MiB</td></tr>
 </tbody>
 </table>
 </div>
+<p>The <a href="https://github.com/MGYamada/Qleisli/blob/main/scripts/test_native_verification.py">native boundary test</a>
+discards a one-bit input and prepares fresh output bits in the zero state.
+Comparing the two original graphs succeeds with six or seven output bits.
+Eight exceed this contract’s limit.</p>
 <blockquote>
 <p><strong>Implementation note.</strong> The private Rust instrument handle retains both
 original accepted artifacts, the complete signature, the source identity and
@@ -22033,7 +22262,10 @@ independent ordinary-value relation.</li>
 <li>An invalid enum code, a changed nominal identity, a reordered field or axis,
 or a hidden Observe under a pure label refuses.</li>
 <li>A declared public Observe bound is retained even for a pure implementation.</li>
-<li>The six-bit instrument limit and the carrier and work limits apply.</li>
+<li>Ordinary input and result carriers each hold at most six physical bits.
+Internal Raw instrument reconstruction has its own eight-bit dense ceiling.
+Work and operation-specific limits can stop reconstruction earlier. See
+<a href="#choosing-a-route">the measured correction examples</a>.</li>
 </ul>
 <p>Rules for source rows:</p>
 <ul>
@@ -22146,7 +22378,9 @@ input and of the output, and their complete logical Gram sum.</li>
 <li>Physical padding may not leak into a logical result.</li>
 <li>Observation stays Observe, and a Unitary label requires equal logical
 dimensions.</li>
-<li>The six-bit dense component limit and the work limits apply.</li>
+<li>The input and output codes each have a six-physical-bit limit. The
+separate eight-bit ceiling for dense Raw instrument reconstruction and
+the operation-specific and work limits also apply.</li>
 <li>QLV3 uses the <code>finite-runtime-root-evidence-v2</code> QDV view. In order, it
 compares a SHA-256 digest of the original QIRF bytes, a SHA-256 digest of
 the original request bytes, the actual retained graph and all typed request
