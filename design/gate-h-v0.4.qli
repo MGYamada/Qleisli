@@ -1,0 +1,4 @@
+/// Apply the exact one-qubit Fourier transform on the same wire.
+pub unitary fn h(q: QuBit<1>) -> QuBit<1> {
+    qft1(q)
+}

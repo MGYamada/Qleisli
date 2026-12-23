@@ -38,7 +38,7 @@
             const path_to_root = "../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../searchindex-3356a94e.js";
+            window.path_to_searchindex_js = "../searchindex-3f417a6a.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../toc-6addd5e9.js"></script>
@@ -325,7 +325,8 @@ localized replacement hint in v0.4.</p>
 <tr><td><code>qfor const</code></td><td>Write <code>qfor static</code>. Use <code>carry mut</code> for an exclusive update of the carry.</td></tr>
 <tr><td>Public <code>Op</code> and dedicated <code>Meaning</code></td><td>Migrate to a checked callable, an independent reference and the actual access witnesses. Preserve every supported old obligation.</td></tr>
 <tr><td>Proposed <code>impl</code> and <code>qimpl</code></td><td>Neither spelling, a compatibility alias nor an implicit implementation registry is admitted.</td></tr>
-<tr><td><code>h</code>, <code>toffoli</code>, <code>hadamard2</code>, <code>measure_z2</code></td><td>Use <code>qft1</code>, <code>ccnot</code>, <code>qht::&lt;2&gt;</code> and <code>measure_z::&lt;2&gt;</code> with explicit tuple/register adapters as needed.</td></tr>
+<tr><td>Primitive <code>h(q)</code></td><td>Call <code>qft1(q)</code> directly or add <a href="#keeping-h-calls"><code>use std::gate::h;</code></a> to keep calling <code>h(q)</code>.</td></tr>
+<tr><td><code>toffoli</code>, <code>hadamard2</code>, <code>measure_z2</code></td><td>Use <code>ccnot</code>, <code>qht::&lt;2&gt;</code> and <code>measure_z::&lt;2&gt;</code> with explicit tuple/register adapters as needed.</td></tr>
 </tbody>
 </table>
 </div>
@@ -1321,7 +1322,7 @@ effect name.</p>
 </thead>
 <tbody>
 <tr><td><code>std::classical</code></td><td>Organize <code>bit</code>, <code>int</code>, <code>cmp</code> and <code>convert</code> by data semantics. Keep <code>drop</code> restricted to lawful weakening.</td></tr>
-<tr><td><code>std::gate</code></td><td>Use <code>x</code>, <code>y</code>, <code>z</code>, <code>qft1</code>, <code>cnot</code> and <code>ccnot</code>. Check <code>Y = iXZ</code> including the scalar. No <code>cx</code>, <code>ccx</code> or eponymous compatibility exports.</td></tr>
+<tr><td><code>std::gate</code></td><td>Use <code>x</code>, <code>y</code>, <code>z</code>, <code>cnot</code> and <code>ccnot</code>. Check <code>Y = iXZ</code> including the scalar. Provide <a href="#keeping-h-calls"><code>h</code></a> by explicit import. Omit <code>hadamard</code>, <code>cx</code> and <code>ccx</code>.</td></tr>
 <tr><td><code>std::state</code>, <code>std::measurement</code></td><td>Prepare fresh states and provide ordered readout, including width one.</td></tr>
 <tr><td><code>std::transform</code>, <code>std::arithmetic</code></td><td>Use distinct <code>qht</code> and <code>qft</code>. Exercise specialization with addition, subtraction, multiplication, modular exponentiation and comparison.</td></tr>
 <tr><td><code>std::spectral</code>, <code>std::search</code>, <code>std::markov</code>, <code>std::reflection</code></td><td>Organize operations by mathematical purpose. A namespace creates no implementation promise for a v1 algorithm.</td></tr>
@@ -1346,6 +1347,28 @@ error path. Constructing <code>None</code> twice is legal. Moving one bound
 <code>None</code> twice fails. An owned match transfers the active payload
 and its cleanup duties once. No panic-based unwrapping, <code>?</code> conversion
 or implicit quantum encoding is added.</p>
+<h4 id="keeping-h-calls"><a class="header" href="#keeping-h-calls">Keeping <code>h</code> calls</a></h4>
+<p>The one-qubit Fourier primitive is <code>qft1</code>. It needs no import. To keep
+existing <code>h(q)</code> calls, import the library function once in the module.</p>
+<pre><code class="language-qli">use std::gate::h;
+
+unitary fn change_basis(q: QuBit&lt;1&gt;) -&gt; QuBit&lt;1&gt; {
+    h(q)
+}
+</code></pre>
+<p>Define <code>h</code> in <code>stdlib/src/gate.qli</code> as ordinary checked source.</p>
+<pre><code class="language-qli">/// Apply the exact one-qubit Fourier transform on the same wire.
+pub unitary fn h(q: QuBit&lt;1&gt;) -&gt; QuBit&lt;1&gt; {
+    qft1(q)
+}
+</code></pre>
+<p>The wrapper transfers the linear owner once and returns the same wire.
+It preserves the exact phase of <code>qft1</code>, including under coherent control.
+It adds no gate, ancilla, measurement or access privilege.</p>
+<p>Keep <code>h</code> out of the primitive table and <code>std::prelude</code>. If <code>h</code> is unbound
+and the wrapper is the unique visible import candidate, report
+<code>unknown_name</code> and suggest <code>use std::gate::h;</code>. Respect local bindings
+and never retry a failed call as <code>qft1</code>.</p>
 <h3 id="versioned-interfaces"><a class="header" href="#versioned-interfaces">Versioned interfaces</a></h3>
 <p>Keep schema 2 behavior. For a schema 3 project, the following example
 selects both independent facilities. The path is illustrative.</p>
@@ -1718,6 +1741,7 @@ source-to-Core correspondence requires independent Lean validation.</p>
 <tr><th>Area</th><th>Evidence to collect</th></tr>
 </thead>
 <tbody>
+<tr><td><a href="#keeping-h-calls">One-qubit Fourier gate</a></td><td>With and without the implicit prelude, check direct <code>qft1(q)</code>, imported <code>h(q)</code> and the missing-import diagnostic. Compare exact operators, wire order and gate counts, including permitted controlled and adjoint uses. Reject a second use of the input owner.</td></tr>
 <tr><td>Source</td><td>Check positive and negative cases independently of the implementation. Include classical and quantum higher-order calls, erasure, capture refusal, zero-width interfaces, wrong effects, conflicting loans and exhausted limits.</td></tr>
 <tr><td>Borrowing</td><td>Compare the <a href="#borrowing-mutation-and-release">borrowed calls</a> with explicit pure functions. Check both inputs to <a href="#returned-references"><code>set_one</code></a> in all three uses. Reject a changed shared value, a false origin, an early loan end or a missing or duplicated write-back even when the ordinary result agrees.</td></tr>
 <tr><td>Lens lowering</td><td>Check <code>(a, b) ↦ (1 − a, b)</code> on all four bit pairs in an internal test. Require one transfer of the pair and one reconstruction. Reject passing the original pair by value to both <code>get</code> and <code>put</code> even if the output bits agree.</td></tr>
