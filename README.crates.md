@@ -10,7 +10,7 @@ Qleisli is an experimental quantum programming language with linear quantum
 ownership, explicit measurement effects and exact semantic contracts. A Rust
 frontend and independent native Lean verifier support small reference simulations.
 
-Package version: **0.3.4**.
+Package version: **0.3.5**.
 Package, executable and Rust library name: **`qleisli`**.
 
 This Cargo package is built from a Qleisli source checkout. It is not
@@ -82,8 +82,8 @@ General Soundness, Physical Realizability and quantitative Resource Safety
 remain proof goals. Successful checking is not proof of algorithm correctness
 or hardware behavior.
 
-- [Writing functions and modules](https://github.com/MGYamada/Qleisli/blob/v0.3.4/docs/src/learn/functions-and-modules.md)
-- [Trust boundary](https://github.com/MGYamada/Qleisli/blob/v0.3.4/TRUSTBOUNDARY.md)
+- [Writing functions and modules](https://github.com/MGYamada/Qleisli/blob/v0.3.5/docs/src/learn/functions-and-modules.md)
+- [Trust boundary](https://github.com/MGYamada/Qleisli/blob/v0.3.5/TRUSTBOUNDARY.md)
 - [API documentation](https://docs.rs/qleisli) and [source repository](https://github.com/MGYamada/Qleisli)
 
 ## License

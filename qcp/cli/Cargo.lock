@@ -69,14 +69,14 @@ dependencies = [
 
 [[package]]
 name = "qcp"
-version = "0.3.4"
+version = "0.3.5"
 dependencies = [
  "qleisli",
 ]
 
 [[package]]
 name = "qleisli"
-version = "0.3.4"
+version = "0.3.5"
 dependencies = [
  "qleisli-rinf-gmp",
  "rustix",
@@ -86,11 +86,11 @@ dependencies = [
 
 [[package]]
 name = "qleisli-gmp"
-version = "0.3.4"
+version = "0.3.5"
 
 [[package]]
 name = "qleisli-rinf-gmp"
-version = "0.3.4"
+version = "0.3.5"
 dependencies = [
  "qleisli-gmp",
 ]

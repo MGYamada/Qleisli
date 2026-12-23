@@ -2,8 +2,8 @@
   "checker": "d70e645ea2b0e597d0ff4cf67aa0c268483fac0b5b2b991ca2d4cd7fb78ab73c",
   "lean": "d1d9c26a539f54fe839d2aa7760bf1ac1dd76a30b26e2c9684bebf2900038fcf",
   "manifest": "334da4f0c7d5e5bbb3d457555de7a0bf41599486bfaaa7b868051d6fdff90ff2",
-  "modules": "acf5e4ece75346453a871da44c3acc7cd53b87e18bc1effd5665816e87e34067",
-  "native": "88043cc3035d13d373881e7065515d2fc6a480ed34550c020957a11d340d9223",
+  "modules": "e5cc4f324935cdd8459a488a9f11e6648f7846c225c0696c8761f0ccb2c9a6fa",
+  "native": "98a646d76c4f48612ccec4fadbf1f6d95b5aa95e17deaa94386c8499751d36ad",
   "packages": {
     "Cli": "c24fe6078c630e89b489bffe59b3e20ac30d12c8",
     "LeanSearchClient": "d6b4c7be5be75ec4917c873ac50c756dc1436372",
@@ -15,14 +15,14 @@
     "plausible": "dfa4f38190d07c37e315953e08b90fe2d95b3c24",
     "proofwidgets": "df72b022e558978a1c50264cfc4d7fec86fa8e04"
   },
-  "qptl_commit": "04e10a6f80da62a7fa165a62c0790c7781f9c69b",
+  "qptl_commit": "88b9b7ae495b5b696822a66bfae7996050193e32",
   "runtime": "cd332259fb604bf910288efdbf6f840dc35e00972a7df13aea2b717dacf8cddb",
   "sources": {
     "QPTL/Dagger.lean": "c106186fce957606eb46cf75121c42c8e4a2a907e6372d6bdf646158dd225769",
     "QPTL/FiniteMatrix.lean": "d33a0404bce03e7b1a9598c45a891efe2db491d018a28a185294606935fcd67d",
     "QPTL/OrderedCircuit.lean": "281a345c2f44ab53e16ea5eb96fac4340d7bd72471d587e617d5be7d7d18091c",
     "QPTL/UnitaryEquiv.lean": "93be1b8ec977786776086beb53dfae76142f739d47fc9a529975858714e423dd",
-    "lakefile.toml": "f5090c5a8e62d69a348a64bd695ff4151078908cd3d19ad850705a041798208c",
+    "lakefile.toml": "91a694cf952fbacaf4a07b3be16c9293395afb9815d20ba6990f5e23cd1a5bc5",
     "lean-toolchain": "ca5f1f601d34c49079e38d7e7041eb0f2a9c227fbc1df0f404820069a052330c"
   },
   "toolchain": "leanprover/lean4:v4.35.0"

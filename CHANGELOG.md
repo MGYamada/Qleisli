@@ -6,6 +6,12 @@ development milestones from the scope of their evidence.
 
 ## Unreleased
 
+## 0.3.5 — 2026-12-23
+
+- Prepare the 0.3.5 compiler, native checker and tooling library with the
+  source-linked qlirgo companion. Require separate review of the candidate
+  tree and all four original companion locks.
+
 - Rehearse unsigned v0.3.5 packages and recipient relinking on both Mac
   architectures and Ubuntu, compare the original artifacts with the reviewed
   tooling crate, and check the staged site against the retained mirror.
