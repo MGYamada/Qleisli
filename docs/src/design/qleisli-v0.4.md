@@ -1288,7 +1288,7 @@ unitary fn change_basis(q: QuBit<1>) -> QuBit<1> {
 Define `h` in `stdlib/src/gate.qli` as ordinary checked source.
 
 ```qli
-{{#include gate-h-v0.4.qli}}
+{{#include gate-h-v0.4.qli.txt}}
 ```
 
 The wrapper transfers the linear owner once and returns the same wire.
