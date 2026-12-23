@@ -30,7 +30,7 @@
       "evidence": ["tests/function_evidence.rs","tests/qfor.rs","tests/fixtures/authoring_sessions/surface-d3-v035/README.md"],
       "proof_gates": ["S05-C1","S05-C2","S05-C3","S05-C4","S05-C5"],
       "cutover_gates": ["MIG-1","MIG-2","MIG-3","MIG-4","MIG-5"],
-      "surface_sha256": "c2efad84317f162edb50aa4564ee00ee05f559e77cfef2d25446bb69c043b2c1"
+      "surface_sha256": "2aa7ae0f451077b862882504e537128543b8149331d1d69e22ae0eb023ebab82"
     },
     {
       "id": "finite-meaning",
@@ -313,7 +313,7 @@
       ],
       "proof_gates": ["S05-C1","S05-C2","S05-C3","S05-C4","S05-C5"],
       "cutover_gates": ["MIG-1","MIG-2","MIG-3","MIG-4","MIG-5"],
-      "surface_sha256": "376d35329087ac51679aa13b4c19fd10acc98a201981d8b8c190cf9474596289"
+      "surface_sha256": "102e70bdcdabf49afa04d9035804e4d38a10ed98616b0f93cbb4856a9805c565"
     },
     {
       "id": "named-qpe-host",

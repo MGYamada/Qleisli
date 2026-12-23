@@ -164,9 +164,7 @@ fn local_source(i: usize, helper: &str, width: usize) -> String {
         .split("\n\n")
         .find(|block| block.starts_with(&prefix))
         .unwrap();
-    let args = (0..width)
-        .map(|axis| format!(", {axis}"))
-        .collect::<String>();
+    let args = (0..width).fold(String::new(), |args, axis| format!("{args}, {axis}"));
     format!(
         "{imports}\n\n{body}\n\npub observe fn s{i}(data: Q<Bits<{width}>>) -> (Q<Bits<{width}>>, Bit) {{\n    {helper}[{width}{args}](data)\n}}\n"
     )
