@@ -2,6 +2,8 @@
 // Copyright 2026 Qleisli Project Contributors. SPDX-License-Identifier: Apache-2.0.
 // Fixture edition: "tests/fixtures/frontend_v030/qfor/reference-current/Qargo.toml".
 // Fixed Fourier edition: "tests/fixtures/frontend_v030/qfor/fixed-fourier/Qargo.toml".
+mod common;
+
 use qleisli::frontend::compile::ParsedProgram;
 use qleisli::interchange::hierarchical::{Kernel, execution::ExecutionLimits};
 use std::collections::BTreeMap;
@@ -384,4 +386,164 @@ fn ordinary_and_quantum_folds_have_distinct_staging_and_carry_rules() {
         qleisli::sim::run_closed(&accepted, qleisli::sim::SimulationLimits::default()).unwrap(),
         BTreeMap::from([(vec![true], 1.0)])
     );
+}
+
+// Compare the lowered classical circuit on all eight bits, including the
+// inputs to each comparison. Ideal syndrome histories alone cannot detect
+// a missing comparison or returning the first syndrome instead of the last.
+fn check_surface_carry(raw: &qleisli::ir::RawProgram, rounds: usize) {
+    use qleisli::ir::RawOp::*;
+    let mut classical = raw.operations.iter().filter(|op| {
+        matches!(
+            op,
+            MeasureZ { .. }
+                | ClassicalConst { .. }
+                | ClassicalNot { .. }
+                | ClassicalXor { .. }
+                | ClassicalAnd { .. }
+                | ClassicalBranch { .. }
+        )
+    });
+    let mut last = Vec::new();
+    for bit in 0..9 {
+        let Some(ClassicalConst { value, output }) = classical.next() else {
+            panic!("missing initial carry bit {bit}")
+        };
+        assert_eq!(*value, bit == 8);
+        last.push(*output);
+    }
+    let mut flag = last.pop().unwrap();
+    if rounds == 0 {
+        // The register assembled before initialization goes straight to
+        // the closed harness's final discard. No iteration was performed.
+        let init = raw.operations.len() - 10;
+        let Join { output, .. } = raw.operations[init - 1] else {
+            panic!("missing initial data register")
+        };
+        assert!(
+            raw.operations[init..init + 9]
+                .iter()
+                .all(|op| matches!(op, ClassicalConst { .. }))
+        );
+        assert_eq!(raw.operations[init + 9], Discard { input: output });
+    }
+    for k in 0..rounds {
+        let current = (0..8)
+            .map(|bit| {
+                let Some(MeasureZ { output, .. }) = classical.next() else {
+                    panic!("missing syndrome bit {bit} in round {k}")
+                };
+                *output
+            })
+            .collect::<Vec<_>>();
+        if k != 0 {
+            for (new, old) in current.iter().zip(&last) {
+                let (
+                    Some(ClassicalXor {
+                        left,
+                        right,
+                        output: diff,
+                    }),
+                    Some(ClassicalNot {
+                        input,
+                        output: equal,
+                    }),
+                    Some(ClassicalAnd {
+                        left: prior,
+                        right: test,
+                        output,
+                    }),
+                ) = (classical.next(), classical.next(), classical.next())
+                else {
+                    panic!("missing agreement update in round {k}")
+                };
+                assert_eq!((left, right), (new, old));
+                assert_eq!((input, *prior, test), (diff, flag, equal));
+                flag = *output;
+            }
+        }
+        last = current;
+    }
+    assert!(classical.next().is_none());
+    last.push(flag);
+    assert_eq!(raw.classical_outputs, last);
+}
+
+#[cfg_attr(
+    not(qleisli_native_tests),
+    ignore = "native-kernel gate: requires QLEISLI_KERNEL"
+)]
+#[test]
+fn surface_d3_runs_the_closed_fold_with_ten_live_qubits() {
+    use qleisli::frontend::compile::compile_project;
+    use qleisli::ir::RawOp;
+    use qleisli::sim::{SimulationError, SimulationLimits, run_closed};
+
+    let source = include_str!("fixtures/authoring_sessions/surface-d3-v035/attempt-01/main.qli");
+    for (rounds, fault) in [
+        (0, None),
+        (1, None),
+        (2, None),
+        (3, None),
+        (3, Some((0, 0))),
+        (2, Some((1, 7))),
+    ] {
+        let mut entry = source.replace(
+            "surface_code_d3[1](q)",
+            &format!("surface_code_d3[{rounds}](q)"),
+        );
+        // Flip the first report to test sticky disagreement, or the
+        // final report to test replacement of the entire last word.
+        if let Some((k, bit)) = fault {
+            entry = entry.replace(
+                "let ok = if static",
+                &format!("let s{bit} = if static k == {k} {{ not s{bit} }} else {{ s{bit} }};\n        let ok = if static"),
+            );
+        }
+        let project = common::SourceRoot::new(&entry);
+        let accepted =
+            compile_project(&project.0).unwrap_or_else(|error| panic!("{rounds} rounds: {error}"));
+        if fault.is_none() {
+            check_surface_carry(accepted.raw(), rounds);
+        }
+        let reads = accepted
+            .raw()
+            .operations
+            .iter()
+            .filter(|op| matches!(op, RawOp::MeasureZ { .. }))
+            .count();
+        assert_eq!(reads, rounds * 8);
+        let limits = SimulationLimits {
+            max_qubits: 10,
+            ..SimulationLimits::default()
+        };
+        if rounds == 1 {
+            assert!(matches!(
+                run_closed(
+                    &accepted,
+                    SimulationLimits {
+                        max_qubits: 9,
+                        ..limits
+                    }
+                ),
+                Err(SimulationError::DimensionLimit {
+                    required: 10,
+                    max: 9
+                })
+            ));
+        }
+        let result = run_closed(&accepted, limits).unwrap();
+        let mut expected = vec![false; 9];
+        expected[0] = rounds != 0;
+        if let Some((k, bit)) = fault {
+            if k + 1 == rounds {
+                expected[bit] ^= true;
+            }
+        }
+        expected[8] = fault.is_none();
+        // Numerical execution only. Native instrument equality and the
+        // logical-state witnesses use exact arithmetic separately.
+        assert_eq!(result.len(), 1, "{result:?}");
+        assert!((result[&expected] - 1.0).abs() < 1e-12, "{result:?}");
+    }
 }

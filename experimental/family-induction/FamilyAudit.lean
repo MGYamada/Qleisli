@@ -20,7 +20,10 @@ def check : CoreM Unit := do
   let env ← getEnv
   let some root := env.getModuleIdx? `FamilyReplay | throwError "missing replay root"
   let names := (env.header.moduleData[root]!.imports.map (·.module)).filter (· != `Init)
-  let required := #[`FamilyInduction, `RegisterAction, `InitZero, `FlipAll, `FamilyTests]
+  let required := #[`FamilyInduction, `RegisterAction, `InitZero, `FlipAll, `FamilyTests,
+    `SurfaceFixture, `SurfaceCircuit, `SurfaceProjector, `SurfaceWord, `SurfaceHistory,
+    `SurfaceSpace, `SurfaceTime, `SurfacePublic, `SurfaceCode, `SurfaceWitness,
+    `SurfaceLogical, `SurfaceMutations, `SurfaceProof]
   for name in required do
     unless names.contains name do throwError "missing required proof module {name}"
   let modules := names.push `CheckProposals
@@ -38,7 +41,18 @@ def check : CoreM Unit := do
       ``FamilyInduction.IsInstance.transfer, ``FamilyInduction.squarePower_meaning,
       ``FamilyInduction.Register.init_zero, ``FamilyInduction.Register.flip_all,
       ``FamilyInduction.Tests.zero_bound, ``FamilyInduction.Tests.flip_bound,
-      ``FamilyInduction.Tests.unchanged_fails] do
+      ``FamilyInduction.Tests.unchanged_fails,
+      ``FamilyInduction.Surface.circuit_layout, ``FamilyInduction.Surface.normalized_readout,
+      ``FamilyInduction.Surface.local_instrument, ``FamilyInduction.Surface.P_mul,
+      ``FamilyInduction.Surface.P_complete, ``FamilyInduction.Surface.one_round,
+      ``FamilyInduction.Surface.run_invariant, ``FamilyInduction.Surface.nonzero_history,
+      ``FamilyInduction.Surface.step_flag, ``FamilyInduction.Surface.complete_instrument,
+      ``FamilyInduction.Surface.unbound,
+      ``FamilyInduction.Surface.public_instrument, ``FamilyInduction.Surface.instance_instrument,
+      ``FamilyInduction.Surface.code_space, ``FamilyInduction.Surface.encoded_instrument,
+      ``FamilyInduction.Surface.nonzero_first, ``FamilyInduction.Surface.Tests.single_bound,
+      ``FamilyInduction.Surface.Tests.reject_X, ``FamilyInduction.Surface.Tests.reject_Z,
+      ``FamilyInduction.Surface.Tests.reject_forget_Z] do
     match env.find? name with
     | some (.thmInfo _) => pure ()
     | _ => throwError "missing family theorem {name}"

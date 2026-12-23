@@ -1,0 +1,48 @@
+{
+  "format": 1,
+  "kind": "informed_first_attempt",
+  "task": "Exercise a fixed-size carry over the eight checks from Issue #750 with a nonzero first syndrome.",
+  "author": "Codex (GPT-6)",
+  "project_version": "0.3.4",
+  "baseline_commit": "d352d28d9b1318d1f4f6d08675af522bdf2f8fe4",
+  "context": "README.md",
+  "attempts": [
+    {
+      "id": "attempt-01",
+      "reason": "Exercise the issue loop with a fixed classical carry, reusable two- and four-site couplings and one first-round Z error.",
+      "sha256": {
+        "main.qli": "42e796de46f1c1421ef056c1072921a289c277c6693c0083f33fa4f646d0d737"
+      },
+      "manifest_sha256": {
+        "attempt-01/Qlirgo.toml": "680bb4c9356ba638c4fe2dbeba1bd53c0dff644a3b7a5a985fc4cb89eec63b37"
+      },
+      "observations": [
+        "attempt-01-run.json"
+      ]
+    }
+  ],
+  "source_records": [
+    {
+      "id": "caller",
+      "reason": "Test the full four-qubit residual output under a source-level apply_contract call.",
+      "sha256": {
+        "tests/fixtures/authoring_sessions/surface-d3-v035/caller/main.qli": "0916e65ecff99e0154558c99ae00c829828bfdf3e5bd145f386a66055386a847",
+        "tests/fixtures/authoring_sessions/surface-d3-v035/caller/Qlirgo.toml": "680bb4c9356ba638c4fe2dbeba1bd53c0dff644a3b7a5a985fc4cb89eec63b37"
+      },
+      "reports": [
+        "caller-run.json"
+      ]
+    },
+    {
+      "id": "decoded",
+      "reason": "Probe the separate three-qubit residual interface after a second parity measurement.",
+      "sha256": {
+        "tests/fixtures/authoring_sessions/surface-d3-v035/decoded/main.qli": "cb390e07344b3b1330af77e7240a0226a637583f6881c5770540093890a3e81b",
+        "tests/fixtures/authoring_sessions/surface-d3-v035/decoded/Qlirgo.toml": "680bb4c9356ba638c4fe2dbeba1bd53c0dff644a3b7a5a985fc4cb89eec63b37"
+      },
+      "reports": [
+        "decoded-run.json"
+      ]
+    }
+  ]
+}

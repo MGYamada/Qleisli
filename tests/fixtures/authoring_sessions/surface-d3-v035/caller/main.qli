@@ -1,0 +1,61 @@
+use std::gate::{cnot, z};
+use std::structure::empty;
+
+observe fn x4[const n: Nat, const a: Nat, const b: Nat, const c: Nat, const d: Nat](
+    data: Q<Bits<n>>) -> (Q<Bits<n>>, Bit) requires a < n, b < n, c < n, d < n {
+    let q = put_bit[n + 1, n](h(init0()), data);
+    cnot(ctrl q[n], excl q[a]);
+    cnot(ctrl q[n], excl q[b]);
+    cnot(ctrl q[n], excl q[c]);
+    cnot(ctrl q[n], excl q[d]);
+    let (meter, data) = take_bit[n + 1, n](q);
+    (data, measure_z(h(meter)))
+}
+
+observe fn x2[const n: Nat, const a: Nat, const b: Nat](
+    data: Q<Bits<n>>) -> (Q<Bits<n>>, Bit) requires a < n, b < n {
+    let q = put_bit[n + 1, n](h(init0()), data);
+    cnot(ctrl q[n], excl q[a]);
+    cnot(ctrl q[n], excl q[b]);
+    let (meter, data) = take_bit[n + 1, n](q);
+    (data, measure_z(h(meter)))
+}
+
+observe fn z4[const n: Nat, const a: Nat, const b: Nat, const c: Nat, const d: Nat](
+    data: Q<Bits<n>>) -> (Q<Bits<n>>, Bit) requires a < n, b < n, c < n, d < n {
+    let q = put_bit[n + 1, n](init0(), data);
+    cnot(ctrl q[a], excl q[n]);
+    cnot(ctrl q[b], excl q[n]);
+    cnot(ctrl q[c], excl q[n]);
+    cnot(ctrl q[d], excl q[n]);
+    let (meter, data) = take_bit[n + 1, n](q);
+    (data, measure_z(meter))
+}
+
+observe fn z2[const n: Nat, const a: Nat, const b: Nat](
+    data: Q<Bits<n>>) -> (Q<Bits<n>>, Bit) requires a < n, b < n {
+    let q = put_bit[n + 1, n](init0(), data);
+    cnot(ctrl q[a], excl q[n]);
+    cnot(ctrl q[b], excl q[n]);
+    let (meter, data) = take_bit[n + 1, n](q);
+    (data, measure_z(meter))
+}
+
+observe fn actual(data: Q<Bits<4>>) -> (Q<Bits<4>>, Bit) {
+    x4[4, 0, 1, 2, 3](data)
+}
+observe fn expected(data: Q<Bits<4>>) -> (Q<Bits<4>>, Bit) {
+    h(excl data[0]); h(excl data[1]); h(excl data[2]); h(excl data[3]);
+    let (data, parity) = split(basis data as word { (word, word[0] xor word[1] xor word[2] xor word[3]) });
+    h(excl data[0]); h(excl data[1]); h(excl data[2]); h(excl data[3]);
+    (data, measure_z(parity))
+}
+observe fn main() -> Bit {
+    let q = put_bit[1,0](init0(),empty());
+    let q = put_bit[2,1](init0(),q);
+    let q = put_bit[3,2](init0(),q);
+    let q = put_bit[4,3](init0(),q);
+    let (q, s) = apply_contract(actual,expected,q);
+    discard(q);
+    s
+}

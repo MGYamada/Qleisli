@@ -1,0 +1,33 @@
+{
+  "recorded_utc": "2026-12-22T12:17:55+00:00",
+  "cwd": "repository root",
+  "command": [
+    "target/debug/qleisli",
+    "run",
+    "tests/fixtures/authoring_sessions/surface-d3-v035/caller",
+    "--format=json"
+  ],
+  "exit_code": 1,
+  "stdout": {
+    "format": "qleisli.result",
+    "version": 1,
+    "command": "run",
+    "outcome": "error",
+    "diagnostics": [
+      {
+        "code": "limit",
+        "severity": "error",
+        "message": "observing function semantic contract: native instrument checking exceeded its bounded profile",
+        "primary": {
+          "path": "main.qli",
+          "start": 2162,
+          "end": 2195,
+          "line": 58,
+          "column": 18
+        },
+        "related": []
+      }
+    ],
+    "result": null
+  }
+}

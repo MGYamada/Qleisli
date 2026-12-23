@@ -53,7 +53,11 @@ cd lean-kernel
 export LEAN_PATH="$work:${imports:-$PWD/.lake/build/lib/lean}"
 export LEAN_NUM_THREADS=${LEAN_NUM_THREADS:-2}
 options=(-DautoImplicit=false -DwarningAsError=true)
-proofs=(FamilyInduction RegisterAction InitZero FlipAll FamilyTests)
+proofs=(
+  FamilyInduction RegisterAction InitZero FlipAll FamilyTests
+  SurfaceFixture SurfaceCircuit SurfaceProjector SurfaceWord SurfaceHistory SurfaceSpace
+  SurfaceTime SurfacePublic SurfaceCode SurfaceWitness SurfaceLogical SurfaceMutations SurfaceProof
+)
 for module in "${proofs[@]}" CheckProposals; do
   lean "${options[@]}" -R "$trial" -o "$work/$module.olean" "$trial/$module.lean"
 done

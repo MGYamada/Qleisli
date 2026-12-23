@@ -39,6 +39,19 @@ Local runs use the matching built kernel library by default.
   matrix. It distinguishes `Bit` from `Bits<1>` at equal width.
   [FamilyAudit.lean](FamilyAudit.lean) inspects compiled declarations before
   replay with `leanchecker`.
+* [SurfaceFixture.lean](SurfaceFixture.lean) fixes the independent Pauli
+  rows and the ordered Raw checks. [SurfaceCircuit.lean](SurfaceCircuit.lean)
+  derives each local readout. [SurfaceSpace.lean](SurfaceSpace.lean)
+  composes them on shared data and an arbitrary external reference.
+* [SurfaceTime.lean](SurfaceTime.lean) proves the fixed-carry invariant.
+  [SurfacePublic.lean](SurfacePublic.lean) sums the private histories
+  and transfers the instrument to a literal substitution for any number
+  of rounds. [SurfaceProof.lean](SurfaceProof.lean) tests that binding.
+* [SurfaceWitness.lean](SurfaceWitness.lean) proves the nonzero first
+  syndrome of an encoded input. [SurfaceLogical.lean](SurfaceLogical.lean)
+  lifts arbitrary logical matrices to the data axes.
+  [SurfaceMutations.lean](SurfaceMutations.lean) detects logical X, logical Z
+  and forgotten logical Z measurement, including the reference witness.
 
 ## Source study
 
