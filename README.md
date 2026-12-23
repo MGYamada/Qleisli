@@ -31,7 +31,7 @@ Follow the [installation and verification guide](docs/src/learn/install.md#relea
 for the selected release. The [`qleisli-tooling` Rust library](https://crates.io/crates/qleisli-tooling)
 continues to be published on crates.io.
 
-**Development version: 0.3.4**.
+**Development version: 0.3.5**.
 
 ## Reporting issues
 
