@@ -633,8 +633,8 @@ mod tests {
             });
         // The first field of a product is the low bit of its label.
         let exchange = |label: u16, i: u16, j: u16| {
-            let differs = (label >> i ^ label >> j) & 1;
-            label ^ (differs << i | differs << j)
+            let differs = ((label >> i) ^ (label >> j)) & 1;
+            label ^ ((differs << i) | (differs << j))
         };
         let top = |label: u16| label >> 3 == 0b11;
         let maps: [(&str, &dyn Fn(u16) -> u16); 4] = [

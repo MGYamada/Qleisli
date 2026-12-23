@@ -576,8 +576,9 @@ fn grouped_import_limits_span_the_captured_graph() {
         "src/support.qli".into(),
         names
             .iter()
-            .map(|s| format!("pub classical fn {s}() -> Unit {{ () }}\n"))
-            .collect::<String>()
+            .fold(String::new(), |source, s| {
+                format!("{source}pub classical fn {s}() -> Unit {{ () }}\n")
+            })
             .into_bytes(),
     );
     for i in 0..512 {
