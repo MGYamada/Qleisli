@@ -38,7 +38,7 @@
             const path_to_root = "../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../searchindex-3f417a6a.js";
+            window.path_to_searchindex_js = "../searchindex-e314f11d.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../toc-6addd5e9.js"></script>
@@ -273,6 +273,28 @@ submits <code>main::main</code> itself. Every input is closed, with no static ar
 </table>
 </div>
 <!-- route-matrix:end -->
+<h2 id="mixed-operation-required-for-v04"><a class="header" href="#mixed-operation-required-for-v04">Mixed operation required for v0.4</a></h2>
+<p>The <a href="https://github.com/MGYamada/Qleisli/blob/main/tests/fixtures/authoring_sessions/command-routes-v035/basis-phase4.qli">combined input</a>
+uses a two-bit <code>basis</code> table and a sixteenth turn in one reachable
+operation. The <a href="primitive-boundary.html#phase">v0.3.5 phase restrictions</a>
+leave no execution route for this combination. The comparison records
+this row as a <a href="../design/qleisli-v0.4.html#one-program-across-commands">v0.4 target</a>
+separately from the measured differences above.</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Input</th><th>Wider dyadic profiles</th><th>Eighth-turn profiles</th></tr>
+</thead>
+<tbody>
+<tr><td><code>basis-phase4</code></td><td>Require project check, entry-only check, project run, named check, named run and the logical profile. Both runs must give <code>10</code> with probability one.</td><td>Require a coefficient-domain refusal. Include QLT, both profiler modes and documentation tests in their fixed domains.</td></tr>
+</tbody>
+</table>
+</div>
+<p>The mismatch count compares an applicable refusal with a success in
+the same domain. A separate check requires a success in each applicable
+domain for every positive example in the measured tables. The mixed
+target checks each required result directly, even without a successful
+peer. Its commands omit <code>--ir-profile</code>.</p>
 <h2 id="choosing-a-route"><a class="header" href="#choosing-a-route">Choosing a route</a></h2>
 <p><strong>Finer phases.</strong> Both phase examples start with a Hadamard and accumulate
 a half turn before the final Hadamard. A correct run observes <code>1</code>. The

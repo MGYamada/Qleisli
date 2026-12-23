@@ -38,7 +38,7 @@
             const path_to_root = "../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../searchindex-3f417a6a.js";
+            window.path_to_searchindex_js = "../searchindex-e314f11d.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../toc-6addd5e9.js"></script>
@@ -1699,11 +1699,57 @@ ancillas and any restored catalyst. No such general bound is assumed.</p>
 <h3 id="source-to-core-convergence"><a class="header" href="#source-to-core-convergence">Source-to-Core convergence</a></h3>
 <p>The source-to-Core milestone (M3) requires <strong>one producer and zero
 route-dependent lowering gaps</strong> across the admitted overlap.</p>
+<h4 id="one-program-across-commands"><a class="header" href="#one-program-across-commands">One program across commands</a></h4>
+<p>Start with the language accepted by v0.3.5. Fix the
+<a href="https://github.com/MGYamada/Qleisli/blob/main/tests/fixtures/authoring_sessions/command-routes-v035/basis-phase4.qli"><code>basis-phase4</code> input</a>
+and its expected results first. After the prerequisite IR definitions
+and transport checks, implement the shared path and retire the public
+IR selector. Do this before changing the default ownership rules or
+renaming operations. Migrate the fixture alongside each language change
+and retain the original as its predecessor. Full M3 includes the migrated
+cases and their additional obligations.</p>
+<p>The pure entry applies a coherent two-bit <code>basis</code> table followed by
+<code>phase::&lt;1,4&gt;</code> on its second output. For each pair of bits the required
+action is</p>
+<p>$$
+|a,b\rangle \longmapsto
+e^{2\pi i(a\oplus b)/16},|a,a\oplus b\rangle .
+$$</p>
+<p>Start the closed entry in <code>|+0⟩</code>. The table correlates the bits. Seven
+more sixteenth turns give eight in total, changing the sign of <code>|11⟩</code>.
+Undo the correlation with CNOT and apply <code>qft1</code> to the first bit.
+Read both bits in written order. The only outcome is <code>10</code>. Dropping
+the phase operations gives <code>00</code>. Dropping the table gives four equally
+likely outcomes. Check the pure entry separately, since conjugating
+the phase can leave this final distribution unchanged.</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Coefficient domain</th><th>Required outcome</th></tr>
+</thead>
+<tbody>
+<tr><td><code>R_infty</code></td><td>Accept the shared Core for each requested entry. Project and named runs, QLT and executable examples must agree on <code>10</code> where that domain is selected. Profile the pure entry separately.</td></tr>
+<tr><td><code>R_3</code></td><td>Reject the sixteenth turn with <code>coefficient_domain</code> at the phase expression before combining rotations. Preserve the eighth-turn positive control.</td></tr>
+</tbody>
+</table>
+</div>
+<p>Report unmet requirements separately from relative mismatches. A
+coefficient restriction on a consumer cannot excuse a source refusal
+in the wider domain. Exercise the wider domain through the common
+producer for each consumer and record any later metric limit separately.</p>
+<p>Users choose the coefficient domain with <code>--paradigm</code>. Remove
+<code>--ir-profile</code> from public source commands, help and suggested remedies.
+Diagnose the retired option and show how to omit it. Preserve the
+entry, module map, inputs and domain. Internal compatibility tests
+may select a representation explicitly. An adapter cannot change the
+accepted language or drop evidence.</p>
+<h4 id="completion-checks"><a class="header" href="#completion-checks">Completion checks</a></h4>
 <ol>
 <li>Trace project commands, <code>--entry</code>, QLT, both default and <code>--lifetimes</code>
 profiling in QCP and executable documentation tests to the same
 producer or its checked output, bound to the requested program.
-Exercise automatic and explicit profiles. Check dependencies in CI
+Test legacy profiles internally and public commands without an IR
+selector. Check dependencies in CI
 for alternate emitters, including ones behind a common wrapper.</li>
 <li>Fix the resolved entry, specialization, inputs, dependencies and
 coefficient domain. Compare the typed Core subject and obligations
@@ -1718,7 +1764,8 @@ require rejection.</li>
 Map migrated fixtures to their predecessors. Set expectations and
 applicability by construct, route, profile and stage before running.
 Cover <code>basis</code>, <code>with_computed</code>, runtime <code>if</code>, reachable and unrelated
-<code>ctrl</code>, eighth and sixteenth turns, and the ownership cases below.
+<code>ctrl</code>, eighth and sixteenth turns, the <a href="#one-program-across-commands">combined case</a>
+and the ownership cases below.
 Fail CI on any regressed cell. Lower the committed mismatch ceiling
 with each improvement. Review changes to coverage separately.</li>
 <li>Require every applicable positive case to reach its expected Core
@@ -1877,8 +1924,8 @@ and implicit <code>yield</code> open for <code>qloop</code> and classically guar
 The decision to support tuple carry in these loops is independent of
 the <code>carry mut</code> rule for <code>qfor static</code>.</p>
 <h3 id="issue-coverage-by-stage"><a class="header" href="#issue-coverage-by-stage">Issue coverage by stage</a></h3>
-<p>As of 24 December 2026, 131 issues carry the <code>0.4.0 TODO</code> label.
-Of the 124 open issues, 121 have stage markers in their titles.
+<p>As of 24 December 2026, 132 issues carry the <code>0.4.0 TODO</code> label.
+Of the 125 open issues, 122 have stage markers in their titles.
 The tables group these by the stage at which the work should reach
 its stated scope. Three open issues have no stage marker.
 The review includes <a href="#closed-design-records">seven closed records</a>.
@@ -1939,9 +1986,10 @@ This proposal carries no release gate.</p>
 <div class="table-wrapper">
 <table>
 <thead>
-<tr><th>57 issues · language and verification foundations</th><th>Design records</th></tr>
+<tr><th>58 issues · language and verification foundations</th><th>Design records</th></tr>
 </thead>
 <tbody>
+<tr><td><a href="#one-program-across-commands">Shared lowering and the source CLI</a></td><td><a href="https://github.com/MGYamada/Qleisli/issues/1435">#1435</a></td></tr>
 <tr><td><a href="#classical-and-quantum-ownership">Classical and quantum ownership</a></td><td><a href="https://github.com/MGYamada/Qleisli/issues/1374">#1374</a></td></tr>
 <tr><td><a href="#unrestricted-primitives">Unrestricted primitives</a></td><td><a href="https://github.com/MGYamada/Qleisli/issues/1431">#1431</a></td></tr>
 <tr><td><a href="#one-definition-three-uses">Static generation and the shared frontend</a></td><td><a href="https://github.com/MGYamada/Qleisli/issues/60">#60</a>, <a href="https://github.com/MGYamada/Qleisli/issues/61">#61</a>, <a href="https://github.com/MGYamada/Qleisli/issues/66">#66</a>, <a href="https://github.com/MGYamada/Qleisli/issues/669">#669</a>, <a href="https://github.com/MGYamada/Qleisli/issues/671">#671</a>, <a href="https://github.com/MGYamada/Qleisli/issues/1125">#1125</a></td></tr>
