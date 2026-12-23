@@ -17,7 +17,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from build_pinned_gmp import BuildError, load_baselines, verify_profile
 from check_host_source import select
 from check_maintained_support import selected_pin
-from check_packaged_qft import lesson
+from check_packaged_qft import STEPS, lesson
 from check_paired_checker import REFUSALS
 from check_qlirgo_support import verify_locks
 from check_qleisli_sources import file_digest
@@ -196,7 +196,7 @@ def check_examples(read, images):
     for reverse, label in ((True, "reversal"), (False, "no-reversal")):
         result = qft[label.replace("-", "_")]
         files = {name: digest(data.encode()) for name, data in lesson(reverse).items()}
-        outputs = {f"{label}-{op}-{part}.json" for op in ("check", "run") for part in ("result", "trace")}
+        outputs = {f"{label}-{op}-{part}.json" for op in STEPS for part in ("result", "trace")}
         native = result["native_decisions"]
         require(result["files"] == files and native["complete"] is True and type(native["count"]) is int
                 and type(native["requests_checked"]) is int and 0 < native["requests_checked"] <= native["count"]

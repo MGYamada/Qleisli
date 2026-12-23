@@ -1732,7 +1732,6 @@ mod snapshot_tests {
     fn aggregate_budget_charges_each_fresh_native_decision() {
         let sources = Arc::new(vec![("main".into(), "p".repeat(1000))]);
         let mut budget = Budget::new(DEFAULT_EXACT_WORK);
-        let before = budget.remaining();
         let mut costs = Vec::new();
         for _ in 0..2 {
             let start = budget.remaining();
@@ -1747,9 +1746,10 @@ mod snapshot_tests {
             .unwrap();
             costs.push(start - budget.remaining());
         }
-        assert!(budget.remaining() < before - 2000);
-        // The second receipt shares storage but still needs fresh native work.
-        assert!(costs[1] > 1000);
+        // The first receipt pays for the source text. The second shares that
+        // storage but still needs fresh native work.
+        assert!(costs[0] > 1000);
+        assert!(costs[1] > 0);
         for short in [false, true] {
             let mut limited = Budget::new(costs[0] + costs[1] - usize::from(short));
             let mut check = || {

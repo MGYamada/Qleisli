@@ -30,9 +30,10 @@ class JsonCliTests(unittest.TestCase):
 
     def assert_source_check_without_entry_request(self, result):
         self.assertEqual(set(result), {
-            "checker_paths", "checker_identity", "native_decisions", "entry",
+            "source_scope", "concrete_scope", "checker_paths", "checker_identity", "native_decisions", "entry",
             "concrete_ir_roots", "source_preservation_verified", "coefficient_paradigm",
         })
+        self.assertEqual((result["source_scope"], result["concrete_scope"]), ("project", "project"))
         self.assertEqual(result["checker_paths"], [self.checker_path()])
         self.assertEqual(result["checker_identity"], "unpinned")
         self.assertEqual(result["coefficient_paradigm"], "R_infty")
@@ -143,6 +144,8 @@ class JsonCliTests(unittest.TestCase):
         self.source("use std::state::init0;  \n"
                     "observe fn main() -> (Bit,Bit) { let a = measure_z(h(init0())); (a,not a) }")
         self.assert_source_check_without_entry_request(self.invoke("check", self.root, "--format=json")["result"])
+        entry = self.invoke("check", self.root, "--entry-only", "--format=json")["result"]
+        self.assertEqual((entry["source_scope"], entry["concrete_scope"]), ("project", "main::main"))
         rows = self.invoke("run", "--format=json", self.root)["result"]["distribution"]
         self.assertEqual([row["bits"] for row in rows], [[False, True], [True, False]])
         for row in rows:

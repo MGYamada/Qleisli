@@ -5,6 +5,7 @@ Copyright 2026 Qleisli Project Contributors. SPDX-License-Identifier: Apache-2.0
 """
 import argparse
 import cmath
+from collections import Counter
 from hashlib import sha256
 import json
 import math
@@ -20,6 +21,10 @@ from stage_qlirgo_support import rehearsal_version
 
 VERSION = rehearsal_version()
 SWAP = "transpose_axes[3, 0, 2](qft_stages[3](q))"
+# A plain check covers every concrete root of the project. Execution selects
+# main::main and its dependencies, like check --entry-only.
+STEPS = {"check": ("check", (), "project"), "entry-check": ("check", ("--entry-only",), "main::main"),
+         "run": ("run", (), None)}
 
 
 def listings(chapter, lang="qli"):
@@ -74,6 +79,12 @@ def accepted(trace, command):
     return sorted(row["request_sha256"] for row in requests)
 
 
+def same_requests(verified):
+    """Execution verifies the entry's exact requests, all of them covered by the project check."""
+    require(verified["entry-check"] == verified["run"], "the entry check and run verified different native requests")
+    require(Counter(verified["run"]) <= Counter(verified["check"]), "run verified requests outside the project check")
+
+
 def replay(payload, evidence, reversal):
     cli, kernel = (payload / "bin" / name for name in ("qleisli", "qleisli-kernel"))
     with tempfile.TemporaryDirectory() as directory:
@@ -89,14 +100,15 @@ def replay(payload, evidence, reversal):
                    QLEISLI_VERIFICATION_TRACE="1")
         case = "reversal" if reversal else "no-reversal"
         record = dict(files=paths, outputs={})
-        for command in ("check", "run"):
-            proc = subprocess.run([cli, command, project.name, "--format=json"], cwd=work, env=env,
+        verified = {}
+        for step, (command, options, scope) in STEPS.items():
+            proc = subprocess.run([cli, command, project.name, *options, "--format=json"], cwd=work, env=env,
                                   timeout=180, capture_output=True)
             for kind, data in (("result", proc.stdout), ("trace", proc.stderr)):
-                filename = f"{case}-{command}-{kind}.json"
+                filename = f"{case}-{step}-{kind}.json"
                 (evidence / filename).write_bytes(data)
                 record["outputs"][filename] = sha256(data).hexdigest()
-            require(proc.returncode == 0, f"{case} {command} failed")
+            require(proc.returncode == 0, f"{case} {step} failed")
             response = json_object(proc.stdout, "CLI response")
             require(response["format"] == "qleisli.result" and type(response["version"]) is int
                     and response["version"] == 1
@@ -104,19 +116,20 @@ def replay(payload, evidence, reversal):
                     and response["diagnostics"] == [], "unexpected CLI result")
             result = response["result"]
             require(result["coefficient_paradigm"] == "R_infty", "unexpected coefficient paradigm")
-            requests = accepted(json_object(proc.stderr, "native trace"), command)
+            requests = verified[step] = accepted(json_object(proc.stderr, "native trace"), command)
             if command == "check":
-                checked = requests
                 native = result["native_decisions"]
+                require(result["concrete_scope"] == scope, f"{step} covered a different scope")
                 require(result["checker_paths"] == [str(kernel)]
                         and result["checker_identity"] == "package-bound-sha256-v1"
                         and native["complete"] is True and type(native["count"]) is int
                         and native["count"] == len(requests) and type(native["requests_checked"]) is int
                         and 0 < native["requests_checked"] <= len(requests), "unbound or incomplete native check")
-                record["native_decisions"] = native
-                record["source_preservation_verified"] = result["source_preservation_verified"]
+                if step == "check":
+                    record["native_decisions"] = native
+                    record["source_preservation_verified"] = result["source_preservation_verified"]
             else:
-                require(checked == requests, "check and run verified different native requests")
+                same_requests(verified)
                 record["distribution"] = distribution(result["distribution"], reversal)
         require({p.name: sha256(p.read_bytes()).hexdigest() for p in project.iterdir()} == paths,
                 "lesson project changed during execution")

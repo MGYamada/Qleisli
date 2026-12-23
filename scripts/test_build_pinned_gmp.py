@@ -7,6 +7,7 @@ import copy
 import hashlib
 import json
 import os
+import shutil
 import subprocess
 from pathlib import Path
 import re
@@ -251,6 +252,14 @@ class CargoReceipt(unittest.TestCase):
 
             text = json.dumps(record, indent=2)
             check(text, data, valid=True)
+            # Package builds drop the caller's PATH, which leaves the system
+            # Python. On macOS that is 3.9.
+            system = "/usr/bin:/bin:/usr/sbin:/sbin"
+            if shutil.which("python3", path=system):
+                caller, env["PATH"] = env["PATH"], system
+                check(text, data, valid=True)
+                check(text, data[:42])
+                env["PATH"] = caller
             for bad in (data[:42], data[:12], b"B" * len(data)):
                 with self.subTest(length=len(bad)):
                     check(text, bad)

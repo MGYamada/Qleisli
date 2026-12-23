@@ -108,6 +108,6 @@ with open(sys.argv[2], "rb") as stream:
              and type(receipt["version"]) is int and receipt["version"] == 1
              and type(library["size"]) is int
              and library["size"] == os.fstat(stream.fileno()).st_size
-             and library["sha256"] == hashlib.file_digest(stream, "sha256").hexdigest())
+             and library["sha256"] == hashlib.sha256(stream.read()).hexdigest())
 sys.exit(0 if valid else 1)
 "#;
