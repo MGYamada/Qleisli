@@ -12,6 +12,7 @@ import os
 from pathlib import Path
 import subprocess
 import tempfile
+import textwrap
 import unittest
 from unittest.mock import patch
 
@@ -288,6 +289,75 @@ class SourceChecksTests(unittest.TestCase):
         self.assertIn('group repository-integrity', (checks.ROOT / 'scripts/validate_local.sh').read_text())
         self.assertIn('uses: ./.github/actions/source-check', workflow)
         self.assertIn('scripts/check_constitution.py "${base_args[@]}"', workflow)
+
+    def test_family_proofs_and_native_checks_run_together(self):
+        workflow = (checks.ROOT / '.github/workflows/ci.yml').read_text()
+        command = 'bash experimental/family-induction/run.sh'
+        body = workflow.split('\n  check-qleisli:\n', 1)[1].split('\n\n  ', 1)[0]
+        call = f'        run: {command} --cli target/debug/qleisli\n'
+        self.assertEqual(body.count(call), 1)
+        self.assertLess(body.index('build --locked --bin qleisli'), body.index(call))
+        local = (checks.ROOT / 'scripts/validate_local.sh').read_text()
+        self.assertIn(f'    proofs\n    rust\n    {command} target/debug/qleisli\n', local)
+
+    def test_parallel_family_replay_is_isolated_and_joins_both_results(self):
+        # Run the hosted shell and the real harness with inert build commands.
+        workflow = (checks.ROOT / '.github/workflows/ci.yml').read_text()
+        job = workflow.split('\n  check-lean-kernel:\n', 1)[1].split('\n\n  ', 1)[0]
+        step = job.split('alongside the family proofs\n', 1)[1].split('\n      - ', 1)[0]
+        self.assertIn('working-directory: lean-kernel', step)
+        script = textwrap.dedent(step.split('        run: |\n', 1)[1])
+        self.assertIn('--proofs "$snapshot/lib" &', script)
+        tools = """#!/usr/bin/env bash
+set -eu
+live=.lake/build/lib/lean
+case "$0 $*" in
+  *'/lake build +QleisliKernel.Interference +Protocol.Qirf')
+    echo imports >> events
+    if [[ $fail == imports ]]; then exit 41; fi
+    if [[ $fail == copy ]]; then exit 0; fi
+    mkdir -p "$live"
+    echo original > "$live/input.olean" ;;
+  *'/lake build QleisliKernel +Main')
+    echo build >> events
+    echo changed > "$live/input.olean"
+    if [[ $fail == build ]]; then exit 42; fi ;;
+  *'/lake env lean -DwarningAsError=true Audit.lean')
+    echo audit >> events
+    if [[ $fail == audit ]]; then exit 43; fi ;;
+  *'/leanchecker --fresh FamilyReplay')
+    echo replay >> events
+    snapshot=${LEAN_PATH#*:}
+    [[ $LEAN_NUM_THREADS == 1 && $snapshot != *:* ]]
+    [[ ! "$snapshot/input.olean" -ef "$live/input.olean" ]]
+    [[ $(cat "$snapshot/input.olean") == original ]]
+    if [[ $fail == replay ]]; then exit 44; fi ;;
+  *'/lean '*|*'/leanchecker CheckProposals') ;;
+  *) exit 45 ;;
+esac
+"""
+        for fail, status in [('none', 0), ('imports', 41), ('copy', 1),
+                             ('build', 42), ('audit', 43), ('replay', 44)]:
+            with self.subTest(fail=fail), tempfile.TemporaryDirectory(prefix='family checks ') as tmp:
+                root = Path(tmp)
+                kernel = root / 'lean-kernel'
+                kernel.mkdir()
+                harness = Path('experimental/family-induction/run.sh')
+                (root / harness).parent.mkdir(parents=True)
+                (root / harness).write_bytes((checks.ROOT / harness).read_bytes())
+                for name in ('lake', 'lean', 'leanchecker'):
+                    (root / name).write_text(tools)
+                    (root / name).chmod(0o755)
+                env = dict(os.environ, PATH=f'{root}:{os.environ["PATH"]}', TMPDIR=tmp, fail=fail)
+                result = subprocess.run(['bash', '-c', script], cwd=kernel, env=env,
+                                        text=True, capture_output=True)
+                self.assertEqual(result.returncode, status, result.stderr)
+                expected = ['imports']
+                if fail not in ('imports', 'copy'):
+                    expected.extend(['build', 'replay'])
+                    if fail != 'build':
+                        expected.append('audit')
+                self.assertCountEqual((kernel / 'events').read_text().splitlines(), expected)
 
     def test_local_source_compiler_matches_nested_cargo_profile(self):
         # VM22 runs an integration test that can replace target/debug/qleisli.

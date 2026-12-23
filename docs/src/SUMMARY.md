@@ -62,6 +62,7 @@
 
 - [Type foundation and common frontend](design/type-foundation.md)
 - [Operations, meanings and capabilities](design/operations.md)
+- [Induction for size-indexed programs](design/family-induction.md)
 - [Exact coefficients at the LLVQM boundary](design/llvqm-coefficients.md)
 
 - [Qleisli v0.4 specification](design/qleisli-v0.4.md)

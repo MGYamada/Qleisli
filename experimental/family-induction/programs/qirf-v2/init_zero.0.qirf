@@ -1,0 +1,1 @@
+{"evidence":[],"format":"qleisli.finite-ir","profile":"finite-meaning-v1","programs":[{"classical_inputs":[],"classical_outputs":[],"declared_effect":"unitary","operations":[{"output":0,"tag":"pack_unit"},{"input":0,"output":1,"output_wires":[],"table":[0],"tag":"lift_basis"}],"quantum_inputs":[],"quantum_outputs":[1]}],"root":0,"root_interface":null,"sources":[],"version":2}

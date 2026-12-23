@@ -1,0 +1,1 @@
+{"evidence":[],"format":"qleisli.finite-ir","profile":"finite-meaning-v1","programs":[{"classical_inputs":[],"classical_outputs":[],"declared_effect":"unitary","operations":[],"quantum_inputs":[{"shape":{"bits":0},"token":0,"wires":[]}],"quantum_outputs":[0]}],"root":0,"root_interface":{"input":{"tag":"bits","width":0},"output":{"tag":"bits","width":0}},"sources":[],"version":2}

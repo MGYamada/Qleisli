@@ -227,6 +227,7 @@ case "$mode" in
     group repository-integrity
     proofs
     rust
+    bash experimental/family-induction/run.sh target/debug/qleisli
     native
     interop
     JULIA_LOAD_PATH='@:@stdlib' julia --startup-file=no --project=julia -e 'using Pkg; Pkg.instantiate(); include("julia/test/runtests.jl")'

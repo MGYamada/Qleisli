@@ -516,7 +516,9 @@ class NativeCI(unittest.TestCase):
                         "leanchecker --fresh Main", "test_check_lean_kernel.py --compiled",
                         "check_constitution.py --verify-lean", "run_native_ci.py --workers"):
             self.assertIn(command, local)
-        self.assertIn("    proofs\n    rust\n    native", local)
+        self.assertIn("    proofs\n    rust\n"
+                      "    bash experimental/family-induction/run.sh target/debug/qleisli\n"
+                      "    native", local)
 
     def test_native_paths_finishes_before_pool_and_failure_does_not_skip_remainder(self):
         tasks = [dict(id=identifier, name=identifier, commands=[["echo", identifier, "{record}"]],
