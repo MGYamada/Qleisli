@@ -97,8 +97,9 @@ package receipts use one attempt.
 For 0.3.3 through 0.3.5 the same pair also runs the Book's three-qubit QFT project
 and the exercise without the final axis reversal. See
 `evidence/book-qft/report.json` for project and binary digests, the
-native decisions and both distributions. The replay compares the
-accepted requests for `check` and `run` and all eight outcomes with an
+native decisions and both distributions. The replay requires `run` and
+`check --entry-only` to accept the same requests, all of them covered by
+the project `check`. It compares all eight outcomes with an
 independent discrete Fourier calculation. The exact phase and order
 comparison with `std::transform::qft` remains in
 [the native lesson tests](../../tests/qft_hierarchy/book.rs).

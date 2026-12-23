@@ -8,7 +8,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from check_packaged_qft import SWAP, VERSION, accepted, check, distribution, lesson
+from check_packaged_qft import STEPS, SWAP, VERSION, accepted, check, distribution, lesson, same_requests
 from check_ratification_packet import PacketError
 
 
@@ -51,6 +51,17 @@ class BookQFT(unittest.TestCase):
                        dict(requests=[caller, dict(other, request_sha256="")])):
             with self.subTest(change=change), self.assertRaises(PacketError):
                 accepted(trace | change, "run")
+
+    def test_execution_matches_the_entry_within_the_project(self):
+        self.assertEqual([(command, options) for command, options, _ in STEPS.values()],
+                         [("check", ()), ("check", ("--entry-only",)), ("run", ())])
+        good = {"check": ["a", "a", "b", "c"], "entry-check": ["a", "a", "b"], "run": ["a", "a", "b"]}
+        same_requests(good)
+        same_requests(good | {"check": good["run"]})
+        for change in ({"run": ["a", "b"]}, {"entry-check": good["check"]}, {"run": good["check"]},
+                       {"check": ["a", "b", "c"]}, {"check": ["a", "a", "c"]}, {"check": []}):
+            with self.subTest(change=change), self.assertRaises(PacketError):
+                same_requests(good | change)
 
     @patch("check_packaged_qft.replay")
     def test_require_original_pair_before_execution_and_before_writing_report(self, replay):

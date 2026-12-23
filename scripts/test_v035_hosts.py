@@ -385,7 +385,7 @@ def rehearsal(target, spec, mac_record):
     qft = receipt("packaged-book-qft", product_version=VERSION, executables=images)
     for reverse, label in ((True, "reversal"), (False, "no-reversal")):
         outputs = {}
-        for op in ("check", "run"):
+        for op in ("check", "entry-check", "run"):
             for part in ("result", "trace"):
                 name = f"{label}-{op}-{part}.json"
                 files["evidence/book-qft/" + name] = name.encode()
