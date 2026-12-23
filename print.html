@@ -39,7 +39,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-b7b29132.js";
+            window.path_to_searchindex_js = "searchindex-061613fb.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-6addd5e9.js"></script>
@@ -18607,6 +18607,86 @@ also rejects that mutation by literal binding. Replacing T by −T preserves
 all probabilities while failing the exact matrix test. Other controls
 remove the base, assert a false invariant, change metadata and exhaust
 the bounded checker after a successful instance comparison.</p>
+<h2 id="repeated-distance-3-syndrome-extraction"><a class="header" href="#repeated-distance-3-syndrome-extraction">Repeated distance-3 syndrome extraction</a></h2>
+<p>The round count <code>r</code> indexes this family. The observing example
+<code>surface_code_d3[r]</code> carries nine data qubits, eight bits for the latest
+syndrome and one consistency bit. Each check prepares, measures and
+consumes a fresh ancilla. The proof allows the
+data to be entangled with an arbitrary external reference <code>E</code>. It assumes
+ideal gates without intervening noise or feedback. It covers neither
+decoding nor fault tolerance.</p>
+<p>Number the data axes in row-major order from <code>q0</code> to <code>q8</code>. Read each
+positive Pauli string left to right in that order. A zero outcome
+denotes eigenvalue +1. The
+<a href="https://github.com/MGYamada/Qleisli/blob/main/experimental/family-induction/SurfaceFixture.lean">reference fixture</a>
+lists the operators independently of the gate schedule.</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Syndrome bit</th><th>Generator</th><th>Syndrome bit</th><th>Generator</th></tr>
+</thead>
+<tbody>
+<tr><td>0</td><td><code>XXIXXIIII</code></td><td>4</td><td><code>IZZIZZIII</code></td></tr>
+<tr><td>1</td><td><code>IIIIXXIXX</code></td><td>5</td><td><code>IIIZZIZZI</code></td></tr>
+<tr><td>2</td><td><code>IXXIIIIII</code></td><td>6</td><td><code>ZIIZIIIII</code></td></tr>
+<tr><td>3</td><td><code>IIIIIIXXI</code></td><td>7</td><td><code>IIIIIZIIZ</code></td></tr>
+</tbody>
+</table>
+</div>
+<h3 id="one-round"><a class="header" href="#one-round">One round</a></h3>
+<p>For an X check, prepare the ancilla in zero, apply H, use the ancilla
+as control for a CNOT to each listed data axis, apply H again and read
+in Z. For a Z check, each data axis controls a CNOT targeting the
+fresh zero ancilla. Read it directly in Z. Thus each local circuit
+has two or four data qubits and one ancilla. Each leaves the rest of
+the joint system untouched.</p>
+<p><a href="https://github.com/MGYamada/Qleisli/blob/main/experimental/family-induction/SurfaceCircuit.lean">The local proof</a>
+interprets the ordered Raw gates on coefficients of the form
+<code>u + w/√2</code>. Multiplication by <code>1/√2</code> sends <code>(u,w)</code> to <code>(w/2,u)</code>.
+Both coordinates survive until the proof that <code>w = 0</code> at readout.
+The Kraus operator for bit <code>b</code> is <code>Q(i,b) = (I + (−1)^b Sᵢ)/2</code>.
+The proof works over any field of characteristic zero. Its normalized
+amplitude equation uses the Hadamard coefficient with square <code>1/2</code>.</p>
+<p><a href="https://github.com/MGYamada/Qleisli/blob/main/experimental/family-induction/SurfaceSpace.lean">Composition</a>
+uses those same nine data axes for all eight checks. The generators
+square to identity and commute by their even X/Z overlap. Their
+projectors are real and symmetric. For syndrome <code>s</code>, the product
+<code>Pₛ = Q(7,s[7]) ⋯ Q(0,s[0])</code> satisfies <code>Pₛ² = Pₛ</code> and <code>PₛPₜ = 0</code>
+for <code>s ≠ t</code>. Summing all 256 projectors gives identity.
+The unnormalized map is <code>Φₛ(ρ) = (Pₛ ⊗ I_E) ρ (Pₛ ⊗ I_E)</code>.</p>
+<h3 id="repeated-rounds-and-public-outcomes"><a class="header" href="#repeated-rounds-and-public-outcomes">Repeated rounds and public outcomes</a></h3>
+<p><a href="https://github.com/MGYamada/Qleisli/blob/main/experimental/family-induction/SurfaceTime.lean">The invariant</a>
+indexes each branch by its whole history. At zero rounds, the unchanged
+carry is <code>(input, 00000000, 1)</code>. The first measurement replaces that
+placeholder without comparing it. Applying Z to <code>q0</code> of encoded zero gives
+<code>10000000</code>, with the flag set. Each later iteration compares all
+eight bits with the previous word before replacing it. Repetition
+preserves the first projected matrix. A changed bit clears the flag
+permanently and gives the zero matrix.</p>
+<p><a href="https://github.com/MGYamada/Qleisli/blob/main/experimental/family-induction/SurfacePublic.lean">The public instrument</a>
+sums every private history with the same returned result, keeping
+its original weight. At every positive round count, branch <code>(s, 1)</code>
+has map <code>Φₛ</code> and branch <code>(s, 0)</code> is zero. On the code space the
+result is always <code>(00000000, 1)</code> and the joint state is unchanged.</p>
+<p>Logical X is <code>XIIXIIXII</code> and logical Z is <code>ZZZIIIIII</code>.
+All three <a href="https://github.com/MGYamada/Qleisli/blob/main/experimental/family-induction/SurfaceMutations.lean">mutations</a>
+preserve the syndrome statistics. Logical X on encoded zero reverses
+the logical Z expectation. Logical Z on encoded plus reverses the
+logical X expectation. Measuring logical Z on a logical–reference Bell
+pair and forgetting the outcome keeps the logical marginal maximally
+mixed, yet lowers the expectation of <code>X̄ ⊗ X_E</code> from one to zero.</p>
+<p>The proof command checks a literal substitution of the Raw gate
+schedule, output labels, observing effect and round count under the
+fixed carry rule. The checked subject is a loop with a list of
+<code>Raw.UnitaryStep</code> gates for each ancilla. Changing the result label or
+leaving a lone H on the ancilla fails binding even when the gates can
+be decoded.</p>
+<p>For the separate
+<a href="https://github.com/MGYamada/Qleisli/tree/main/tests/fixtures/authoring_sessions/surface-d3-v035">executable trials</a>,
+run <code>python3 scripts/run_kernel_tests.py -- cargo test --locked --lib --test qfor surface_d3</code>.
+This exercise caps each local native comparison at six live qubits.
+The ten-qubit runs test concrete instances without reconstructing a
+dense instrument for the whole patch.</p>
 <h2 id="status-and-limits-16"><a class="header" href="#status-and-limits-16">Status and limits</a></h2>
 <p>The family theorems cover the Raw programs at every width under the
 scalar equations above. The closed examples test the source and decoded
