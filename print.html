@@ -39,10 +39,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-e10e7c6f.js";
+            window.path_to_searchindex_js = "searchindex-b7b29132.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-0aa5eb83.js"></script>
+        <script src="toc-6addd5e9.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -18504,6 +18504,134 @@ four were open design issues. It was reviewed against source and Issue text
 only. It claimed no Rust or Lean execution, proof result, release readiness or
 guarantee discharge.</p>
 <div style="break-before: page; page-break-before: always;"></div>
+<h1 id="induction-for-size-indexed-programs"><a class="header" href="#induction-for-size-indexed-programs">Induction for size-indexed programs</a></h1>
+<p>A check of <code>flip_all[3]</code> concerns three wires. A proof of
+<code>∀ n, FlipMeaning s n (flipAll n)</code> covers every natural width, including
+zero. The <a href="https://github.com/MGYamada/Qleisli/tree/main/experimental/family-induction">Lean experiment</a>
+checks that theorem on Lean’s existing Raw representation. It also asks
+whether a particular emitted Raw program is exactly the claimed instance.</p>
+<h2 id="what-the-proof-needs"><a class="header" href="#what-the-proof-needs">What the proof needs</a></h2>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Property</th><th>Evidence</th></tr>
+</thead>
+<tbody>
+<tr><td>Structure</td><td>Derive types, ownership transitions, ordered widths and effects from the program. Preserve the owner and its type at width zero. No family annotation is needed.</td></tr>
+<tr><td>Isometry or unitarity</td><td>Derive the applicable law from the primitive actions and composition, without a family annotation. A unitary law alone grants no inverse or controlled access.</td></tr>
+<tr><td>Exact meaning</td><td>State an independent meaning for the family, including phase and coordinate order. Supply a fold invariant as well. For observation, keep the unnormalized outcome maps, hidden histories and action on external references.</td></tr>
+</tbody>
+</table>
+</div>
+<p>The spelling of family meanings and invariants is future design work.
+Rust or search may propose a base, a step and rewrites. Lean checks the
+evidence. An old success receipt has no role in either proof rule.</p>
+<h2 id="two-rules-from-source-control-flow"><a class="header" href="#two-rules-from-source-control-flow">Two rules from source control flow</a></h2>
+<p><a href="https://github.com/MGYamada/Qleisli/blob/main/experimental/family-induction/FamilyInduction.lean">FamilyInduction.lean</a>
+uses the following statement shapes. Here <code>P</code> and <code>I</code> are predicates on
+natural numbers, and <code>Post</code> is the requested conclusion.</p>
+<pre><code class="language-text">recursion
+  P 0
+  ∀ n, P n → P (n + 1)
+  ─────────────────────
+  ∀ n, P n
+
+fold
+  a ≤ b
+  I a
+  ∀ k, a ≤ k → k &lt; b → I k → I (k + 1)
+  I b → Post
+  ─────────────────────────────────────
+  Post
+</code></pre>
+<p>For a static zero test with a recursive call at the predecessor, use the
+zero arm once. Check the successor body with a symbolic predecessor and
+only the property of its result. The step must work for every child
+satisfying that property. It cannot inspect a precomputed answer for
+one size.</p>
+<p>For <code>qfor static k in a..b carry c = initial</code>, the invariant concerns
+the carry before iteration <code>k</code>. The initializer establishes <code>I a</code>.
+Each checked body application advances the index by one. At <code>a = b</code>
+the initial carry is returned unchanged, with no body application. Static
+checks on the written body apply. At <code>b &lt; a</code>, this rule cannot
+produce <code>I b</code>. Its executable model returns <code>none</code> for inapplicability.
+Any separate case must follow the
+<a href="#static-branches-folds-and-termination">existing range rules</a>.</p>
+<p>An operation parameter is interpreted relative to its supplied meaning
+<code>U</code>. For <code>power(U, 2^e)</code>, the base is <code>U</code>. The successor composes the
+predecessor with itself. The lemma <code>squarePower_meaning</code> proves this
+equation for every exponent. It makes no change to production unrolling.</p>
+<h2 id="two-exact-raw-families"><a class="header" href="#two-exact-raw-families">Two exact Raw families</a></h2>
+<p>The <a href="https://github.com/MGYamada/Qleisli/blob/main/experimental/family-induction/programs/main.qli">source</a>
+uses ordinary recursion and a quantum fold. The proofs interpret the
+original operations with <code>RawTrace.run</code>, including the final permutation.
+Their amplitude equations use a commutative ring, a Hadamard factor
+<code>h</code> with <code>2 h² = 1</code>, and an eighth root <code>t</code> with <code>t⁴ = −1</code>. The intended
+values are <code>1/√2</code> and <code>exp(iπ/4)</code>. The proof needs only those equations.
+It compares amplitudes before any phase quotient.</p>
+<ul>
+<li><code>init_zero[n]</code> starts with <code>empty()</code>. The two base instructions
+create an owner and lift it to <code>Bits&lt;0&gt;</code>. The concrete zero-width
+effect is Unitary under the declared Isometry bound. Each step
+prepares one zero and inserts it at position zero, so the output wire
+list reverses allocation order. The sole input coefficient survives
+exactly at the all-zero label. Every other coefficient vanishes.</li>
+<li><code>flip_all[n]</code> extracts bit <code>k</code>, applies <code>std::gate::x</code> and puts the
+result back at <code>k</code>. After <code>k</code> steps the same ordered register contains
+the complement of the low <code>k</code> input bits, with all higher bits and
+amplitudes preserved. The local proof evaluates the emitted
+<code>H T T T T H</code> sequence, obtaining X with coefficient +1. The final
+permutation on basis labels is an involution. The amplitude argument
+is arbitrary, so the equation applies at each reference label without
+a product-state premise.</li>
+</ul>
+<h2 id="check-a-concrete-substitution"><a class="header" href="#check-a-concrete-substitution">Check a concrete substitution</a></h2>
+<p>For a family <code>F : Nat → A</code> with decidable artifact equality,
+<code>IsInstance artifact F n</code> means <code>artifact = F n</code>. The transfer lemma
+applies the checked property at that index. Here the test reads the
+single pure root, rejects extra programs, evidence, source rows or
+classical data and compares the full Raw program and root interface.
+For example, replacing <code>Bits&lt;1&gt;</code> with <code>Bit</code> preserves the width but
+breaks the binding.</p>
+<p>Run <code>bash experimental/family-induction/run.sh target/debug/qleisli</code> with
+the matching CLI and built Lean kernel. The test checks the ordinary
+source and verifies freshly emitted proposals at widths 0 through 3.
+It also calls <code>Raw.inspect</code> with independently specified exact matrices.
+CI checks the same bytes in two jobs. The CLI job compares each fresh
+proposal byte for byte with its versioned input. The proof job reads
+that input and checks the substitution and matrix.</p>
+<p>For width two the complement sends labels 0, 1, 2, 3 to 3, 2, 1, 0.
+Changing a put position can permute those outputs. On the all-zero
+state a wrong position can leave the matrix unchanged, so the experiment
+also rejects that mutation by literal binding. Replacing T by −T preserves
+all probabilities while failing the exact matrix test. Other controls
+remove the base, assert a false invariant, change metadata and exhaust
+the bounded checker after a successful instance comparison.</p>
+<h2 id="status-and-limits-16"><a class="header" href="#status-and-limits-16">Status and limits</a></h2>
+<p>The family theorems cover the Raw programs at every width under the
+scalar equations above. The closed examples test the source and decoded
+data at four widths. They prove no parser, source-to-Raw or native-runtime
+correspondence. Checking an instance in time linear in artifact size is a
+design target. The experiment gives no performance bound.</p>
+<p>The <a href="#current-production-verification-boundary">single production verifier</a>
+checks each closed request. Neither a proof in this experiment nor a positive
+instance comparison issues an accepted handle, waives a limit or replaces a
+fresh check. The experiment introduces no source syntax.</p>
+<h2 id="history-14"><a class="header" href="#history-14">History</a></h2>
+<p><a href="https://github.com/MGYamada/Qleisli/issues/750">Issue #750</a> fixes this
+proof style for the v0.3.x representation.</p>
+<p><a href="https://github.com/MGYamada/Qleisli/issues/282">Generic symbolic rewrites</a>
+will need checked steps against independent meanings.
+<a href="https://github.com/MGYamada/Qleisli/issues/382">Core IR</a> owns the
+canonical typed subject. <a href="https://github.com/MGYamada/Qleisli/issues/624">Production symbolic verification</a>
+must connect its handler to that subject and the resolved dependency root,
+through <a href="https://github.com/MGYamada/Qleisli/issues/622">the single entry</a>.
+The experiment leaves these obligations and
+<a href="https://github.com/MGYamada/Qleisli/issues/202">Soundness</a> open.
+Induction is one technique for an appropriate index.
+<a href="https://github.com/MGYamada/Qleisli/issues/783">Constructive QDTS</a> does
+not require all indices to be inductive or every proof to use induction.</p>
+<div style="break-before: page; page-break-before: always;"></div>
 <h1 id="exact-coefficients-at-the-llvqm-boundary"><a class="header" href="#exact-coefficients-at-the-llvqm-boundary">Exact coefficients at the LLVQM boundary</a></h1>
 <p><strong>Coefficient descent</strong> asks whether an operator over a larger ring has a
 matrix over the chosen Qleisli ring with exactly the same entries. This
@@ -18749,7 +18877,7 @@ equals <code>Z ⊗ I</code>, and CRz(4π) equals the identity.</p>
 <p>For an interference check, HTH has diagonal entries <code>(1 + ζ₈)/2</code>
 and off-diagonal entries <code>(1 − ζ₈)/2</code>. This checks both sums and
 relative signs across the two paths.</p>
-<h2 id="status-and-limits-16"><a class="header" href="#status-and-limits-16">Status and limits</a></h2>
+<h2 id="status-and-limits-17"><a class="header" href="#status-and-limits-17">Status and limits</a></h2>
 <p>This design describes a proposed correspondence. It changes no
 <a href="#current-production-verification-boundary">production acceptance rule</a>.
 The table separates available Lean results from the proofs needed for
@@ -18790,7 +18918,7 @@ value on import. It cannot recover a symbolic π lost to rounding.
 An exact target claim needs a proved encoding or decomposition.
 <a href="#exact-constitutional-obligations">Exactness obligations</a>
 and device safety each require their own evidence.</p>
-<h2 id="history-14"><a class="header" href="#history-14">History</a></h2>
+<h2 id="history-15"><a class="header" href="#history-15">History</a></h2>
 <p><a href="https://github.com/MGYamada/Qleisli/issues/1116">Qleisli #1116</a> selects
 the file boundary for v0.5.0. <a href="https://github.com/llvqm/llvqm/pull/2">LLVQM #2</a>
 introduces the <a href="https://github.com/llvqm/llvqm/blob/ee2701d0ae54494348401df8d46aa34ecf53283f4e5d865165d34e679f44c12b/docs/IR.md">IR 1 presentation</a>. This proposal uses the following
@@ -20392,7 +20520,7 @@ classical indices, general dependent result specifications, public
 experiments and runtime <code>for</code> and <code>qfor</code> belong to later work. No
 v0.4.0 requirement depends on their completion or on delivering the
 <a href="#v1-algorithm-goals">six v1 algorithm families</a>.</p>
-<h2 id="history-15"><a class="header" href="#history-15">History</a></h2>
+<h2 id="history-16"><a class="header" href="#history-16">History</a></h2>
 <h3 id="runtime-loop-carry"><a class="header" href="#runtime-loop-carry">Runtime loop carry</a></h3>
 <p><a href="https://github.com/MGYamada/Qleisli/issues/885">#885</a> and
 <a href="https://github.com/MGYamada/Qleisli/issues/988">#988</a> leave <code>carry mut</code>
@@ -21076,7 +21204,7 @@ protection for an accepted guarantee. Identity, continuity, production coverage
 and required evidence belong in mechanical enforcement, with their actual
 limitations exposed. The CI checks implement parts of that harness.
 Constitutional CI and the release gate have unfinished requirements.
-<a href="#history-16">History</a> links to them.</p>
+<a href="#history-17">History</a> links to them.</p>
 <p>Pre-v1 proof maturity permits the truthful disclosure of incomplete coverage.
 It never permits any of these: withdrawing an admitted guarantee, treating a
 failed check as successful, or advertising an unproved scope as
@@ -21200,7 +21328,7 @@ record. An unresolved constitutional case that existing interpretations do not
 cover requires the concrete human judgment. Ordinary implementation within
 existing interpretations is maintenance.
 No design document gains constitutional authority by completing this checklist.</p>
-<h2 id="history-16"><a class="header" href="#history-16">History</a></h2>
+<h2 id="history-17"><a class="header" href="#history-17">History</a></h2>
 <ul>
 <li><a href="https://github.com/MGYamada/Qleisli/issues/254">Issue #254</a> specified this
 principle.</li>
@@ -21516,7 +21644,7 @@ section on a mode lists the theorems under the label “Proof scope” and the
 open obligations under the label “Not established”.</p>
 <p>The chapter is subordinate to three documents: the
 <a href="#authority-and-constitutional-obligations">authority hierarchy</a>, the adopted single-verifier decision that
-<a href="#history-17">History</a> cites, and repository <code>TRUSTBOUNDARY.md</code>. It does not
+<a href="#history-18">History</a> cites, and repository <code>TRUSTBOUNDARY.md</code>. It does not
 discharge a constitutional obligation or widen an existing theorem. Source
 paths identify files in the
 <a href="https://github.com/MGYamada/Qleisli">Qleisli repository</a>.</p>
@@ -22788,7 +22916,7 @@ bindings and supported helper calls.</p>
 <blockquote>
 <p><strong>Implementation note.</strong> One retained development regression, for two-qubit
 general composition, has an explicit exception for preparation work.
-<a href="#history-17">History</a> cites it. The regression runs two steps separately:
+<a href="#history-18">History</a> cites it. The regression runs two steps separately:
 source preparation, which accepts nothing, and the unchanged whole-body
 action under the normal budget. It reports aggregate work and independently
 checks all sixteen exact I4 entries. It issues no handle and is not one
@@ -23237,7 +23365,7 @@ production namespace or supply alternative source acceptance.</li>
 <li>Edition 2026 identifies the constitutional regime. Source, API and protocol
 compatibility is versioned separately.</li>
 </ul>
-<h2 id="status-and-limits-17"><a class="header" href="#status-and-limits-17">Status and limits</a></h2>
+<h2 id="status-and-limits-18"><a class="header" href="#status-and-limits-18">Status and limits</a></h2>
 <h3 id="publication-and-proof-are-separate"><a class="header" href="#publication-and-proof-are-separate">Publication and proof are separate</a></h3>
 <ul>
 <li>Five things are distinct evidence: the unification of the implementation,
@@ -23742,7 +23870,7 @@ The entry retains the request hash, obligation, and outcome or diagnostic ID.
 Source text, file names and diagnostic messages are excluded from this record.
 Stdout and the command exit status keep their regular meaning. The trace
 is an observation for debugging and does not authorize execution.</p>
-<h2 id="history-17"><a class="header" href="#history-17">History</a></h2>
+<h2 id="history-18"><a class="header" href="#history-18">History</a></h2>
 <ul>
 <li>The <a href="https://github.com/MGYamada/Qleisli/issues/622">0.3.0 stable cutover</a>
 converged native dispatch. <a href="https://github.com/MGYamada/Qleisli/issues/625">Raw emitter convergence</a>
@@ -24229,7 +24357,7 @@ Stage 5 rejects the field read through the moved binding.</p>
 <p>This internal comparison issues no execution handle and adds no operation,
 register-view syntax or automatic cleanup rule. Its scope excludes mandatory
 source admission and the source-preservation theorem.</p>
-<h2 id="history-18"><a class="header" href="#history-18">History</a></h2>
+<h2 id="history-19"><a class="header" href="#history-19">History</a></h2>
 <p>The <a href="https://github.com/MGYamada/Qleisli/issues/630">Stage 3 comparison</a>
 feeds the occurrence mapping (#631) and the
 <a href="https://github.com/MGYamada/Qleisli/issues/632">usage and access comparison</a>.
@@ -24312,7 +24440,7 @@ hierarchy payload keeps its original bridge encoding. The envelope does not
 change how these inner payloads are checked: the existing definitions check
 them.</p>
 <p>The mode <code>--openqasm-placement-check</code> is the exception. It reads a packet
-that nests the envelope. <a href="#status-and-limits-18">Status and limits</a> lists that
+that nests the envelope. <a href="#status-and-limits-19">Status and limits</a> lists that
 packet.</p>
 <p>An alias index proposes an entry of the original evidence table for one piece
 of function evidence that a caller retains.
@@ -24390,7 +24518,7 @@ each actual retained evidence alias against its proposed entry index.</p>
 <tr><td><code>--ordinary-root-check</code></td><td>1</td><td><a href="#the-ordinary-root-view"><code>finite-ordinary-root-evidence-v2</code></a></td></tr>
 <tr><td><code>--engineering-openqasm-check</code></td><td>1</td><td><a href="#the-engineering-openqasm-view"><code>engineering-openqasm</code></a></td></tr>
 <tr><td><code>--qmatch-source-check</code></td><td>1</td><td><a href="#the-named-arm-qmatch-component-view-version-4"><code>finite-source-qmatch-context-v4</code></a></td></tr>
-<tr><td><code>--runtime-root-check</code>, <code>--qmatch-source-v5-check</code>, <code>--engineering-pure-check</code>, <code>--engineering-pure-tensor-check</code>, <code>--qirf-engineering-instrument-native</code>, <code>--engineering-openqasm-gate-check</code>, <code>--openqasm-placement-check</code></td><td>1</td><td>Not specified in this chapter; see <a href="#status-and-limits-18">Status and limits</a></td></tr>
+<tr><td><code>--runtime-root-check</code>, <code>--qmatch-source-v5-check</code>, <code>--engineering-pure-check</code>, <code>--engineering-pure-tensor-check</code>, <code>--qirf-engineering-instrument-native</code>, <code>--engineering-openqasm-gate-check</code>, <code>--openqasm-placement-check</code></td><td>1</td><td>Not specified in this chapter; see <a href="#status-and-limits-19">Status and limits</a></td></tr>
 <tr><td><code>--readout-check</code>, <code>--preparation-check</code></td><td>0</td><td>None</td></tr>
 <tr><td><code>--coefficient-check</code></td><td>0</td><td>None; see <a href="#scalar-coefficient-check">Scalar coefficient check</a></td></tr>
 </tbody>
@@ -25511,7 +25639,7 @@ position of each source event and the sites of the selections.</p>
 <p>The internal mode <code>--qmatch-source-check</code> reads a strict internal
 <code>qleisli.qmatch-request</code> version 4 with profile
 <code>finite-source-qmatch-context-v4</code>. This section specifies version 4 only.
-<a href="#status-and-limits-18">Status and limits</a> lists version 5 among the formats
+<a href="#status-and-limits-19">Status and limits</a> lists version 5 among the formats
 that this chapter does not specify.</p>
 <h3 id="the-version-4-request"><a class="header" href="#the-version-4-request">The version-4 request</a></h3>
 <p>The request has exactly these keys: <code>format</code>, <code>version</code>, <code>profile</code>, <code>source</code>,
@@ -25671,7 +25799,7 @@ result, encodes it and compares exact byte arrays inside Lean. It
 distinguishes <code>invalidView</code>, packet errors, native checker errors, encoding
 failures and <code>decodedView</code>.</p>
 </blockquote>
-<h2 id="status-and-limits-18"><a class="header" href="#status-and-limits-18">Status and limits</a></h2>
+<h2 id="status-and-limits-19"><a class="header" href="#status-and-limits-19">Status and limits</a></h2>
 <h3 id="limits-2"><a class="header" href="#limits-2">Limits</a></h3>
 <p>This table collects the limits that the sections above state.</p>
 <div class="table-wrapper">
@@ -25916,7 +26044,7 @@ guarantee admission, full QS/PR/RS/EXACT discharge or release approval.</li>
 constitutional proof.</li>
 <li>This wire contract is not a release or a broader proof claim.</li>
 </ul>
-<h2 id="history-19"><a class="header" href="#history-19">History</a></h2>
+<h2 id="history-20"><a class="header" href="#history-20">History</a></h2>
 <ul>
 <li>This chapter is the implementation contract for
 <a href="https://github.com/MGYamada/Qleisli/issues/362">#362</a>.</li>
@@ -25962,7 +26090,7 @@ fixed capacities. This chapter names two of them. The <strong>finite adapter</st
 lowers a program to finite Raw IR. The <strong>selected adapter</strong> prepares a
 selected entry concretely for the ordinary Raw gate or a dedicated hierarchy
 gate. The capacities and the supported forms of an adapter are its
-<strong>concrete profile</strong>. <a href="#status-and-limits-19">Status and limits</a> gives both
+<strong>concrete profile</strong>. <a href="#status-and-limits-20">Status and limits</a> gives both
 profiles.</p>
 <h2 id="meaning-spelling-and-implementation"><a class="header" href="#meaning-spelling-and-implementation">Meaning, spelling and implementation</a></h2>
 <p>An operation has a meaning, a spelling in source and an implementation. This
@@ -26158,7 +26286,7 @@ arguments <code>j</code> and <code>k</code> are exact dyadic arguments.</p>
 <ul>
 <li>The argument must have type <code>Q&lt;Bit&gt;</code> (<code>type</code>).</li>
 <li>The static arguments must pass the coefficient and profile checks of the
-concrete adapter. <a href="#status-and-limits-19">Status and limits</a> gives them.</li>
+concrete adapter. <a href="#status-and-limits-20">Status and limits</a> gives them.</li>
 <li><code>phase</code> is a relative phase on a Bit. It is distinct from a scalar.</li>
 </ul>
 <p>Project <code>check</code> and <code>run</code> use the finite Raw phase profile, which admits
@@ -26841,7 +26969,7 @@ the refusal checks of the retired foundation paths,
 <code>unit_has_scalar_phase_and_a_distinct_owned_type</code> and
 <code>tensor_proofs_keep_low_order_axes_and_allow_a_correlated_reference</code>.</li>
 </ul>
-<h2 id="status-and-limits-19"><a class="header" href="#status-and-limits-19">Status and limits</a></h2>
+<h2 id="status-and-limits-20"><a class="header" href="#status-and-limits-20">Status and limits</a></h2>
 <p>The common checker types all 13 identities. Each concrete profile has its own
 capacities, and the table gives them. A code in the table is the code that
 the adapter reports.</p>
@@ -26909,7 +27037,7 @@ status of the constitutional obligations.</p>
 of the finite adapter, and <code>src/frontend/specialize/elaborate.rs</code> enforces
 the bounds of the selected adapter.</p>
 </blockquote>
-<h2 id="history-20"><a class="header" href="#history-20">History</a></h2>
+<h2 id="history-21"><a class="header" href="#history-21">History</a></h2>
 <ul>
 <li>Release <code>0.3.0-beta</code> is the release that this chapter describes.</li>
 <li><a href="https://github.com/MGYamada/Qleisli/issues/369">#369</a> and
@@ -27366,7 +27494,7 @@ applicable rule and its history.</p>
 <a href="https://github.com/MGYamada/Qleisli/blob/main/governance/README.md">constitutional record procedure</a>.
 It records the responsible human decision and the applicable proof or
 evidence under the authority of the Constitution.</p>
-<h2 id="history-21"><a class="header" href="#history-21">History</a></h2>
+<h2 id="history-22"><a class="header" href="#history-22">History</a></h2>
 <p>This policy supersedes the v0.2.3 wording about Issues and Discussions.
 The <a href="https://github.com/MGYamada/Qleisli/blob/fe8f326af9f4ede8189c5cc60e91a5dbdc388f5e/CHANGELOG.md#L3566-L3567">v0.2.3 changelog</a>
 records the earlier wording. The <a href="https://github.com/MGYamada/Qleisli/issues/492">legislation ledger issue</a>
@@ -27389,7 +27517,7 @@ categorical semantics is a separate technical claim that must be specified
 and justified independently under the <a href="#authority-and-constitutional-obligations">authority hierarchy</a>.
 The name itself changes no language acceptance rule or proof obligation.</p>
 <p><strong>The Q changes the world, not the pronunciation.</strong></p>
-<h2 id="history-22"><a class="header" href="#history-22">History</a></h2>
+<h2 id="history-23"><a class="header" href="#history-23">History</a></h2>
 <ul>
 <li>This wording follows the decision in
 <a href="https://github.com/MGYamada/Qleisli/issues/234">Issue #234</a> for Qleisli
