@@ -146,7 +146,8 @@ localized replacement hint in v0.4.
 | `qfor const` | Write `qfor static`. Use `carry mut` for an exclusive update of the carry. |
 | Public `Op` and dedicated `Meaning` | Migrate to a checked callable, an independent reference and the actual access witnesses. Preserve every supported old obligation. |
 | Proposed `impl` and `qimpl` | Neither spelling, a compatibility alias nor an implicit implementation registry is admitted. |
-| `h`, `toffoli`, `hadamard2`, `measure_z2` | Use `qft1`, `ccnot`, `qht::<2>` and `measure_z::<2>` with explicit tuple/register adapters as needed. |
+| Primitive `h(q)` | Call `qft1(q)` directly or add [`use std::gate::h;`](#keeping-h-calls) to keep calling `h(q)`. |
+| `toffoli`, `hadamard2`, `measure_z2` | Use `ccnot`, `qht::<2>` and `measure_z::<2>` with explicit tuple/register adapters as needed. |
 
 ### Finite types and notation
 
@@ -1245,7 +1246,7 @@ effect name.
 | Namespace | Responsibility |
 | --- | --- |
 | `std::classical` | Organize `bit`, `int`, `cmp` and `convert` by data semantics. Keep `drop` restricted to lawful weakening. |
-| `std::gate` | Use `x`, `y`, `z`, `qft1`, `cnot` and `ccnot`. Check `Y = iXZ` including the scalar. No `cx`, `ccx` or eponymous compatibility exports. |
+| `std::gate` | Use `x`, `y`, `z`, `cnot` and `ccnot`. Check `Y = iXZ` including the scalar. Provide [`h`](#keeping-h-calls) by explicit import. Omit `hadamard`, `cx` and `ccx`. |
 | `std::state`, `std::measurement` | Prepare fresh states and provide ordered readout, including width one. |
 | `std::transform`, `std::arithmetic` | Use distinct `qht` and `qft`. Exercise specialization with addition, subtraction, multiplication, modular exponentiation and comparison. |
 | `std::spectral`, `std::search`, `std::markov`, `std::reflection` | Organize operations by mathematical purpose. A namespace creates no implementation promise for a v1 algorithm. |
@@ -1270,6 +1271,34 @@ error path. Constructing `None` twice is legal. Moving one bound
 `None` twice fails. An owned match transfers the active payload
 and its cleanup duties once. No panic-based unwrapping, `?` conversion
 or implicit quantum encoding is added.
+
+#### Keeping `h` calls
+
+The one-qubit Fourier primitive is `qft1`. It needs no import. To keep
+existing `h(q)` calls, import the library function once in the module.
+
+```qli
+use std::gate::h;
+
+unitary fn change_basis(q: QuBit<1>) -> QuBit<1> {
+    h(q)
+}
+```
+
+Define `h` in `stdlib/src/gate.qli` as ordinary checked source.
+
+```qli
+{{#include gate-h-v0.4.qli}}
+```
+
+The wrapper transfers the linear owner once and returns the same wire.
+It preserves the exact phase of `qft1`, including under coherent control.
+It adds no gate, ancilla, measurement or access privilege.
+
+Keep `h` out of the primitive table and `std::prelude`. If `h` is unbound
+and the wrapper is the unique visible import candidate, report
+`unknown_name` and suggest `use std::gate::h;`. Respect local bindings
+and never retry a failed call as `qft1`.
 
 ### Versioned interfaces
 
@@ -1651,6 +1680,7 @@ source-to-Core correspondence requires independent Lean validation.
 
 | Area | Evidence to collect |
 | --- | --- |
+| [One-qubit Fourier gate](#keeping-h-calls) | With and without the implicit prelude, check direct `qft1(q)`, imported `h(q)` and the missing-import diagnostic. Compare exact operators, wire order and gate counts, including permitted controlled and adjoint uses. Reject a second use of the input owner. |
 | Source | Check positive and negative cases independently of the implementation. Include classical and quantum higher-order calls, erasure, capture refusal, zero-width interfaces, wrong effects, conflicting loans and exhausted limits. |
 | Borrowing | Compare the [borrowed calls](#borrowing-mutation-and-release) with explicit pure functions. Check both inputs to [`set_one`](#returned-references) in all three uses. Reject a changed shared value, a false origin, an early loan end or a missing or duplicated write-back even when the ordinary result agrees. |
 | Lens lowering | Check `(a, b) ↦ (1 − a, b)` on all four bit pairs in an internal test. Require one transfer of the pair and one reconstruction. Reject passing the original pair by value to both `get` and `put` even if the output bits agree. |

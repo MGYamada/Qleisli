@@ -10,6 +10,8 @@ development milestones from the scope of their evidence.
   explicit conversions to and from affine bits and integers. Document
   how to reuse one measurement and how to check ownership before lowering.
   This changes the design target only.
+- Specify `use std::gate::h;` for v0.4.0 clients that keep calling `h(q)`.
+  The checked library wrapper calls the one-qubit primitive `qft1` once.
 
 ## 0.3.5 — 2026-12-23
 
