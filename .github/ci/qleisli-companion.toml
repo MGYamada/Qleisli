@@ -66,3 +66,16 @@ linter = "qlilint"
 "rust/qlifmt" = "c2a888e96a0b67529014f8ea4317b40afec38f89e78b23efa20e8341970a925d"
 "rust/qlidoc" = "5760d9b85a22269d902121d22e9ac06d5a90758dd12f67f8285d74f91dde09e2"
 "." = "c3140b8dcd9a7c6d36120542c669eca5082ff6647e5fc59bbff20abda4af478d"
+
+# Unpublished source companion for the 0.3.5 candidate. Verify all four
+# original locks before linking the checked 0.3.5 tooling crate.
+[support-pair."0.3.5"]
+version = "0.3.5"
+commit = "7eef09f22d9fd7873ef05766cad27f862d181d5d"
+linter = "qlilint"
+
+[support-pair."0.3.5".locks]
+"." = "fda119644583941a0db8ff7faa7d9c0425e7c362faf988eb323b5095cb280d8c"
+"rust/qlilint" = "15771fb030fca675e54b34be268797c415fcf05c7ec9e6650939b2cd5ca6d7ed"
+"rust/qlifmt" = "d4059dfaf98cf0f43e3796ee586e2b0e5691e27aac9ef1e70ad60abdd855d624"
+"rust/qlidoc" = "9f7ce62116e3630bfcaacd58d884d21b6ca4df17c1c9b924e9f7d0a2167be128"
