@@ -12,6 +12,10 @@ development milestones from the scope of their evidence.
   This changes the design target only.
 - Specify `use std::gate::h;` for v0.4.0 clients that keep calling `h(q)`.
   The checked library wrapper calls the one-qubit primitive `qft1` once.
+- Track a register `basis` table and a sixteenth turn in the same program.
+  Require the mixed case from v0.4.0, even when every command agrees on
+  a refusal. Prioritize shared lowering before the ownership and naming
+  migrations and plan the retirement of the public `--ir-profile` option.
 
 ## 0.3.5 — 2026-12-23
 

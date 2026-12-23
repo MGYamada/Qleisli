@@ -2,7 +2,7 @@
 
 Copyright 2026 Qleisli Project Contributors. SPDX-License-Identifier: Apache-2.0
 """
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 import hashlib
 import json
 from pathlib import Path
@@ -120,6 +120,12 @@ def correction(width):
                 TYPED, profile_entry=ENTRY, word=width)
 
 
+# M3 target, separate from the measured v0.3.5 baseline. The pure entry
+# applies the table and the first phase. The other seven turns are in main.
+MIXED = Case("basis-phase4", "basis+phase-1/16", ("10",), RAW,
+             schedule(2, 2), schedule(2, 2))
+
+
 # The independent references are fixed before selecting any command.
 CORPUS = (
     Case("basis", "basis", ("0000", "1011", "0101", "1110"), RAW,
@@ -175,7 +181,7 @@ class Profile:
             return None
         if self.route == "qcp" and case.profile_entry == ENTRY:
             return "Measurement has no pure unitary or straight-line workspace metric."
-        if self.domain == R3 and case.name == "phase4":
+        if self.domain == R3 and case.name in ("phase4", MIXED.name):
             return "A sixteenth turn is outside the exact eighth-turn grid."
         if self.route in ("entry", "qlt", "doc"):
             if case.word > LIMITS["selected"]["typed_word_bits"]:
@@ -205,17 +211,21 @@ PHASE_PROFILES = (
 
 
 def profiles(case):
+    if case == MIXED:
+        # A source program must work without selecting a representation.
+        return tuple(replace(p, flags=tuple(f for f in p.flags if not f.startswith("--ir-profile=")))
+                     for p in PROFILES)
     return PROFILES + (PHASE_PROFILES if case.name in ("phase3", "phase4") else ())
 
 
-def scope(root):
+def scope(root, *, mixed=False):
     """Include wrapper bytes, expected measurements, profile flags and all exclusions in the diff."""
     rows = {}
-    commands = PROFILES + PHASE_PROFILES
+    commands = profiles(MIXED) if mixed else PROFILES + PHASE_PROFILES
     if len({p.key for p in commands}) != len(commands):
         raise ValueError("duplicate command profile")
     manifest = (root / CASES / "Qlirgo.toml").read_bytes()
-    for case in CORPUS:
+    for case in (MIXED,) if mixed else CORPUS:
         path = case.source()
         if case.profile_entry != ENTRY and not (case.logical and case.workspace):
             raise ValueError(f"{case.name}: pure operation missing QCP expectation")
@@ -225,7 +235,7 @@ def scope(root):
         if not source.endswith("\n") or "\r" in source or case.name in rows:
             raise ValueError(f"{case.name}: noncanonical or duplicate input")
         rows[case.name] = dict(
-            feature=case.feature, required=case.feature in REQUIRED, source=path.as_posix(),
+            feature=case.feature, required=case == MIXED or case.feature in REQUIRED, source=path.as_posix(),
             sha256=sha256(source.encode()), verification=case.verification, word=case.word,
             qlt_sha256=sha256(case.qlt().encode()), doc_sha256=sha256(case.markdown(source).encode()),
             expectation=case.probabilities() or "ownership", profile_entry=case.profile_entry,

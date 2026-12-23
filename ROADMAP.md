@@ -141,6 +141,23 @@ alone cannot discharge the actual implementation obligations.
 <a id="1-言語仕様"></a>
 <a id="2-型付き-ir"></a>
 
+### First implementation priority
+
+Start [M3](https://github.com/MGYamada/Qleisli/issues/382) with the
+[mixed register and phase case](docs/src/design/qleisli-v0.4.md#one-program-across-commands).
+Fix its expected result before changing the compiler. After the necessary
+IR and transport work, use one source-to-Core producer for the existing
+language across commands ([#625](https://github.com/MGYamada/Qleisli/issues/625)).
+Keep every previously working case and require the combined operation
+to work in `R_infty`. Then retire the public `--ir-profile` selector while
+preserving `--paradigm` ([#1435](https://github.com/MGYamada/Qleisli/issues/1435)).
+
+Land this shared path before switching the default ownership rules
+([#1374](https://github.com/MGYamada/Qleisli/issues/1374)) or migrating
+public names ([#405](https://github.com/MGYamada/Qleisli/issues/405)).
+Rerun the same checks on the migrated sources. Full M3 also covers the
+new language features and their independent evidence.
+
 ### One definition, three uses
 
 [#669](https://github.com/MGYamada/Qleisli/issues/669) and [#1125](https://github.com/MGYamada/Qleisli/issues/1125) precede the joint proof and computation work. Retire
