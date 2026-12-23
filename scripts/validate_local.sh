@@ -89,6 +89,8 @@ proofs() {
    lake env lean -DwarningAsError=true ../tests/fixtures/hierarchical_prepared_v030/Current.lean
    lake env leanchecker --fresh Main)
   python3 scripts/test_check_lean_kernel.py --compiled
+  python3 scripts/test_lean_source_audit.py
+  python3 scripts/test_ci_lean_build.py
   local args=()
   if [[ -n $base ]]; then args=(--base-ref "$base"); fi
   python3 scripts/check_constitution.py --verify-lean ${args[@]+"${args[@]}"}
@@ -243,6 +245,7 @@ case "$mode" in
     fi ;;
   records)
     mathlib
+    python3 scripts/check_lean_kernel.py
     (cd lean-kernel && lake build)
     (cd lean && lake build)
     python3 -B scripts/refresh_current_proof_records.py --source-commit "$head" --local-base "$base" --output "$out/records" ;;

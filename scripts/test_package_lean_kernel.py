@@ -14,11 +14,15 @@ from unittest.mock import patch
 
 sys.dont_write_bytecode = True
 from package_lean_kernel import (
-    CHECKER_FIXTURES, NATIVE_BUILD_SUPPORT, ROOT, kernel_line_counts, library_builds, main, parse_args, validate,
+    CHECKER_FIXTURES, NATIVE_BUILD_SUPPORT, POLICY, ROOT, kernel_line_counts, library_builds, main, parse_args, validate,
 )
 
 
 class NativeBundleLanes(unittest.TestCase):
+    @staticmethod
+    def review():
+        return {"imports": {"Protocol.Core": []}, "toolchain": "/checked"}
+
     def test_kernel_line_counts_use_the_two_source_trees(self):
         with tempfile.TemporaryDirectory() as temporary:
             package = Path(temporary)
@@ -33,10 +37,19 @@ class NativeBundleLanes(unittest.TestCase):
             })
 
     def run_validation(self, lane, results=None):
-        with patch("package_lean_kernel.library_builds", return_value=[["lake", "build", "+Protocol.Core"]]), patch("package_lean_kernel.subprocess.run", side_effect=results,
-                   return_value=subprocess.CompletedProcess([], 0, "checked", "")) as run:
+        with (patch("package_lean_kernel.audit", return_value=self.review()) as audit,
+              patch("package_lean_kernel.verify_inputs") as verify,
+              patch("package_lean_kernel.subprocess.run", side_effect=results,
+                    return_value=subprocess.CompletedProcess([], 0, "checked", "")) as run):
             with contextlib.redirect_stdout(io.StringIO()):
-                logs = validate(Path("fresh-package"), lane)
+                logs, prefix = validate(Path("fresh-package"), lane)
+        self.assertEqual(prefix, Path(self.review()["toolchain"]))
+        audit.assert_called_once_with(Path("."), original=ROOT)
+        self.assertEqual(verify.call_count, 2)
+        for call in verify.call_args_list:
+            self.assertEqual(call.args, (Path("."), self.review()))
+        for call in run.call_args_list:
+            self.assertEqual(call.kwargs["env"]["LEAN_SYSROOT"], "/checked")
         return logs, run.call_args_list
 
     def test_routine_and_model_also_require_fresh_replay_of_both_roots(self):
@@ -86,53 +99,49 @@ class NativeBundleLanes(unittest.TestCase):
         for lane in ("tests", "model", "full"):
             for stage in range(6):
                 with self.subTest(lane=lane, stage=stage):
-                    with patch("package_lean_kernel.library_builds", return_value=[["lake", "build", "+Protocol.Core"]]), patch("package_lean_kernel.subprocess.run", side_effect=[passed] * stage + [failed]) as run:
+                    with (patch("package_lean_kernel.audit", return_value=self.review()),
+                          patch("package_lean_kernel.verify_inputs"),
+                          patch("package_lean_kernel.subprocess.run", side_effect=[passed] * stage + [failed]) as run):
                         with contextlib.redirect_stdout(io.StringIO()), self.assertRaisesRegex(RuntimeError, "deliberate rejection"):
                             validate(Path("unused"), lane)
                         self.assertEqual(run.call_count, stage + 1)
         for error in (FileNotFoundError("lake"), subprocess.TimeoutExpired("lake", 600)):
-            with patch("package_lean_kernel.subprocess.run", side_effect=error):
+            with (patch("package_lean_kernel.audit", return_value=self.review()),
+                  patch("package_lean_kernel.subprocess.run", side_effect=error)):
                 with self.assertRaises(type(error)):
                     validate(Path("unused"), "tests")
 
-    def test_cold_batches_cover_every_module_with_dependencies_first(self):
-        with tempfile.TemporaryDirectory() as temporary:
-            package = Path(temporary)
-            for index in range(130):
-                path = package / "QleisliKernel" / f"Module{index:03}.lean"
-                path.parent.mkdir(exist_ok=True)
-                # Lexical order is deliberately opposite to dependency order.
-                path.write_text(f"import QleisliKernel.Module{index + 1:03}\n" if index < 129 else "")
-            (package / "QleisliKernel.lean").write_text("import QleisliKernel.Module000\n")
-            (package / "Audit.lean").write_text("import QleisliKernel\n")
-            commands = library_builds(package)
-            self.assertTrue(all(command[:2] == ["lake", "build"] for command in commands))
-            self.assertEqual([len(command) - 2 for command in commands], [64, 64, 3])
-            actual = [name for command in commands for name in command[2:]]
-            self.assertEqual(actual, [f"+QleisliKernel.Module{index:03}" for index in reversed(range(130))] + ["+QleisliKernel"])
-
-    def test_cyclic_imports_fail_before_any_build(self):
-        with tempfile.TemporaryDirectory() as temporary:
-            package = Path(temporary)
-            (package / "QleisliKernel.lean").write_text("import Protocol\n")
-            (package / "Protocol.lean").write_text("import QleisliKernel\n")
-            with patch("package_lean_kernel.subprocess.run") as run:
-                with self.assertRaises(ValueError):
-                    validate(package, "full")
+    def test_structural_audit_failure_prevents_every_build(self):
+        for lane in ("tests", "model", "full"):
+            with self.subTest(lane=lane), patch("package_lean_kernel.audit", side_effect=ValueError("rejected")), \
+                    patch("package_lean_kernel.subprocess.run") as run:
+                with self.assertRaisesRegex(ValueError, "rejected"):
+                    validate(Path("unused"), lane)
                 run.assert_not_called()
 
-    def test_external_kernel_includes_match_the_explicit_packaging_inputs(self):
-        external = set()
-        kernel = ROOT / "lean-kernel"
-        for source in kernel.rglob("*.lean"):
-            if ".lake" in source.parts:
-                continue
-            for relative in re.findall(r'\binclude_str\s+"([^"]+)"', source.read_text()):
-                target = (source.parent / relative).resolve(strict=True)
-                if not target.is_relative_to(kernel):
-                    external.add(target.relative_to(ROOT).as_posix())
-        self.assertEqual(external, set(CHECKER_FIXTURES))
-        self.assertTrue(external <= NATIVE_BUILD_SUPPORT)
+    def test_cold_batches_cover_every_module_with_dependencies_first(self):
+        # A checked graph whose lexical order is opposite to dependency order.
+        graph = {f"QleisliKernel.Module{i:03}": [f"QleisliKernel.Module{i + 1:03}"] if i < 129 else ["Init"]
+                 for i in range(130)}
+        graph.update(QleisliKernel=["QleisliKernel.Module000"], Audit=["QleisliKernel", "Main"],
+                     Main=["QleisliKernel"], Tests=["QleisliKernel"])
+        commands = library_builds(graph)
+        self.assertTrue(all(command[:2] == ["lake", "build"] for command in commands))
+        self.assertEqual([len(command) - 2 for command in commands], [64, 64, 3])
+        actual = [name for command in commands for name in command[2:]]
+        self.assertEqual(actual, [f"+QleisliKernel.Module{index:03}" for index in reversed(range(130))] + ["+QleisliKernel"])
+
+    def test_cyclic_imports_fail_before_any_build(self):
+        report = self.review()
+        report["imports"] = {"Protocol": ["Protocol.Foo"], "Protocol.Foo": ["Protocol"]}
+        with patch("package_lean_kernel.audit", return_value=report), patch("package_lean_kernel.subprocess.run") as run:
+            with self.assertRaises(ValueError):
+                validate(Path("unused"), "full")
+            run.assert_not_called()
+
+    def test_package_binds_the_policy_and_every_explicit_fixture(self):
+        self.assertTrue(set(CHECKER_FIXTURES) <= NATIVE_BUILD_SUPPORT)
+        self.assertTrue(set(POLICY) <= NATIVE_BUILD_SUPPORT)
 
     def test_relocated_build_stages_each_external_fixture_and_binds_its_bytes(self):
         for fixture in CHECKER_FIXTURES:
@@ -155,14 +164,13 @@ class NativeBundleLanes(unittest.TestCase):
                 relocated = package / "QleisliKernel/Tests" / "../../../" / fixture
                 self.assertEqual(relocated.read_bytes(), source.read_bytes())
                 relocated.write_bytes(b"changed during validation")
-                return []
+                return [], Path("/lean")
 
             bundle = Path(temporary) / "bundle"
             with (
                 patch("package_lean_kernel.ROOT", root),
-                patch("package_lean_kernel.check_kernel", return_value=([], [])),
+                patch("package_lean_kernel.source_paths"),
                 patch("package_lean_kernel.validate", side_effect=inspect),
-                patch("package_lean_kernel.subprocess.check_output", return_value="/lean"),
                 self.assertRaisesRegex(ValueError, f"source changed during packaging: {re.escape(fixture)}"),
             ):
                 main(["--output", str(bundle)])

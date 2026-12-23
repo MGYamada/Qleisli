@@ -99,7 +99,7 @@ def duration(value, label):
             f"{label}: expected finite nonnegative elapsed seconds")
 
 
-def source_revision(root, recorded):
+def source_revision(root, recorded, *, historical_identity=False):
     exact_keys(recorded, {"algorithm", "sha256", "files"}, "source revision")
     require(recorded["algorithm"] == "sha256-sorted-path-and-content-map-v1", "unsupported source revision")
     require(type(recorded["files"]) is dict and bool(recorded["files"]), "missing source closure")
@@ -114,6 +114,27 @@ def source_revision(root, recorded):
         if name in recorded["files"]:
             sha256(recorded["files"][name], f"source {name}")
             require(digest(data) == recorded["files"][name], f"stale source identity: {name}")
+    support = set(registry.POLICY) | set(registry.CHECKER_FIXTURES)
+    if historical_identity and not support <= recorded["files"].keys():
+        # Only the complete, authenticated 4.30 archive predates the source
+        # policy files. Every materialized byte was rechecked above. Reject
+        # additional modules and mixed checkouts, including dangling links.
+        checked_file(root, ARCHIVE_PATH, ARCHIVE_SHA256)
+        reviewed = checked_file(root, ARCHIVED_REGISTRY_PATH, ARCHIVED_REGISTRY_SHA256)
+        materialized = json_object(reviewed, "reviewed registry")["source_revision"]
+        require(recorded == materialized, "recorded source closure differs from the historical archive")
+        checked_file(root, REGISTRY_PATH, ARCHIVED_REGISTRY_SHA256)
+        names.update(p.relative_to(root).as_posix() for p in (root / "lean-kernel").rglob("*.lean")
+                     if ".lake" not in p.relative_to(root).parts)
+        require(names == recorded["files"].keys(), "recorded source closure differs from the historical archive")
+        for name in support - names:
+            try:
+                (root / name).lstat()
+            except FileNotFoundError:
+                continue
+            raise PacketError(f"unexpected source audit input in historical archive: {name}")
+        return materialized
+    require(support <= recorded["files"].keys(), "recorded source closure differs from the current source inventory")
     current = registry.source_revision(root)
     require(current == recorded, "recorded source closure differs from the current source inventory")
     return current
@@ -310,7 +331,7 @@ def validate_audit_record(data, revision, manifest_sha):
         require(type(command["diagnostics"]) is str, "invalid recorded audit diagnostics")
 
 
-def validate_evidence(root, proposal, *, record=None, archive=None, toolchain=TOOLCHAIN):
+def validate_evidence(root, proposal, *, record=None, archive=None, toolchain=TOOLCHAIN, historical_identity=False):
     current_record = record is not None
     require(current_record or toolchain == TOOLCHAIN, "historical evidence requires the admitted toolchain")
     if record is None:
@@ -347,7 +368,7 @@ def validate_evidence(root, proposal, *, record=None, archive=None, toolchain=TO
                        dict(argv=argv, cwd=cwd, exit_code=0, stdout=stdout, stderr=stderr), "recorded evidence command")
         duration(command["seconds"], "recorded evidence command")
     if archive is None:
-        revision = source_revision(root, record["source_revision"])
+        revision = source_revision(root, record["source_revision"], historical_identity=historical_identity)
     else:
         revision = record["source_revision"]
         require(archive["revision"] == revision, "historical source archive differs from the reviewed source revision")
@@ -470,7 +491,13 @@ def validate_current(root, proposal, archive, *, data=None):
                    dict(argv=BINDING_ARGV, cwd="lean", exit_code=0, stdout=BINDING_STDOUT, stderr=BINDING_STDERR),
                    "binding review command")
     duration(command["seconds"], "binding review command")
-    record = validate_evidence(root, proposal, record=current["validation"], toolchain=toolchain)
+    # historical_sources authenticated the archive, validation record and
+    # reviewed registry before this call. Never infer history from the driver
+    # filenames, a missing input, a version string or a supplied digest.
+    identity = (toolchain == TOOLCHAIN and type(binding) is dict and
+                binding.get("format") == "qleisli.current-artifact-identity-transport")
+    record = validate_evidence(root, proposal, record=current["validation"], toolchain=toolchain,
+                               historical_identity=identity)
     continuity.validate(root, binding, record["source_revision"], archive)
     return record
 

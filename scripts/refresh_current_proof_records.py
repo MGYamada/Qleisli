@@ -19,6 +19,7 @@ import sys
 import time
 
 import check_schema_registry as registry
+from check_lean_kernel import source_paths
 import check_initial_guarantees as guarantees
 import check_guarantee_continuity as continuity
 import check_pr_size as size_policy
@@ -380,6 +381,8 @@ def main():
                 run(label, ".", [sys.executable, *argv])
             comparison = cumulative(args.source_commit, ref=hosted["GITHUB_REF"])
         (output / "cumulative-preflight.json").write_bytes(encoded(comparison))
+        # Lake loads the workspace before spawning lean --version.
+        source_paths(ROOT)
         run("lean-version", "lean-kernel", ["lake", "env", "lean", "--version"])
         profile = current["continuity"]["format"]
         lean_version((output / "lean-version/stdout").read_bytes(), profile=profile)

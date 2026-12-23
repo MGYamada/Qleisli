@@ -484,6 +484,7 @@ def runtime_capacity_contract(all_cases, outcomes):
         issue=99,
         audit_policy_source_sha256={str(p.relative_to(ROOT)): hashlib.sha256(p.read_bytes()).hexdigest()
                                     for p in [ROOT / "scripts/check_lean_kernel.py",
+                                              ROOT / "scripts/SourceAudit.lean", ROOT / "scripts/lean-syntax.txt",
                                               ROOT / "lean-kernel/lean-toolchain",
                                               ROOT / "lean-kernel/Audit.lean", ROOT / "lean/Audit.lean"]},
         common_input_domain={

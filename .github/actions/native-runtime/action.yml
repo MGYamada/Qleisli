@@ -16,6 +16,7 @@ runs:
         auto-config: 'false'
         use-github-cache: 'false'
         build: 'false'
+        test: 'false'
         use-mathlib-cache: 'false'
     - name: Retry the pinned Lean toolchain installation
       if: steps.install-lean.outcome == 'failure'
@@ -25,6 +26,7 @@ runs:
         auto-config: 'false'
         use-github-cache: 'false'
         build: 'false'
+        test: 'false'
         use-mathlib-cache: 'false'
     - name: Build and audit the matching native checker
       if: inputs.prepare == 'true'

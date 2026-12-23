@@ -22,8 +22,7 @@ import tomllib
 from build_pinned_gmp import (BuildError, ROOT, file_digest, host_target, load_baselines, output, require,
                               verify_receipt)
 from check_distribution import clean_candidate, digest, extract_checked, git, tracked_files, verify_extracted_source
-from check_lean_kernel import check_kernel
-from package_lean_kernel import CHECKER_FIXTURES
+from check_lean_kernel import CHECKER_FIXTURES, POLICY, audit, source_paths, verify_inputs
 from stage_qlirgo_support import paired_feature
 
 CHECKER_BUILD = Path(".lake/build/bin/qleisli-kernel")
@@ -213,8 +212,8 @@ def prepare(args, baselines, environment):
 
 def stage_checker(root, commit, destination):
     """Include the kernel's external compile-time fixtures from the selected commit."""
-    files = tracked_files(root, commit, paths=("lean-kernel", *CHECKER_FIXTURES))
-    missing = {"lean-kernel/Audit.lean", *CHECKER_FIXTURES} - files.keys()
+    files = tracked_files(root, commit, paths=("lean-kernel", *CHECKER_FIXTURES, *POLICY))
+    missing = {"lean-kernel/Audit.lean", *CHECKER_FIXTURES, *POLICY} - files.keys()
     require(not missing, f"missing Lean inputs: {sorted(missing)}")
     require(not any(name.startswith("lean-kernel/.lake/") for name in files), "tracked Lean build cache")
     extract_checked(files, destination)
@@ -233,8 +232,7 @@ def audit_checker(lake, kernel, evidence, environment):
 def build_checker(commit, work, evidence, library, darwin, floor, environment):
     source = work / "checker-source"
     files = stage_checker(ROOT, commit, source)
-    errors, _ = check_kernel(source)
-    require(not errors, "\n".join(errors))
+    source_paths(source)
     kernel = source / "lean-kernel"
     checker = kernel / CHECKER_BUILD
     stock, lean_version = stock_toolchain(kernel)
@@ -246,10 +244,13 @@ def build_checker(commit, work, evidence, library, darwin, floor, environment):
                             TMPDIR=environment.get("TMPDIR", "/tmp"))
     if darwin:
         lean_environment["MACOSX_DEPLOYMENT_TARGET"] = floor
+    report = audit(source, environment=lean_environment, expected_prefix=copy, original=ROOT)
     lean_log = evidence / "lean-build.log"
     run_logged([str(copy / "bin/lake"), "-v", "build", "QleisliKernel", "qleisli-kernel"], lean_log,
                cwd=kernel, env=lean_environment)
+    verify_inputs(source, report)
     audit_checker(copy / "bin/lake", kernel, evidence, lean_environment)
+    verify_inputs(source, report)
     verify_extracted_source(files, source)
     log_text = lean_log.read_text(errors="replace")
     require(str(stock) not in log_text, "the Lean build used the runner's toolchain")

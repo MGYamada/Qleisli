@@ -14,7 +14,7 @@ import subprocess
 import sys
 import time
 
-from check_lean_kernel import TOOLCHAIN
+from check_lean_kernel import CHECKER_FIXTURES, POLICY, TOOLCHAIN
 
 ROOT = Path(__file__).resolve().parents[1]
 MANIFEST = "lean/schema-registry.json"
@@ -74,7 +74,7 @@ def source_revision(root):
         "lean-kernel/QleisliKernel.lean", "lean-kernel/Audit.lean", "lean-kernel/Tests.lean",
         "lean-kernel/Main.lean", "lean-kernel/Protocol.lean", "lean-kernel/lean-toolchain",
         "lean-kernel/lakefile.toml", "lean-kernel/lake-manifest.json",
-        "scripts/check_lean_kernel.py", "scripts/check_schema_registry.py")]
+        *POLICY, *CHECKER_FIXTURES, "scripts/check_schema_registry.py")]
     files = {}
     for path in sorted(paths):
         require(path.is_file() and not path.is_symlink(), f"missing/linked registry source: {path}")

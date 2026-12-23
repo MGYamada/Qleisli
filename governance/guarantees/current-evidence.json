@@ -18,7 +18,7 @@
     "lean_toolchain": "leanprover/lean4:v4.35.0",
     "source_revision": {
       "algorithm": "sha256-sorted-path-and-content-map-v1",
-      "sha256": "243f297f044d72e9addeb9a6bbec08bc58266dd0469e48370e6e2398814d7b21",
+      "sha256": "e2d009d36a0018aca6e7d72556947eb3dba3b95960e7e547b80ffad50af9b474",
       "files": {
         "lean/Audit.lean": "769d64e8aa64d7e00217c3ca69857c07e86955cabc606b95621c8d068b7de87a",
         "lean/Qleisli/CallLowering.lean": "8c32e9499e5f66f6a214bec53c091dcdaafb881e57dcaaeadfaf912b03b0f95f",
@@ -1163,18 +1163,47 @@
         "lean-kernel/lake-manifest.json": "5eb05929ae45cf44747aceac9fd93aaa01ea3e7e12ac19c159d280fc5abe8e28",
         "lean-kernel/lakefile.toml": "19bee9af7d108c8e1009fed82a3bac5f0fdd707eaccd039e1bfa8fb98536ef71",
         "lean-kernel/lean-toolchain": "ca5f1f601d34c49079e38d7e7041eb0f2a9c227fbc1df0f404820069a052330c",
-        "scripts/check_lean_kernel.py": "01a7e3a6b2a7b1edf2c0e5a7bf5f15af72aef9691099bdd640dbc56af95dd9d4",
-        "scripts/check_schema_registry.py": "ff9089e817b9e2b01890eab67b27f6733cf77ae9989827ebcf43a006391ef90b"
+        "scripts/SourceAudit.lean": "abd84f0c5e46cb15cdfa6ff8366e3f49870cdf0c3b81b941e6b7f58f4b712bb9",
+        "scripts/check_lean_kernel.py": "fce695184623b2b3ef3ab91b814217b1f066dc512d6d5f9174b20b613df71dac",
+        "scripts/check_schema_registry.py": "37bc7d11832fc983e845647955c260168f5b2f1d16f51480eacde376092a034e",
+        "scripts/lean-syntax.txt": "9764236c6e758a27690f1bb9330763974834c5c841845d0f364d585cb1fcf576",
+        "tests/fixtures/authoring_sessions/affine-ownership-v035/attempt-01/Qlirgo.toml": "680bb4c9356ba638c4fe2dbeba1bd53c0dff644a3b7a5a985fc4cb89eec63b37",
+        "tests/fixtures/authoring_sessions/affine-ownership-v035/attempt-01/main.qli": "3da205ffe0d08fbb4987ad7d7c6d90c281604f8801fb551bb69fe11f1f156a76",
+        "tests/fixtures/authoring_sessions/affine-ownership-v035/counterexample/main.qli": "c6f5fdaaa920596f046716b7d3d1055664596bd47d475088ee3971a6c0d6314e",
+        "tests/fixtures/authoring_sessions/source-judgments-v033/attempt-05/Qlirgo.toml": "680bb4c9356ba638c4fe2dbeba1bd53c0dff644a3b7a5a985fc4cb89eec63b37",
+        "tests/fixtures/authoring_sessions/source-judgments-v033/attempt-05/leaf.qli": "13fd13343f05f64262fe178f8b140bbdbf8cd7ccb6e3a74b701a4b3449458bef",
+        "tests/fixtures/authoring_sessions/source-judgments-v033/attempt-05/main.qli": "9a1c32a387141a95cb9088672f2533c8409358b6527b9e6c9c1c3aa1dcb64831",
+        "tests/fixtures/authoring_sessions/source-judgments-v033/caller.qlv3.hex": "33e5171a21efe0d2b363d93bc3e05d7e12b03b0adf39e96f34bc85b2251a1e1a",
+        "tests/fixtures/authoring_sessions/source-judgments-v033/project.qirf": "fa052a36b33b5182b6f7d1f4fd2ea003008ced696224d82f150c0299aab743b7",
+        "tests/fixtures/authoring_sessions/source-usage-v035/affine-moved.qlv3.hex": "61adbe33e58c0b321edb25e520bc87c57b83825f070137394b42087a98e37b91",
+        "tests/fixtures/authoring_sessions/source-usage-v035/affine.qirf": "73211ab5a6e1d8558ff2f62a0de70e9a8e201aba03a88684a19a0d443ea32f21",
+        "tests/fixtures/authoring_sessions/source-usage-v035/affine.qlv3.hex": "f22c61d4b7593c25c87017d029f60ba7d0efec99012e44c1cce7c856557c0e4a",
+        "tests/fixtures/authoring_sessions/source-usage-v035/attempt-03/Qlirgo.toml": "680bb4c9356ba638c4fe2dbeba1bd53c0dff644a3b7a5a985fc4cb89eec63b37",
+        "tests/fixtures/authoring_sessions/source-usage-v035/attempt-03/main.qli": "4b95b1cb7235b79720874147909d5835ed84a95edc8da5b377ae966954dd360c",
+        "tests/fixtures/authoring_sessions/source-usage-v035/attempt-05/main.qli": "4dcacb504d1e2992162373dfe0c5c3d34cb10905eb7829e59dd32871f96f4870",
+        "tests/fixtures/authoring_sessions/source-usage-v035/caller.qlv3.hex": "a5a3586c43f4af71ade54aba966d4bb05fb3c5f95ebcfa092fc4de3ee7d60b6e",
+        "tests/fixtures/authoring_sessions/source-usage-v035/project.qirf": "512251e35d8af5c84b385bd93c01a617ae3fa4fdc31eb861fedc3dce76afbff8",
+        "tests/fixtures/authoring_sessions/source-usage-v035/workspace.qirf": "0fd4b9b30f120b69fc72cb0d8b0b9667eebc688cda91866e65a8a42b14aa8973",
+        "tests/fixtures/authoring_sessions/source-usage-v035/workspace.qlv3.hex": "a7aa61cd81cd208b7afd73448ea1e02eaac3dfe760fc2aff55088ce27302381a",
+        "tests/fixtures/authoring_sessions/structural-lowering-v034/attempt-01/Qlirgo.toml": "680bb4c9356ba638c4fe2dbeba1bd53c0dff644a3b7a5a985fc4cb89eec63b37",
+        "tests/fixtures/authoring_sessions/structural-lowering-v034/attempt-01/leaf.qli": "13fd13343f05f64262fe178f8b140bbdbf8cd7ccb6e3a74b701a4b3449458bef",
+        "tests/fixtures/authoring_sessions/structural-lowering-v034/attempt-01/main.qli": "82216dab052054f6db22e355af81ad8c1249c84e9d1a4808d652b25737ff4dcc",
+        "tests/fixtures/authoring_sessions/structural-lowering-v034/attempt-03/main.qli": "eb135f5c2b77f12125faf29e08313a1055244dad5b805920aac3e97d2c722775",
+        "tests/fixtures/authoring_sessions/structural-lowering-v034/branches.qirf": "cd4f1f835d6f5e914c44f5b359b1ec9dbfd85bc961d2fe99a4651df2e3d926d8",
+        "tests/fixtures/authoring_sessions/structural-lowering-v034/branches.qlv3.hex": "d43524b7de3cbe770aa4827e06a198bc95c3c40358a879bf86ca2a7a96eec5dd",
+        "tests/fixtures/authoring_sessions/structural-lowering-v034/caller.qlv3.hex": "28a2aa204d989eceacbcbb8a1c5c8b8009d81baa31bd6d622fea4a2c0568bc24",
+        "tests/fixtures/authoring_sessions/structural-lowering-v034/project.qirf": "059b626d90c30ad4fd96747653415b0c64dac195a293ed33759bee84d899058c",
+        "tests/fixtures/interop/clean-reuse.qasm": "578ab9208128c9ebd0d93e246c24bc1b04107fa830d2c4c6e0e96f8515b2e33d"
       }
     },
     "files": {
       "tests/fixtures/constitution_v030/initial-guarantees/Review.lean": "01648635d815afd9b268e84f67e474f7d5258181b43239695d9fc4588f7cffc4",
-      "lean/schema-registry.json": "01805fc040f6b2132bd66de9508c824d2fe804954a387e20b80a74bb6a701215",
+      "lean/schema-registry.json": "604e2d595fc37b66ac4ea290ffc60690ef180a3b1ed548c3617f0752f147b504",
       "tests/fixtures/constitution_v030/initial-guarantees/review-types.stdout.txt": "7922e319d2d25bdcbe2e25dc2e7bcdde9d38a3cb0aeed279398fe51ee544ea2b",
       "tests/fixtures/constitution_v030/initial-guarantees/review-types.stderr.txt": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
       "tests/fixtures/constitution_v030/initial-guarantees/native-main-replay.stdout.txt": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
       "tests/fixtures/constitution_v030/initial-guarantees/native-main-replay.stderr.txt": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-      "tests/fixtures/constitution_v030/current-guarantee-registry.json": "bfadaf4ebb9f5efbfa9f444ac0b71e13c9c695bd5881e583dabdc09bc53f3009"
+      "tests/fixtures/constitution_v030/current-guarantee-registry.json": "8c4b5460cf311e54e74f1f61a6ab07c0e04a179f956975a4decc8cc9f1ee6176"
     },
     "commands": [
       {
@@ -1187,7 +1216,7 @@
         ],
         "cwd": "lean",
         "exit_code": 0,
-        "seconds": 9.865665165998507,
+        "seconds": 14.151123458999791,
         "stdout": "tests/fixtures/constitution_v030/initial-guarantees/review-types.stdout.txt",
         "stderr": "tests/fixtures/constitution_v030/initial-guarantees/review-types.stderr.txt"
       },
@@ -1201,7 +1230,7 @@
         ],
         "cwd": "lean-kernel",
         "exit_code": 0,
-        "seconds": 103.90919504199701,
+        "seconds": 68.45111775000987,
         "stdout": "tests/fixtures/constitution_v030/initial-guarantees/native-main-replay.stdout.txt",
         "stderr": "tests/fixtures/constitution_v030/initial-guarantees/native-main-replay.stderr.txt"
       }
@@ -1244,7 +1273,7 @@
       ],
       "cwd": "lean",
       "exit_code": 0,
-      "seconds": 5.038073625000834,
+      "seconds": 3.9728413749980973,
       "stdout": "tests/fixtures/constitution_v030/initial-guarantees/current-binding.stdout.txt",
       "stderr": "tests/fixtures/constitution_v030/initial-guarantees/current-binding.stderr.txt"
     }
@@ -1260,7 +1289,7 @@
       "path": "tests/fixtures/constitution_v030/initial-guarantees-continuity/RawExtractLean435.lean",
       "sha256": "4800a4c66ebd2050f8b126d6d1f3709656f925fa45bf6e36a1ffa8828d0e55ad"
     },
-    "source_revision_sha256": "243f297f044d72e9addeb9a6bbec08bc58266dd0469e48370e6e2398814d7b21",
+    "source_revision_sha256": "e2d009d36a0018aca6e7d72556947eb3dba3b95960e7e547b80ffad50af9b474",
     "command": {
       "argv": [
         "lake",

@@ -12,6 +12,7 @@ from unittest.mock import Mock, patch
 
 import refresh_current_proof_records as maintenance
 import check_schema_registry as registry
+from check_lean_kernel import METADATA
 
 
 class MaintenanceRefusalTests(unittest.TestCase):
@@ -460,6 +461,10 @@ class MaintenanceLifecycleTests(unittest.TestCase):
             kernel = root / maintenance.KERNEL
             kernel.parent.mkdir(parents=True, exist_ok=True)
             kernel.write_bytes(b"synthetic checked kernel")
+            for name in METADATA:
+                (root / "lean-kernel" / name).write_bytes((maintenance.ROOT / "lean-kernel" / name).read_bytes())
+            if fault == "lakefile":
+                (root / "lean-kernel/lakefile.lean").write_text("-- alternate configuration\n")
             revision = {"algorithm": "synthetic-test-only", "sha256": "fresh", "files": {}}
             seen, state = [], {"diff": False, "after_diff_inventory": 0, "restored_before_publication": False}
             extraction_projection = {"independent_meaning_declarations": 292, "protected_bindings": 27}
@@ -563,6 +568,7 @@ class MaintenanceLifecycleTests(unittest.TestCase):
                     self.assertEqual(maintenance.main(), 0)
                 else:
                     message = {
+                        "lakefile": "only lakefile.toml",
                         "late-record": "planned .*record bytes changed",
                         "late-snapshot": "planned .*record bytes changed",
                         "restore": "source drift outside fixed record allowlist",
@@ -590,6 +596,13 @@ class MaintenanceLifecycleTests(unittest.TestCase):
                 (maintenance.sys.executable, "scripts/check_fixture_budget.py", "--hosted"),
                 (maintenance.sys.executable, "scripts/check_fixture_references.py", "--hosted"),
             ])
+            if fault == "lakefile":
+                self.assertEqual(len(seen), 3)
+                self.assertEqual(report["status"], "failed")
+                self.assertFalse((output / "current-records.patch").exists())
+                self.assertFalse((output / "proposed").exists())
+                verified.assert_not_called()
+                return
             self.assertEqual(seen.count((maintenance.sys.executable, "scripts/check_schema_registry.py", "--write", "--report", str(output / "registry-report.json"), "--command-output-dir", str(output / "registry-commands"))), 1)
             extract_failed = fault in {"extract-failure", "extract-timeout", "extract-stderr", "extract-projection"}
             for label, _cwd, argv, _reference in maintenance.FIXED:
@@ -628,6 +641,9 @@ class MaintenanceLifecycleTests(unittest.TestCase):
                 self.assertEqual(report["status"], "failed")
                 self.assertFalse((output / "proposed").exists())
                 self.assertFalse((output / "current-records.patch").exists())
+
+    def test_unreviewed_package_stops_before_the_lean_version_probe(self):
+        self.lifecycle("lakefile")
 
     def test_complete_synthetic_plan_restores_source_before_publishing(self):
         self.lifecycle()

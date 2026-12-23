@@ -15,6 +15,7 @@ import subprocess
 import sys
 
 import check_schema_registry as registry
+from check_lean_kernel import policy_snapshot, snapshot
 
 
 class RegistryTests(unittest.TestCase):
@@ -32,6 +33,11 @@ class RegistryTests(unittest.TestCase):
 
     def test_current_manifest(self):
         registry.verify_manifest(self.manifest, self.export, self.revision)
+
+    def test_registry_covers_every_structural_source_and_policy_byte(self):
+        audited = snapshot(registry.ROOT) | policy_snapshot()
+        self.assertTrue(set((*registry.POLICY, *registry.CHECKER_FIXTURES)) <= audited.keys())
+        self.assertEqual(audited, {path: self.revision["files"][path] for path in audited})
 
     def test_frozen_manifest_requires_its_admitted_toolchain(self):
         from check_initial_guarantees import ARCHIVED_REGISTRY_PATH, TOOLCHAIN as admitted_toolchain

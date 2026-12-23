@@ -27,7 +27,7 @@ import sys
 
 sys.dont_write_bytecode = True
 from check_docs import RUST_LITERAL, rust_code
-from check_lean_kernel import lean_code
+from lean_coverage import lean_code
 
 # Masking is a pure function of the text; reuse it for identical copies.
 masked_lean = lru_cache(maxsize=4)(lean_code)

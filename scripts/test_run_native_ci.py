@@ -508,8 +508,9 @@ class NativeCI(unittest.TestCase):
     def test_full_replay_and_comparisons_are_local(self):
         workflow = (ROOT / ".github/workflows/ci.yml").read_text()
         self.assertIn("python3 scripts/check_lean_kernel.py", workflow)
-        self.assertIn("lake build QleisliKernel +Main", workflow)
-        self.assertIn("lake env lean -DwarningAsError=true Audit.lean", workflow)
+        self.assertIn("python3 scripts/ci_lean_build.py library", workflow)
+        from ci_lean_build import LIBRARY
+        self.assertEqual(LIBRARY, ("QleisliKernel", "+Main"))
         self.assertNotIn("run_native_ci.py", workflow)
         local = (ROOT / "scripts/validate_local.sh").read_text()
         for command in ("check_schema_registry.py --report", "Tests.lean", "hierarchical_prepared_v030/Current.lean",
