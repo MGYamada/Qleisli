@@ -131,7 +131,9 @@ the actual compile and link commands and checks the selected binary again
 after the stock Lake and compiled audit commands.
 
 Every phase requires stock `lake --no-build build` to recognize its targets.
-Each job also checks `Tests.lean` against the freshly produced modules.
+The native job also checks `Tests.lean` against its freshly produced modules,
+and the independent source audit checks it in its own build. The library job
+checks its header only.
 A warm build directory, missing or repeated invocation, changed bootstrap
 output, unexpected target, failed command or failed replay stops the job.
 The reports distinguish completed, failed and unstarted calls. They are

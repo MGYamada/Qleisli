@@ -151,6 +151,15 @@ test ! "$2/Protocol/Qirf.olean" -ef .lake/build/lib/lean/Protocol/Qirf.olean
         self.assertEqual(len(rest["calls"]), 4)
         self.assertFalse(early["calls"].keys() & rest["calls"].keys())
         self.assertEqual(self.report["family_status"], 0)
+        self.assertEqual(set(self.report["commands"]), early["calls"].keys() | rest["calls"].keys())
+
+    def test_native_job_refuses_an_unreviewed_command_in_tests(self):
+        self.write("Tests", "import QleisliKernel\nimport QleisliKernel.Tests.Probe\n"
+                   '#eval IO.FS.writeFile "unexpected-marker" "ran"')
+        with self.assertRaisesRegex(ValueError, "Tests: unreviewed syntax kind Lean.Parser.Command.eval"):
+            ci.build(self.root, True, self.report, jobs=2)
+        self.assertNotEqual(self.report.get("status"), "passed")
+        self.assertFalse(list(self.root.rglob("unexpected-marker")))
 
     def test_rejected_bootstrap_never_runs_or_starts_dependent_jobs(self):
         self.write("QleisliKernel.Check", '#eval IO.FS.writeFile "unexpected-marker" "ran"')

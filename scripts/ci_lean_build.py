@@ -157,15 +157,20 @@ def build(root, native, report, jobs=WORKERS):
 
         def complete():
             phase([] if native else LIBRARY, planned)
-            lib = package / ".lake/build/lib/lean"
-            count, included = tool.check(root, lib, "Tests", graph["Tests"])
             report["commands"] = {n: entry["count"] for n, entry in report["modules"].items()}
-            report["commands"]["Tests"] = count
-            paths = set(included)
+            paths = set()
+            if native:
+                # Tests.lean needs every other module and runs alone. Check it
+                # once per commit here, not again in the shorter library job.
+                lib = package / ".lake/build/lib/lean"
+                count, included = tool.check(root, lib, "Tests", graph["Tests"])
+                report["commands"]["Tests"] = count
+                paths.update(included)
             for entry in report["modules"].values():
                 paths.update(entry["fixtures"])
             require(paths == set(CHECKER_FIXTURES), "fixture coverage differs")
-            require(report["commands"].keys() == graph.keys() - {"Audit"}, "incomplete command review")
+            require(report["commands"].keys() == planned | ({"Tests"} if native else set()),
+                    "incomplete command review")
 
         if native:
             complete()
