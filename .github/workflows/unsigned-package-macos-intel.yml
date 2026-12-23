@@ -20,7 +20,7 @@ jobs:
     if: github.repository == 'MGYamada/Qleisli' && !inputs.d12_relink
     name: Build and test the Intel component and GMP
     runs-on: macos-15-intel
-    timeout-minutes: 90
+    timeout-minutes: 120
     outputs:
       sha256: ${{ steps.transfer.outputs.sha256 }}
     steps:

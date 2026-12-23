@@ -404,10 +404,10 @@ class IntelPackageTransfer(unittest.TestCase):
         self.assertIn("intel-handoff: 'true'", build)
         self.assertNotIn("development-macos-pair", build)
         self.assertIn("needs: build-intel-package", completion)
-        for job in (build, completion):
+        for job, minutes in ((build, 120), (completion, 90)):
             self.assertIn("runs-on: macos-15-intel", job)
             self.assertIn("intermediate-intel-${{ github.run_id }}-${{ github.run_attempt }}", job)
-            self.assertIn("timeout-minutes: 90", job)
+            self.assertIn(f"timeout-minutes: {minutes}\n", job)
             self.assertNotIn("secrets.", job)
         order = ("needs.build-intel-package.outputs.sha256", "actions/download-artifact@",
                  "scripts/intel_package_handoff.py stage", "scripts/rehearse_source_companion.py",
