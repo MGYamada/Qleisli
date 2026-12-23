@@ -6,6 +6,11 @@ development milestones from the scope of their evidence.
 
 ## Unreleased
 
+- Specify the eleven unrestricted classical primitives for v0.4.0 and
+  explicit conversions to and from affine bits and integers. Document
+  how to reuse one measurement and how to check ownership before lowering.
+  This changes the design target only.
+
 ## 0.3.5 — 2026-12-23
 
 - Prepare the 0.3.5 compiler, native checker and tooling library with the
