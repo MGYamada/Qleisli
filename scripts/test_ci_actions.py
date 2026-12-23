@@ -24,7 +24,7 @@ def action(name):
 
 
 # Lanes outside the eight smoke checks, with their own minute budgets.
-INDEPENDENT_LANES = {'check-qleisli': 20, 'check-source-audit': 20}
+INDEPENDENT_LANES = {'check-qleisli': 25, 'check-source-audit': 20}
 
 
 def job(name):

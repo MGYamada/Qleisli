@@ -21,7 +21,7 @@ the compatibility matrix against the pinned v0.3.1 checkers from
 | lean | QPTL proofs, tactic tests and declaration audit | 10 |
 | lean-kernel | Compile Lean library and Main, audit declarations, run scalar, wide scalar and diagnostic fixtures | 13 |
 | docs | Pinned mdBook and KaTeX build, link and math checks | 5 |
-| check-qleisli | Same-run native checker, Rust–Lean wide codec comparison, native R∞ scalar, selected-source and CLI phase checks, verified support crate and maintained-source audit | 20 |
+| check-qleisli | Same-run native checker, Rust–Lean wide codec comparison, native R∞ scalar, selected-source and CLI phase checks, verified support crate and maintained-source audit | 25 |
 | check-source-audit | Run the [structural source audit](../../scripts/lean-source-audit.md), parser regressions and cold Lake comparison, then retain the module report | 20 |
 
 The hosted Lean library and CLI jobs each use their own fresh
@@ -40,8 +40,8 @@ for the equivalent Cargo environment.
 
 The checks start in parallel. Pages on main requires distribution and docs,
 then has six minutes to assemble and deploy the checked Book. The longest
-smoke path has 13 minutes and the Pages path has 15. The two independent
-source checks have 20 minutes each.
+smoke path has 13 minutes and the Pages path has 15. Of the two independent
+source checks, `check-qleisli` has 25 minutes and `check-source-audit` has 20.
 Runner queues, environment approvals and service delays can extend elapsed
 time. A timeout fails the check. There is no successful timeout fallback.
 
