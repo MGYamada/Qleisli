@@ -563,7 +563,7 @@
       "evidence": ["tests/analysis_prototypes.rs","tests/fixtures/authoring_sessions/analysis-v032/README.md","tests/analysis_cli.rs","tests/fixtures/authoring_sessions/analysis-v033/README.md","tests/check_scope_cli.rs","tests/check_scope_cli/work.rs","tests/fixtures/authoring_sessions/command-routes-v035/README.md","scripts/test_check_route_matrix.py"],
       "proof_gates": ["S05-C1","S05-C2","S05-C3","S05-C4","S05-C5"],
       "cutover_gates": ["MIG-1","MIG-2","MIG-3","MIG-4","MIG-5"],
-      "surface_sha256": "ada006df581c95af47ab06cd663512a6c43cde57c31f12ca618d0a2ad823e3c3"
+      "surface_sha256": "a0c073ffe43d2dd36fa995cf7eba02bfdfc0afd5970f3045a508016ed192b77e"
     }
   ],
   "boundaries": [
