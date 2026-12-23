@@ -12,7 +12,7 @@
       "evidence": ["tests/finite_matrix.rs","lean/Qleisli/EngineeringInstrumentComposition.lean","lean/Qleisli/EngineeringInstrumentPureComparison.lean","lean/Qleisli/EngineeringInstrumentTensor.lean","lean/Qleisli/Semantics/EngineeringInstrumentComposition.lean"],
       "proof_gates": ["S05-C1","S05-C2","S05-C3","S05-C4","S05-C5"],
       "cutover_gates": ["MIG-1","MIG-2","MIG-3","MIG-4","MIG-5"],
-      "surface_sha256": "1de7cb666b6e75c17f8538800dc5455799ac716fc27daec38b4e70bfd6734996"
+      "surface_sha256": "5be92c5231cc5749de6c81c98ee5d5d1b75a4e678cbbe3a1cd74e5896c11a4ae"
     },
     {
       "id": "finite-contract",
