@@ -1,0 +1,56 @@
+{
+"aarch64-apple-darwin": {
+  "artifact": {
+    "sha256": "2dade15702c2edbd490a6f1c0f981a555c39c4fc4ed841112acf69c3ec554bf6",
+    "size": 75160501
+  },
+  "artifact_id": 17674438803,
+  "attempt": "1",
+  "checker": {
+    "mode": "100755",
+    "sha256": "80e423641f2a4b6d24b81eb696d8996af860d2a2bf8127d4f313241a2c1789a1",
+    "size": 117181568
+  },
+  "gmp": {
+    "header_sha256": "62ef14fa3ae992f34e82a02cad36c08b2ff46e910803524d039b33489196778c",
+    "library_sha256": "d18fadbd91d8ce4a1456772971e2a2c32a5df7eb60317afcbea196703e6730dc",
+    "receipt_sha256": "eb9d0e9045bae3f93b4abb1faf722bbba971243db49e2d35f22382861bf8ff8b"
+  },
+  "identifier": "io.github.mgyamada.qleisli.rehearsal.arm64",
+  "install_location": "/Library/Qleisli-Rehearsal/0.3.5",
+  "minimum_macos": "15.0",
+  "product_version": "0.3.5",
+  "run_id": "51350655751",
+  "source_commit": "e529e4906c9c57917951f813b3f7bb9fc07a9226",
+  "source_tree": "d8341b3a7e097cf7e66e548cb146f4829205b7c5",
+  "target": "aarch64-apple-darwin"
+}
+,
+"x86_64-apple-darwin": {
+  "artifact": {
+    "sha256": "be6e667cb946f2ad8d868f5071e2c5305e531316bb17e7fdce6acc603335199b",
+    "size": 80129716
+  },
+  "artifact_id": 17680236923,
+  "attempt": "1",
+  "checker": {
+    "mode": "100755",
+    "sha256": "8ac3f54e048291849a560f97e20838ef63ee10c5b360a6f074cc41ae46101bb5",
+    "size": 125035600
+  },
+  "gmp": {
+    "header_sha256": "d3ae33a880b7bc853007a1f3042ef1064debc1c882ae65de540a2f109d2b8e70",
+    "library_sha256": "78d4e404474a7c08c97b2cd0d85191d961247951ca7004eb994a4200caa16bc0",
+    "receipt_sha256": "1b580463e4ad08f26679843acb7e6b2778b1ac93044fa7cc3c3f3de0d9901599"
+  },
+  "identifier": "io.github.mgyamada.qleisli.rehearsal.x86-64",
+  "install_location": "/Library/Qleisli-Rehearsal/0.3.5",
+  "minimum_macos": "15.0",
+  "product_version": "0.3.5",
+  "run_id": "51350687341",
+  "source_commit": "e529e4906c9c57917951f813b3f7bb9fc07a9226",
+  "source_tree": "d8341b3a7e097cf7e66e548cb146f4829205b7c5",
+  "target": "x86_64-apple-darwin"
+}
+
+}

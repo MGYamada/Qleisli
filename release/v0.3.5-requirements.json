@@ -1,0 +1,282 @@
+{
+  "format": "qleisli.v035-release-requirements",
+  "version": 1,
+  "product_version": "0.3.5",
+  "candidate": "e529e4906c9c57917951f813b3f7bb9fc07a9226",
+  "lineage": "independent-review",
+  "scope": {
+    "source_tree": "d8341b3a7e097cf7e66e548cb146f4829205b7c5",
+    "macos_inputs": {
+      "path": "release/v0.3.5-unsigned-macos.json",
+      "sha256": "670d2cdbf8a3e0cdcf5989991b49f42476cad5ae2fd44a9a2ab35473c6bf799c"
+    },
+    "review": {
+      "path": "release/v0.3.5-requirements-review.md",
+      "sha256": "f0fe2a1fc48fbd7030538f04c6f3d102fc7112e6e4d94b4c0dc2a2d246120955"
+    },
+    "validation": {
+      "push_run": 51350596334,
+      "base": "ad75738d98c91afbdd991e4951947f75b7ec3426",
+      "continuity_base": "d352d28d9b1318d1f4f6d08675af522bdf2f8fe4",
+      "required_checks": [
+        "check-qleisli",
+        "distribution",
+        "docs",
+        "interop",
+        "lean",
+        "lean-kernel",
+        "macos-source",
+        "rust",
+        "rust-msrv"
+      ],
+      "hosted_events": [
+        "pull_request",
+        "push:main"
+      ],
+      "pull_request": 1429,
+      "withdrawn_candidates": [
+        "9cb79ab8ff48fe9a21da71a5892d8487686d235c",
+        "fc037caa2683704f8979c8f28250e294540ee294"
+      ],
+      "qleisli_dependency_audit": 51261028268,
+      "companion_source_ci": [
+        51154059471,
+        51154059369
+      ],
+      "full_profile_at_candidate": {
+        "completed": false,
+        "decision": "The owner declined repeated full runs on 2026-12-24, so the run was stopped.",
+        "replacement": "None. The release profile contains every full stage."
+      },
+      "release_profile": {
+        "status": "pending",
+        "source": "Clean checkout at the exact candidate and base.",
+        "order": "After separate owner approval of this file."
+      },
+      "approval": "Require separate owner approval of the exact criteria commit and file SHA-256."
+    },
+    "support_pair": {
+      "version": "0.3.5",
+      "commit": "7eef09f22d9fd7873ef05766cad27f862d181d5d",
+      "linter": "qlilint",
+      "locks": {
+        ".": "fda119644583941a0db8ff7faa7d9c0425e7c362faf988eb323b5095cb280d8c",
+        "rust/qlilint": "15771fb030fca675e54b34be268797c415fcf05c7ec9e6650939b2cd5ca6d7ed",
+        "rust/qlifmt": "d4059dfaf98cf0f43e3796ee586e2b0e5691e27aac9ef1e70ad60abdd855d624",
+        "rust/qlidoc": "9f7ce62116e3630bfcaacd58d884d21b6ca4df17c1c9b924e9f7d0a2167be128"
+      }
+    },
+    "companion": {
+      "tree": "aad117420c1a96cf53c4bbb7cbc20ca030fe36f8",
+      "published": false
+    },
+    "source_audit": {
+      "support_package_sha256": "dd5796c8d1efc17442182224e632d33dc0b935134e336e3bbae5f8a5222ae1e6",
+      "support_lock_sha256": "35d8263f47e9ddc8e6cbcdb37dab70028ac65f10796cf095036f5aae2e10e195",
+      "std_content_id": "sha256:1c17aed1768a07c843d3f7b60aa5b6cabd7a6df578c80d6b26f80e079b96afed",
+      "maintained_projects": 19,
+      "stdlib_modules": 8,
+      "registry_checksums": "Require independent verification of published package identities."
+    },
+    "dependencies": {
+      "rustix": "1.1.6",
+      "libc": "0.2.191",
+      "support": "qleisli-tooling",
+      "support_version": "0.3.5",
+      "exclude_native_dependencies": [
+        "GMP",
+        "MPFR"
+      ]
+    },
+    "distribution": {
+      "required_targets": [
+        "aarch64-apple-darwin",
+        "x86_64-apple-darwin",
+        "x86_64-unknown-linux-gnu"
+      ],
+      "baselines_path": "packaging/baselines.toml",
+      "baselines_sha256": "d2cbf47811c84478140dc18d1f82803de622ae762545d120522979e6752f1295",
+      "gmp_source_asset": "gmp-6.3.0.tar.xz",
+      "gmp_linkage": "static",
+      "gmp_source_sha256": "a3c2b80201b89e68616f4ad30bc66aee4927c3ce50e33929ca819d5c43538898",
+      "d7": "MGYamada renewed approval for the backend version line and build.rs.",
+      "d7_review_sha256": "f09ab9aa714bc8cdb626c723749bdc19407a9f79063a969a55077ffed1fce33e",
+      "d12": "Require a named review of the actual delivery and offline relinking.",
+      "d12_run": 51350745018,
+      "relink_rehearsals": {
+        "aarch64-apple-darwin": {
+          "artifact_id": 17672507574,
+          "attempt": 1,
+          "zip_sha256": "c6433a171070011cfd5eaa015084a945927e9acf589abd13f5d40a36a4d654ff",
+          "relink_report_sha256": "b57d8c640ebac978fac5c16982eff54bd5d2f261753ec01a49be824f6326fd42",
+          "gmp_tests": {
+            "TOTAL": 178,
+            "PASS": 177,
+            "SKIP": 1,
+            "XFAIL": 0,
+            "FAIL": 0,
+            "XPASS": 0,
+            "ERROR": 0
+          },
+          "skipped": [
+            "SKIP: t-addaddmul"
+          ]
+        },
+        "x86_64-apple-darwin": {
+          "artifact_id": 17673344212,
+          "attempt": 1,
+          "zip_sha256": "a702591850239fa3007916bf4ee2f5a0dfa3c44f3f8a98b73d920e21064cb3e9",
+          "relink_report_sha256": "27263373a5d4278160566e3a3bc1a1a8743c4d370d44c77fae3383fce1faf49b",
+          "gmp_tests": {
+            "TOTAL": 178,
+            "PASS": 177,
+            "SKIP": 1,
+            "XFAIL": 0,
+            "FAIL": 0,
+            "XPASS": 0,
+            "ERROR": 0
+          },
+          "skipped": [
+            "SKIP: t-addaddmul"
+          ]
+        },
+        "x86_64-unknown-linux-gnu": {
+          "artifact_id": 17671186431,
+          "attempt": 1,
+          "zip_sha256": "a6eb6d3d49ffdb8651396e026ced84d1b9e6b1206354ff2481958c53b05c2845",
+          "relink_report_sha256": "330c2af9dcadfee214467c8acc68ebcc4973d3db696b93d5ae25c958db5dce17",
+          "gmp_tests": {
+            "TOTAL": 178,
+            "PASS": 178,
+            "SKIP": 0,
+            "XFAIL": 0,
+            "FAIL": 0,
+            "XPASS": 0,
+            "ERROR": 0
+          },
+          "skipped": []
+        }
+      },
+      "macos_review_run": 51375274454,
+      "unsigned_rehearsals": {
+        "aarch64-apple-darwin": {
+          "artifact_id": 17674438803,
+          "attempt": 1,
+          "run_id": 51350655751,
+          "zip_sha256": "2dade15702c2edbd490a6f1c0f981a555c39c4fc4ed841112acf69c3ec554bf6",
+          "package": {
+            "name": "qleisli-0.3.5-aarch64-apple-darwin-rehearsal.pkg",
+            "sha256": "f9a9ad5ac07905fda4640eeb70986f5a657958d74be87a618b0bc1db9bf340b6",
+            "size": 39265640
+          },
+          "executables": {
+            "qleisli": "21abb9428a24069e50534f8ef8351d39acfb6b7bdb923e4ef949e942c40ac17d",
+            "qleisli-kernel": "80e423641f2a4b6d24b81eb696d8996af860d2a2bf8127d4f313241a2c1789a1"
+          }
+        },
+        "x86_64-apple-darwin": {
+          "artifact_id": 17680236923,
+          "attempt": 1,
+          "run_id": 51350687341,
+          "zip_sha256": "be6e667cb946f2ad8d868f5071e2c5305e531316bb17e7fdce6acc603335199b",
+          "package": {
+            "name": "qleisli-0.3.5-x86_64-apple-darwin-rehearsal.pkg",
+            "sha256": "7156e19c57fcb36c8413cf8c27787eae8cc7e58a63a82529d51d9c2e2f1dc45b",
+            "size": 42105873
+          },
+          "executables": {
+            "qleisli": "65b9ba0fe803149acd51e73c1abb1ae2def8a0adc9b9c0f7e215b67e69332b55",
+            "qleisli-kernel": "8ac3f54e048291849a560f97e20838ef63ee10c5b360a6f074cc41ae46101bb5"
+          }
+        },
+        "x86_64-unknown-linux-gnu": {
+          "artifact_id": 17674073114,
+          "attempt": 1,
+          "run_id": 51350721553,
+          "zip_sha256": "2433871ec88a7149a3f98f12f8eae467930997db7b9a26c4ec2af42fd17313bb",
+          "package": {
+            "name": "qleisli-0.3.5-x86_64-unknown-linux-gnu.tar.gz",
+            "sha256": "bbf0927d8ecbc28d8e7757ac4975c64f5d71cabf839559efecb4b8007a4009b4",
+            "size": 43277051
+          },
+          "executables": {
+            "qleisli": "1b0ee44107243947a5a2cc3ee917db2033192a5b9239b64d88df9a4a3f7013e1",
+            "qleisli-kernel": "3f4d422ea847641e9d490a52fb90ad29a7a925b335b3e2bbb4f1e32f6b683a5d"
+          }
+        }
+      },
+      "hosts_selection_sha256": "ed7b3e3b0745cd125a99bc0ade4622ac4b7bd68778d4649e29b71feef8fae7d5",
+      "promotion": "Require separate owner approval after replay of public and pair records."
+    },
+    "pages_evidence": {
+      "rehearsal_run": 51350779208,
+      "retained": [
+        "v0.3.1"
+      ],
+      "mirror_commit": "6e3995450795efcf7e2b3b180d9b97be6d7c3c31",
+      "rehearsal_manifest_sha256": "3fb4ab796258e061e4ab5efa5f4be6ebc436e8356b1ce85a392bafbe0fde0ebe",
+      "promotion": "Require separate authorization for the exact site archive."
+    },
+    "experimental_study": {
+      "issue": 457,
+      "circuits": 26,
+      "sessions": 30,
+      "retries": 0,
+      "outcomes": {
+        "direct": {
+          "counterexample": 11,
+          "inconclusive": 1,
+          "proved": 14
+        },
+        "enumerate": {
+          "counterexample": 11,
+          "proved": 15
+        },
+        "live": {
+          "counterexample": 13,
+          "proved": 17
+        },
+        "replay": {
+          "counterexample": 13,
+          "proved": 17
+        }
+      },
+      "cli_sha256": "013d2e9daf2ca73ee70c653eae78093aa1105dd60ba1e1e54d39749cc150da05",
+      "worker_sha256": "17251bb5ce2e19b2d0ecb46ea62244007e9bad5e9e29c199d8078da21c05539e",
+      "environment_sha256": "bd541933cd05d58d9630b5001182e57249438d77a246a6f62893c4698c3d60a5",
+      "records": {
+        "controls.json": "372910f8f82afeb77fe57156293a3a269622e0dc2356f36f7cd0e2907c50d8eb",
+        "launch-plan.json": "c51dae47e9c05517534fdeeb9fe4dc8fe76d0c9ee7d558515f1c13082586bc20",
+        "live.json": "a47bd3df891d322c24a4908bb0987d8447f3588729dc325f06dfa1fb5023729e",
+        "summary.json": "7066c6bc9205ef944b3426d50b7867e9fde0c46ee5e83878538845cb0d135c03"
+      },
+      "authority": "None. The experiment cannot accept programs or attest approval."
+    },
+    "guarantees": {
+      "edition": "2026",
+      "pending": [
+        "QS-2026-01",
+        "PR-2026-01",
+        "RS-2026-01",
+        "EXACT-2026-01"
+      ],
+      "full_soundness": false
+    },
+    "original_issues": [
+      223,
+      406,
+      457,
+      632,
+      750,
+      1185,
+      1365,
+      1366,
+      1367,
+      1368,
+      1373
+    ],
+    "qlirgo_issues": [
+      179
+    ]
+  }
+}
