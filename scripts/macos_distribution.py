@@ -34,7 +34,9 @@ def input_path(version):
 
 
 def unsigned_inputs(data, version=VERSION):
-    inputs = json_object(data, input_path(version))
+    # 0.3.5 is an unsigned review profile only. Keep the signing allowlist separate.
+    require(version in (*PROFILES, "0.3.5"), "unsupported Mac rehearsal version")
+    inputs = json_object(data, f"release/v{version}-unsigned-macos.json")
     exact_keys(inputs, set(TARGETS), f"both v{version} Mac inputs")
     for target, item in inputs.items():
         exact_keys(item, {*SELECTED, "source_tree", "product_version", "minimum_macos", "checker",

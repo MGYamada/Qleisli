@@ -1,12 +1,23 @@
-name: Rehearse the v0.3.4 Book and native reference
+name: Rehearse the versioned Book and native reference
+run-name: Rehearse the v${{ inputs.product_version }} site at ${{ inputs.source_commit }}
 
 on:
   workflow_dispatch:
     inputs:
+      product_version:
+        description: Product at the reviewed commit
+        type: choice
+        options: ['0.3.4', '0.3.5']
+        default: '0.3.4'
+        required: true
       source_commit:
         description: Exact commit at the selected ref
         type: string
         required: true
+      source_tree:
+        description: Reviewed Git tree of that commit (required for 0.3.5)
+        type: string
+        required: false
 
 permissions:
   contents: read
@@ -17,6 +28,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     env:
+      PRODUCT_VERSION: ${{ inputs.product_version }}
       CARGO_INCREMENTAL: '0'
       CARGO_PROFILE_DEV_DEBUG: '0'
       CARGO_PROFILE_TEST_DEBUG: '0'
@@ -28,11 +40,13 @@ jobs:
       - name: Require the exact candidate
         env:
           EXPECTED_COMMIT: ${{ inputs.source_commit }}
+          TREE: ${{ inputs.source_tree }}
         run: |
-          test "$GITHUB_SHA" = "$EXPECTED_COMMIT"
-          test "$(git rev-parse HEAD)" = "$EXPECTED_COMMIT"
-          version=$(python3 -c 'import tomllib; print(tomllib.load(open("Cargo.toml", "rb"))["package"]["version"])')
-          test "$version" = 0.3.4
+          set -euo pipefail
+          if [[ "$PRODUCT_VERSION" == 0.3.4 && -z "$TREE" ]]; then
+            TREE="$(git --no-replace-objects rev-parse HEAD^{tree})"
+          fi
+          python3 -I -B scripts/check_host_source.py --commit "$EXPECTED_COMMIT" --tree "$TREE" --version "$PRODUCT_VERSION"
       - uses: ./.github/actions/install-mdbook
       - uses: ./.github/actions/source-check
         with:
@@ -55,7 +69,7 @@ jobs:
           set -euo pipefail
           work="$RUNNER_TEMP/maintained-support"
           retained="$RUNNER_TEMP/retained"
-          site="$RUNNER_TEMP/v0.3.4"
+          site="$RUNNER_TEMP/v$PRODUCT_VERSION"
           docs="$PWD/qptl/docbuild/.lake/build/doc"
           git clone --no-tags --depth=1 --branch gh-pages https://github.com/MGYamada/Qleisli.git "$retained"
           git -C "$retained" rev-parse HEAD > "$RUNNER_TEMP/mirror-commit"
@@ -65,7 +79,7 @@ jobs:
             --stdlib "$work/stdlib/html" --stdlib-receipt "$reference" \
             --stdlib-sha256 "$(sha256sum "$reference" | cut -d' ' -f1)" \
             --support-audit "$work/report.json" \
-            --support-package "$work/package-target/package/qleisli-tooling-0.3.4.crate" \
+            --support-package "$work/package-target/package/qleisli-tooling-$PRODUCT_VERSION.crate" \
             --baseline "$retained/v0.3.1" --qptl "$docs" --qptl-record "$RUNNER_TEMP/qptl.json" \
             --theorem-page QPTL/RInfCanonical.html --theorem QPTL.DyadicCyclotomic.scalarEvaluation_eq_iff_terms \
             --qptl-asset declarations/declaration-data.bmp --output "$site"
@@ -87,6 +101,6 @@ jobs:
             ${{ runner.temp }}/qptl.json
             ${{ runner.temp }}/maintained-support/report.json
             ${{ runner.temp }}/maintained-support/stdlib/reference.json
-            ${{ runner.temp }}/maintained-support/package-target/package/qleisli-tooling-0.3.4.crate
-            ${{ runner.temp }}/v0.3.4/release-site.json
+            ${{ runner.temp }}/maintained-support/package-target/package/qleisli-tooling-${{ inputs.product_version }}.crate
+            ${{ runner.temp }}/v${{ inputs.product_version }}/release-site.json
           if-no-files-found: error

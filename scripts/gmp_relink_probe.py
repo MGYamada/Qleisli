@@ -15,6 +15,7 @@ import tempfile
 from build_pinned_gmp import file_digest, require
 from check_paired_checker import smoke
 import check_v032_wide_package as wide
+from stage_qlirgo_support import PAIRED_VERSIONS
 
 
 def verify_marker(name, normal, traced):
@@ -30,13 +31,14 @@ def verify_marker(name, normal, traced):
 
 def exercise(directory, original, expected, results, *, version):
     """Install only the pair in a fresh directory and exercise it outside the checkout."""
+    require(version in wide.WIDE_VERSIONS, "unknown relink version")
     with tempfile.TemporaryDirectory() as tmp:
         root = Path(tmp)
         payload = root / "recipient"
         shutil.copytree(directory, payload)
         cli, kernel = payload / "bin/qleisli", payload / "bin/qleisli-kernel"
         require(wide.executable_hashes(payload) == expected, "relocation changed the pair")
-        selection = smoke(cli, kernel, require_bound_identity=version in ("0.3.3", "0.3.4"))
+        selection = smoke(cli, kernel, require_bound_identity=version in PAIRED_VERSIONS)
         phases = wide.check(payload, expected[cli.name], expected[kernel.name], version=version)
         require(phases["project_native_decisions"]["requests_checked"] > 0
                 and phases["checked_phases"]["exact-adjoint"]["response"]["claim"] == "coefficient-checked",

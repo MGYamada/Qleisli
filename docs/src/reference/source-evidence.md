@@ -215,7 +215,7 @@ typed request bytes.
 
 The stage 1 diagnostic test uses an edition-2026 `.qli` project from
 `tests/fixtures/source_evidence_v031/`. The current CLI must emit the exact
-retained `main.qirf`. For 0.3.2, 0.3.3 and 0.3.4, the versioned fixture supplies
+retained `main.qirf`. For 0.3.2 through 0.3.5, the versioned fixture supplies
 `main.qlr` and `refusal.txt` for the same project and QIRF. Only the product
 version in the request and the bound request digest in the reply change.
 The Lean fixture reads the matching ordinary request, checks that its

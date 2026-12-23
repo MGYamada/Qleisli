@@ -4,6 +4,7 @@ Copyright 2026 Qleisli Project Contributors. SPDX-License-Identifier: Apache-2.0
 """
 from hashlib import sha256
 import io
+import itertools
 import json
 import os
 from pathlib import Path
@@ -116,7 +117,7 @@ class CIActions(unittest.TestCase):
                           'native-driver-shadow.yml', 'unsigned-package-linux.yml', 'unsigned-package-macos-arm64.yml',
                           'unsigned-package-macos-intel.yml', 'v033-macos-inputs.yml', 'v033-relink-rehearsal.yml',
                           'v033-site-rehearsal.yml', 'v034-macos-inputs.yml', 'v034-native-qualification.yml',
-                          'v034-relink-rehearsal.yml', 'v034-site-rehearsal.yml'])
+                          'v034-relink-rehearsal.yml', 'v034-site-rehearsal.yml', 'v035-native-qualification.yml'])
         workflow = (workflows / 'ci.yml').read_text()
         self.assertIn("tags: ['v*']", workflow)
         self.assertIn("  pull_request:\n  workflow_dispatch:", workflow)
@@ -151,13 +152,41 @@ class CIActions(unittest.TestCase):
         self.assertEqual(checks, {'rust', 'rust-msrv', 'macos-source', 'interop', 'lean',
                                   'lean-kernel', 'distribution', 'docs'})
 
-    def test_v034_reviews_keep_the_read_only_source_and_artifact_controls(self):
-        for task in ("macos-inputs", "site-rehearsal"):
+    def test_versioned_reviews_keep_the_read_only_source_and_artifact_controls(self):
+        for task in ("macos-inputs", "site-rehearsal", "relink-rehearsal"):
             with self.subTest(task=task):
                 path = ROOT / ".github/workflows"
-                previous = (path / f"v033-{task}.yml").read_text()
                 current = (path / f"v034-{task}.yml").read_text()
-                self.assertEqual(current, previous.replace("0.3.3", "0.3.4").replace("v033", "v034"))
+                header, job = current.split("\njobs:\n")
+                self.assertEqual(re.findall(r"(?m)^  ([a-z_]+):$", header), ["workflow_dispatch"])
+                self.assertIn("options: ['0.3.4', '0.3.5']\n        default: '0.3.4'", header)
+                self.assertIn("contents: read", header)
+                self.assertNotRegex(current, r"secrets\.|environment:|: write|continue-on-error|deploy-pages|git push")
+                self.assertIn("persist-credentials: false", job)
+                self.assertIn("PRODUCT_VERSION: ${{ inputs.product_version }}", job)
+                self.assertIn("TREE: ${{ inputs.source_tree }}", job)
+                self.assertIn('scripts/check_host_source.py --commit "', job)
+                self.assertIn('--tree "$TREE" --version "$PRODUCT_VERSION"', job)
+                self.assertEqual(job.count('GH_TOKEN:'), int(task == "macos-inputs"))
+                for step in job.split("run: |\n")[1:]:
+                    script = textwrap.dedent(step.split("\n      - ")[0])
+                    subprocess.run(["bash", "-n"], input=script, text=True, check=True)
+                if task == "macos-inputs":
+                    self.assertIn("github.ref == 'refs/heads/main' && github.ref_protected", job)
+                    self.assertIn("stage_github_macos_signing_input.py select", job)
+                    self.assertIn("stage_github_macos_signing_input.py stage", job)
+                    self.assertEqual(job.count('--unsigned-version "$PRODUCT_VERSION"'), 2)
+                    self.assertNotIn("--unsigned-version", (path / "macos-signing-rehearsal.yml").read_text())
+                    self.assertIn(".product_version == $version", job)
+                    self.assertIn('test -s "$work/staged/legacy-checker"', job)
+                    self.assertEqual(re.findall(r"(?m)^\s+path: (.+)$", job),
+                                     ["${{ runner.temp }}/unsigned-review/staged/selection.json"])
+                if task == "site-rehearsal":
+                    for binding in ('"$PRODUCT_VERSION" == 0.3.4 && -z "$TREE"', 'site="$RUNNER_TEMP/v$PRODUCT_VERSION"',
+                                    'qleisli-tooling-$PRODUCT_VERSION.crate', 'assemble_release_site.py rehearse',
+                                    'qleisli-tooling-${{ inputs.product_version }}.crate',
+                                    'v${{ inputs.product_version }}/release-site.json'):
+                        self.assertIn(binding, job)
 
     def test_versioned_site_rehearsal_is_manual_read_only_and_bound_to_one_source(self):
         workflow = (ROOT / '.github/workflows/v033-site-rehearsal.yml').read_text()
@@ -535,8 +564,9 @@ python3() {
   fi
 }
 '''
-        for target in ('x86_64-unknown-linux-gnu', 'aarch64-apple-darwin', 'x86_64-apple-darwin'):
-            with self.subTest(target=target), tempfile.TemporaryDirectory() as directory:
+        hosts = ('x86_64-unknown-linux-gnu', 'aarch64-apple-darwin', 'x86_64-apple-darwin')
+        for target, version in itertools.product(hosts, ('0.3.3', '0.3.4', '0.3.5')):
+            with self.subTest(target=target, version=version), tempfile.TemporaryDirectory() as directory:
                 root = Path(directory)
                 work = root / 'pair trial'
                 evidence = work / 'evidence'
@@ -546,13 +576,14 @@ python3() {
                 env = os.environ | dict(EXPECTED_COMMIT='d' * 40, GITHUB_WORKSPACE=str(root),
                                         REHEARSAL_TARGET=target, QLEISLI_REHEARSAL=str(work),
                                         LEGACY_KERNEL='previous checker', LEGACY_KERNEL_SHA256='c' * 64,
-                                        OMIT_RECEIPT='yes')
+                                        REHEARSAL_VERSION=version, OMIT_RECEIPT='yes')
                 manifest = root / 'Cargo.toml'
                 manifest.write_text('[package]\nversion = "0.3.2"\n')
                 command = ['bash', '-c', stub + script]
-                subprocess.run(command, cwd=root, env=env, check=True)
+                subprocess.run(command, cwd=root, env=env | {'REHEARSAL_VERSION': '0.3.2'}, check=True)
                 self.assertFalse((root / 'probe-args').exists())
-                manifest.write_text('[package]\nversion = "0.3.3"\n')
+                self.assertNotEqual(subprocess.run(command, cwd=root, env=env).returncode, 0)
+                manifest.write_text(f'[package]\nversion = "{version}"\n')
                 self.assertNotEqual(subprocess.run(command, cwd=root, env=env).returncode, 0)
                 (evidence / 'source-companion').rmdir()
                 subprocess.run(command, cwd=root, env=env | {'OMIT_RECEIPT': 'no'}, check=True)
@@ -579,8 +610,9 @@ python3() {
         script = textwrap.dedent(block.split('      run: |\n')[1])
         # Record each probe's arguments in its report, without launching a native checker.
         stub = 'python3() { if [[ "$1" == -c ]]; then command python3 "$@"; else printf "%s\\n" "$@"; fi; }\n'
-        for target in ('x86_64-unknown-linux-gnu', 'aarch64-apple-darwin', 'x86_64-apple-darwin'):
-            with self.subTest(target=target), tempfile.TemporaryDirectory() as directory:
+        hosts = ('x86_64-unknown-linux-gnu', 'aarch64-apple-darwin', 'x86_64-apple-darwin')
+        for target, version in itertools.product(hosts, ('0.3.3', '0.3.4', '0.3.5')):
+            with self.subTest(target=target, version=version), tempfile.TemporaryDirectory() as directory:
                 work = Path(directory) / 'package pair'
                 evidence = work / 'evidence'
                 evidence.mkdir(parents=True)
@@ -590,8 +622,8 @@ python3() {
                 cli, checker = 'a' * 64, 'b' * 64
                 receipt = {'wide_phase': {'executables': {'qleisli': cli, 'qleisli-kernel': checker}}}
                 (evidence / 'rehearsal.json').write_text(json.dumps(receipt))
-                (work / 'Cargo.toml').write_text('[package]\nversion = "0.3.3"\n')
-                env = os.environ | dict(REHEARSAL_TARGET=target, QLEISLI_REHEARSAL=str(work),
+                (work / 'Cargo.toml').write_text(f'[package]\nversion = "{version}"\n')
+                env = os.environ | dict(REHEARSAL_TARGET=target, REHEARSAL_VERSION=version, QLEISLI_REHEARSAL=str(work),
                                         LEGACY_KERNEL=str(old), LEGACY_KERNEL_SHA256=reference)
                 qft = subprocess.run(['bash', '-c', stub + script], cwd=work, env=env, check=True,
                                      stdout=subprocess.PIPE, text=True)
@@ -601,7 +633,7 @@ python3() {
                                   '--evidence', str(evidence / 'book-qft')])
                 scalar = (evidence / 'legacy-compatibility.json').read_text().splitlines()
                 self.assertEqual(scalar, ['scripts/check_v032_wide_package.py', '--payload', str(work / 'stage'),
-                                          '--product-version', '0.3.3', '--cli-sha256', cli,
+                                          '--product-version', version, '--cli-sha256', cli,
                                           '--kernel-sha256', checker, '--legacy-kernel', str(old),
                                           '--legacy-kernel-sha256', reference])
                 readers = ['--reference', str(old), '--reference-sha256', reference, '--candidate',

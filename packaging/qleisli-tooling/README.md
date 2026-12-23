@@ -53,9 +53,18 @@ local dependency in all four Cargo workspaces. It checks Cargo's actual
 resolved package and alias, and runs the locked suites offline against an
 explicit matching native checker. A copy of the qlirgo source receives the
 temporary local link. Each workspace preserves its other lock entries and
-records the input and linked lock digests. The current v0.3.1 route rehearses
-the dependency transition with existing source. A v0.3.2 rehearsal requires
-the companion checkout to pin `qleisli-tooling` at the matching version.
+records the input and linked lock digests. The historical v0.3.1 route rehearses
+the dependency transition with existing source. From v0.3.2 through v0.3.5
+the companion checkout must pin `qleisli-tooling` at the matching version.
+
+For v0.3.5, use the unpublished source companion selected in the candidate's
+[pairing file](../../.github/ci/qleisli-companion.toml). Set `companion_commit`
+below to that exact commit if the local checkout has moved. The root and all
+three engine packages must declare `publish = false` and use the exact support
+dependency. The local link must preserve the four original lockfiles byte
+for byte, including rustix 1.1.6 and libc 0.2.191. The local check refuses
+a different companion or lock before running Cargo. Staging the library
+itself requires no companion checkout.
 
 ```bash
 companion_commit=$(git -C ../qlirgo rev-parse HEAD)

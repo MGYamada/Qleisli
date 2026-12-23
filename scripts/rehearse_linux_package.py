@@ -266,7 +266,7 @@ def main():
     parser.add_argument("--development-pair", type=Path,
                         help="use this paired build receipt with the runner policy for development only")
     add_network_arguments(parser)
-    parser.add_argument("--wide-phase", action="store_true", help="run wide-phase probes (automatic for v0.3.2 through v0.3.4)")
+    parser.add_argument("--wide-phase", action="store_true", help="run wide-phase probes (automatic for supported wide-phase versions)")
     args = parser.parse_args()
     try:
         report = rehearse(args.source_root, args.payload, args.output_directory, args.policy.read_bytes(),

@@ -519,6 +519,15 @@ class SyntheticRelease(unittest.TestCase):
         import check_v034_requirements as v034
         self.verify_pair_approval(v034, "0.3.4", "v034")
 
+    def test_v035_approval_binds_the_candidate_tree_and_all_companion_locks(self):
+        import check_v035_requirements as v035
+        import paired_requirements
+
+        self.verify_pair_approval(v035, "0.3.5", "v035")
+        for version in ("0.3.2", "0.3.5-rc", "0.3.6"):
+            with self.subTest(version=version), self.assertRaisesRegex(PacketError, "unsupported paired"):
+                paired_requirements.check(self.root, self.base, self.base, version=version)
+
     def verify_pair_approval(self, profile, version, label):
         from check_qlirgo_support import WORKSPACES
 
@@ -552,10 +561,23 @@ class SyntheticRelease(unittest.TestCase):
 
         base, decision, comment = review(scope)
         result = profile.check(self.root, base, decision, api=lambda _: encoded(comment))
+        self.assertEqual(result["format"], f"qleisli.{label}-requirements-approval-receipt")
+        self.assertEqual(result["product_version"], version)
+        self.assertEqual(result["status"], "requirements-approved")
         self.assertEqual(result["candidate"], candidate)
         self.assertEqual(result["source_tree"], tree)
         self.assertEqual(result["support_pair"], pins)
         self.assertEqual(result["review_sha256"], checker.digest(document))
+        with self.assertRaisesRegex(PacketError, "requires an exact trusted approval commit"):
+            profile.check(self.root, base, None)
+        with self.assertRaisesRegex(PacketError, "separate requirements approval commit"):
+            profile.check(self.root, base, base)
+        with self.assertRaisesRegex(PacketError, "not the repository owner's comment"):
+            profile.check(self.root, base, decision, api=lambda _: encoded(dict(comment, author_association="MEMBER")))
+        self.git("checkout", "--quiet", "--detach", decision)
+        self.assertEqual(profile.check(self.root, base, decision, api=lambda _: encoded(comment),
+                                       candidate=candidate), result)
+        self.git("checkout", "--quiet", "--detach", candidate)
         with self.assertRaisesRegex(PacketError, "does not approve"):
             other = dict(comment, body=comment["body"].replace(f"v{version}", "v0.3.2"))
             profile.check(self.root, base, decision, api=lambda _: encoded(other))

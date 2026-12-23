@@ -252,16 +252,16 @@ class Controller(unittest.TestCase):
             build.install(path, receipt, root / "other")
 
     def test_only_current_native_baselines_are_accepted(self):
-        with patch.object(build.platform, "freedesktop_os_release", return_value={"VERSION_ID": "24.04",
+        with patch.object(build.native.platform, "freedesktop_os_release", return_value={"VERSION_ID": "24.04",
                           "ID": "ubuntu", "PRETTY_NAME": "Ubuntu 24.04"}), \
-             patch.object(build.platform, "system", return_value="Linux"), \
-             patch.object(build.platform, "machine", return_value="x86_64"), \
-             patch.object(build.os, "confstr", return_value="glibc 2.39") as libc:
+             patch.object(build.native.platform, "system", return_value="Linux"), \
+             patch.object(build.native.platform, "machine", return_value="x86_64"), \
+             patch.object(build.native.os, "confstr", return_value="glibc 2.39") as libc:
             self.assertEqual(build.native_host(build.GNU)["libc"], "2.39")
             libc.return_value = "glibc 2.40"
             with self.assertRaises(ValueError):
                 build.native_host(build.GNU)
-        with patch("sign_macos_package.require_native_target"), patch.object(build.platform, "mac_ver",
+        with patch("sign_macos_package.require_native_target"), patch.object(build.native.platform, "mac_ver",
                 return_value=("27.3", (), "")), self.assertRaises(ValueError):
             build.native_host(build.TARGETS[0])
 

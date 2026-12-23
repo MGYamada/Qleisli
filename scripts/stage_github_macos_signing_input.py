@@ -22,7 +22,7 @@ from check_release_ready import COMMIT, SHA, git, require
 from check_v032_wide_package import WIDE_VERSIONS
 from legacy_kernel import LegacyError, load_pins
 from rehearse_macos_pkg import CHECKER, CLI, GMP, TARGETS, readback, rehearsal_component, run
-from sign_macos_package import identity_of
+from sign_macos_package import SIGNING_VERSIONS, identity_of
 from stable_readiness import github, positive_id
 
 REPOSITORY = "MGYamada/Qleisli"
@@ -124,11 +124,12 @@ def stage_legacy_control(bundle, target, directory, *, version=None):
             "wrong-release control differs from the pinned v0.3.1 checker")
 
 
-def source_product(source):
+def source_product(source, *, unsigned_version=None):
     require(type(source) is str and COMMIT.fullmatch(source), "expected an exact unsigned source commit")
     raw = git(ROOT, "--no-replace-objects", "show", f"{source}:Cargo.toml")
     package = tomllib.loads(raw.decode())["package"]
-    require(package["name"] == "qleisli" and package["version"] in WIDE_VERSIONS,
+    allowed = SIGNING_VERSIONS if unsigned_version is None else (unsigned_version,)
+    require(package["name"] == "qleisli" and package["version"] in WIDE_VERSIONS and package["version"] in allowed,
             "unsupported unsigned source package")
     tree = git(ROOT, "--no-replace-objects", "rev-parse", f"{source}^{{tree}}").decode().strip()
     require(COMMIT.fullmatch(tree), "expected an exact unsigned source tree")
@@ -145,10 +146,10 @@ def verify_wide_observation(report, version):
             "wide-phase observation differs from the selected product or payload")
 
 
-def read_component(archive, selection, component, gmp_directory):
+def read_component(archive, selection, component, gmp_directory, *, unsigned_version=None):
     require(identity_of(archive) == selection["artifact"], "downloaded archive differs from the selected artifact")
     source, target = selection["source_commit"], selection["target"]
-    version, tree = source_product(source)
+    version, tree = source_product(source, unsigned_version=unsigned_version)
     filename = f"qleisli-{version}-{target}-rehearsal.pkg"
     expected_context = (
         f"source_commit={source}\nworkflow_commit={source}\n"
@@ -182,14 +183,15 @@ def read_component(archive, selection, component, gmp_directory):
     return report, source_report["source_tree"], floor, gmp
 
 
-def stage_input(archive, selection, destination):
+def stage_input(archive, selection, destination, *, unsigned_version=None):
     require(not os.path.lexists(destination), "choose a new signing input directory")
     with tempfile.TemporaryDirectory(prefix=".qleisli-gh-signing-", dir=destination.parent) as directory:
         root = Path(directory)
         component = root / "component.pkg"
         stage = root / "input"
         stage.mkdir()
-        report, tree, floor, gmp = read_component(archive, selection, component, stage)
+        report, tree, floor, gmp = read_component(archive, selection, component, stage,
+                                                  unsigned_version=unsigned_version)
         expanded = root / "expanded"
         run("/usr/sbin/pkgutil", "--expand-full", component, expanded)
         version = report["checkout_version"]
@@ -215,13 +217,18 @@ def main():
     stage.add_argument("--archive", required=True, type=Path)
     stage.add_argument("--selection", required=True, type=Path)
     stage.add_argument("--output", required=True, type=Path)
+    for command in (select, stage):
+        command.add_argument("--unsigned-version", choices=WIDE_VERSIONS,
+                             help="require this version for a read-only rehearsal without signing")
     args = parser.parse_args()
     try:
         if args.command == "select":
+            source_product(args.source_commit, unsigned_version=args.unsigned_version)
             selection = select_artifact(args.source_commit, args.run, args.attempt, args.target, args.sha256)
             print(json.dumps(selection, sort_keys=True))
         else:
-            stage_input(args.archive, json_object(args.selection.read_bytes(), "authenticated selection"), args.output)
+            stage_input(args.archive, json_object(args.selection.read_bytes(), "authenticated selection"), args.output,
+                        unsigned_version=args.unsigned_version)
     except (PacketError, LegacyError, OSError, ValueError, KeyError, TypeError, zipfile.BadZipFile,
             ElementTree.ParseError, subprocess.SubprocessError) as error:
         parser.exit(1, f"GitHub macOS signing input failed: {error}\n")

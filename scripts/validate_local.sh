@@ -10,7 +10,7 @@ case "$mode" in
     echo 'Usage: bash scripts/validate_local.sh MODE [EXACT_BASE]'
     echo 'Modes: full release records proofs rust native interop bundle distribution shadow site'
     echo 'full, release and records require an exact comparison commit.'
-    echo 'v0.3.2 through v0.3.4 releases also require RELEASE_VERIFIER_ROOT, RELEASE_REQUIREMENTS_BASE and RELEASE_APPROVAL_COMMIT.'
+    echo 'v0.3.2 through v0.3.5 releases also require RELEASE_VERIFIER_ROOT, RELEASE_REQUIREMENTS_BASE and RELEASE_APPROVAL_COMMIT.'
     exit 0 ;;
   *) echo "Unknown validation mode: $mode" >&2; exit 2 ;;
 esac
@@ -25,18 +25,21 @@ case "$mode" in
     [[ -z $status ]] || { echo 'Use a clean checkout' >&2; exit 2; } ;;
 esac
 version=$(python3 -c 'import tomllib; print(tomllib.load(open("Cargo.toml","rb"))["package"]["version"])')
+profile=
+if [[ $mode == release ]]; then
+  case "$version" in
+    0.3.1) ;; # The legacy source check authenticates its own requirements.
+    0.3.2|0.3.3|0.3.4|0.3.5) profile="v${version//./}" ;;
+    *) echo "No reviewed local release lane for Qleisli $version" >&2; exit 2 ;;
+  esac
+fi
 stdlib_layout=$(PYTHONPATH="scripts${PYTHONPATH:+:$PYTHONPATH}" python3 -c '
 import sys
 from stdlib_site import reference_format
 print(reference_format(sys.argv[1]))
 ' "$version")
-if [[ $mode == release && $version != 0.3.1 && $version != 0.3.2 && $version != 0.3.3 && $version != 0.3.4 ]]; then
-  echo "No reviewed local release lane for Qleisli $version" >&2
-  exit 2
-fi
 approval=
-if [[ $mode == release && ( $version == 0.3.2 || $version == 0.3.3 || $version == 0.3.4 ) ]]; then
-  profile="v${version//./}"
+if [[ -n $profile ]]; then
   : "${RELEASE_VERIFIER_ROOT:?Supply a trusted verifier checkout for this release}"
   : "${RELEASE_REQUIREMENTS_BASE:?Supply the independently reviewed requirements commit}"
   : "${RELEASE_APPROVAL_COMMIT:?Supply the independently reviewed approval commit}"

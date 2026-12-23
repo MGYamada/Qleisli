@@ -24,6 +24,9 @@ from check_release_ready import SHA, require
 from check_v032_wide_package import check as check_wide_phase
 from rehearse_macos_pkg import CHECKER, CLI, GMP, INSTALLER_ENV, TARGETS, first_use, inventory, readback, run
 
+# An unsigned probe must never enable another signing or installation profile.
+SIGNING_VERSIONS = ("0.3.2", "0.3.3", "0.3.4")
+
 
 def require_team(team):
     require(re.fullmatch(r"[A-Z0-9]{10}", team), "expected a ten-character Apple team identifier")
@@ -163,6 +166,7 @@ def prepare(args):
         extracted = root / "input"
         run("/usr/sbin/pkgutil", "--expand-full", component, extracted)
         identifier, version, location = component_metadata(extracted)
+        require(version in SIGNING_VERSIONS, "unsupported signing product version")
         original = inventory(extracted / "Payload")
         payload = readback(extracted, original, identifier, version, location)
         images = (CLI, CHECKER, GMP) if GMP in original else (CLI, CHECKER)

@@ -124,7 +124,8 @@ def dispatch(raw, expected, controller):
     return plan, rows
 
 
-def inputs():
+def protected_dispatch():
+    """Read the owner dispatch before applying a release-specific plan schema."""
     env = os.environ
     require(env["GITHUB_REPOSITORY"] == REPO and env["GITHUB_REPOSITORY_ID"] == "1388276590"
             and env["GITHUB_ACTOR_ID"] == "26708589" and env["GITHUB_ACTOR"] == "MGYamada"
@@ -134,20 +135,28 @@ def inputs():
     head = env["GITHUB_SHA"]
     require(git("rev-parse", "HEAD").decode().strip() == head == env["GITHUB_WORKFLOW_SHA"],
             "unexpected controller")
-    return dispatch(base64.b64decode(env["NATIVE_PLAN"], validate=True), env["PLAN_SHA256"], head)
+    return base64.b64decode(env["NATIVE_PLAN"], validate=True), env["PLAN_SHA256"], head
+
+
+def inputs():
+    return dispatch(*protected_dispatch())
 
 
 def review(plan):
+    return approved_scope(plan, check, APPROVAL, REQUIREMENTS, COMPANION)
+
+
+def approved_scope(plan, check_criteria, approval, requirements, companion):
     for name in ("source", "base", "approval"):
         git("merge-base", "--is-ancestor", plan[name], plan["controller"])
-    require(git("show", plan["approval"] + ":" + APPROVAL) == read(CONTROLLER / APPROVAL),
+    require(git("show", plan["approval"] + ":" + approval) == read(CONTROLLER / approval),
             "unexpected approval on main")
-    receipt = check(CONTROLLER, plan["base"], plan["approval"], candidate=plan["source"])
-    require(receipt["source_tree"] == plan["tree"] and receipt["support_pair"]["commit"] == COMPANION
+    receipt = check_criteria(CONTROLLER, plan["base"], plan["approval"], candidate=plan["source"])
+    require(receipt["source_tree"] == plan["tree"] and receipt["support_pair"]["commit"] == companion
             and receipt["requirements_sha256"] == plan["requirements_sha256"], "wrong approval scope")
-    raw = git("show", plan["base"] + ":" + REQUIREMENTS)
-    require(raw == read(CONTROLLER / REQUIREMENTS), "requirements changed after approval")
-    scope = json_object(raw, REQUIREMENTS)["scope"]
+    raw = git("show", plan["base"] + ":" + requirements)
+    require(raw == read(CONTROLLER / requirements), "requirements changed after approval")
+    scope = json_object(raw, requirements)["scope"]
     require("sha256:" + scope["source_audit"]["support_package_sha256"] == plan["support_sha256"]
             and scope["validation"]["push_run"] == plan["support"]["run_id"], "wrong support package")
     return scope
@@ -223,15 +232,19 @@ def installer(plan, scope, target, work):
         print("transfer=" + digest(record), file=out)
 
 
-def fetch(plan, scope, target, work):
-    native_host(target)
+def fetch_support(plan, work, support):
     require(work.is_absolute() and work.resolve() == work and work.stat().st_uid == os.getuid() != 0
             and work.stat().st_mode & 0o077 == 0 and not any(work.iterdir()), "fresh protected workspace required")
     name = f"maintained-support-{plan['source']}-{positive(plan['support']['attempt'])}"
     data = download(plan["support"], "ci.yml", plan["source"], name,
-                    "maintained-support/package-target/package/" + SUPPORT, event="push", maximum=10 << 20)
+                    "maintained-support/package-target/package/" + support, event="push", maximum=10 << 20)
     require(pin(data) == plan["support_sha256"], "support archive mismatch")
-    put(work / SUPPORT, data)
+    put(work / support, data)
+
+
+def fetch(plan, scope, target, work):
+    native_host(target)
+    fetch_support(plan, work, SUPPORT)
     if plan["phase"] in public.PHASES:
         public.acquire(plan["release"], plan["source"], target, work)
     elif plan["phase"] != "measure":

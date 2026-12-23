@@ -18,12 +18,12 @@ from xml.etree import ElementTree
 from check_paired_checker import smoke as check_checker_selection
 from check_ratification_packet import PacketError, json_object
 from check_release_ready import require
-from check_v032_wide_package import WIDE_VERSIONS, check as check_wide_phase
+from check_v032_wide_package import check as check_wide_phase
 from legacy_kernel import LegacyError, load_pins
 from rehearse_macos_pkg import CHECKER, CLI, REHEARSAL_ROOT, first_use, inventory, rehearsal_component, run
 from macos_distribution import PREFIX, check_product
 from sign_macos_package import (
-    add_route, checked_copy, checked_product, identity_of, require_native_target, verify_gatekeeper,
+    SIGNING_VERSIONS, add_route, checked_copy, checked_product, identity_of, require_native_target, verify_gatekeeper,
 )
 
 FORMAT = "qleisli.macos-notary-submission"
@@ -170,7 +170,7 @@ def verify_installation(args):
         product, _ = checked_product(archive, args.target, args.minimum_macos, args.team, root / "expanded")
         identifier = product["component"]["identifier"]
         version = product["component"]["version"]
-        require(version in WIDE_VERSIONS, "unreviewed wide-phase product version")
+        require(version in SIGNING_VERSIONS, "unreviewed wide-phase product version")
         location = product["install_location"]
         installed = Path(location)
         distribution = getattr(args, "install_distribution", False)
@@ -216,7 +216,7 @@ def main():
     install = verify.add_mutually_exclusive_group()
     install.add_argument("--install-distribution", action="store_true",
                          help="install only the selected distribution on a clean native qualification runner")
-    verify.add_argument("--distribution-version", choices=WIDE_VERSIONS,
+    verify.add_argument("--distribution-version", choices=SIGNING_VERSIONS,
                         help="expected distribution version from the authenticated source selection")
     install.add_argument("--install-rehearsal", action="store_true",
                         help="install the validated native rehearsal into a clean prefix before verifying first use")

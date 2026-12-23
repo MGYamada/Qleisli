@@ -27,6 +27,7 @@ from build_pinned_gmp import (build_environment, check_selection, configure_argv
                               parse_header, require, target_entry, verify_source)
 from check_distribution import extract_checked, git, tracked_files
 from gmp_relink_probe import check_isolation, exercise, offline
+from stage_qlirgo_support import PAIRED_VERSIONS
 
 CANDIDATE = "c194dfdaf36dbdab44288ec7dcc4bb57a3679150"
 TREE = "0e541ea5c59d1e0e860dfb4170421eeca719354d"
@@ -42,7 +43,7 @@ class Candidate:
 
 
 def select_candidate(root, commit, tree, *, version="0.3.3"):
-    require(version in ("0.3.3", "0.3.4"), "unknown relink version")
+    require(version in PAIRED_VERSIONS, "unknown relink version")
     if commit is None and tree is None and version == "0.3.3":
         selected = Candidate(CANDIDATE, TREE, "0.3.2")
     else:
@@ -184,7 +185,7 @@ def prepare_sources(source, work, selected):
     record = stage_compiler(source, selected.commit, compiler)
     require(record["source_tree"] == selected.tree and record["product_version"] == selected.version,
             "wrong compiler source tree")
-    if selected.version in ("0.3.3", "0.3.4"):
+    if selected.version in PAIRED_VERSIONS:
         stage_checker(source, selected.commit, work / "inputs")
     else:
         # The immutable 0.3.2 kernel has just the one external input.
@@ -252,24 +253,34 @@ def rehearse(args):
     print("Development pair verified. A separate named review is required before distribution.")
 
 
+def select_arguments(args):
+    selections = []
+    for version in PAIRED_VERSIONS:
+        profile = "v" + version.replace(".", "")
+        commit, tree = getattr(args, profile + "_commit"), getattr(args, profile + "_tree")
+        if commit is not None or tree is not None:
+            selections.append((version, commit, tree))
+    require(len(selections) <= 1, "mixed relink selections")
+    if not selections:
+        return select_candidate(args.source, None, None)
+    [(version, commit, tree)] = selections
+    return select_candidate(args.source, commit, tree, version=version)
+
+
 def main():
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
     for name in ("work", "source", "lean-bin", "rust-bin"):
         parser.add_argument("--" + name, type=lambda x: Path(x).resolve(strict=True), required=True)
     parser.add_argument("--target", required=True)
-    parser.add_argument("--v033-commit", help="full 0.3.3 commit, requires --v033-tree")
-    parser.add_argument("--v033-tree", help="independently supplied 0.3.3 source tree")
-    parser.add_argument("--v034-commit", help="full 0.3.4 commit, requires --v034-tree")
-    parser.add_argument("--v034-tree", help="independently supplied 0.3.4 source tree")
+    for version in PAIRED_VERSIONS:
+        profile = "v" + version.replace(".", "")
+        parser.add_argument(f"--{profile}-commit", help=f"full {version} commit, requires --{profile}-tree")
+        parser.add_argument(f"--{profile}-tree", help=f"independently supplied {version} source tree")
     parser.add_argument("--offline-control", type=int, help=argparse.SUPPRESS)
     args = parser.parse_args()
     require(args.target == host_target(), "use the native target")
     require(not re.search(r'[\s,"]', str(args.work)), "use a work path without quotes, spaces or commas")
-    if args.v034_commit is not None or args.v034_tree is not None:
-        require(args.v033_commit is None and args.v033_tree is None, "mixed relink selections")
-        args.selected = select_candidate(args.source, args.v034_commit, args.v034_tree, version="0.3.4")
-    else:
-        args.selected = select_candidate(args.source, args.v033_commit, args.v033_tree)
+    args.selected = select_arguments(args)
     if args.offline_control is None:
         offline(Path(__file__).resolve(), sys.argv[1:], args.target.endswith("-darwin"), sys.executable)
     else:
