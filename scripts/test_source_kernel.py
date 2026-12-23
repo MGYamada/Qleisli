@@ -8,6 +8,7 @@ import os
 from pathlib import Path
 from current_source_fixtures import current_source_fixture, current_source_project
 import shlex
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -66,8 +67,10 @@ class SourceKernel(unittest.TestCase):
                     probability = sum(row['probability'] for row in distribution if row['bits'] == bits)
                     self.assertAlmostEqual(probability, 1.0, delta=1e-12)
 
-    def test_unused_body_native_rejection_blocks_every_source_action(self):
-        # Interpose a rejection for the unused one-bit body with two T calls.
+    def test_native_body_rejection_blocks_every_action_that_selects_it(self):
+        # Interpose a rejection for the one-bit body with two T calls. A plain
+        # check covers it even when unused. The other actions cover it once
+        # main reaches it.
         # The shim forwards every other request to the real kernel.
         with tempfile.TemporaryDirectory(prefix='qleisli-source-gate-') as tmp:
             tmp = Path(tmp)
@@ -115,22 +118,34 @@ sys.exit(result.returncode)
 ''')
             shim.chmod(0o700)
             for source in ['project', 'generic']:
-                project = current_source_fixture(FIXTURE/source)
-                for action, flags in [('check', []), ('run', []),
-                                      ('sample', ['--shots=2', '--seed=5']),
-                                      ('emit-ir', [f'--output={tmp / f"{source}-ordinary.qirf"}'])]:
-                    with self.subTest(action=action):
-                        self.assertEqual(self.run_cli(action, project, None, *flags)[0], 0)
-                        # The ordinary emit created its output; use another target.
-                        selected_flags = [f'--output={tmp / f"{source}-blocked.qirf"}'] if action == 'emit-ir' else flags
-                        code, document = self.run_cli(action, project, shim, *selected_flags)
-                        self.assertNotEqual(code, 0)
-                        self.assertIsNone(document['result'])
-                        diagnostic = document['diagnostics'][0]
-                        self.assertEqual(diagnostic['code'], 'invalid_ir')
-                        self.assertIn('contract:', diagnostic['message'])
-                        self.assertIn('unused_phase', diagnostic['message'])
-                self.assertFalse((tmp/f'{source}-blocked.qirf').exists())
+                unused, reached = current_source_fixture(FIXTURE/source), tmp/source
+                shutil.copytree(unused, reached)
+                main = (reached/'main.qli').read_text()
+                self.assertEqual(main.count('measure_z(init0())'), 1)
+                (reached/'main.qli').write_text(
+                    main.replace('measure_z(init0())', 'measure_z(unused_phase(init0()))'))
+                for number, (action, flags) in enumerate([
+                    ('check', []), ('check', ['--entry-only']), ('run', []),
+                    ('sample', ['--shots=2', '--seed=5']), ('emit-ir', []),
+                ]):
+                    for project, blocked in [(unused, number == 0), (reached, True)]:
+                        with self.subTest(source=source, action=action, flags=flags, reached=project == reached):
+                            def invoke(kernel, name):
+                                output = tmp/f'{source}-{blocked}-{name}.qirf'
+                                extra = [f'--output={output}'] if action == 'emit-ir' else []
+                                return *self.run_cli(action, project, kernel, *flags, *extra), output
+                            self.assertEqual(invoke(None, 'ordinary')[0], 0)
+                            code, document, output = invoke(shim, 'selected')
+                            self.assertEqual(output.exists(), action == 'emit-ir' and not blocked)
+                            if not blocked:
+                                self.assertEqual(code, 0)
+                                continue
+                            self.assertNotEqual(code, 0)
+                            self.assertIsNone(document['result'])
+                            diagnostic = document['diagnostics'][0]
+                            self.assertEqual(diagnostic['code'], 'invalid_ir')
+                            self.assertIn('contract:', diagnostic['message'])
+                            self.assertIn('unused_phase', diagnostic['message'])
 
     @unittest.skipUnless(os.name == 'posix', 'Unix stream, signal and working directory')
     def test_checker_panic_aborts_with_a_fixed_child_environment(self):
@@ -204,7 +219,7 @@ if abort:
                 ('status', 'returned acceptance'),
                 ('format', 'rejected the artifact'),
                 ('contract', 'rejected the artifact'),
-                ('limit', 'rejected the artifact'),
+                ('limit', 'native checker limit in'),
             ]:
                 shim = Path(tmp)/fault
                 shim.write_text(f'#!{sys.executable}\n'
@@ -267,7 +282,11 @@ sys.exit(1 if fault == 'status' else 0)
             declarations = [
                 f"pub unitary fn retained{i}(q: Q<Bit>) -> Q<Bit> {{ q }}" for i in range(260)
             ]
-            (project / 'main.qli').write_text('\n'.join(declarations + ['observe fn main() -> Bit { 0 }', '']))
+            # Emission selects only what main reaches, so call every declaration.
+            calls = ' '.join(f'let q = retained{i}(q);' for i in range(260))
+            (project / 'main.qli').write_text('\n'.join([
+                'use std::state::init0;', *declarations,
+                f'observe fn main() -> Bit {{ let q = init0(); {calls} measure_z(q) }}', '']))
             calls, shim = Path(tmp) / 'calls', Path(tmp) / 'kernel'
             shim.write_text('#!/bin/sh\n'
                             f'printf "%s\\n" "$1" >> {shlex.quote(str(calls))}\n'
