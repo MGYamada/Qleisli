@@ -38,7 +38,7 @@
             const path_to_root = "../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../searchindex-5a647cf6.js";
+            window.path_to_searchindex_js = "../searchindex-3356a94e.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../toc-6addd5e9.js"></script>
@@ -181,16 +181,18 @@
                 <div id="mdbook-content" class="content">
                     <main>
                         <h1 id="qleisli-v04-specification"><a class="header" href="#qleisli-v04-specification">Qleisli v0.4 specification</a></h1>
-<p><strong>Design target for v0.4.0 · Edition 2026 · 21 December 2026</strong></p>
+<p><strong>Design target for v0.4.0 · Edition 2026 · 24 December 2026</strong></p>
 <p>Qleisli v0.4 lets an author write a size-dependent quantum algorithm once,
 state its expected behavior independently and check the resulting family
 or a particular instance. A single language serves ordinary computation,
 static generation and quantum programming. One typed, first-order Core
 connects those uses to the independent verifier.</p>
-<p><strong>Classical = Affine. Quantum = Linear.</strong> On each execution path an
-owned classical value may be moved at most once from its binding.
-Every live quantum owner must be accounted for exactly once. These
-<a href="#classical-and-quantum-ownership">ownership rules</a> apply at every width.</p>
+<p><strong>Classical values are affine by default. Quantum owners are linear.</strong>
+On each path an affine binding permits at most one move. A program
+must account for every live quantum owner exactly once. Only the
+<a href="#unrestricted-primitives">eleven unrestricted primitives</a> allow
+repeated by-value use. The <a href="#classical-and-quantum-ownership">ownership rules</a>
+apply at every width.</p>
 <p>This chapter specifies the target for the breaking v0.4.0 transition.
 It consolidates the <a href="https://github.com/MGYamada/Qleisli/issues?q=is%3Aissue%20label%3A%220.4.0%20TODO">0.4.0 TODO issues</a>
 and the maintainer’s decisions on the surface choices identified below.
@@ -317,7 +319,7 @@ localized replacement hint in v0.4.</p>
 <tr><td><code>classical fn</code>, <code>static fn</code></td><td>Use <code>fn</code> and check each use. Preserve exported synthesis obligations.</td></tr>
 <tr><td><code>observe fn</code>, <code>Observe</code>, <code>ObserveFn</code></td><td>Use <code>channel fn</code>, <code>Channel</code>, <code>ChannelFn</code>.</td></tr>
 <tr><td><code>Bit</code>, <code>Bits&lt;N&gt;</code></td><td>Use <code>Bit&lt;1&gt;</code>, <code>Bit&lt;N&gt;</code>. Recheck callers where the old <code>Bit</code> and <code>Bits&lt;1&gt;</code> distinction mattered.</td></tr>
-<tr><td>v0.3.5 <code>Copy</code> exceptions for built-ins, tuples and fields</td><td>Move once, borrow for repeated reads, return the owner or explicitly compute fresh results. Recheck uses independently of the type rename.</td></tr>
+<tr><td>v0.3.5 <code>Copy</code> exceptions for built-ins, tuples and fields</td><td>Move once, borrow for repeated reads, return the owner or compute fresh results. For a reusable decision or fixed-width integer, <a href="#unrestricted-primitives">convert explicitly</a>. Rename conflicting declarations.</td></tr>
 <tr><td><code>A: Basis</code></td><td>Write <code>A: Finite</code>. Keep <code>basis q as pattern { expr }</code> for explicit coherent lifting.</td></tr>
 <tr><td>Bracket parameter lists and specialization with <code>f[N]</code></td><td>Declare <code>&lt;const N: Nat&gt;</code> and call <code>f::&lt;N&gt;(x)</code>. Supply all arguments in declaration order.</td></tr>
 <tr><td><code>qfor const</code></td><td>Write <code>qfor static</code>. Use <code>carry mut</code> for an exclusive update of the carry.</td></tr>
@@ -372,6 +374,50 @@ such as <code>struct Phase(Bit&lt;1&gt;);</code> creates a distinct type with ex
 construction and visible-field projection. It grants no quantum access
 or automatic basis admission.</li>
 </ul>
+<h3 id="unrestricted-primitives"><a class="header" href="#unrestricted-primitives">Unrestricted primitives</a></h3>
+<p>Use an unrestricted primitive to pass the same decision or integer to
+several functions. Only the eleven types below have built-in <code>Copy</code>.
+Each primitive and its affine counterpart share the same values and
+ordered basis labels. The checker distinguishes them even when they
+share a bit layout.</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Affine type</th><th>Unrestricted type</th><th>Convert to the primitive</th><th>Construct a fresh affine value</th></tr>
+</thead>
+<tbody>
+<tr><td><code>Bit&lt;1&gt;</code></td><td><code>Bool</code></td><td><code>Bool::from(b)</code></td><td><code>Bit::&lt;1&gt;::from(flag)</code></td></tr>
+<tr><td><code>U&lt;W&gt;</code></td><td><code>U8</code>, <code>U16</code>, <code>U32</code>, <code>U64</code>, <code>U128</code></td><td><code>U32::from(x)</code> for width 32</td><td><code>U::&lt;32&gt;::from(y)</code></td></tr>
+<tr><td><code>I&lt;W&gt;</code></td><td><code>I8</code>, <code>I16</code>, <code>I32</code>, <code>I64</code>, <code>I128</code></td><td><code>I32::from(x)</code> for width 32</td><td><code>I::&lt;32&gt;::from(y)</code></td></tr>
+</tbody>
+</table>
+</div>
+<p>In each integer row the suffix must equal the width <code>W</code>. Match the
+signedness too. These built-in <code>from</code> operations preserve the bits and
+the value. They require no trait. The checker rejects implicit conversions,
+including at bindings, calls, returns and joins.</p>
+<pre><code class="language-qli">fn divrem(x: U&lt;32&gt;) -&gt; (U32, U32) {
+    let y = U32::from(x);
+    (y / 4, y % 4)
+}
+
+fn reuse(m: Bit&lt;1&gt;) -&gt; (Bit&lt;1&gt;, Bit&lt;1&gt;) {
+    let flag = Bool::from(m);
+    (Bit::&lt;1&gt;::from(flag), Bit::&lt;1&gt;::from(flag))
+}
+</code></pre>
+<p>Each conversion evaluates its argument once. The forward call moves
+<code>x</code> or <code>m</code>. Each reverse call copies the primitive and produces a fresh
+affine value. Both round trips preserve the value. Neither restores
+a moved binding.</p>
+<p><code>Bool</code> interprets zero as false and one as true. If <code>m</code> comes from
+<code>measure_z::&lt;1&gt;</code>, both outputs of <code>reuse</code> report the same observation.
+The conversion preserves its runtime dependence and measurement history.
+No conversion in this table accepts a quantum owner.</p>
+<p>The integer primitives follow the <a href="#finite-types-and-notation">indexed arithmetic rules</a>
+for ranges, signed representation, overflow and Euclidean division by a
+positive static divisor. Word results keep the primitive type. A checked
+operation returning <code>Option&lt;U32&gt;</code> produces an affine enum.</p>
 <h3 id="exact-phase-literals"><a class="header" href="#exact-phase-literals">Exact phase literals</a></h3>
 <p><code>phase::&lt;j,d&gt;(q)</code> uses checked static arguments with <code>j &lt; 2^d</code>.
 <code>phase::&lt;0x1p-3&gt;(q)</code> uses one closed literal in turns. Both denote
@@ -396,10 +442,10 @@ Each form below elaborates through the common operation rules.</p>
 </thead>
 <tbody>
 <tr><td><code>let x: T = e;</code> and value blocks</td><td>Check the exact ordinary type, preserve evaluation order and take the tail expression as the result. A block used as an expression cannot contain an early <code>return</code>.</td></tr>
-<tr><td><code>if b { e } else { f }</code></td><td>Check a <code>Bit&lt;1&gt;</code> decision and equal result types. Evaluate only the selected arm. Use the same conditional and <a href="#reading-a-guard">guard rules</a> for static computation, runtime and finite basis synthesis. Check ownership before folding the guard.</td></tr>
-<tr><td><code>match</code></td><td>Check disjoint, exhaustive arms for ordinary <code>Bit&lt;1&gt;</code> literals <code>0</code> and <code>1</code> or finite nominal enums. A by-value match consumes the scrutinee once. Bind the selected payload in declared order. Preserve variant identity and measurement history.</td></tr>
+<tr><td><code>if b { e } else { f }</code></td><td>Check a <code>Bit&lt;1&gt;</code> or <code>Bool</code> decision and equal result types. Evaluate only the selected arm. Use the same conditional and <a href="#reading-a-guard">guard rules</a> for static computation, runtime and finite basis synthesis. Check ownership before folding the guard.</td></tr>
+<tr><td><code>match</code></td><td>Check disjoint, exhaustive arms for ordinary <code>Bit&lt;1&gt;</code> literals <code>0</code> and <code>1</code> or finite nominal enums. A by-value match consumes the scrutinee once. Bind the selected payload in declared order with its own usage rule. Preserve variant identity and measurement history.</td></tr>
 <tr><td><code>if let PAT = e { ... } else { ... }</code></td><td>Evaluate <code>e</code> once and lower to an ordinary enum match with an explicit fallback. No coherent pattern extensions or implicit readout.</td></tr>
-<tr><td><code>!a</code>, <code>a &amp; b</code>, <code>a ^ b</code>, <code>==</code>, <code>!=</code></td><td>On ordinary <code>Bit&lt;1&gt;</code>, use Boolean negation, eager AND, XOR and bit comparisons. Use Rust precedence in the order shown, equality and inequality at the same level. Evaluate operands left to right. Preserve the word operators. Prefix <code>&amp;</code> borrows. No short-circuit extension.</td></tr>
+<tr><td><code>!a</code>, <code>a &amp; b</code>, <code>a ^ b</code>, <code>==</code>, <code>!=</code></td><td>Use Boolean negation, eager AND, XOR and equality tests on <code>Bit&lt;1&gt;</code> or <code>Bool</code>. Operands must agree in type. The result has that type. Use Rust precedence in the order shown, equality and inequality at the same level. Evaluate operands left to right. Preserve the word operators. Prefix <code>&amp;</code> borrows. No short-circuit extension.</td></tr>
 <tr><td><code>T { field }</code></td><td>Resolve as <code>T { field: field }</code> in lexical scope. Check visibility, exact nominal type and missing or repeated fields even when mixed with explicit fields.</td></tr>
 <tr><td><code>use path::item as local;</code></td><td>Also allow aliases inside grouped imports. Bind the local spelling to the original declaration, preserve the written span, reject collisions and never retry a failing call under another name.</td></tr>
 <tr><td><code>pub(qrate)</code></td><td>Restrict named functions to the same resolved qrate instance. Directory, alias or package-name equality cannot grant access. Imports and reexports cannot widen it.</td></tr>
@@ -469,32 +515,43 @@ Control with an identity arm and repeated application by <code>power</code> requ
 an <a href="#control-and-repetition">endomorphism</a> on the target interface.</p>
 <h2 id="ownership-and-control-flow"><a class="header" href="#ownership-and-control-flow">Ownership and control flow</a></h2>
 <h3 id="classical-and-quantum-ownership"><a class="header" href="#classical-and-quantum-ownership">Classical and quantum ownership</a></h3>
-<p>The v0.3.5 migration makes classical <code>struct</code> and <code>enum</code> values move
-by default. The v0.4.0 rule covers <strong>all</strong> owned classical values in
-user programs, libraries and generated source. There is no implicit
-<code>Copy</code> class or opt-in syntax, attribute, trait or implementation.
-The rule governs source uses independently of storage layout and
-physical memory traffic.</p>
+<p>Determine usage from the resolved source type after expanding transparent
+aliases. This rule applies to parameters, locals, fields and results in
+user programs, libraries and generated source. Neither the producer of a
+value nor its storage layout determines permission to copy it. No user
+attribute, derive, trait or implementation can grant <code>Copy</code>.</p>
 <div class="table-wrapper">
 <table>
 <thead>
 <tr><th>Value</th><th>Obligation on each execution path</th></tr>
 </thead>
 <tbody>
+<tr><td><a href="#unrestricted-primitives">Unrestricted primitive</a></td><td>Zero or more uses. A by-value argument copies the primitive and leaves its binding available.</td></tr>
 <tr><td><code>Unit</code>, <code>Bit&lt;N&gt;</code>, <code>I&lt;N&gt;</code>, <code>U&lt;N&gt;</code> and measurement results</td><td>At most one consuming use of the current binding. This includes <code>Bit&lt;0&gt;</code>, <code>Bit&lt;1&gt;</code> and <code>Bit&lt;2048&gt;</code>.</td></tr>
-<tr><td>Classical tuple, record, newtype, enum, vector or matrix</td><td>Affine even with no fields or a single possible value. A pending cleanup duty follows the value through every move.</td></tr>
-<tr><td>Generic parameter</td><td>Check the body under its declared constraints. Specialization preserves the obligations of every component.</td></tr>
+<tr><td>Classical tuple, record, newtype, enum, vector or matrix</td><td>Affine even with only unrestricted fields, no fields or a single possible value. A pending cleanup duty follows the value through every move.</td></tr>
+<tr><td>Generic parameter</td><td>Check the body under its declared constraints. <code>A: Finite</code> grants no copying permission, even at a later <code>Bool</code> specialization.</td></tr>
 <tr><td><code>Q&lt;T&gt;</code></td><td>Transfer, return or explicitly consume the owner exactly once, including <code>Q&lt;Unit&gt;</code> and <code>QuBit&lt;0&gt;</code>. Carry every survivor forward on a continuing edge.</td></tr>
 <tr><td>Mixed product such as <code>(Bit&lt;1&gt;, Q&lt;Unit&gt;)</code></td><td>The ordinary bit may go unused. Account for the quantum component exactly once.</td></tr>
 </tbody>
 </table>
 </div>
+<p>An unrestricted binding permits both weakening and contraction. An
+affine binding permits weakening subject to cleanup. A live quantum
+owner permits neither. These rules govern source uses independently
+of physical memory traffic.</p>
+<p>For example, a call to an identity function with a <code>U32</code> argument
+copies the argument at the call site. The generic body can only use
+the permissions in its signature. Specializing <code>U&lt;N&gt;</code> at <code>N = 32</code>
+produces <code>U&lt;32&gt;</code>, which moves on a by-value call.</p>
 <p>A move transfers ownership to the recipient and invalidates the old
 binding. Track by-value arguments, operands, bindings, construction,
-destructuring, field projections and returns. Moving a field prevents
-both a second extraction and use of the old record as a whole. Full
-support for partial moves is outside this requirement. Reject the
-v0.3.5 expression <code>(t.valid, t.valid, t)</code> even for a one-bit field.</p>
+destructuring, field projections and returns. Moving an affine field
+prevents both a second extraction and use of the old record as a whole.
+Full support for partial moves is outside this requirement.</p>
+<p>An accessible unrestricted field can be copied while the record is
+available. Accept <code>(t.valid, t.valid, t)</code> for a visible <code>valid: Bool</code>
+field and reject it for <code>valid: Bit&lt;1&gt;</code>. Reject <code>(t, t)</code> and reads
+through a moved record in both cases.</p>
 <p>Check the following functions separately in all three classical uses.</p>
 <pre><code class="language-qli">// Reject the second move of b.
 fn duplicate(b: Bit&lt;1&gt;) -&gt; (Bit&lt;1&gt;, Bit&lt;1&gt;) {
@@ -513,7 +570,7 @@ one <code>U&lt;8&gt;</code> dividend twice. The repeated static divisor is legal
 Check the finite map of <code>fanout</code> under the usual synthesis conditions.
 It gives no permission to duplicate an arbitrary owner or a quantum state.</p>
 <p>Check mutually exclusive arms separately. In <code>if b { x } else { x }</code>
-with distinct inputs, only the selected arm moves <code>x</code>. A later use
+with a separate affine input <code>x</code>, only the selected arm moves <code>x</code>. A later use
 requires availability on <strong>every continuing path</strong>. Even a move in
 just one continuing arm prevents reuse after the join. A returning
 arm contributes no edge to the join.
@@ -572,9 +629,10 @@ bindings of one owner.</p>
 </table>
 </div>
 <p>Shared loans permit overlapping reads and exclude writes and moves.
-For <code>compare(&amp;x, &amp;x)</code>, pass one owner through both reads. Lowering this
-to two by-value arguments <code>compare_core(x0, x0)</code> would duplicate the
-owner. An exclusive loan prevents conflicting access until last use.
+For <code>compare(&amp;x, &amp;x)</code> on affine <code>x</code>, pass one owner through both reads.
+Lowering this to two by-value arguments <code>compare_core(x0, x0)</code> would
+duplicate the owner. An exclusive loan prevents conflicting access
+until last use, including copies through the original binding.
 Reject classical borrowing of any value containing a live quantum owner.</p>
 <p>For a helper that only inspects its input, two calls to <code>inspect(&amp;x)</code>
 may precede one move of <code>x</code> after the loans end. A reference returned
@@ -582,9 +640,13 @@ by <code>view(&amp;x)</code> keeps the loan active through its last use. Neither
 of loan permits moving the referent out through <code>*r</code>. Reject
 <code>fn steal(r: &amp;Bit&lt;1&gt;) -&gt; Bit&lt;1&gt; { *r }</code> and its exclusive counterpart.</p>
 <h4 id="reading-a-guard"><a class="header" href="#reading-a-guard">Reading a guard</a></h4>
-<p>Use the same decision rule in <code>if</code>, <code>while</code> and <code>qwhile</code>. An owned
-<code>Bit&lt;1&gt;</code> used as the condition moves once. Ordinary <code>!b</code> consumes <code>b</code>
-and produces a fresh decision. To keep the input, borrow it explicitly.
+<p>Use the same decision rule in <code>if</code>, <code>while</code> and <code>qwhile</code>. A <code>Bool</code>
+guard copies its value at each test. After <code>let flag = Bool::from(m);</code>,
+both <code>flag</code> and <code>!flag</code> can be tested repeatedly. The conversion
+consumes <code>m</code> once. Copying a decision never repeats its producer.</p>
+<p>An owned <code>Bit&lt;1&gt;</code> used as the condition moves once. Ordinary <code>!b</code>
+consumes <code>b</code> and produces a fresh decision. To keep the input,
+borrow it explicitly.
 In guard position <code>*r</code> tests the bit through a live <code>&amp;Bit&lt;1&gt;</code> or a
 shared reborrow of <code>&amp;mut Bit&lt;1&gt;</code>. Evaluate the place once and leave
 the referent in place. This permission applies only to the test.</p>
@@ -595,8 +657,9 @@ the referent in place. This permission applies only to the test.</p>
 <p>Both arms construct fresh results. In <code>pending(&amp;b)</code> the temporary
 loan ends before dispatch on the result. Other live loans keep their
 own last uses. Check calls and eager operands by their usual modes
-even inside a guard. Reject <code>*r</code> as a by-value result and <code>b ^ b</code> as
-a condition. A loop must supply an available value at every retest.</p>
+even inside a guard. For <code>r: &amp;Bit&lt;1&gt;</code> reject <code>*r</code> as a by-value result
+and <code>Bool::from(*r)</code>. For <code>b: Bit&lt;1&gt;</code> reject <code>b ^ b</code> as a condition.
+A loop must supply an available value at every retest.</p>
 <h4 id="returned-references"><a class="header" href="#returned-references">Returned references</a></h4>
 <p>In v0.4 a call returning a reference must directly name its resolved
 function. Given <code>fn view(x: &amp;Bit&lt;1&gt;) -&gt; &amp;Bit&lt;1&gt; { x }</code>, accept
@@ -650,15 +713,17 @@ cleanup obligations. This translation grants no partial moves in source.</p>
 <h4 id="mutation-and-release"><a class="header" href="#mutation-and-release">Mutation and release</a></h4>
 <p>Allow initialized classical <code>let mut</code> locals, whole-local assignment
 and writes through eligible exclusive references. In <code>x = step(x)</code>,
-evaluate the right side once, move the old value into <code>step</code> and store
-its result in <code>x</code>. Type-check the result exactly. Reject field
+evaluate the right side once, pass the old value to <code>step</code> by its
+usage rule and store the result in <code>x</code>. Accept <code>x = x + x</code> for <code>U32</code>
+and reject it for <code>U&lt;32&gt;</code>. Type-check the result exactly. Reject field
 or compound updates and replacement of a live cleanup-bearing value,
 including through <code>*r</code>. A classical statement
 <code>return e;</code> evaluates the result before cleanup. It cannot escape a
 quantum function or value block.</p>
 <p>Distinguish four operations.</p>
 <ul>
-<li><code>std::classical::drop</code> consumes its argument. It may forget an ordinary
+<li><code>std::classical::drop</code> takes its argument by value. It consumes an
+affine binding or a copy of an unrestricted primitive. It may forget an ordinary
 value only when no contained resource owes cleanup and no quantum
 owner is present. Such a value may also leave scope unused.</li>
 <li>Classical RAII requires explicit opt-in to a statically identified,
@@ -805,7 +870,7 @@ Whether to extend <code>carry mut</code> and its implicit trailing <code>yield</
 in one iteration invalidates the old binding in the next. Use
 <a href="#reading-a-guard"><code>pending</code></a> to test the carried bit. Its loan ends
 before entering the body or returning the carry. Writing <code>!done</code> here
-would consume the flag needed on the false edge.</p>
+would consume the carried <code>Bit&lt;1&gt;</code> needed on the false edge.</p>
 <pre><code class="language-qli">let (done, q) = qwhile pending(&amp;done) carry (done, reg) = (0, q) {
     let (next_done, next_reg) = attempt(reg);
     yield (next_done, next_reg);
@@ -874,6 +939,10 @@ specialization.</p>
 </tbody>
 </table>
 </div>
+<p>For <code>phase_oracle</code>, a predicate that computes a <code>Bool</code> must explicitly
+return <code>Bit::&lt;1&gt;::from(flag)</code> with result type <code>Bit&lt;1&gt;</code>. Two calls to
+an oracle on the same <code>U32</code> input count as two queries. Copying the
+primitive result of one call leaves its count at one.</p>
 <h3 id="ordered-result-of-a-lift"><a class="header" href="#ordered-result-of-a-lift">Ordered result of a lift</a></h3>
 <p>Take the input data in parameter order. A shared argument contributes
 only to the input. For each exclusive argument include its final value,
@@ -1092,8 +1161,8 @@ mathematical type is</p>
 </code></pre>
 <p>The proof of <code>C(n)</code> restricts the index. Replacing it with another
 proof of the same condition cannot change the generated program.
-At every index preserve affine classical uses and linear quantum
-obligations, including when specialization leaves a singleton type.</p>
+At every index preserve the <a href="#classical-and-quantum-ownership">usage rules</a>,
+including when specialization leaves a singleton type.</p>
 <p>Check each binder in order. Keep the index rigid in the family and
 verify the applicable bases, steps and bounded folds on the admitted
 domain. Substitute a closed admissible natural throughout the types,
@@ -1314,9 +1383,10 @@ statically without that guarantee.</li>
 </ol>
 <p>Preserve each port’s by-value, shared or exclusive access mode across
 imports, inlining and specialization. Reject stale evidence that changes
-a move into a loan or omits a linear output. A pure call can move its
-input. Derive returned-reference origins from signatures. Carry the quantum
-keyword and checked query counts from source. Public visibility alone
+a move into a loan, substitutes <code>U32</code> for <code>U&lt;32&gt;</code> or omits a linear
+output. A pure call can move its input. Derive returned-reference
+origins from signatures. Carry the quantum keyword and checked query
+counts from source. Public visibility alone
 guarantees neither synthesis nor static eligibility. Bind exact laws
 and executable access witnesses independently to the resolved provider,
 dependency root, revision, specialization and ordered ports.</p>
@@ -1476,6 +1546,9 @@ test. Each listed string has equal probability in its row.</p>
 <a href="#classical-and-quantum-ownership">classical helper</a>. Apply the
 correction using <code>control</code> and return <code>(m_out, decoded)</code>. Keep the
 split when omitting the correction. The unused control is legal.
+Alternatively bind <code>let flag = Bool::from(m);</code>, use <code>flag</code> for the
+correction and return <code>(Bit::&lt;1&gt;::from(flag), decoded)</code>. Check that
+both versions give the same joint law and residual state.
 For teleportation apply the same rule separately to phase and parity,
 or borrow them for feedback and move them after the loans end.
 Preserve both original measurements and the syndrome order. Reject
@@ -1562,7 +1635,7 @@ additional constitutional interpretation.</p>
 <tr><th>Obligation</th><th>Subject and required relation</th></tr>
 </thead>
 <tbody>
-<tr><td>QS-2026-01, Soundness</td><td>The actual accepted program satisfies its independently defined typing, affine classical and linear quantum ownership, effect and meaning obligations. A requested functional property needs its own binding.</td></tr>
+<tr><td>QS-2026-01, Soundness</td><td>The actual accepted program satisfies its independently defined typing, classical usage, linear quantum ownership, effect and meaning obligations. A requested functional property needs its own binding.</td></tr>
 <tr><td>PR-2026-01, Physical Realizability</td><td>Each admitted realization implements the identical accepted meaning under the declared target and workspace premises. An emitted artifact claim also binds the actual bytes.</td></tr>
 <tr><td>RS-2026-01, Resource Safety</td><td>Account for every permitted path with finite, statically computable bounds in the stated model. Preserve or independently replace the bounds through each transformation. Families need justified bound functions.</td></tr>
 </tbody>
@@ -1582,7 +1655,7 @@ original bytes, root bindings, independent meanings and live evidence
 under the same admission authority. Keep scoped compatibility until a
 reviewed successor has checked transport or direct proofs. A different
 Core representation cannot inherit those guarantees by name.
-The v0.4 checks for affine classical use require their own evidence.
+The v0.4 checks for primitive copies and affine moves require their own evidence.
 The existing classical scope guarantee alone does not establish them.</p>
 <p>Prepare an isolated <code>lean-constitutional/</code> environment with pinned Lean
 and Mathlib, one-way access to the actual production verifier and
@@ -1614,7 +1687,10 @@ coefficient domain. Compare the typed Core subject and obligations
 before consumer projections. Mutate source and provider identity,
 ports, axes, transfers, effects, control access, phase, outcomes and
 evidence separately. Require rejection of altered source-use evidence
-even when the lowered result is unchanged.</li>
+even when the lowered result is unchanged. In particular, check the
+resolved types, conversions, copies and moves independently in Lean.
+Change a <code>U&lt;32&gt;</code> move to a <code>U32</code> copy without changing the bits and
+require rejection.</li>
 <li>Carry forward the versioned v0.3.5 matrix.
 Map migrated fixtures to their predecessors. Set expectations and
 applicability by construct, route, profile and stage before running.
@@ -1666,11 +1742,12 @@ the following cases on every applicable v0.4 route.</p>
 <tr><th>Case</th><th>Accept</th><th>Reject</th></tr>
 </thead>
 <tbody>
-<tr><td>Classical transfer</td><td>An unused ordinary binding, a chain of moves and two shared reads followed by a move</td><td>A second move of <code>Unit</code>, an integer, a tuple, a nominal value, a field or a measured bit. Moving out of a loan also fails.</td></tr>
+<tr><td>Classical transfer</td><td>An unused ordinary binding, a chain of moves and two shared reads followed by a move</td><td>A second move of <code>Unit</code>, an indexed integer, a tuple, a nominal value, an affine field or a measured bit. Moving out of a loan also fails.</td></tr>
+<tr><td>Unrestricted values</td><td>Check <code>divrem</code> and <code>reuse</code> in all three classical uses. Test repeated field reads and both round trips for all eleven pairs. Include both bits, integer extrema, wraparound and signed Euclidean division.</td><td>Implicit conversions, wrong widths, signedness changes, reuse of the moved input or copying a tuple of primitives</td></tr>
 <tr><td>Generic register</td><td>One transfer of <code>Bit&lt;N&gt;</code> for symbolic <code>N</code> and at 0, 1 and 2048. Use structural checks at 2048.</td><td>Two by-value identity calls on the same input, even if the calls disappear during specialization</td></tr>
 <tr><td>Paths and cleanup</td><td>One move per mutually exclusive arm, a replaced carry and one release of a moved resource</td><td>Use after a conditional move, a stale value on a back edge or a lost release duty</td></tr>
 <tr><td>Mixed product</td><td>Leave a bit unused and return the accompanying <code>Q&lt;Unit&gt;</code></td><td>Lose the zero-width quantum owner or transfer it twice</td></tr>
-<tr><td>Explicit fanout</td><td>Check both inputs in all three uses. Fanout of one fair measurement yields <code>00</code> and <code>11</code> with probability 1/2 each and zero mass elsewhere.</td><td>Reject a double move at the source. Check the single measurement in the history and detect independent resampling in the joint law.</td></tr>
+<tr><td>Explicit fanout</td><td>Check both inputs in all three uses. Both <code>fanout</code> and <code>reuse</code> on one fair measurement yield <code>00</code> and <code>11</code> with probability 1/2 each and zero mass elsewhere.</td><td>Reject a double move at the source. Check the single measurement in the history and detect independent resampling in the joint law.</td></tr>
 </tbody>
 </table>
 </div>
@@ -1776,10 +1853,10 @@ and implicit <code>yield</code> open for <code>qloop</code> and classically guar
 The decision to support tuple carry in these loops is independent of
 the <code>carry mut</code> rule for <code>qfor static</code>.</p>
 <h3 id="issue-coverage-by-stage"><a class="header" href="#issue-coverage-by-stage">Issue coverage by stage</a></h3>
-<p>The 21 December 2026 review covered all 129 issues carrying the
-<code>0.4.0 TODO</code> label. Of the 122 open issues, 120 have stage markers in
-their titles. The tables group these by the stage at which the work
-should reach its stated scope. Two open issues have no stage marker.
+<p>As of 24 December 2026, 131 issues carry the <code>0.4.0 TODO</code> label.
+Of the 124 open issues, 121 have stage markers in their titles.
+The tables group these by the stage at which the work should reach
+its stated scope. Three open issues have no stage marker.
 The review includes <a href="#closed-design-records">seven closed records</a>.
 Earlier work carries forward. An experiment is due as an experiment.
 A stage conveys neither completion nor a separate release gate.</p>
@@ -1806,6 +1883,11 @@ precedence over conflicting examples in the linked discussions.</p>
 <p>The 21 December <a href="#classical-and-quantum-ownership">ownership decision</a>
 in <a href="https://github.com/MGYamada/Qleisli/issues/1374">#1374</a> ends the
 temporary copy exceptions in <a href="https://github.com/MGYamada/Qleisli/issues/1373">#1373</a>.
+On 24 December <a href="https://github.com/MGYamada/Qleisli/issues/1431">#1431</a>
+introduced the <a href="#unrestricted-primitives">eleven unrestricted primitives</a>
+and their explicit conversions. The indexed types in
+<a href="https://github.com/MGYamada/Qleisli/issues/325">#325</a> and
+<a href="https://github.com/MGYamada/Qleisli/issues/604">#604</a> keep their affine rule.
 The <a href="#source-to-core-convergence">source-to-Core checks</a> in
 <a href="https://github.com/MGYamada/Qleisli/issues/382">#382</a> M3 and
 <a href="https://github.com/MGYamada/Qleisli/issues/625">#625</a> extend the
@@ -1822,6 +1904,8 @@ The v0.4.0 <code>mut</code> requirement applies to exclusive roots.</p>
 <a href="#ordinary-expressions-and-modules">ordinary conditionals</a> in all three uses.</li>
 <li><a href="https://github.com/MGYamada/Qleisli/issues/470">#470</a> covers the
 <a href="#proof-checking-and-the-analytic-boundary">qualified Fast checker</a>.</li>
+<li><a href="https://github.com/MGYamada/Qleisli/issues/1423">#1423</a> tracks the
+shared Lean toolchain for Qleisli and QPTL.</li>
 </ul>
 <p>Outside the labelled set, <a href="https://github.com/MGYamada/Qleisli/issues/739">#739</a>
 proposes named module-level <code>Nat</code> constants. If adopted, repeated index
@@ -1831,10 +1915,11 @@ This proposal carries no release gate.</p>
 <div class="table-wrapper">
 <table>
 <thead>
-<tr><th>56 issues · language and verification foundations</th><th>Design records</th></tr>
+<tr><th>57 issues · language and verification foundations</th><th>Design records</th></tr>
 </thead>
 <tbody>
 <tr><td><a href="#classical-and-quantum-ownership">Classical and quantum ownership</a></td><td><a href="https://github.com/MGYamada/Qleisli/issues/1374">#1374</a></td></tr>
+<tr><td><a href="#unrestricted-primitives">Unrestricted primitives</a></td><td><a href="https://github.com/MGYamada/Qleisli/issues/1431">#1431</a></td></tr>
 <tr><td><a href="#one-definition-three-uses">Static generation and the shared frontend</a></td><td><a href="https://github.com/MGYamada/Qleisli/issues/60">#60</a>, <a href="https://github.com/MGYamada/Qleisli/issues/61">#61</a>, <a href="https://github.com/MGYamada/Qleisli/issues/66">#66</a>, <a href="https://github.com/MGYamada/Qleisli/issues/669">#669</a>, <a href="https://github.com/MGYamada/Qleisli/issues/671">#671</a>, <a href="https://github.com/MGYamada/Qleisli/issues/1125">#1125</a></td></tr>
 <tr><td><a href="#breaking-changes">Generic functions and type migration</a></td><td><a href="https://github.com/MGYamada/Qleisli/issues/251">#251</a>, <a href="https://github.com/MGYamada/Qleisli/issues/325">#325</a>, <a href="https://github.com/MGYamada/Qleisli/issues/326">#326</a>, <a href="https://github.com/MGYamada/Qleisli/issues/327">#327</a>, <a href="https://github.com/MGYamada/Qleisli/issues/396">#396</a>, <a href="https://github.com/MGYamada/Qleisli/issues/402">#402</a>, <a href="https://github.com/MGYamada/Qleisli/issues/425">#425</a></td></tr>
 <tr><td><a href="#finite-types-and-notation">Integer families and exact phases</a></td><td><a href="https://github.com/MGYamada/Qleisli/issues/604">#604</a>, <a href="https://github.com/MGYamada/Qleisli/issues/836">#836</a></td></tr>
