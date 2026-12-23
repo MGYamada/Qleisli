@@ -10,10 +10,13 @@ import math
 from pathlib import Path
 import unittest
 
-from check_route_matrix import book_with_table, matrix, ratchet, read_record, summarize
+from check_route_matrix import (
+    book_with_table, matrix, mixed_matrix, mixed_target, ratchet, read_record, require_mixed, summarize,
+)
 from route_commands import cli, distribution, doctests, qcp, qlt, refusal, verify_probabilities
 from route_corpus import (
-    BOOK, CASES, CORPUS, ENTRY, FINITE, LIMITS, PROFILES, QLT, R3, RECORD, ROOT, sha256,
+    BOOK, CASES, CORPUS, ENTRY, FINITE, LIMITS, MIXED, PROFILES, QLT, R3, RECORD, ROOT,
+    WIDE, profiles, scope, sha256,
 )
 
 CASES_BY_NAME = {case.name: case for case in CORPUS}
@@ -157,6 +160,59 @@ class Comparison(unittest.TestCase):
             self.assertEqual(item["exit"], 1)
             self.assertTrue(item["diagnostic"])
             self.assertEqual(sha256((ROOT / CASES / item["source"]).read_bytes()), item["sha256"])
+
+
+class MixedTarget(unittest.TestCase):
+    def setUp(self):
+        self.contract = scope(ROOT, mixed=True)
+        self.positive = {p.key for p in profiles(MIXED) if p.domain == WIDE}
+        self.rows = {p.key: (dict(status="accepted", distribution={"10": 1.0})
+                             if p.key in self.positive else refusal("coefficient_domain", "outside R_3"))
+                     for p in profiles(MIXED)}
+
+    def test_predeclared_scope_and_flag_free_commands(self):
+        record = read_record((ROOT / RECORD).read_bytes())
+        self.assertEqual(record["m3_target"], mixed_target(self.contract))
+        self.assertEqual(self.positive, {"project-check-R_infty", "project-entry-R_infty",
+                                        "project-run-R_infty", "entry-check-R_infty",
+                                        "entry-run-R_infty", "qcp-wide"})
+        self.assertNotIn("--ir-profile", json.dumps(record["m3_target"]))
+        self.assertEqual(MIXED.probabilities(), {"10": 1.0})
+        self.assertIn("distribution([0, 1, 0, 0], 1)", MIXED.qlt())
+        head = deepcopy(record)
+        del head["m3_target"]
+        self.assertTrue(ratchet(record, head, head))
+        self.assertFalse(require_mixed("0.3.5"))
+        for version in ("0.4.0-alpha.1", "0.4.0", "0.10.0", "1.0.0"):
+            self.assertTrue(require_mixed(version))
+
+    def test_no_accepting_peer_is_zero_mismatches_but_fails_the_target(self):
+        for key in self.positive:
+            self.rows[key] = refusal("unsupported", "finite Raw phase requires an eighth turn")
+        tracked, errors = mixed_matrix(self.contract, self.rows, strict=False)
+        self.assertEqual(errors, [])
+        self.assertEqual(set(tracked["missing"]), self.positive)
+        relative = summarize(self.contract, {MIXED.name: tracked["cells"]})
+        self.assertEqual(relative["ceiling"], 0)
+        _, errors = mixed_matrix(self.contract, self.rows, strict=True)
+        self.assertEqual(len(errors), len(self.positive))
+        self.rows["entry-run-R_infty"] = dict(status="accepted", distribution={"10": 1.0})
+        self.assertEqual(len(mixed_matrix(self.contract, self.rows, strict=True)[1]), 5)
+
+    def test_missing_wrong_and_out_of_domain_results_fail_even_in_tracking(self):
+        self.assertEqual(mixed_matrix(self.contract, self.rows, strict=True)[1], [])
+        for key, item in (("entry-check-R_infty", None),
+                          ("project-run-R_infty", dict(status="accepted", distribution={"00": 1})),
+                          ("entry-run-R_infty", dict(status="accepted", distribution={"01": 1})),
+                          ("qcp-wide", refusal("unsupported", "unrelated syntax failure")),
+                          ("project-run-R_3", dict(status="accepted")),
+                          ("qlt", refusal("limit", "budget exhausted"))):
+            rows = dict(self.rows)
+            if item is None:
+                del rows[key]
+            else:
+                rows[key] = item
+            self.assertTrue(mixed_matrix(self.contract, rows, strict=False)[1], key)
 
 
 def sample_subject(entry=ENTRY):

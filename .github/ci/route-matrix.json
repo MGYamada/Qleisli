@@ -1390,5 +1390,218 @@
     "logical": 0,
     "workspace": 0,
     "example": 0
+  },
+  "m3_target": {
+    "name": "basis-phase4",
+    "fixture": {
+      "feature": "basis+phase-1/16",
+      "required": true,
+      "source": "tests/fixtures/authoring_sessions/command-routes-v035/basis-phase4.qli",
+      "sha256": "cd70cfdd479353cef24b5a3cf1dbe2bbc99c72e37b8c7a546e4e0c943b2a8e89",
+      "verification": "native-validity",
+      "word": 0,
+      "qlt_sha256": "1d322fbcd146d77e4faa280d600ea329f21d95c84f8a0af119ba0708f38daef7",
+      "doc_sha256": "2c274e8041e8ae54b8801ec6d9ca7de8ca9a22216b67bc85ee2e10977c08ab2d",
+      "expectation": {
+        "10": 1.0
+      },
+      "profile_entry": "main::apply",
+      "logical": {
+        "data_width": 2,
+        "logical_actions": 2,
+        "dependency_depth": 2,
+        "peak_live": 2,
+        "peak_workspace": 0,
+        "lifetimes": [],
+        "expected_depth": null,
+        "expected_depth_reason": "no branch probability model"
+      },
+      "workspace": {
+        "data_width": 2,
+        "logical_actions": 2,
+        "dependency_depth": 2,
+        "peak_live": 2,
+        "peak_workspace": 0,
+        "lifetimes": [],
+        "expected_depth": null,
+        "expected_depth_reason": "no branch probability model"
+      },
+      "applicable": {
+        "project-check-R_3": "A sixteenth turn is outside the exact eighth-turn grid.",
+        "project-run-R_3": "A sixteenth turn is outside the exact eighth-turn grid.",
+        "entry-check-R_3": "A sixteenth turn is outside the exact eighth-turn grid.",
+        "entry-run-R_3": "A sixteenth turn is outside the exact eighth-turn grid.",
+        "project-check-R_infty": true,
+        "project-run-R_infty": true,
+        "entry-check-R_infty": true,
+        "entry-run-R_infty": true,
+        "project-entry-R_3": "A sixteenth turn is outside the exact eighth-turn grid.",
+        "project-entry-R_infty": true,
+        "qlt": "A sixteenth turn is outside the exact eighth-turn grid.",
+        "qcp": "A sixteenth turn is outside the exact eighth-turn grid.",
+        "qcp-wide": true,
+        "lifetimes": "A sixteenth turn is outside the exact eighth-turn grid.",
+        "doc": "A sixteenth turn is outside the exact eighth-turn grid."
+      }
+    },
+    "profiles": {
+      "project-check-R_3": {
+        "argv": [
+          "qleisli",
+          "check",
+          ".",
+          "--paradigm=R_3",
+          "--format=json"
+        ],
+        "expected": "coefficient_domain"
+      },
+      "project-run-R_3": {
+        "argv": [
+          "qleisli",
+          "run",
+          ".",
+          "--paradigm=R_3",
+          "--format=json"
+        ],
+        "expected": "coefficient_domain"
+      },
+      "entry-check-R_3": {
+        "argv": [
+          "qleisli",
+          "check",
+          "--entry=main::main",
+          "--module=main=main.qli",
+          "--paradigm=R_3",
+          "--format=json"
+        ],
+        "expected": "coefficient_domain"
+      },
+      "entry-run-R_3": {
+        "argv": [
+          "qleisli",
+          "run",
+          "--entry=main::main",
+          "--module=main=main.qli",
+          "--paradigm=R_3",
+          "--format=json"
+        ],
+        "expected": "coefficient_domain"
+      },
+      "project-check-R_infty": {
+        "argv": [
+          "qleisli",
+          "check",
+          ".",
+          "--paradigm=R_infty",
+          "--format=json"
+        ],
+        "expected": "accepted"
+      },
+      "project-run-R_infty": {
+        "argv": [
+          "qleisli",
+          "run",
+          ".",
+          "--paradigm=R_infty",
+          "--format=json"
+        ],
+        "expected": "accepted"
+      },
+      "entry-check-R_infty": {
+        "argv": [
+          "qleisli",
+          "check",
+          "--entry=main::main",
+          "--module=main=main.qli",
+          "--paradigm=R_infty",
+          "--format=json"
+        ],
+        "expected": "accepted"
+      },
+      "entry-run-R_infty": {
+        "argv": [
+          "qleisli",
+          "run",
+          "--entry=main::main",
+          "--module=main=main.qli",
+          "--paradigm=R_infty",
+          "--format=json"
+        ],
+        "expected": "accepted"
+      },
+      "project-entry-R_3": {
+        "argv": [
+          "qleisli",
+          "check",
+          ".",
+          "--entry-only",
+          "--paradigm=R_3",
+          "--format=json"
+        ],
+        "expected": "coefficient_domain"
+      },
+      "project-entry-R_infty": {
+        "argv": [
+          "qleisli",
+          "check",
+          ".",
+          "--entry-only",
+          "--paradigm=R_infty",
+          "--format=json"
+        ],
+        "expected": "accepted"
+      },
+      "qlt": {
+        "argv": [
+          "qleisli",
+          "test",
+          ".",
+          "--format=json"
+        ],
+        "expected": "coefficient_domain"
+      },
+      "qcp": {
+        "argv": [
+          "qleisli",
+          "profile",
+          ".",
+          "--entry={profile_entry}",
+          "--format=json"
+        ],
+        "expected": "coefficient_domain"
+      },
+      "qcp-wide": {
+        "argv": [
+          "qleisli",
+          "profile",
+          ".",
+          "--entry={profile_entry}",
+          "--paradigm=R_infty",
+          "--format=json"
+        ],
+        "expected": "accepted"
+      },
+      "lifetimes": {
+        "argv": [
+          "qleisli",
+          "profile",
+          ".",
+          "--entry={profile_entry}",
+          "--lifetimes",
+          "--format=json"
+        ],
+        "expected": "coefficient_domain"
+      },
+      "doc": {
+        "argv": [
+          "qlirgo",
+          "doc",
+          "--test",
+          "examples.md",
+          "--format=json"
+        ],
+        "expected": "coefficient_domain"
+      }
+    }
   }
 }

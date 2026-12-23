@@ -12,7 +12,7 @@ import tempfile
 
 from check_pr_size import unique_object
 from route_corpus import (
-    CASES, CORPUS, ENTRY, FINITE, INSTRUMENT, LIFETIMES, LIMITS, LOGICAL, QLT, RAW, TYPED,
+    CASES, CORPUS, ENTRY, FINITE, INSTRUMENT, LIFETIMES, LIMITS, LOGICAL, MIXED, QLT, RAW, TYPED,
     profiles, sha256,
 )
 
@@ -98,8 +98,9 @@ def cli(case, profile, code, data, kernel):
         expected = case.verification
         fields(result, dict(entry=ENTRY, execution_authority="checked-produced-ir",
                             source_check_scope="all-supplied-module-declarations",
-                            native_check_scope="selected-specialization",
-                            ir_profile="hierarchy" if expected == INSTRUMENT else "raw"))
+                            native_check_scope="selected-specialization"))
+        if case != MIXED:
+            fields(result, dict(ir_profile="hierarchy" if expected == INSTRUMENT else "raw"))
         fields(result["verification"], dict(scope=expected, source_meaning_verified=False,
                                             request_origin="none" if expected == RAW else "producer"))
         if expected != INSTRUMENT:
@@ -249,7 +250,7 @@ def doctests(cases, doc, kernel_hash, code, data):
     return rows
 
 
-def run(root, compiler, doc, kernel):
+def run(root, compiler, doc, kernel, cases=CORPUS):
     """All source bytes are shared. Only the QLT and Markdown envelopes are generated."""
     results = {}
     manifest = (root / CASES / "Qlirgo.toml").read_bytes()
@@ -257,7 +258,7 @@ def run(root, compiler, doc, kernel):
     with tempfile.TemporaryDirectory(prefix="qleisli-routes-") as work:
         base = Path(work)
         text = []
-        for case in CORPUS:
+        for case in cases:
             source = (root / case.source()).read_bytes()
             directory = base / case.name
             (directory / "tests").mkdir(parents=True)
@@ -283,13 +284,13 @@ def run(root, compiler, doc, kernel):
                     f"{case.name}: command changed its inputs")
         examples = "".join(text).encode()
         (base / "examples.md").write_bytes(examples)
-        doc_profile, = (p for p in profiles(CORPUS[0]) if p.route == "doc")
+        doc_profile, = (p for p in profiles(cases[0]) if p.route == "doc")
         try:
             code, data = invoke([doc, *doc_profile.args(None)], base, kernel)
             require((base / "examples.md").read_bytes() == examples, "doc command changed its input")
-            rows = doctests(CORPUS, doc, sha256(kernel.read_bytes()), code, data)
+            rows = doctests(cases, doc, sha256(kernel.read_bytes()), code, data)
         except caught as error:
-            rows = {c.name: dict(status="invalid", diagnostic=str(error)) for c in CORPUS}
+            rows = {c.name: dict(status="invalid", diagnostic=str(error)) for c in cases}
         for name, row in rows.items():
             results[name]["doc"] = row
     return results

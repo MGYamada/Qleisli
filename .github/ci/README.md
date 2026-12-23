@@ -274,6 +274,18 @@ When a mismatch is fixed, append `--write` to the last command locally.
 Review and commit both generated changes with the fix. The count and exact
 set must decrease together. No historical command in a fixture is executed.
 
+The same run measures [basis-phase4](../../tests/fixtures/authoring_sessions/command-routes-v035/basis-phase4.qli)
+against the separately declared `m3_target` in the matrix. The report's
+`mixed` section retains the actual observations. The six wider-domain
+commands must succeed and the nine eighth-turn commands must diagnose
+the coefficient restriction. The legacy ceiling counts only the original
+comparison. Do not enter observed refusals as target outcomes.
+
+On v0.3.x, CI reports pending phase and table restrictions. Missing commands,
+bad results and unexpected failures fail immediately. Append `--require-mixed`
+to the live comparison to enforce all targets early. The compiler package
+version enables this automatically from v0.4.0, including prereleases.
+
 ## Local validation
 
 Use a clean checkout with full history. The following commands run from the

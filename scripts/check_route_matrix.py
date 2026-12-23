@@ -11,10 +11,11 @@ import os
 from pathlib import Path
 import subprocess
 import sys
+import tomllib
 
 from check_pr_size import exact_commit, git, unique_object
-from route_commands import require, run
-from route_corpus import BOOK, CORPUS, ENTRY, FINITE, RECORD, ROOT, profiles, scope, sha256
+from route_commands import require, run, verify_probabilities
+from route_corpus import BOOK, CORPUS, ENTRY, FINITE, MIXED, RECORD, ROOT, WIDE, profiles, scope, sha256
 
 OUTCOMES = frozenset(("accepted", "unsupported", "budget", "capacity", "ownership"))
 
@@ -121,8 +122,66 @@ def matrix(contract, observations):
         if not metrics[0] or metrics[0] != metrics[1]:
             errors.append(f"unreachable ctrl changed {key} metrics")
     record = dict(version=1, scope=contract, cells=cells, diagnostics=diagnostics,
-                  **summarize(contract, cells))
+                  **summarize(contract, cells), m3_target=mixed_target(scope(ROOT, mixed=True)))
     return record, errors
+
+
+def require_mixed(version):
+    # Apply to prereleases too, starting with 0.4.0-alpha.
+    return tuple(map(int, version.split(".")[:2])) >= (0, 4)
+
+
+def mixed_target(contract):
+    """The M3 row is a requirement, never a fabricated observation."""
+    return dict(name=MIXED.name, fixture=contract["fixtures"][MIXED.name],
+                profiles={key: dict(argv=p["argv"], expected=(
+                    "accepted" if p["domain"] == WIDE else "coefficient_domain"))
+                          for key, p in contract["profiles"].items()})
+
+
+def mixed_matrix(contract, observations, *, strict):
+    """Compare the M3 target with its own oracle, even with no accepting peer."""
+    expected = contract["fixtures"][MIXED.name]
+    targets = {k: v["expected"] for k, v in mixed_target(contract)["profiles"].items()}
+    errors, cells, met = [], {}, set()
+    if set(observations) != set(targets):
+        errors.append(f"{MIXED.name}: missing or unexpected command")
+    for key, target in targets.items():
+        item = observations.get(key, {})
+        status = cells[key] = item.get("status", "invalid")
+        label = f"{MIXED.name}/{key}"
+        profile = contract["profiles"][key]
+        require((expected["applicable"][key] is True) == (target == "accepted"),
+                f"{label}: unexpected applicability")
+        if status == "accepted":
+            # The real command adapters already check the full result or metric.
+            if target != "accepted":
+                errors.append(f"{label}: sixteenth turn accepted in R_3")
+            elif profile["stage"] == "execution":
+                try:
+                    verify_probabilities(MIXED, item.get("distribution"))
+                    met.add(key)
+                except ValueError as error:
+                    errors.append(f"{label}: {error}")
+            else:
+                met.add(key)
+            continue
+        message = item.get("diagnostic", "")
+        if status != "unsupported" or not message:
+            errors.append(f"{label}: {status} {message}")
+            continue
+        if target == "coefficient_domain" and item.get("code") == target:
+            met.add(key)
+            continue
+        # Only documented legacy phase/table restrictions can be tracked as
+        # pending on 0.3.x. All other errors (including bad input) fail CI.
+        if not any(s in message.lower() for s in ("eighth", "coefficient", "basis table")):
+            errors.append(f"{label}: unexpected refusal {message}")
+        if strict:
+            errors.append(f"{label}: expected {target}, got {status}: {message}")
+    missing = sorted(targets.keys() - met)
+    return dict(scope=contract, targets=targets, cells=cells, missing=missing,
+                strict=strict, observations=observations), errors
 
 
 def diff(before, after, label):
@@ -137,6 +196,8 @@ def ratchet(previous, recorded, actual):
     errors = []
     if previous is not None:
         old, new = previous["scope"], actual["scope"]
+        if "m3_target" in previous and previous["m3_target"] != actual.get("m3_target"):
+            errors.append("removed or changed the M3 target, retain its predecessor")
         # New cases and profiles may be added. A replacement must retain its
         # predecessor, including all flags, oracles, limits and exclusions.
         for key, value in old.items():
@@ -256,7 +317,7 @@ def review_scope(root, revision, recorded, current):
     return errors
 
 
-def summary(record, errors):
+def summary(record, errors, mixed):
     lines = ["### Qleisli command support", "",
              f"Measured {record['ceiling']} mismatches in "
              f"{sum(map(len, record['cells'].values()))} command cells.",
@@ -272,6 +333,14 @@ def summary(record, errors):
         for key in record["mismatches"]:
             name, profile = key.split("/", 1)
             lines.append(f"- {key} ({record['cells'][name][profile]}) — {record['diagnostics'][key]}")
+    lines.extend(["", f"### M3 target — {MIXED.name}", "",
+                  f"Unmet targets: {len(mixed['missing'])}. "
+                  + ("Required." if mixed["strict"] else "Tracked for v0.4.0."),
+                  "", "| Profile | Required | Observed |", "| --- | --- | --- |"])
+    for key, target in mixed["targets"].items():
+        item = mixed["observations"].get(key, {})
+        observed = item.get("code", mixed["cells"][key])
+        lines.append(f"| {key} | {target} | {observed} |")
     if errors:
         lines.extend(["", "Validation failed.", "", *[f"- {error}" for error in errors]])
     text = "\n".join(lines) + "\n"
@@ -290,7 +359,11 @@ def main():
     parser.add_argument("--qlirgo", type=Path, help="same-source companion from check_maintained_support.py")
     parser.add_argument("--report", type=Path, help="save all observations even on regression")
     parser.add_argument("--write", action="store_true", help="refresh the checked matrix and Book after an improvement")
+    parser.add_argument("--require-mixed", action="store_true",
+                        help="enforce the mixed M3 target early (automatic from v0.4.0)")
     args = parser.parse_args()
+    if args.check_scope and args.require_mixed:
+        parser.error("--require-mixed requires live commands")
     if args.write and (args.check_scope or os.environ.get("GITHUB_ACTIONS") == "true"):
         parser.error("--write requires a live local comparison")
     if args.check_scope and args.base_ref is None:
@@ -298,6 +371,8 @@ def main():
     if not args.check_scope and (not args.qlirgo or not os.environ.get("QLEISLI_KERNEL")):
         parser.error("select --qlirgo and QLEISLI_KERNEL for the executable comparison")
     contract = scope(ROOT)
+    mixed_contract = scope(ROOT, mixed=True)
+    version = tomllib.loads((ROOT / "Cargo.toml").read_text(encoding="utf-8"))["package"]["version"]
     path, page = ROOT / RECORD, ROOT / BOOK
     issue = None
     try:
@@ -311,6 +386,8 @@ def main():
     if args.check_scope:
         changes = diff(recorded["scope"], contract, "scope")
         require(not changes, "fixture bytes, wrappers, profiles or limits changed\n" + changes)
+        changes = diff(recorded.get("m3_target"), mixed_target(mixed_contract), "M3 target")
+        require(not changes, "changed mixed target\n" + changes)
         require(book_with_table(text, recorded) == text, "stale Book support matrix")
         revision = args.base_ref or git(ROOT, "rev-parse", "HEAD^").decode().strip()
         errors = review_scope(ROOT, revision, recorded, recorded)
@@ -322,9 +399,12 @@ def main():
     kernel = Path(os.environ["QLEISLI_KERNEL"]).resolve(strict=True)
     tools = {"compiler": compiler, "qlirgo": doc, "kernel": kernel}
     hashes = {key: sha256(path.read_bytes()) for key, path in tools.items()}
-    observations = run(ROOT, compiler, doc, kernel)
+    observations = run(ROOT, compiler, doc, kernel, CORPUS + (MIXED,))
+    mixed, mixed_errors = mixed_matrix(mixed_contract, observations.pop(MIXED.name, {}),
+                                      strict=args.require_mixed or require_mixed(version))
     actual, errors = matrix(contract, observations)
-    if contract != scope(ROOT):
+    errors.extend(mixed_errors)
+    if contract != scope(ROOT) or mixed_contract != scope(ROOT, mixed=True):
         errors.append("comparison inputs changed during execution")
     if hashes != {key: sha256(path.read_bytes()) for key, path in tools.items()}:
         errors.append("tool changed during comparison")
@@ -338,9 +418,9 @@ def main():
             errors.append("stale Book support matrix")
     if args.base_ref and not issue:
         errors.extend(review_scope(ROOT, args.base_ref, actual if args.write else recorded, actual))
-    summary(actual, errors)
+    summary(actual, errors, mixed)
     if args.report:
-        payload = dict(matrix=actual, observations=observations, tools=hashes, errors=errors)
+        payload = dict(matrix=actual, observations=observations, mixed=mixed, tools=hashes, errors=errors)
         args.report.write_text(json.dumps(payload, indent=2, sort_keys=True) + "\n", encoding="utf-8")
     if errors:
         if recorded is not None:

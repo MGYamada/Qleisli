@@ -83,6 +83,25 @@ CI counts **3 mismatches** across the following command profiles.
 
 <!-- route-matrix:end -->
 
+## Mixed operation required for v0.4
+
+The [combined input](https://github.com/MGYamada/Qleisli/blob/main/tests/fixtures/authoring_sessions/command-routes-v035/basis-phase4.qli)
+uses a two-bit `basis` table and a sixteenth turn in one reachable
+operation. The [v0.3.5 phase restrictions](primitive-boundary.md#phase)
+leave no execution route for this combination. The comparison records
+this row as a [v0.4 target](../design/qleisli-v0.4.md#one-program-across-commands)
+separately from the measured differences above.
+
+| Input | Wider dyadic profiles | Eighth-turn profiles |
+| --- | --- | --- |
+| `basis-phase4` | Require project check, entry-only check, project run, named check, named run and the logical profile. Both runs must give `10` with probability one. | Require a coefficient-domain refusal. Include QLT, both profiler modes and documentation tests in their fixed domains. |
+
+The mismatch count compares an applicable refusal with a success in
+the same domain. A separate check requires a success in each applicable
+domain for every positive example in the measured tables. The mixed
+target checks each required result directly, even without a successful
+peer. Its commands omit `--ir-profile`.
+
 ## Choosing a route
 
 **Finer phases.** Both phase examples start with a Hadamard and accumulate

@@ -1,0 +1,24 @@
+classical fn add_low((a,b): (Bit,Bit)) -> (Bit,Bit) { (a, a xor b) }
+
+unitary fn turn(q: Q<Bit>) -> Q<Bit> { phase[1,4](q) }
+
+pub unitary fn apply(q: Q<(Bit,Bit)>) -> Q<(Bit,Bit)> {
+    let q = basis q as z { add_low(z) };
+    let (a, b) = split(q);
+    join(a, turn(b))
+}
+
+pub observe fn main() -> Bits<2> {
+    let (a, b) = split(apply(join(h(init0()), init0())));
+    let b = turn(b);
+    let b = turn(b);
+    let b = turn(b);
+    let b = turn(b);
+    let b = turn(b);
+    let b = turn(b);
+    let b = turn(b);
+    let (a, b) = cnot(a, b);
+    let low = measure_z(h(a));
+    let high = measure_z(b);
+    prepend_bit[1](low, prepend_bit[0](high, empty_bits()))
+}

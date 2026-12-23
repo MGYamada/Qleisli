@@ -1641,10 +1641,58 @@ ancillas and any restored catalyst. No such general bound is assumed.
 The source-to-Core milestone (M3) requires **one producer and zero
 route-dependent lowering gaps** across the admitted overlap.
 
+#### One program across commands
+
+Start with the language accepted by v0.3.5. Fix the
+[`basis-phase4` input](https://github.com/MGYamada/Qleisli/blob/main/tests/fixtures/authoring_sessions/command-routes-v035/basis-phase4.qli)
+and its expected results first. After the prerequisite IR definitions
+and transport checks, implement the shared path and retire the public
+IR selector. Do this before changing the default ownership rules or
+renaming operations. Migrate the fixture alongside each language change
+and retain the original as its predecessor. Full M3 includes the migrated
+cases and their additional obligations.
+
+The pure entry applies a coherent two-bit `basis` table followed by
+`phase::<1,4>` on its second output. For each pair of bits the required
+action is
+
+$$
+|a,b\rangle \longmapsto
+e^{2\pi i(a\oplus b)/16}\,|a,a\oplus b\rangle .
+$$
+
+Start the closed entry in `|+0⟩`. The table correlates the bits. Seven
+more sixteenth turns give eight in total, changing the sign of `|11⟩`.
+Undo the correlation with CNOT and apply `qft1` to the first bit.
+Read both bits in written order. The only outcome is `10`. Dropping
+the phase operations gives `00`. Dropping the table gives four equally
+likely outcomes. Check the pure entry separately, since conjugating
+the phase can leave this final distribution unchanged.
+
+| Coefficient domain | Required outcome |
+| --- | --- |
+| `R_infty` | Accept the shared Core for each requested entry. Project and named runs, QLT and executable examples must agree on `10` where that domain is selected. Profile the pure entry separately. |
+| `R_3` | Reject the sixteenth turn with `coefficient_domain` at the phase expression before combining rotations. Preserve the eighth-turn positive control. |
+
+Report unmet requirements separately from relative mismatches. A
+coefficient restriction on a consumer cannot excuse a source refusal
+in the wider domain. Exercise the wider domain through the common
+producer for each consumer and record any later metric limit separately.
+
+Users choose the coefficient domain with `--paradigm`. Remove
+`--ir-profile` from public source commands, help and suggested remedies.
+Diagnose the retired option and show how to omit it. Preserve the
+entry, module map, inputs and domain. Internal compatibility tests
+may select a representation explicitly. An adapter cannot change the
+accepted language or drop evidence.
+
+#### Completion checks
+
 1. Trace project commands, `--entry`, QLT, both default and `--lifetimes`
    profiling in QCP and executable documentation tests to the same
    producer or its checked output, bound to the requested program.
-   Exercise automatic and explicit profiles. Check dependencies in CI
+   Test legacy profiles internally and public commands without an IR
+   selector. Check dependencies in CI
    for alternate emitters, including ones behind a common wrapper.
 2. Fix the resolved entry, specialization, inputs, dependencies and
    coefficient domain. Compare the typed Core subject and obligations
@@ -1659,7 +1707,8 @@ route-dependent lowering gaps** across the admitted overlap.
    Map migrated fixtures to their predecessors. Set expectations and
    applicability by construct, route, profile and stage before running.
    Cover `basis`, `with_computed`, runtime `if`, reachable and unrelated
-   `ctrl`, eighth and sixteenth turns, and the ownership cases below.
+   `ctrl`, eighth and sixteenth turns, the [combined case](#one-program-across-commands)
+   and the ownership cases below.
    Fail CI on any regressed cell. Lower the committed mismatch ceiling
    with each improvement. Review changes to coverage separately.
 4. Require every applicable positive case to reach its expected Core
@@ -1816,8 +1865,8 @@ the `carry mut` rule for `qfor static`.
 
 ### Issue coverage by stage
 
-As of 24 December 2026, 131 issues carry the `0.4.0 TODO` label.
-Of the 124 open issues, 121 have stage markers in their titles.
+As of 24 December 2026, 132 issues carry the `0.4.0 TODO` label.
+Of the 125 open issues, 122 have stage markers in their titles.
 The tables group these by the stage at which the work should reach
 its stated scope. Three open issues have no stage marker.
 The review includes [seven closed records](#closed-design-records).
@@ -1880,8 +1929,9 @@ This proposal carries no release gate.
 
 ### Alpha
 
-| 57 issues · language and verification foundations | Design records |
+| 58 issues · language and verification foundations | Design records |
 | --- | --- |
+| [Shared lowering and the source CLI](#one-program-across-commands) | [#1435](https://github.com/MGYamada/Qleisli/issues/1435) |
 | [Classical and quantum ownership](#classical-and-quantum-ownership) | [#1374](https://github.com/MGYamada/Qleisli/issues/1374) |
 | [Unrestricted primitives](#unrestricted-primitives) | [#1431](https://github.com/MGYamada/Qleisli/issues/1431) |
 | [Static generation and the shared frontend](#one-definition-three-uses) | [#60](https://github.com/MGYamada/Qleisli/issues/60), [#61](https://github.com/MGYamada/Qleisli/issues/61), [#66](https://github.com/MGYamada/Qleisli/issues/66), [#669](https://github.com/MGYamada/Qleisli/issues/669), [#671](https://github.com/MGYamada/Qleisli/issues/671), [#1125](https://github.com/MGYamada/Qleisli/issues/1125) |
