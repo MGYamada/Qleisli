@@ -1,9 +1,19 @@
 # Experimental finite debugger
 
-This development command reports observations about the selected implementation.
-It cannot issue accepted handles, replace a request, or establish source,
-compiler or target correspondence. The installed compiler and ordinary checking
-need no model or mathematical development environment.
+The [#457 experiment](https://github.com/MGYamada/Qleisli/issues/457)
+reports observations about a selected implementation. QDB cannot issue
+accepted handles, replace a request, or establish source, compiler or target
+correspondence. The matching Mathlib-free native verifier remains required.
+Ordinary check, build, run and debug need no model or Lean development
+environment. A prebuilt QPTL proof worker is future work.
+
+[QPTL #347](https://github.com/MGYamada/Qleisli/issues/347) supplies the
+mathematics and tactics. QDB owns the binding and proposed search under
+[#814](https://github.com/MGYamada/Qleisli/issues/814).
+The [full debugger #51](https://github.com/MGYamada/Qleisli/issues/51) and
+[public CLI #232](https://github.com/MGYamada/Qleisli/issues/232) remain
+separate v0.4.0 decisions. This experiment changes neither the production
+acceptance rules nor the constitutional proof status.
 
 ## Offline commands
 
@@ -41,7 +51,9 @@ Use Python 3.11 or later and the already provisioned elan toolchain
 `leanprover/lean4:v4.35.0` with the locked Lake dependencies in `qptl`.
 The [build snapshot](macos-arm64.json) binds the native executable,
 Lean binaries, QPTL source files, dependency commits, and local compiled
-module inventory. The QPTL commit identifies the last change to that tree.
+module inventory. The worker verifies the release in the QPTL lakefile
+and the last commit affecting the clean, tracked `qptl/` tree. Use a full
+checkout with that history and provisioned dependencies.
 Binary hashes can vary across builds. A matching version string alone
 does not suffice. Other builds need their own reviewed pins compiled into
 the debugger. The user-provisioned host, Python, filesystem and toolchain
@@ -112,7 +124,8 @@ changed that digest. The offline tests inspect those historical proposals
 and verify that the current worker rejects the stale binding.
 
 For `--replay`, success requires the worker to reproduce the recorded
-evidence, including the exact proposal. An independent inequality witness
+evidence, including the exact proposal, outcome, reason, axiom report
+and any witness. An independent inequality witness
 cannot make a rejected proposal a successful replay. This case reports
 `invalid_replay` and exits with code 1. A validated abstention accompanied
 by an exact witness can still be replayed.
@@ -140,17 +153,11 @@ both the selection and the expanded proposal. Replay expands it again and
 checks the proof against the original obligation without invoking a model.
 
 The [repeated 768-layer trials](../tests/fixtures/authoring_sessions/analysis-v035/README.md#repeated-high-effort-trials)
-include captured proposals from the high-effort worker. The earlier medium
-effort report has a different worker digest. To replay a current trial
-offline with the matching build, use a fresh directory for the reports.
-
-```sh
-work=$(mktemp -d)
-python3 qdb/experiments/circuits.py "$work/input"
-mkdir "$work/reports"
-cp tests/fixtures/authoring_sessions/analysis-v035/high-effort/positive-live-1.json "$work/reports/"
-python3 qdb/experiments/compare.py "$work/input" "$work/reports" --replay
-```
+and original survey used compiler version **0.3.4**. Their high-effort
+worker is preserved in commit `d352d28d9b1318d1f4f6d08675af522bdf2f8fe4`.
+Use the original worker, native checker and environment for historical
+replay. The current worker refuses those bindings. Keep the original
+receipts unchanged when measuring a new candidate.
 
 ## Source circuit survey
 
@@ -160,16 +167,15 @@ propagates each basis vector according to hand-written single-wire words.
 It checks the reconstructed matrix, the target and the first differing
 entry. The proof worker and the provider receive none of these references.
 
-To replay all supported entries offline from the repository root, use the
-matching build and a new report directory. Replace `--survey` with
+To run the survey controls offline, use the matching build and a new
+report directory. Replace `--survey` with
 `--case many` or another entry to select one circuit. These cases load
 the fixed source project directly and need no generated IR directory.
 
 ```sh
 survey=tests/fixtures/authoring_sessions/analysis-v035/survey
 out=$(mktemp -d)
-cp "$survey"/reports/*-live-1.json "$out/"
-python3 qdb/experiments/compare.py "$survey/source" "$out" --survey --replay
+python3 qdb/experiments/compare.py "$survey/source" "$out" --survey
 ```
 
 ## Explicit paid search
@@ -202,14 +208,129 @@ python3 qdb/experiments/compare.py "$work/input" "$work/runs" --case positive --
 python3 qdb/experiments/compare.py "$work/input" "$work/runs" --replay
 ```
 
-The default single sample allows two shared retries for transient
-transport failures with confirmed usage, up to three launches per input.
-With `--thinking --samples N` for N from 2 to 10 the harness makes at most
-N launches per input with no additional retries. It stops on unknown usage,
-provider unavailability, changed binding or a cumulative estimate of
-USD 0.05 times N across the whole run (USD 0.15 for this example).
-CLI transport retries are internal. This is a launch budget and a soft
-spending threshold, with no hard billing cap. The recorded
+Each sample permits one launch. The harness makes **zero retries**,
+including after a transport failure. It rejects plans above 30 launches.
+Both offline controls must match before the first launch. The CLI compares
+`--expect-obligation=SHA256` to its own freshly reconstructed obligation
+before starting a worker. The run stops on unknown or inconsistent usage,
+provider failure, changed binding, missing proposal or cumulative estimated
+spending of USD 0.05 times the sample count (USD 0.15 for this example).
+The CLI can retry transport internally. The API request count remains
+unknown. A launch limit and a soft cost threshold cannot cap the final bill.
+The recorded
 [standard text prices](https://developers.openai.com/api/docs/models/gpt-6-luna)
 per million tokens were USD 0.10 for input, 0.01 for cached input and
 0.50 for output. The reports use billionths of a US dollar.
+
+## Candidate study for v0.3.5
+
+The [candidate harness](experiments/candidate.py) runs outside the default
+build, CI and installation paths. Its unit tests use synthetic responses.
+A clean candidate run uses a reviewed source commit, the matching
+`QLEISLI_KERNEL` and a CLI built with the reviewed inventory.
+
+### Prepare and review the environment
+
+Start at the synchronized source commit with a locally built native kernel
+and matching QPTL modules. The [inventory command](experiments/snapshot.py)
+writes a new file outside the checkout. It does not install dependencies,
+change the compiled pin, verify binary provenance or approve its own output.
+
+```sh
+work=$(mktemp -d)
+python3 qdb/experiments/snapshot.py --commit "$source_commit" \
+  --kernel "$QLEISLI_KERNEL" --output "$work/proposed.json"
+diff -u qdb/macos-arm64.json "$work/proposed.json"
+```
+
+Review the changed fields against the actual build evidence, including
+the native binary hash, QPTL revision, source and compiled module closure.
+Retain the original QPTL source commit in Git history. Embed a reviewed
+inventory in a subsequent commit, then rebuild the CLI. The pin identifies
+this host's development build. A separately built distribution can have
+different executable bytes.
+
+### Freeze the inputs and run the offline controls
+
+Set `candidate` to the full reviewed commit and `binary` to the path to
+its CLI. Keep the generated inputs and reports outside the checkout. Use
+one report directory for all three phases. The first phase requires a new
+directory and makes no model calls.
+
+```sh
+python3 qdb/experiments/circuits.py "$work/input" --binary "$binary"
+python3 qdb/experiments/candidate.py "$work/input" "$work/runs" \
+  --commit "$candidate" --binary "$binary"
+```
+
+[The controls](experiments/controls.py) reconstruct all 26 obligations
+without a worker first, then run direct proof and enumeration separately
+on each. The four-layer reduction must use three distinct lemmas at four
+sites. The positive 768-layer enumeration must use nine lemmas at 768
+sites. The two stress words must match the generated inputs exactly and
+charge 6,160 nodes each. A separate basis-vector calculation checks
+every matrix entry and the negative witness at (0, 0).
+
+The run also checks three unsupported entries, a mismatched digest, an
+invalid cut, a valid equality at the wrong site and a false local equality
+whose sites all match. It tries the valid H² proof against Z and on a different artifact,
+reuses a checked `flip[2]` proof on the separately checked `flip[4]`
+specialization, and attempts replay of a historical 0.3.4 trace. All must
+be rejected. The [worker tests](test_worker.py) add mutations of the claim,
+assumptions, basis order, phase, dependency, source and proof identities.
+They simulate credential, quota, timeout and malformed-provider failures
+and repeat an ordinary direct proof after each failure.
+
+### Explicit live phase
+
+Only the following phase requests paid sessions. Run it once for the
+authorized study. It includes the short, stress and survey trials in one
+launch plan. The separate comparison examples above are outside this plan.
+
+```sh
+python3 qdb/experiments/candidate.py "$work/input" "$work/runs" \
+  --commit "$candidate" --binary "$binary" --thinking
+```
+
+| Inputs | Sessions | Estimated group threshold |
+| --- | ---: | ---: |
+| H² and four layers | 1 each | USD 0.05 |
+| Positive and negative 768-layer products | 3 each | USD 0.15 |
+| Source survey | 22 × 1 | USD 0.05 |
+
+The combined ceiling is **30 launches** and the cumulative soft threshold
+is USD 0.15. The exclusive launch plan prevents restarting in the same
+directory. The CLI sees the original inputs and expected obligation digest.
+The provider sees only the indexed word, basis, empty assumptions, target,
+syntactic summaries and fixed proposal rules. It receives no prior answers,
+control results, source paths or reference calculations.
+
+### Offline replay and retained evidence
+
+```sh
+python3 qdb/experiments/candidate.py "$work/input" "$work/runs" \
+  --commit "$candidate" --binary "$binary" --replay
+```
+
+[Report checks](experiments/records.py) recompute the proposal, prompt,
+schema, cost estimate, tactic reservations, work and proof-source digest.
+Every validated live proposal goes back through the candidate CLI and
+the same pinned worker. The [fresh audit](experiments/fresh.py) groups
+byte-identical checked scripts, retaining each trial and original obligation
+digest. It recompiles the scripts in separate namespaces, compares each
+axiom report and runs the pinned `leanchecker --fresh` on that module.
+Compilation has the same 120 second limit as the worker. The separate
+offline checker has 900 seconds to replay all imported dependencies.
+For another offline check, add `--replay-output "$work/independent"`
+to write fresh captures and a new summary in a separate, new directory.
+This option is only available with `--replay`.
+
+Retain the raw reports and four records together. `controls.json` binds the
+candidate commit and tree, CLI, inputs, checker, worker, controls and CLI
+timings. `launch-plan.json` records the requested order and retry limit.
+`live.json` gives confirmed usage, entries with unknown usage and unattempted
+trials. `summary.json` records the replay outcomes, unverified cases and
+fresh proof audit. A stopped study stays incomplete. Never repeat a
+possibly billed invocation to fill a gap. Estimated cost and CLI launches
+do not establish the number of API requests or authenticate a receipt.
+These measurements alone cannot establish a speedup or proof completeness.

@@ -113,24 +113,27 @@ def unique(pairs):
 
 def receipt(events, api):
     messages, usages, errors = [], [], []
+    failed = False
     for item in events:
         if item.get("type") == "turn.completed":
             usages.append(item.get("usage"))
-        elif item.get("type") == "item.completed":
+        elif item.get("type") in ("item.started", "item.completed"):
             body = item["item"]
             if body["type"] == "agent_message":
-                messages.append(body["text"])
+                if item["type"] == "item.completed":
+                    messages.append(body["text"])
             else:
                 require(body["type"] == "reasoning", "unapproved_item")
         elif item.get("type") in ("turn.failed", "error"):
             errors.append(str(item).lower())
+            failed |= item["type"] == "turn.failed"
     if len(usages) == 1 and isinstance(usages[0], dict):
         inp, cache, out = (usages[0].get(k) for k in
                            ("input_tokens", "cached_input_tokens", "output_tokens"))
         if all(type(n) is int and 0 <= n < 10**9 for n in (inp, cache, out)) and cache <= inp:
             api.update(input_tokens=inp, cached_input_tokens=cache, output_tokens=out,
                        estimated_nanousd=100*(inp-cache)+10*cache+500*out)
-    if not messages:
+    if failed or not messages:
         for reason, markers in [
             ("model_unavailable", ["model_not_found", "does not exist", "not supported", "no access"]),
             ("authentication", ["401", "403", "authentication", "incorrect api key"]),
@@ -139,7 +142,8 @@ def receipt(events, api):
         ]:
             require(not any(m in error for m in markers for error in errors), reason)
         raise Refusal("provider_failed")
-    require(len(messages) == 1 and len(messages[0]) <= 8192)
+    require(len(messages) == 1 and type(messages[0]) is str and len(messages[0]) <= 8192)
+    require("input_tokens" in api, "usage_unavailable")
     return json.loads(messages[0], object_pairs_hook=unique)
 
 
@@ -147,6 +151,7 @@ def invoke(goal, codex, api, work, stats):
     require(codex == CODEX and checksum(Path(codex)) == CODEX_SHA, "provider_unavailable")
     text, contract = prompt(goal, stats), schema(goal["width"])
     api.update(model=MODEL, effort=EFFORT, timeout_seconds=PROVIDER_TIMEOUT, launches=0,
+               request_count=None,
                cli_sha256=CODEX_SHA, estimated_nanousd=None, prompt_sha256=digest(text),
                schema_sha256=digest(canonical(contract)))
     directory = work/"empty"

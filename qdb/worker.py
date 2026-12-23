@@ -3,15 +3,27 @@
 
 
 def replay(result, prior):
-    require(type(prior) is dict and prior.get("tool") == "qdb", "stale_trace")
+    require(type(prior) is dict and prior.keys() == {"draft_version", "tool", "outcome", "result"}
+            and prior["tool"] == "qdb" and type(prior["draft_version"]) is int
+            and prior["draft_version"] == 1, "stale_trace")
     stored = prior.get("result")
     require(type(stored) is dict and stored.get("mode") in ("live", "direct", "enumerate", "replay"),
             "stale_trace")
+    status = stored.get("status")
+    require(status in ("proved", "counterexample", "inconclusive")
+            and prior["outcome"] == ("failed" if status == "inconclusive" else "ok")
+            and (status == "proved") == (stored.get("reason") == "kernel_checked")
+            and (status == "proved") == ("axioms" in stored)
+            and (status == "counterexample") == ("witness" in stored), "stale_trace")
     for field in ("obligation", "obligation_sha256", "environment", "worker_sha256"):
         require(canonical(stored.get(field)) == canonical(result[field]), "stale_trace")
     require("evidence" in stored and type(stored["evidence"]) is dict, "stale_trace")
     if stored["mode"] == "live":
         require("selection" in stored["evidence"], "stale_trace")
+    if stored["mode"] == "direct":
+        require(stored["evidence"].get("proposal") == simple("unitary_equiv"), "stale_trace")
+    if stored["mode"] in ("direct", "enumerate"):
+        require("selection" not in stored["evidence"], "stale_trace")
     return stored["evidence"]
 
 
@@ -27,7 +39,7 @@ def execute(job):
         require(digest(canonical(goal)) == job["obligation_sha256"], "stale_goal")
         require(goal["nodes"] <= 8192, "work_limit")
         root = Path(job["qptl"])
-        inventory_now, lean, path = inventory(root, Path(job["native"]))
+        inventory_now, lean, path = inventory(root, Path(job["native"]), goal["subject"]["compiler_release"])
         require(inventory_now == job["pin"], "environment_unavailable")
         result["environment"] = inventory_now
         stats["setup_ms"] = int((time.monotonic()-start)*1000)

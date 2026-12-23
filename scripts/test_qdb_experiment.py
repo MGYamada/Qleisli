@@ -4,20 +4,28 @@ Copyright 2026 Qleisli Project Contributors. SPDX-License-Identifier: Apache-2.0
 """
 import ast
 from contextlib import redirect_stdout
+from copy import deepcopy
 from hashlib import sha256
 from io import StringIO
 import json
 from pathlib import Path
 import re
+import subprocess
 import sys
 from tempfile import TemporaryDirectory
 import tomllib
+from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "qdb/experiments"))
+import candidate
 import compare
+import controls
+import fresh
+import records
+from records import worker
 import survey
 
 STUDY = ROOT / "tests/fixtures/authoring_sessions/analysis-v035"
@@ -43,16 +51,17 @@ def word(name):
 class Sampling(unittest.TestCase):
     def setUp(self):
         self.output = self.enterContext(redirect_stdout(StringIO()))
-        temp = TemporaryDirectory()
-        self.addCleanup(temp.cleanup)
-        self.reports = Path(temp.name)
+        self.reports = Path(self.enterContext(TemporaryDirectory()))
         self.cases = ("positive", "negative")
-        self.control = dict(mode="direct", environment={"lean": "pin"},
+        self.control = dict(mode="direct", environment={"lean": "pin"}, obligation={"claim": "I"},
                             worker_sha256="worker", obligation_sha256="goal")
-        for case in self.cases:
-            (self.reports/f"{case}-direct.json").write_text(json.dumps(dict(result=self.control)))
-        self.result = dict(self.control, mode="live", reason="kernel_checked",
-                           api=dict(estimated_nanousd=1000))
+        self.result = dict(self.control, mode="live", status="proved", reason="kernel_checked",
+                           evidence={"proposal": "original"},
+                           api=dict(input_tokens=10, output_tokens=0, cached_input_tokens=0,
+                                    launches=1, estimated_nanousd=1000))
+        self.enterContext(patch.object(compare, "load_controls",
+                                       return_value=dict.fromkeys(compare.ALL_CASES, self.control)))
+        self.enterContext(patch.object(records, "reconstruct"))
 
     def test_independent_samples_are_bounded_and_exclusive(self):
         with patch.object(compare, "trial", return_value=self.result) as run:
@@ -61,38 +70,62 @@ class Sampling(unittest.TestCase):
                              [f"{case}-live-{i}.json" for case in self.cases for i in range(1, 4)])
             self.assertIn("USD 0.0000060", self.output.getvalue())
             run.reset_mock()
+            with self.assertRaises(FileExistsError):
+                compare.live("binary", None, self.reports, self.cases, samples=3)
             (self.reports/"negative-live-2.json").touch()
-            with self.assertRaisesRegex(SystemExit, "already exists"):
+            with self.assertRaisesRegex(ValueError, "already exists"):
                 compare.live("binary", None, self.reports, self.cases, samples=3)
             run.assert_not_called()
 
+    def test_exact_candidate_plan_and_hard_launch_limit(self):
+        with patch.object(compare, "trial", return_value=self.result) as run:
+            with self.assertRaisesRegex(ValueError, "30-launch"):
+                compare.live("binary", None, self.reports, tuple(survey.WIRES), samples=2)
+            run.assert_not_called()
+            compare.live("binary", None, self.reports, suite=True)
+            expected = ["hh", "four"] + ["positive"]*3 + ["negative"]*3 + list(survey.WIRES)
+            self.assertEqual(len(expected), 30)
+            self.assertEqual([call.args[2] for call in run.call_args_list], expected)
+            for call in run.call_args_list:
+                self.assertEqual(call.args[4:], ("--thinking", "--codex="+worker.CODEX,
+                                                  "--expect-obligation=goal"))
+            self.assertEqual(records.read(self.reports/"launch-plan.json")["retries"], 0)
+
     def test_samples_stop_on_unknown_cost_budget_or_changed_binding(self):
-        for edit, message in [(dict(api={}), "No confirmed usage"),
-                              (dict(api=dict(estimated_nanousd=150_000_000)), "threshold"),
-                              (dict(worker_sha256="changed"), "worker_sha256"),
-                              (dict(environment={}), "environment"),
-                              (dict(obligation_sha256="other"), "obligation_sha256"),
-                              (dict(reason="quota"), "unavailable")]:
+        api = self.result["api"]
+        for i, (edit, message) in enumerate([
+                (dict(api={}), "No confirmed usage"),
+                (dict(api=dict(api, cached_input_tokens=11)), "No confirmed usage"),
+                (dict(api=dict(api, estimated_nanousd=True)), "No confirmed usage"),
+                (dict(api=dict(api, input_tokens=1_500_000, estimated_nanousd=150_000_000)), "threshold"),
+                (dict(worker_sha256="changed"), "worker_sha256"),
+                (dict(environment={}), "environment"),
+                (dict(obligation_sha256="other"), "obligation_sha256")]):
+            reports = self.reports/str(i)
+            reports.mkdir()
             with self.subTest(edit=edit), \
                     patch.object(compare, "trial", return_value=dict(self.result, **edit)) as run:
-                with self.assertRaisesRegex(SystemExit, message):
-                    compare.live("binary", None, self.reports, self.cases, samples=3)
+                with self.assertRaisesRegex(ValueError, message):
+                    compare.live("binary", None, reports, self.cases, samples=3)
                 run.assert_called_once()
 
-    def test_transport_retries_are_separate_from_samples(self):
-        with patch.object(compare, "trial", return_value=dict(self.result, reason="transport")) as run:
-            compare.live("binary", None, self.reports, self.cases)
-            self.assertEqual([c.args[2] for c in run.call_args_list],
-                             ["positive"]*3 + ["negative"])
-            run.reset_mock()
-            compare.live("binary", None, self.reports, self.cases, samples=2)
-            self.assertEqual(run.call_count, 4)
+    def test_transport_and_provider_failures_never_retry(self):
+        for reason in ("transport", "quota", "authentication", "provider_timeout", "invalid_proposal"):
+            reports = self.reports/reason
+            reports.mkdir()
+            result = dict(self.result, reason=reason)
+            del result["evidence"]
+            with patch.object(compare, "trial", return_value=result) as run:
+                with self.assertRaisesRegex(ValueError, "No validated"):
+                    compare.live("binary", None, reports, self.cases)
+                run.assert_called_once()
 
     def test_replay_filters_cases_and_detects_changed_proof(self):
-        data = dict(self.result, evidence={"proposal": "original"})
+        with self.assertRaisesRegex(ValueError, "no matching live"):
+            compare.replay("binary", None, self.reports, self.cases)
         for case in self.cases:
-            (self.reports/f"{case}-live-1.json").write_text(json.dumps(dict(result=data)))
-        replay = {k: v for k, v in data.items() if k != "api"}
+            candidate.write(self.reports/f"{case}-live-1.json", envelope(self.result))
+        replay = {k: v for k, v in self.result.items() if k != "api"}
         replay["mode"] = "replay"
         with patch.object(compare, "trial", return_value=replay) as run:
             compare.replay("binary", None, self.reports, ["positive"])
@@ -100,8 +133,219 @@ class Sampling(unittest.TestCase):
             self.assertEqual(run.call_args.args[3].name, "positive-replay-1.json")
             self.assertTrue(run.call_args.args[4].startswith("--replay="))
             replay["evidence"] = {"proposal": "changed"}
-            with self.assertRaisesRegex(SystemExit, "differs on evidence"):
+            with self.assertRaisesRegex(ValueError, "differs on evidence"):
                 compare.replay("binary", None, self.reports, ["negative"])
+
+
+def envelope(result):
+    return dict(draft_version=1, tool="qdb", result=result,
+                outcome="failed" if result["status"] == "inconclusive" else "ok")
+
+
+class CandidateStudy(unittest.TestCase):
+    """Exercise the complete file protocol on synthetic runs without executing any external tool."""
+
+    def setUp(self):
+        self.enterContext(redirect_stdout(StringIO()))
+        self.enterContext(patch.object(subprocess, "run", side_effect=AssertionError("external process")))
+        root = Path(self.enterContext(TemporaryDirectory()))
+        self.args = SimpleNamespace(binary="fake", inputs=root, reports=root/"reports", commit="a"*40,
+                                    replay_output=None)
+        self.build = {"commit": self.args.commit, "release": records.RELEASE}
+        self.enterContext(patch.object(candidate, "identity", return_value=self.build))
+        self.enterContext(patch.object(candidate, "environment", return_value=(Path("/pin/bin/lean"), "/oleans")))
+        self.enterContext(patch.object(controls, "run", side_effect=self.control))
+        self.enterContext(patch.object(compare, "trial", side_effect=self.trial))
+        self.enterContext(patch.object(worker, "verify", side_effect=worker.Refusal("proof_failed")))
+        for case in ("four", "positive", "negative"):
+            (root/f"{case}.layers").write_text(" ".join(records.circuits.layers(case)))
+            for suffix in ("ir", "request"):
+                (root/f"{case}.{suffix}").write_text(f"fake {case} {suffix}")
+
+    def goal(self, case):
+        if case in survey.WIRES:
+            goal = report(f"{case}-live-1", SURVEY_REPORTS)["obligation"]
+        elif case in ("flip-2", "flip-4"):
+            goal = report("hh-direct")["obligation"]
+            n = int(case[-1])
+            goal["subject"].update(entry="main::flip", instance_sha256=str(n)*64)
+            goal.update(matrix_product=["X"]*n, nodes=2*n)
+        else:
+            goal = report(f"{case}-direct")["obligation"]
+            if case != "hh":
+                goal["subject"].update(artifact_sha256=worker.checksum(self.args.inputs/f"{case}.ir"),
+                                       native_request_sha256=worker.checksum(self.args.inputs/f"{case}.request"))
+        goal["subject"]["compiler_release"] = records.RELEASE
+        return goal
+
+    def simulate(self, case, mode, prior=None):
+        goal = self.goal(case)
+        job = dict(obligation=goal, obligation_sha256=worker.digest(worker.canonical(goal)), mode=mode,
+                   replay=prior, pin=records.PIN, native="", qptl="", codex="", worker_sha256=records.WORKER_SHA)
+
+        def propose(goal, _codex, api, _work, stats):
+            api.update(model=worker.MODEL, effort=worker.EFFORT, timeout_seconds=worker.PROVIDER_TIMEOUT,
+                       cli_sha256=worker.CODEX_SHA, launches=1, request_count=None, elapsed_ms=1,
+                       input_tokens=11, cached_input_tokens=10, output_tokens=4, estimated_nanousd=2200,
+                       prompt_sha256=worker.digest(worker.prompt(goal, stats)),
+                       schema_sha256=worker.digest(worker.canonical(worker.schema(goal["width"]))))
+            if case in ("hh", "four"):
+                return dict(action="unitary_equiv", prefix=0, suffix=0, pairs=[], rhs=[])
+            data = report(f"{case}-live-1", HIGH if case in compare.CASES else SURVEY_REPORTS)
+            return data["evidence"]["selection"]
+
+        def verify(*_):
+            if case == "positive" and mode == "direct":
+                raise worker.Refusal("tactic_limit")
+            if worker.difference(goal):
+                raise worker.Refusal("proof_failed")
+            return ["Classical.choice", "Quot.sound", "propext"]
+
+        with patch.object(worker, "inventory", return_value=(records.PIN, None, "")), \
+                patch.object(worker, "invoke", side_effect=propose), \
+                patch.object(worker, "verify", side_effect=verify):
+            return worker.execute(job)
+
+    @staticmethod
+    def save(dest, result, timings, code):
+        candidate.write(dest, envelope(result))
+        timings[dest.name] = dict(elapsed_ms=1, exit_code=code, sha256=worker.checksum(dest))
+        return result
+
+    def control(self, _binary, args, dest, timings, code=0):
+        if dest.stem.startswith("flip-"):
+            result = self.simulate(dest.stem, "direct")
+        elif dest.stem.startswith("reject-"):
+            result = dict(status="inconclusive", reason="stale_trace")
+        elif code:
+            result = dict(status="inconclusive", code="stale_subject" if dest.stem == "mismatch" else "unsupported")
+        else:
+            goal = self.goal(dest.stem.removesuffix("-bound"))
+            result = dict(status="inconclusive", obligation=goal, obligation_sha256=worker.digest(worker.canonical(goal)))
+        return self.save(dest, result, timings, code)
+
+    def trial(self, _binary, inputs, case, dest, *options, timings):
+        mode = options[0].removeprefix("--method=")
+        prior = None
+        if mode == "--thinking":
+            mode = "live"
+        elif mode.startswith("--replay="):
+            prior = records.read(Path(mode.removeprefix("--replay=")))
+            mode = "replay"
+        result = self.simulate(case, mode, prior)
+        return self.save(dest, result, timings, int(result["status"] == "inconclusive"))
+
+    def test_complete_comparison_and_offline_audit(self):
+        candidate.prepare(self.args, self.build)
+        candidate.live(self.args, self.build)
+        with self.assertRaisesRegex(ValueError, "already started"):
+            candidate.live(self.args, self.build)
+
+        def replay(cmd, *, cwd, env, timeout, **_):
+            self.assertEqual(env["PATH"], "/pin/bin")
+            if cmd[0] == Path("/pin/bin/lean"):
+                self.assertEqual(timeout, 120)
+                source = (cwd/"QDBChecked.lean").read_text()
+                (cwd/"QDBChecked.olean").write_bytes(b"synthetic")
+                names = re.findall(r"namespace (Trial[0-9]+)", source)
+                output = "\n".join(f"'{n}.QDB.original' depends on axioms: [propext, Classical.choice, Quot.sound]"
+                                   for n in names)
+            else:
+                self.assertEqual(cmd, [Path("/pin/bin/leanchecker"), "--fresh", "--verbose", "QDBChecked"])
+                self.assertEqual(timeout, 900)
+                output = "replaying QDBChecked with --fresh"
+            return subprocess.CompletedProcess(cmd, 0, output.encode())
+
+        with patch.object(subprocess, "run", side_effect=replay) as calls:
+            candidate.replay(self.args, self.build)
+            self.assertEqual(calls.call_count, 2)
+        reports = self.args.reports
+        summary = records.read(reports/"summary.json")
+        self.assertTrue(summary["complete"])
+        self.assertEqual(summary["usage"]["confirmed_launches"], 30)
+        self.assertEqual(summary["usage"]["confirmed_estimate_nanousd"], 66_000)
+        self.assertIsNone(summary["usage"]["request_count"])
+        self.assertEqual(summary["outcomes"]["live"], {"proved": 17, "counterexample": 13})
+        self.assertEqual(summary["outcomes"]["live"], summary["outcomes"]["replay"])
+        checks = summary["fresh"]["scripts"]
+        linked = {n for check in checks.values() for n in check["trials"]}
+        for i in range(1, 4):
+            self.assertIn(f"positive-live-{i}.json", linked)
+            self.assertIn(f"positive-replay-{i}.json", linked)
+        self.assertLess(len(checks), len(linked))
+        with self.assertRaisesRegex(ValueError, "new --replay-output"):
+            candidate.replay(self.args, self.build)
+        altered = reports/"positive-live-1.json"
+        altered.write_bytes(altered.read_bytes()+b" ")
+        with self.assertRaisesRegex(ValueError, "changed capture"):
+            candidate.replay(self.args, self.build)
+
+    def test_stop_on_missing_usage_retains_unattempted_trials(self):
+        candidate.prepare(self.args, self.build)
+
+        def interrupted(_binary, inputs, case, dest, *options, timings):
+            result = self.simulate(case, "live")
+            del result["api"]["estimated_nanousd"]
+            return self.save(dest, result, timings, 0)
+
+        with patch.object(compare, "trial", side_effect=interrupted) as run:
+            with self.assertRaisesRegex(ValueError, "No confirmed usage"):
+                candidate.live(self.args, self.build)
+            run.assert_called_once()
+        live = records.read(self.args.reports/"live.json")
+        self.assertFalse(live["finished"])
+        self.assertEqual(live["usage"]["unknown_usage"], ["hh-live-1.json"])
+        self.assertEqual(len(live["usage"]["unattempted"]), 29)
+        with self.assertRaisesRegex(ValueError, "already started"):
+            candidate.live(self.args, self.build)
+        self.args.replay_output = self.args.inputs/"review"
+        with patch.object(fresh, "audit", return_value={}), patch.object(compare, "trial", side_effect=AssertionError):
+            with self.assertRaisesRegex(ValueError, "incomplete comparison"):
+                candidate.replay(self.args, self.build)
+        summary = records.read(self.args.replay_output/"summary.json")
+        self.assertFalse(summary["complete"])
+        self.assertEqual(len(summary["unreplayed"]), 30)
+        self.assertFalse((self.args.reports/"summary.json").exists())
+
+    def test_reject_changed_history_and_proof_metadata(self):
+        result = self.simulate("positive", "live")
+        records.reconstruct("positive", result, self.args.inputs)
+        for location, value in [
+            ("obligation.subject.compiler_release", "0.3.3"), ("worker_sha256", "stale"),
+            ("environment.packages.mathlib", "other"), ("evidence.lean_sha256", "other"),
+            ("evidence.selection.rhs", ["II"]), ("obligation.assumptions", ["false"]),
+            ("status", "inconclusive"), ("reason", "proof_failed"), ("axioms", ["sorryAx"]),
+            ("stats.work", 0), ("stats.applications", 769), ("api.launches", 2),
+            ("api.effort", "medium"), ("api.model", "different"), ("api.request_count", 1),
+            ("api.raw_message", "sensitive-marker"),
+            ("api.prompt_sha256", "different"), ("api.schema_sha256", "different")
+        ]:
+            changed = deepcopy(result)
+            obj = changed
+            *keys, last = location.split(".")
+            for key in keys:
+                obj = obj[key]
+            obj[last] = value
+            with self.subTest(location=location), self.assertRaises((ValueError, worker.Refusal)):
+                records.reconstruct("positive", changed, self.args.inputs)
+        with self.assertRaisesRegex(ValueError, "stale|wrong subject"):
+            records.reconstruct("positive", report("positive-live-1", HIGH), self.args.inputs)
+
+    def test_cross_binding_before_launch_and_failed_fresh_audit(self):
+        candidate.prepare(self.args, self.build)
+        with patch.object(compare, "trial", side_effect=AssertionError):
+            with self.assertRaisesRegex(ValueError, "different candidate"):
+                candidate.live(self.args, dict(self.build, commit="other"))
+            path = self.args.reports/"negative-enumerate.json"
+            path.write_bytes(path.read_bytes()+b" ")
+            with self.assertRaisesRegex(ValueError, "changed capture"):
+                candidate.live(self.args, self.build)
+        result = self.simulate("hh", "direct")
+        checked = fresh.collect([("hh", "hh-direct.json", result)], self.args.inputs)
+        forged = b"'Trial0.QDB.original' depends on axioms: [sorryAx]"
+        with patch.object(subprocess, "run", return_value=subprocess.CompletedProcess([], 0, forged)):
+            with self.assertRaisesRegex(ValueError, "axiom audit"):
+                fresh.audit(checked, Path("/pin/bin/lean"), "/oleans")
 
 
 class Experiment(unittest.TestCase):
