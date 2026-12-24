@@ -1,6 +1,6 @@
 # Qleisli v0.4 specification
 
-**Design target for v0.4.0 · Edition 2026 · 24 December 2026**
+**Design target for v0.4.0 · Edition 2026 · 25 December 2026**
 
 Qleisli v0.4 lets an author write a size-dependent quantum algorithm once,
 state its expected behavior independently and check the resulting family
@@ -960,6 +960,7 @@ v0.4.0 introduces **`requires { P }` and `ensures { Q }` together**.
 Each verified caller must establish `P` for its arguments. The function
 may assume `P` and must establish `Q` for its implementation. This follows
 [Rattle's contract syntax](https://github.com/anthropics/rattle/blob/main/rattle/docs/GUIDE.md#contracts).
+Both clauses state [typed propositions in QDTS](#clauses-as-qdts-propositions).
 The expressions use Qleisli names and have a checked interpretation in Lean.
 
 ```qli
@@ -1060,11 +1061,39 @@ Thus `result == x` and `x.new == !x.old` both fit. A program that always
 returns zero can meet a return constraint on its width while failing
 the uniform law at every positive width.
 
-v0.5.0 extends this fragment with general dependent QDTS predicates,
-quantified statements in the supported logical contexts and named
-`contract` and `qontract` laws. A quantifier in a generated Lean goal,
-such as the full-basis condition for a lift, needs no source quantifier
-in v0.4.0.
+A quantifier in a generated Lean goal, such as the full-basis condition
+for a lift, needs no source quantifier in v0.4.0.
+
+#### Clauses as QDTS propositions
+
+Elaborate each clause in the restricted proposition fragment of the
+Qleisli Dependent Type System (QDTS). The clause determines **what
+must hold**. A finite decision procedure and a symbolic proof can
+establish the same claim. In both cases Lean must independently check
+the evidence for the original subject. Retain the statement and the
+subject even when the checker can decide the claim immediately.
+
+For example, in [`identity`](#function-contracts), let `a` denote the
+argument on entry. For each normal return of value `r` from that call,
+the obligation is `r == a`. If a caller imports `identity` and also
+has a local named `x`, substitute the actual argument for the parameter.
+A change of local spelling cannot change the obligation. Replacing
+the clause with a cached `true` would lose the relation between
+input and result.
+
+| Step | Information to preserve |
+| --- | --- |
+| Form the statement | Typed binders, scope, clause kind, premise order, source spans and the return, loan or observation being described. |
+| Specialize | The actual arguments, declaration and provider identities, static substitution, effects and reference dependencies. |
+| Check the evidence | Reconstruct the statement independently for that subject. Check each conjunct and its dependencies. |
+| Lower the program | Carry the checked interface with the same Core subject. Retain executable operations and access. Erase proof data only after checking that execution is independent of the proof. |
+
+Substitution before forming an obligation and substitution into the
+formed obligation must agree up to renaming bound variables and checked
+conversion. A change of representation needs a checked correspondence.
+For a [distribution clause](#the-distribution-contract), preserve the
+entire experiment, terminal mass, effective reference and quantifier
+order. A predicate on individual returns cannot replace that theorem.
 
 Keep the instantiated premises and guarantees in the checked interface
 through imports, higher-order specialization and lowering to the same
@@ -1074,6 +1103,34 @@ guarantee only after discharging its premises. Report a missing premise
 at the call and a failed guarantee at its clause. Reject unsupported or
 circular evidence. Never silently strengthen a precondition, discard a
 postcondition or insert a runtime assertion.
+
+#### Extending the clauses in v0.5.0
+
+Elaborate unchanged v0.4.x clauses directly in the extended QDTS
+context. Preserve their assumptions, conclusions and executable
+behavior. Add dependent predicates and quantification in supported
+logical contexts. The following declaration forms belong to v0.5.0.
+
+| Declaration | Meaning | What a proof can establish |
+| --- | --- | --- |
+| `contract` | A proposition family on classical data. | A relation on the actual input and result. |
+| `qontract` | A proposition family on a quantum process, possibly with a specified observation. | An exact equation for the selected process or a law for the stated experiment. |
+| `capability` | A record of classical operations, types or values with trailing `ensures` clauses. | The laws of the selected fields and the availability of a checked construction. |
+| `qapability` | A record carrying a selected quantum implementation and its required access. | The laws of that implementation and the availability of a checked construction. |
+
+Use the same rules for forming and applying propositions in all four
+cases. In Lean, let `K i` denote the record of data at index `i`
+refined by proofs of its guarantees. Its availability is the proposition
+`Nonempty (K i)`. A proof of availability supplies no executable field.
+The source record contains only data. Check its laws at construction.
+
+For example, Boolean disjunction with identity `false` and conjunction
+with identity `true` both satisfy the monoid laws. They give different
+answers on `(true, false)`. A consumer that calls the operation by
+field projection needs the selected record. Likewise, for
+`requires { IsAdjointable(f) }`, resolve the reverse implementation
+and access path first, then prove the laws for that pair. Changing
+only an admissible proof must leave the selected program unchanged.
 
 ### What is being checked
 
@@ -1229,7 +1286,7 @@ limits are 1/3 and 1 respectively.
 
 ### Nat-indexed QIRF
 
-The v0.4 fragment of the Qleisli Dependent Type System (QDTS) represents
+The v0.4 fragment of QDTS represents
 a family before choosing a concrete size. Write `QIRF<const N: Nat>`
 for a finite description of a typed family. For each admissible `n`,
 the context `Γ(n)` fixes the ordered input and output types, premises,
@@ -1914,6 +1971,7 @@ source-to-Core correspondence requires independent Lean validation.
 | [One-qubit Fourier gate](#keeping-h-calls) | With and without the implicit prelude, check direct `qft1(q)`, imported `h(q)` and the missing-import diagnostic. Compare exact operators, wire order and gate counts, including permitted controlled and adjoint uses. Reject a second use of the input owner. |
 | Source | Check positive and negative cases independently of the implementation. Include classical and quantum higher-order calls, erasure, capture refusal, zero-width interfaces, wrong effects, conflicting loans and exhausted limits. |
 | [Function contracts](#function-contracts) | Round-trip absent, individual, paired and repeated clauses. Reject missing braces, retired declarations, a false premise, a false conjunct and a stale imported guarantee. Compare Core obligations across commands. Test the zero-width call, the constant-zero counterexample and the [half-divergent experiment](#the-distribution-contract). |
+| [QDTS clauses](#clauses-as-qdts-propositions) | Compare local, imported and specialized calls. Rename a binder, then change its binding. Preserve the first goal and reject stale evidence for the second. Reverse the guarded subtraction premises. Reject an omitted conjunct, a changed experiment and a proof for another provider. |
 | Borrowing | Compare the [borrowed calls](#borrowing-mutation-and-release) with explicit pure functions. Check both inputs to [`set_one`](#returned-references) and [`flip`](#values-in-a-contract). Reject a bare exclusive parameter in a clause, a changed shared value, a false origin, an early loan end or a missing or duplicated write-back even when the ordinary result agrees. Exercise all three uses of `set_one`. |
 | Lens lowering | Check `(a, b) ↦ (1 − a, b)` on all four bit pairs in an internal test. Require one transfer of the pair and one reconstruction. Reject passing the original pair by value to both `get` and `put` even if the output bits agree. |
 | Guards and references | Test [`pending`](#reading-a-guard) on both bits. Check an initial and a later false guard. Reject a consumed carry flag and a reference returned through a local callable before erasure. |
@@ -2029,12 +2087,15 @@ partition the finite input exhaustively and disjointly, with compatible
 owner flow, phase and access on every arm.
 
 The shared Lean proof and classical computation DSL and the separate
-Lean interop program are scheduled across v0.4.1–v0.4.9. v0.5.0 extends
-the existing clauses to dependent predicates such as
-`ensures { R(x, result) }` and provider requirements such as
-`requires { IsAdjointable(f) }`. The latter needs the selected executable
-reverse operation and its checked laws. Keep the full distribution
-theorem whenever `law` is requested. Broader classical indices,
+Lean interop program are scheduled across v0.4.1–v0.4.9. Preserve
+the clause sources, typed statements, checked subjects and executable
+projections for [the v0.5.0 extension](#extending-the-clauses-in-v050).
+At that transition replay the same sources with the extended elaborator
+and compare the reconstructed goals. Include `ensures { result == x }`,
+a final write-back and a full distribution law. Check a named dependent
+relation such as `ensures { R(x, result) }` separately.
+
+Broader classical indices,
 `!{...}`, broader inference, automatic quantum cleanup experiments
 and runtime `for` and `qfor` belong to later work. No
 v0.4.0 requirement depends on their completion or on delivering the
@@ -2086,6 +2147,13 @@ the 18 December reference declaration syntax. [#332](https://github.com/MGYamada
 checks both clauses in v0.4.0. [#1060](https://github.com/MGYamada/Qleisli/issues/1060)
 and [#1113](https://github.com/MGYamada/Qleisli/issues/1113) extend their
 interpretation in v0.5.0.
+
+The 25 December [QDTS clause design](#clauses-as-qdts-propositions)
+connects the frontend in [#61](https://github.com/MGYamada/Qleisli/issues/61)
+to the [v0.4.9 handoff](https://github.com/MGYamada/Qleisli/issues/1103).
+The [shared elaborator](https://github.com/MGYamada/Qleisli/issues/1127)
+and [provider checks](https://github.com/MGYamada/Qleisli/issues/1129)
+extend the same rules in v0.5.0.
 
 The 21 December [ownership decision](#classical-and-quantum-ownership)
 in [#1374](https://github.com/MGYamada/Qleisli/issues/1374) ends the
