@@ -204,6 +204,11 @@ Keep `qfor static` for finite generation, including the required
 ([#1208](https://github.com/MGYamada/Qleisli/issues/1208)) marks a checked classical body for type-level query counting.
 Static iteration multiplies the count by the number of iterations.
 The four runtime loops reject oracle uses, including through calls.
+After static specialization, a classical call needs `P(a)` at the
+actual input. Both [standard lifts](docs/src/design/qleisli-v0.4.md#preconditions-for-a-coherent-lift),
+`bit_oracle` and `phase_oracle`, need `∀ a : A, P(a)` over the full
+declared basis, including initial borrowed values. A promise about a
+particular prepared state cannot restrict that domain.
 
 For the v0.4.0 terminology in [#341](https://github.com/MGYamada/Qleisli/issues/341), a `contract` can describe a
 classical result. A `qontract` can require an exact relation on the
@@ -216,11 +221,30 @@ for another.
 
 v0.4.0 introduces both [braced clauses](docs/src/design/qleisli-v0.4.md#function-contracts).
 Callers establish each `requires { P }`. The implementation must prove
-each `ensures { Q }` under those premises. Check a return predicate on
-the actual `result` and a distribution postcondition on the complete
-`law`. Retire the proposed `spec` declaration without an alias.
+each `ensures { Q }` under those premises. Retire the proposed `spec`
+declaration without an alias.
+
+v0.4.0 allows input-dependent assertions such as `ensures { result == x }`.
+Use static `Nat` comparisons, supported finite classical equalities and
+disequalities, repeated clauses for conjunction and the full distribution
+form below. A property of `result` holds on each normal return. By itself
+it gives no guarantee that the computation terminates.
+
+In [contracts on classical borrows](docs/src/design/qleisli-v0.4.md#values-in-a-contract),
+use `x` for a by-value input at entry and `x.now` for a shared referent.
+An exclusive parameter needs `x.old` at entry or `x.new` at loan end.
+Reject bare `x` for `&mut` and allow `x.new` only in postconditions.
+A returned reference can delay the final write-back past the call
+([#705](https://github.com/MGYamada/Qleisli/issues/705), [#706](https://github.com/MGYamada/Qleisli/issues/706)).
 
 ### What a distribution specification promises
+
+`ensures { law == ... }` requires almost-sure termination of the
+declared experiment on each admitted input. Its terminal outcomes,
+including failures, must have total mass one before conditioning.
+Divergence leaves missing mass. Never renormalize it away. This
+guarantee alone implies neither certain success nor finite expected
+cost.
 
 Fix the actual quantum provider, its classical experiment and the full
 finite outcome interface. In [#744](https://github.com/MGYamada/Qleisli/issues/744) and [#332](https://github.com/MGYamada/Qleisli/issues/332), the independent classical
@@ -358,7 +382,10 @@ separates predicates (`contract`, `qontract`), operations with proof
 fields (`capability`, `qapability`) and cost models (`cost`, `qost`).
 General source `Prop` syntax remains unscheduled.
 
-[#1060](https://github.com/MGYamada/Qleisli/issues/1060) adds input-dependent predicates such as `ensures { R(x, result) }`.
+[#1060](https://github.com/MGYamada/Qleisli/issues/1060) generalizes the v0.4.0 fragment to dependent QDTS predicates
+such as `ensures { R(x, result) }`. It supports quantified properties
+in contract contexts, named classical and quantum laws and requirements
+on higher-order arguments.
 For example, when factorization succeeds, the **actual decoded
 list** must contain only primes and multiply back to the input, including
 multiplicities. This relation leaves the algorithm and the probabilities
