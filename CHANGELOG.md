@@ -16,6 +16,9 @@ development milestones from the scope of their evidence.
   Require the mixed case from v0.4.0, even when every command agrees on
   a refusal. Prioritize shared lowering before the ownership and naming
   migrations and plan the retirement of the public `--ir-profile` option.
+- Specify work and memory budgets for v0.4.0 checking and lowering.
+  Require a wider versioned port encoding and consistent full readouts
+  across commands. This changes the design target only.
 
 ## 0.3.5 — 2026-12-23
 
