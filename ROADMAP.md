@@ -21,7 +21,7 @@ proof admission.
 | Target | What changes | Principal decisions |
 | --- | --- | --- |
 | v0.3.x | Exercise bounded programs and their native evidence. Prepare analysis tools and qualify the paired distribution. | [#276](https://github.com/MGYamada/Qleisli/issues/276), [#497](https://github.com/MGYamada/Qleisli/issues/497), [#858](https://github.com/MGYamada/Qleisli/issues/858) |
-| v0.4.0 | Use ordinary functions for checked generation, introduce Nat-indexed QIRF and specify classical outcome laws. | [#61](https://github.com/MGYamada/Qleisli/issues/61), [#669](https://github.com/MGYamada/Qleisli/issues/669), [#1125](https://github.com/MGYamada/Qleisli/issues/1125), [#744](https://github.com/MGYamada/Qleisli/issues/744), [#884](https://github.com/MGYamada/Qleisli/issues/884) |
+| v0.4.0 | Use ordinary functions for checked generation, introduce Nat-indexed QIRF and ship `requires { P }` and `ensures { Q }` together. | [#61](https://github.com/MGYamada/Qleisli/issues/61), [#669](https://github.com/MGYamada/Qleisli/issues/669), [#1125](https://github.com/MGYamada/Qleisli/issues/1125), [#744](https://github.com/MGYamada/Qleisli/issues/744), [#884](https://github.com/MGYamada/Qleisli/issues/884) |
 | v0.4.1–v0.4.9 | Build one Lean 4 DSL for classical computation and proofs. Qualify Lean interoperability on a parallel schedule. | [#1094](https://github.com/MGYamada/Qleisli/issues/1094), [#1017](https://github.com/MGYamada/Qleisli/issues/1017) |
 | v0.5.0 | Extend QDTS to every classical index type, check dependent specifications and establish supported-profile Core Soundness and symbolic verification. | [#1124](https://github.com/MGYamada/Qleisli/issues/1124), [#1113](https://github.com/MGYamada/Qleisli/issues/1113), [#1060](https://github.com/MGYamada/Qleisli/issues/1060), [#202](https://github.com/MGYamada/Qleisli/issues/202), [#624](https://github.com/MGYamada/Qleisli/issues/624) |
 | v0.6.0–v0.9.x | Develop dependent interfaces, semantic proofs and resource proofs toward a reviewed general calculus. | [#783](https://github.com/MGYamada/Qleisli/issues/783), [#356](https://github.com/MGYamada/Qleisli/issues/356) |
@@ -212,11 +212,20 @@ they differ as operators. An equality of instruments cannot supply the
 phase-sensitive equality needed to substitute one controlled operation
 for another.
 
+### Function contracts
+
+v0.4.0 introduces both [braced clauses](docs/src/design/qleisli-v0.4.md#function-contracts).
+Callers establish each `requires { P }`. The implementation must prove
+each `ensures { Q }` under those premises. Check a return predicate on
+the actual `result` and a distribution postcondition on the complete
+`law`. Retire the proposed `spec` declaration without an alias.
+
 ### What a distribution specification promises
 
 Fix the actual quantum provider, its classical experiment and the full
 finite outcome interface. In [#744](https://github.com/MGYamada/Qleisli/issues/744) and [#332](https://github.com/MGYamada/Qleisli/issues/332), the independent classical
-`spec` gives a total, uniformly computable family
+reference `fn` in `ensures { law == reference::<N, precision>(x) }`
+gives a total, uniformly computable family
 `S(N,m) : A_N → Distribution<m, B_N>`. At each precision, check that
 weights in R∞ are real and nonnegative and sum to exactly one. This
 nonnegative cone includes more than rational or dyadic probabilities.
@@ -224,8 +233,9 @@ Embed each finite distribution into the real probability simplex of the
 mathematical completion `CC = completion(R∞)` ([#886](https://github.com/MGYamada/Qleisli/issues/886)).
 
 The reference needs an independently certified effective Cauchy limit.
-For each size, one threshold must work for **every input** and every
-higher precision. With total variation measured over the entire outcome
+For each admitted size, one threshold must work for **every input
+satisfying the premises** and every higher precision.
+With total variation measured over the entire outcome
 law, the required statement is
 
 ```text
@@ -338,9 +348,9 @@ independent acceptance. Changing the provider changes the subject even
 when the width stays fixed. Replacing only the proof of compatibility
 must leave the generated program unchanged.
 
-[#1113](https://github.com/MGYamada/Qleisli/issues/1113) is the first public `requires` consumer. The one-way Curry–Howard
+[#1113](https://github.com/MGYamada/Qleisli/issues/1113) extends both clauses to dependent obligations. The one-way Curry–Howard
 interpretation maps a supported requirement to a Lean proposition.
-To discharge `IsAdjointable(f)`, resolve the actual verified reverse
+To discharge `requires { IsAdjointable(f) }`, resolve the actual verified reverse
 program and access path, then prove the adjoint laws for that pair.
 Retain the implementation for execution. An existence proof cannot choose
 the reverse program ([#1066](https://github.com/MGYamada/Qleisli/issues/1066)). The shared declaration design ([#1127](https://github.com/MGYamada/Qleisli/issues/1127), [#1132](https://github.com/MGYamada/Qleisli/issues/1132))
@@ -348,8 +358,8 @@ separates predicates (`contract`, `qontract`), operations with proof
 fields (`capability`, `qapability`) and cost models (`cost`, `qost`).
 General source `Prop` syntax remains unscheduled.
 
-[#1060](https://github.com/MGYamada/Qleisli/issues/1060) extends `spec` to independent mathematical specifications indexed
-by inputs. For example, when factorization succeeds, the **actual decoded
+[#1060](https://github.com/MGYamada/Qleisli/issues/1060) adds input-dependent predicates such as `ensures { R(x, result) }`.
+For example, when factorization succeeds, the **actual decoded
 list** must contain only primes and multiply back to the input, including
 multiplicities. This relation leaves the algorithm and the probabilities
 of valid answers open. Success probability, failure behavior and
