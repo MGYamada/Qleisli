@@ -15,6 +15,13 @@ must account for every live quantum owner exactly once. Only the
 repeated by-value use. The [ownership rules](#classical-and-quantum-ownership)
 apply at every width.
 
+**A program's finite size alone cannot justify refusal.** At each
+stage, assess the work and memory needed to construct, verify or
+execute the requested result. Apply the
+[budget for that stage](#work-and-memory-budgets).
+For example, a compiler can check a compact repetition even when
+executing every iteration would exceed the simulator's budget.
+
 This chapter specifies the target for the breaking v0.4.0 transition.
 It consolidates the [0.4.0 TODO issues](https://github.com/MGYamada/Qleisli/issues?q=is%3Aissue%20label%3A%220.4.0%20TODO)
 and the maintainer's decisions on the surface choices identified below.
@@ -1156,22 +1163,35 @@ and wire permutations structural at every width, including zero.
 Charge for the structure each operation uses. A finite width alone
 cannot disqualify a well-formed program.
 
-**Checking and lowering.** Give each stage finite work and memory
-budgets. Publish the counters, units, cost formulas and inclusive limits
-in one versioned table. For each supported operation, derive the charge
-from its shape before allocating storage or starting the work. Refuse
-for capacity only when the request would exceed a stated limit. Use
-checked arithmetic for sums, products and powers. A comparison may
-stop as soon as it proves the excess. Never let overflow turn a large
-request into a small one.
+Give each stage finite work and memory budgets. Publish each counter's
+scope, unit, cost formula and inclusive limit in one versioned table.
+Widths, arities, depths and counts can affect cost. Each stage must
+justify a capacity refusal by the charge that would exceed its budget.
+
+| Stage | What the stage charges |
+| --- | --- |
+| Construction | Reading and parsing the supplied sources, resolving declarations, building types, specializing calls and producing the requested representation. |
+| Verification | Checking the actual subject and its evidence, including exact arithmetic, coverage and proof work required for the claim. |
+| Execution | Steps performed, state and workspace held, and output produced by the requested run. |
+
+Check a known charge before allocating storage or doing the work.
+When the total depends on intermediate results, check each next
+charge against the available balance. Track cumulative work separately
+from peak live storage. Use checked arithmetic for sums, products and
+powers. Stop a cost calculation once it proves the excess. Overflow
+cannot authorize work. No partial result supplies acceptance. A
+checker's own cost cannot certify a resource bound for the program.
+
+**Exact checking.** Charge for dense evaluation only when the request
+needs it. A structural build never needs to reserve the space for a
+simulated state.
 
 For example, a dense operator on `n` bits has `2^n` rows and columns.
 The standard algorithm for multiplying two such matrices performs
 `2^(3n)` scalar multiplications. One more bit multiplies the entry count
-by four and this work by eight. Charge for dense evaluation only when
-the request needs it. Large exact claims may need structural proofs
-or [induction](#nat-indexed-qirf). Sampling and approximation cannot
-discharge an exact claim.
+by four and this work by eight. Large exact claims may need structural
+proofs or [induction](#nat-indexed-qirf). Sampling and approximation
+cannot discharge an exact claim.
 
 The Rust producer and Lean checker use the same cost formulas.
 Lean validates the shape and recomputes each charge independently. Replace
@@ -1189,8 +1209,37 @@ diagnostic. Never truncate a width or reinterpret an earlier encoding.
 **Execution.** The execution environment sets the simulator's budget.
 Report the memory required for the requested state and workspace before
 allocation. Changing that setting must leave `qleisli check` unchanged.
-Keep unsupported operations, restrictions on phase precision and the
-physical qubit count of a target separate from checker budgets.
+Keep unsupported operations, membership in the selected coefficient
+domain and the physical qubit count of a target separate from checker
+budgets.
+
+#### Source structure and specialization
+
+For the same source snapshot and request, apply the same loading
+and checking rules in projects, named entries, QLT and executable
+documentation. Account for the bytes and entries actually loaded,
+including bundled modules. Count tokens, comment processing, retained
+scopes and live parser frames. Bound traversal before it can exhaust
+the host stack. Preserve source identity and check every supplied
+declaration. Account for whole-project work separately from the
+selected entry.
+
+Remove fixed cutoffs on module count, tuple and record fields, enum
+variants, call arguments and arms of `match` and `qmatch`. Charge for
+the nodes visited, storage retained and coverage checks performed.
+Preserve arity, ordered types, disjointness, exhaustiveness, ownership
+on every arm and the required evidence for coherent control.
+
+Use a shared expansion policy for decreasing static recursion, closed
+specializations and static folds. Charge for each distinct instance
+built, each use and any copies made. Keep the descent check. A wrapper
+can add work but cannot impose a different depth rule on its callee.
+
+Keep [repetitions](#control-and-repetition) as a checked body and a
+count. Check nested counts and their product without overflow. Charge
+for explicit copies only where a stage makes them. Preserve the exact
+operator, controls, phase, axis order and execution multiplicity. At
+count zero, check the operand fully and execute the body zero times.
 
 ### One Core and a distinct Circuit IR
 
@@ -1585,6 +1634,11 @@ controls, target decompositions and unknown costs. Demonstrate one
 versioned reference target adapter with compatibility checks, unmet
 capabilities, cost attribution and reproducible machine output.
 
+Both logical and lifetime profiling consume the same checked Core
+for a fixed entry and coefficient domain. Check metric support after
+common lowering. An unavailable schedule cannot trigger a change of
+domain or a second source translation.
+
 **Experimental uncomputation** is separate from QDB-5. Only explicit
 `qleisli think uncompute` may request a model-generated cleanup edit
 in this experiment. Require configured limits, isolated requests,
@@ -1593,6 +1647,24 @@ restoration and the action on retained outputs and references. Present
 a reviewable source edit with replayable evidence. If proof is missing,
 report the unresolved owner. Ordinary compilation never inserts this
 cleanup, calls the model or emits a modified artifact.
+
+#### QLT suite accounting
+
+Charge each assertion for the work it performs. Bound collection,
+evaluation and report storage under explicit budgets. Remove the
+fixed assertion count. Track exact comparisons and simulation
+separately. Each simulator call can spend at most the smaller of its
+own allowance and the suite balance. Release unused reservations on
+every exit. Work already performed counts even on failure or
+cancellation. If usage cannot be established, stop the suite and
+mark the missing measurement.
+
+For example, eleven `probabilities` assertions that take six simulator
+steps each consume 66 steps. A per-call allowance of one million
+steps leaves that total unchanged. Splitting the assertions across files
+in one invocation cannot reset the balance. Preserve assertion order,
+comparison tolerances and the distinction between an exhausted budget
+and a mathematical failure.
 
 ### Diagnostics
 
@@ -1606,7 +1678,8 @@ cleanup, calls the model or emits a modified artifact.
   specialization. Distinguish measuring a register twice from moving
   its result twice. An unused ordinary value needs no repair.
 - A [budget refusal](#work-and-memory-budgets) identifies the stage,
-  counter, limit, requested amount with units and original source span.
+  scope, counter, limit, usage, next charge with units and original
+  source span. Identify the assertion for a suite failure.
   An exact expression such as `2^n` with the value of `n` can describe
   a charge too large to materialize. Report the exhausted budget
   separately from invalid source and unsupported operations.
@@ -1773,13 +1846,42 @@ accepted language or drop evidence.
    [command table](../reference/command-support.md) marked it `N`.
    Preserve every previously accepted case under the budget migration,
    including its meaning, exact phase and axis order.
-7. Have CI scan for width constants and require a classification for
-   each addition. Reject fixed width cutoffs in checking, contract
-   evaluation and lowering. Cover the importer, ordinary carriers,
-   basis tables, instrument checks, QLT and QCP in the scan.
+7. Have CI scan for width constants and other capacity thresholds.
+   Require a classification and a boundary test for each addition.
+   Reject fixed cutoffs based on width, arity, depth or count alone.
+   Distinguish semantic rules, encoding constraints and target capabilities
+   from budget checks. Cover the loader, importer, ordinary carriers,
+   contract evaluation, basis tables, instrument checks, lowering, QLT
+   and QCP in the scan.
 
 Agreement across routes supplies regression evidence. Each claimed
 source-to-Core correspondence requires independent Lean validation.
+
+#### Capacity regressions
+
+Use adequate budgets for the following positive cases. Retain each
+v0.3.x observation under its original version. For each applicable
+stage, also test a smaller but more expensive request that exhausts
+the predicted counter. Exercise costs below, at and above each limit.
+Preserve negative controls for invalid programs.
+
+| Case | Required comparison |
+| --- | --- |
+| [Input structure](#source-structure-and-specialization) | Load 56, 57 and 58 small local modules with the same bundled sources. Check 63, 64 and 65 fields, variants, arguments and exhaustive arms. Reject a missing or repeated label. |
+| Recursion | Apply a bit flip recursively 2, 3, 9, 10 and 100 times. Compare the exact permutation with parity and the measurement of a zero input with the same expected bit. Compare the common helper before charging for preparation and readout. |
+| Expansion | Cross 16 and 64 frames, 256 distinct specializations and 1,024 calls or static fold iterations. Include a fold that passes its owner through unchanged. Reject an unproved recursive decrease. |
+| Repetition | Test 0, 1, 255, 256, 257, 4,095, 4,096 and 4,097. Compare nested counts of 2 and 256 with both `2^9` and 512. Check small powers independently by expansion. |
+| [QLT suite](#qlt-suite-accounting) | Run eleven cheap coin assertions in one file and across files. Exercise 255, 256 and 257 assertions. Include a final call whose allowance exceeds the balance but whose actual work fits. Check failures, cancellation and missing usage reports. |
+
+**Recursive preparation and cleanup.** Build two qubits recursively
+using `put_bit` in the selected `if static` arm. Prepare each in
+`|+⟩`. Repeat with explicit insertions. In both cases use
+`with_computed` to compute parity, apply a half turn to the flag and
+uncompute it. Require `11` with probability one after applying
+`qft1` to each data qubit and measuring both. Independently check
+the sign on every odd-parity input, the unchanged even-parity inputs,
+linear extension to arbitrary references and clean return of the flag.
+Detect a changed phase and reject dirty or correlated scratch at release.
 
 ### Required checks
 
@@ -1921,8 +2023,8 @@ the `carry mut` rule for `qfor static`.
 
 ### Issue coverage by stage
 
-As of 24 December 2026, 133 issues carry the `0.4.0 TODO` label.
-Of the 126 open issues, 123 have stage markers in their titles.
+As of 24 December 2026, 135 issues carry the `0.4.0 TODO` label.
+Of the 128 open issues, 125 have stage markers in their titles.
 The tables group these by the stage at which the work should reach
 its stated scope. Three open issues have no stage marker.
 The review includes [seven closed records](#closed-design-records).
@@ -1962,6 +2064,11 @@ The [source-to-Core checks](#source-to-core-convergence) in
 [#625](https://github.com/MGYamada/Qleisli/issues/625) extend the
 v0.3.5 matrix from [#1366](https://github.com/MGYamada/Qleisli/issues/1366).
 
+The [capacity regressions](#capacity-regressions) connect the accounting
+rules in [#94](https://github.com/MGYamada/Qleisli/issues/94) to
+structured powers in [#749](https://github.com/MGYamada/Qleisli/issues/749)
+and checked cleanup in [#358](https://github.com/MGYamada/Qleisli/issues/358).
+
 The [quantum access rules](#scoped-views-and-finite-iteration) carry
 the exclusive and coherent roles from
 [#29](https://github.com/MGYamada/Qleisli/issues/29) and
@@ -1985,10 +2092,11 @@ This proposal carries no release gate.
 
 ### Alpha
 
-| 59 issues · language and verification foundations | Design records |
+| 60 issues · language and verification foundations | Design records |
 | --- | --- |
 | [Shared lowering and the source CLI](#one-program-across-commands) | [#1435](https://github.com/MGYamada/Qleisli/issues/1435) |
 | [Work and memory budgets](#work-and-memory-budgets) | [#1439](https://github.com/MGYamada/Qleisli/issues/1439) |
+| [Source structure and specialization](#source-structure-and-specialization) | [#1442](https://github.com/MGYamada/Qleisli/issues/1442) |
 | [Classical and quantum ownership](#classical-and-quantum-ownership) | [#1374](https://github.com/MGYamada/Qleisli/issues/1374) |
 | [Unrestricted primitives](#unrestricted-primitives) | [#1431](https://github.com/MGYamada/Qleisli/issues/1431) |
 | [Static generation and the shared frontend](#one-definition-three-uses) | [#60](https://github.com/MGYamada/Qleisli/issues/60), [#61](https://github.com/MGYamada/Qleisli/issues/61), [#66](https://github.com/MGYamada/Qleisli/issues/66), [#669](https://github.com/MGYamada/Qleisli/issues/669), [#671](https://github.com/MGYamada/Qleisli/issues/671), [#1125](https://github.com/MGYamada/Qleisli/issues/1125) |
@@ -2011,7 +2119,7 @@ This proposal carries no release gate.
 
 ### Beta
 
-| 41 issues · integrated features and experiments | Design records |
+| 42 issues · integrated features and experiments | Design records |
 | --- | --- |
 | [Classical loans, result origins and automatic release](#borrowing-mutation-and-release) | [#336](https://github.com/MGYamada/Qleisli/issues/336) |
 | [Callable model, application, specialization and erasure](#callables) | [#865](https://github.com/MGYamada/Qleisli/issues/865) |
@@ -2028,6 +2136,7 @@ This proposal carries no release gate.
 | [REPL startup](#repl-startup) | [#436](https://github.com/MGYamada/Qleisli/issues/436) |
 | [Interactive evaluation and sampling](#interactive-evaluation-and-sampling) | [#220](https://github.com/MGYamada/Qleisli/issues/220), [#442](https://github.com/MGYamada/Qleisli/issues/442) |
 | [Mathematical testing and resource profiling](#qlt-qdb-and-qcp) | [#50](https://github.com/MGYamada/Qleisli/issues/50), [#103](https://github.com/MGYamada/Qleisli/issues/103) |
+| [QLT suite accounting](#qlt-suite-accounting) | [#1443](https://github.com/MGYamada/Qleisli/issues/1443) |
 | [Source diagnostics, call frames and check scope](#diagnostics) | [#216](https://github.com/MGYamada/Qleisli/issues/216), [#217](https://github.com/MGYamada/Qleisli/issues/217), [#218](https://github.com/MGYamada/Qleisli/issues/218), [#219](https://github.com/MGYamada/Qleisli/issues/219), [#702](https://github.com/MGYamada/Qleisli/issues/702), [#712](https://github.com/MGYamada/Qleisli/issues/712) |
 | [Cleanup studies and experimental suggestions](#qlt-qdb-and-qcp) | [#496](https://github.com/MGYamada/Qleisli/issues/496), [#746](https://github.com/MGYamada/Qleisli/issues/746) |
 | [Distillation study](#required-checks) | [#887](https://github.com/MGYamada/Qleisli/issues/887) |

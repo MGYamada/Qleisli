@@ -19,6 +19,10 @@ development milestones from the scope of their evidence.
 - Specify work and memory budgets for v0.4.0 checking and lowering.
   Require a wider versioned port encoding and consistent full readouts
   across commands. This changes the design target only.
+- Make construction, verification and execution costs the basis for
+  capacity decisions throughout the v0.4.0 design. A program's finite
+  size alone cannot justify refusal. Specify shared source checks,
+  compact repetition and accounting for actual QLT suite usage.
 
 ## 0.3.5 — 2026-12-23
 
