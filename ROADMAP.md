@@ -224,6 +224,12 @@ Callers establish each `requires { P }`. The implementation must prove
 each `ensures { Q }` under those premises. Retire the proposed `spec`
 declaration without an alias.
 
+Form each clause as a [typed QDTS proposition](docs/src/design/qleisli-v0.4.md#clauses-as-qdts-propositions).
+Keep the statement, its scope and the selected subject through
+specialization and Core lowering. Preserve these examples in
+[#1103](https://github.com/MGYamada/Qleisli/issues/1103) for comparison
+with direct elaboration in v0.5.0.
+
 v0.4.0 allows input-dependent assertions such as `ensures { result == x }`.
 Use static `Nat` comparisons, supported finite classical equalities and
 disequalities, repeated clauses for conjunction and the full distribution
@@ -378,8 +384,14 @@ To discharge `requires { IsAdjointable(f) }`, resolve the actual verified revers
 program and access path, then prove the adjoint laws for that pair.
 Retain the implementation for execution. An existence proof cannot choose
 the reverse program ([#1066](https://github.com/MGYamada/Qleisli/issues/1066)). The shared declaration design ([#1127](https://github.com/MGYamada/Qleisli/issues/1127), [#1132](https://github.com/MGYamada/Qleisli/issues/1132))
-separates predicates (`contract`, `qontract`), operations with proof
-fields (`capability`, `qapability`) and cost models (`cost`, `qost`).
+uses the same QDTS rules for classical and quantum predicates
+([`contract`](https://github.com/MGYamada/Qleisli/issues/1067) and
+[`qontract`](https://github.com/MGYamada/Qleisli/issues/1065)).
+[`capability`](https://github.com/MGYamada/Qleisli/issues/1068) and
+`qapability` declare data fields with trailing `ensures` clauses.
+Check each law for the selected data. Express availability as a
+proposition about the checked record. Keep the operations needed
+for execution. Treat `cost` and `qost` as separate resource models.
 General source `Prop` syntax remains unscheduled.
 
 [#1060](https://github.com/MGYamada/Qleisli/issues/1060) generalizes the v0.4.0 fragment to dependent QDTS predicates
