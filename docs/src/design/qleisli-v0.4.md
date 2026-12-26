@@ -1148,13 +1148,49 @@ Share analysis by distinct checked declaration. Charge occurrences and
 materialization separately. A structural build must avoid dense matrices,
 exhaustive inputs and eager global scalar expansion.
 
-The v0.3.0 baseline distinguishes four sources of refusal. The project
-and selected-entry 12-bit and 8-bit ceilings concern logical width.
-Repeated checks on recursive preparation and readout and the two-register
-fold limit concern structural work. A six-bit dense contract concerns
-exact checking, while serial power expansion consumes structural work.
-Simulation has a separate state budget. Neither simulation nor dense
-evaluation limits may refuse a structural-only request.
+### Work and memory budgets
+
+Moving a `Bit<2048>` once requires checking one transfer. It never
+requires enumerating its possible values. Keep moves, ownership checks
+and wire permutations structural at every width, including zero.
+Charge for the structure each operation uses. A finite width alone
+cannot disqualify a well-formed program.
+
+**Checking and lowering.** Give each stage finite work and memory
+budgets. Publish the counters, units, cost formulas and inclusive limits
+in one versioned table. For each supported operation, derive the charge
+from its shape before allocating storage or starting the work. Refuse
+for capacity only when the request would exceed a stated limit. Use
+checked arithmetic for sums, products and powers. A comparison may
+stop as soon as it proves the excess. Never let overflow turn a large
+request into a small one.
+
+For example, a dense operator on `n` bits has `2^n` rows and columns.
+The standard algorithm for multiplying two such matrices performs
+`2^(3n)` scalar multiplications. One more bit multiplies the entry count
+by four and this work by eight. Charge for dense evaluation only when
+the request needs it. Large exact claims may need structural proofs
+or [induction](#nat-indexed-qirf). Sampling and approximation cannot
+discharge an exact claim.
+
+The Rust producer and Lean checker use the same cost formulas.
+Lean validates the shape and recomputes each charge independently. Replace
+capacity hypotheses such as `bits ≤ maxDenseBits` with bounds on the
+work and memory of the checked operation. Prove those bounds sufficient
+for the operation. Raising a width constant leaves this obligation open.
+
+**Transport.** Version the Raw encoding and widen its one-byte port
+width field to represent at least 2048 bits. Round-trip widths 0, 1,
+255, 256 and 2048 between Rust and Lean. Preserve zero-width owners,
+port order and the meaning of legacy bytes under their original version.
+Reject a width the selected format cannot encode with a transport
+diagnostic. Never truncate a width or reinterpret an earlier encoding.
+
+**Execution.** The execution environment sets the simulator's budget.
+Report the memory required for the requested state and workspace before
+allocation. Changing that setting must leave `qleisli check` unchanged.
+Keep unsupported operations, restrictions on phase precision and the
+physical qubit count of a target separate from checker budgets.
 
 ### One Core and a distinct Circuit IR
 
@@ -1569,6 +1605,11 @@ cleanup, calls the model or emits a modified artifact.
   location in text and JSON. Preserve the original spans through
   specialization. Distinguish measuring a register twice from moving
   its result twice. An unused ordinary value needs no repair.
+- A [budget refusal](#work-and-memory-budgets) identifies the stage,
+  counter, limit, requested amount with units and original source span.
+  An exact expression such as `2^n` with the value of `n` can describe
+  a charge too large to materialize. Report the exhausted budget
+  separately from invalid source and unsupported operations.
 - Report each independent quantum leak and outstanding cleanup duty.
   Name conflicting owners at branch joins and identify both arms.
   For leaked scratch suggest checked cleanup in a unitary or returning
@@ -1716,11 +1757,26 @@ accepted language or drop evidence.
    incorrect result fails even at zero mismatches. Compare each profiler
    metric at its declared stage. Record genuine downstream capability
    refusals separately after checking common lowering.
-5. Use one versioned capacity table. Compare per-entry charges and
-   decisions below, at and above shared limits, including with unused
-   imports and unreachable declarations. Keep project, suite and tool
-   budgets separate. Require the same failure class, code and original
-   source span in text and JSON wherever supported.
+5. For each [work and memory counter](#work-and-memory-budgets), compare
+   Rust and Lean charges and decisions one unit below, at and one unit
+   above the limit. Hold the other counters within budget. Only the
+   last case exceeds the limit. Include unused imports and unreachable
+   declarations. Separate per-entry charges from project, suite and tool
+   budgets. Require the same failure class, code and original source span
+   in text and JSON wherever supported.
+6. In the v0.4 matrix, add a seven-bit full readout and update `word8`
+   and `word9`. Keep `narrow7` as a distinct one-bit result. Compare
+   project commands, named `--entry` commands, QLT and executable
+   documentation under equal budgets at the same stage. Require the
+   same decision on each full readout. Count a capacity refusal against
+   a successful peer as a mismatch, even if the v0.3.5
+   [command table](../reference/command-support.md) marked it `N`.
+   Preserve every previously accepted case under the budget migration,
+   including its meaning, exact phase and axis order.
+7. Have CI scan for width constants and require a classification for
+   each addition. Reject fixed width cutoffs in checking, contract
+   evaluation and lowering. Cover the importer, ordinary carriers,
+   basis tables, instrument checks, QLT and QCP in the scan.
 
 Agreement across routes supplies regression evidence. Each claimed
 source-to-Core correspondence requires independent Lean validation.
@@ -1751,7 +1807,7 @@ the following cases on every applicable v0.4 route.
 | --- | --- | --- |
 | Classical transfer | An unused ordinary binding, a chain of moves and two shared reads followed by a move | A second move of `Unit`, an indexed integer, a tuple, a nominal value, an affine field or a measured bit. Moving out of a loan also fails. |
 | Unrestricted values | Check `divrem` and `reuse` in all three classical uses. Test repeated field reads and both round trips for all eleven pairs. Include both bits, integer extrema, wraparound and signed Euclidean division. | Implicit conversions, wrong widths, signedness changes, reuse of the moved input or copying a tuple of primitives |
-| Generic register | One transfer of `Bit<N>` for symbolic `N` and at 0, 1 and 2048. Use structural checks at 2048. | Two by-value identity calls on the same input, even if the calls disappear during specialization |
+| Generic register | One structural transfer of `Bit<N>` for symbolic `N` and at 0, 1, 255, 256 and 2048. Check that no step allocates space exponential in `N`. | Two by-value identity calls on the same input, even if the calls disappear during specialization |
 | Paths and cleanup | One move per mutually exclusive arm, a replaced carry and one release of a moved resource | Use after a conditional move, a stale value on a back edge or a lost release duty |
 | Mixed product | Leave a bit unused and return the accompanying `Q<Unit>` | Lose the zero-width quantum owner or transfer it twice |
 | Explicit fanout | Check both inputs in all three uses. Both `fanout` and `reuse` on one fair measurement yield `00` and `11` with probability 1/2 each and zero mass elsewhere. | Reject a double move at the source. Check the single measurement in the history and detect independent resampling in the joint law. |
@@ -1865,8 +1921,8 @@ the `carry mut` rule for `qfor static`.
 
 ### Issue coverage by stage
 
-As of 24 December 2026, 132 issues carry the `0.4.0 TODO` label.
-Of the 125 open issues, 122 have stage markers in their titles.
+As of 24 December 2026, 133 issues carry the `0.4.0 TODO` label.
+Of the 126 open issues, 123 have stage markers in their titles.
 The tables group these by the stage at which the work should reach
 its stated scope. Three open issues have no stage marker.
 The review includes [seven closed records](#closed-design-records).
@@ -1929,9 +1985,10 @@ This proposal carries no release gate.
 
 ### Alpha
 
-| 58 issues · language and verification foundations | Design records |
+| 59 issues · language and verification foundations | Design records |
 | --- | --- |
 | [Shared lowering and the source CLI](#one-program-across-commands) | [#1435](https://github.com/MGYamada/Qleisli/issues/1435) |
+| [Work and memory budgets](#work-and-memory-budgets) | [#1439](https://github.com/MGYamada/Qleisli/issues/1439) |
 | [Classical and quantum ownership](#classical-and-quantum-ownership) | [#1374](https://github.com/MGYamada/Qleisli/issues/1374) |
 | [Unrestricted primitives](#unrestricted-primitives) | [#1431](https://github.com/MGYamada/Qleisli/issues/1431) |
 | [Static generation and the shared frontend](#one-definition-three-uses) | [#60](https://github.com/MGYamada/Qleisli/issues/60), [#61](https://github.com/MGYamada/Qleisli/issues/61), [#66](https://github.com/MGYamada/Qleisli/issues/66), [#669](https://github.com/MGYamada/Qleisli/issues/669), [#671](https://github.com/MGYamada/Qleisli/issues/671), [#1125](https://github.com/MGYamada/Qleisli/issues/1125) |

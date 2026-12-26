@@ -158,6 +158,14 @@ public names ([#405](https://github.com/MGYamada/Qleisli/issues/405)).
 Rerun the same checks on the migrated sources. Full M3 also covers the
 new language features and their independent evidence.
 
+For M3, replace fixed register cutoffs with
+[work and memory budgets](docs/src/design/qleisli-v0.4.md#work-and-memory-budgets)
+([#1439](https://github.com/MGYamada/Qleisli/issues/1439)). Check wide
+transfers structurally and version the Raw port encoding. Compare full
+readouts across commands under equal budgets. Count a capacity refusal
+against a successful peer at the same stage as a mismatch. Keep
+simulator memory settings independent of source checking.
+
 ### One definition, three uses
 
 [#669](https://github.com/MGYamada/Qleisli/issues/669) and [#1125](https://github.com/MGYamada/Qleisli/issues/1125) precede the joint proof and computation work. Retire
