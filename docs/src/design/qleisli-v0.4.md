@@ -146,6 +146,7 @@ localized replacement hint in v0.4.
 | `qfor const` | Write `qfor static`. Use `carry mut` for an exclusive update of the carry. |
 | Public `Op` and dedicated `Meaning` | Migrate to a checked callable, an independent reference and the actual access witnesses. Preserve every supported old obligation. |
 | Proposed `impl` and `qimpl` | Neither spelling, a compatibility alias nor an implicit implementation registry is admitted. |
+| Proposed `spec` declarations and bare preconditions | Define the independent reference with a pure `fn`. Put [`requires { P }` and `ensures { Q }`](#function-contracts) on the function being checked. Reject the old forms without aliases. |
 | Primitive `h(q)` | Call `qft1(q)` directly or add [`use std::gate::h;`](#keeping-h-calls) to keep calling `h(q)`. |
 | `toffoli`, `hadamard2`, `measure_z2` | Use `ccnot`, `qht::<2>` and `measure_z::<2>` with explicit tuple/register adapters as needed. |
 
@@ -489,7 +490,9 @@ shared reborrow of `&mut Bit<1>`. Evaluate the place once and leave
 the referent in place. This permission applies only to the test.
 
 ```qli
-fn pending(r: &Bit<1>) -> Bit<1> {
+fn pending(r: &Bit<1>) -> Bit<1>
+    ensures { result == !r.now }
+{
     if *r { 0 } else { 1 }
 }
 ```
@@ -560,6 +563,7 @@ remainder in `rest` without retaining a second owner of `part`. At last
 use, rebuild once from `rest` and `updated`. For `slot` the remainder
 is empty. Equivalent lowerings must preserve the same ownership and
 cleanup obligations. This translation grants no partial moves in source.
+This final write-back determines [`x.new` in a contract](#values-in-a-contract).
 
 #### Mutation and release
 
@@ -797,7 +801,8 @@ termination alone gives no finite worst-case cost.
 `oracle fn` marks a visible, checked classical definition. Reserve
 `oracle` in every identifier position, including module and qrate names.
 A named first-order function declares its per-oracle counts after the
-result type. An omitted clause declares zero.
+result type and any [contract clauses](#function-contracts). An omitted
+`queries(...)` clause declares zero.
 
 ```qli
 oracle fn marked(x: Bit<1>) -> Bit<1> {
@@ -824,6 +829,33 @@ For `phase_oracle`, a predicate that computes a `Bool` must explicitly
 return `Bit::<1>::from(flag)` with result type `Bit<1>`. Two calls to
 an oracle on the same `U32` input count as two queries. Copying the
 primitive result of one call leaves its count at one.
+
+### Preconditions for a coherent lift
+
+Fix the static arguments and discharge the static premises. Let `A`
+be the whole ordered input basis of the specialized oracle, including
+the initial values of borrowed inputs. Let `P` be the conjunction of
+the specialized value preconditions. A direct classical call on `a` needs
+`P(a)`. Both `bit_oracle` and `phase_oracle` require a checked proof of
+**`∀ a : A, P(a)`** before lifting. Never filter the declared basis
+by the precondition. The lift must act on arbitrary
+superpositions, including inputs entangled with a reference.
+
+```qli
+oracle fn only_one(x: Bit<1>) -> Bit<1>
+    requires { x == 1 }
+{
+    x
+}
+```
+
+Accept the classical call `only_one(1)`. Reject `only_one(0)` and both
+standard lifts of `only_one`. The basis input `0` violates the premise
+even if a particular caller prepares only `1`. A proof about the support
+of one state cannot discharge the full-domain obligation. v0.4.0 has
+no implicit restriction to a promise subspace or default action outside
+it. A proved size guard such as `n >= 1` at `n = 2` is compatible with
+either lift, subject to the usual synthesis and output checks.
 
 ### Ordered result of a lift
 
@@ -922,17 +954,138 @@ linear map.
 
 ## Specifications and evidence
 
+### Function contracts
+
+v0.4.0 introduces **`requires { P }` and `ensures { Q }` together**.
+Each verified caller must establish `P` for its arguments. The function
+may assume `P` and must establish `Q` for its implementation. This follows
+[Rattle's contract syntax](https://github.com/anthropics/rattle/blob/main/rattle/docs/GUIDE.md#contracts).
+The expressions use Qleisli names and have a checked interpretation in Lean.
+
+```qli
+fn identity(x: Bit<1>) -> Bit<1>
+    ensures { result == x }
+{
+    x
+}
+
+pub channel fn sample_nonempty<const n: Nat>() -> Bit<n>
+    requires { n >= 1 }
+    ensures { law == uniform_bits::<n, precision>() }
+{
+    sample_uniform::<n>()
+}
+```
+
+The first function moves `x` once. Its guarantee compares the returned bit
+with the value of `x` on entry. The second wraps the [register program](#a-register-program)
+and uses a separate pure function `uniform_bits` that gives every string
+weight `2^(-n)`. The wrapper excludes zero width. A call to
+`sample_nonempty::<0>()` fails at the call site even though
+`sample_uniform::<0>()` is valid.
+
+Put clauses after the signature, before any `queries(...)` and the
+function body. Each clause has mandatory braces enclosing one proposition.
+Accept either order and any number of clauses, including none. Conjoin
+all premises and all guarantees separately. Format the premises first.
+Preserve the order within each kind and the original source spans.
+
+Migrate a v0.3.x list of numeric premises to one clause per entry.
+For example, `requires n >= 1, n - 1 <= 3` becomes
+
+```qli
+requires { n >= 1 }
+requires { n - 1 <= 3 }
+```
+
+Check that each premise is well formed using only earlier premises.
+Reversing these two clauses leaves the subtraction unguarded. Check
+the guarantees and body under the full set of well-formed premises.
+When migrating an old `Op` constraint, retain the corresponding
+callable and provider checks. Braces alone cannot supply access.
+
+| Clause | What the checker must establish in v0.4.0 |
+| --- | --- |
+| `requires { P }` | Check the instantiated premises at each call. A generic caller may use its own established premises. [Coherent lifts](#preconditions-for-a-coherent-lift) require the premises on the whole basis. |
+| `ensures { Q }` about `result` | Check the actual classical value at every normal return, including early returns. This is partial correctness and supplies no termination guarantee. |
+| `ensures { law == ... }` | Prove almost-sure termination of the declared experiment and [full distribution agreement](#the-distribution-contract), including failure outcomes. |
+
+#### Values in a contract
+
+| Classical parameter | In `requires` | In `ensures` |
+| --- | --- | --- |
+| `x: T` | `x` at entry | The same entry value, even after a move |
+| `x: &T` | `x.now` | The shared referent `x.now`, unchanged throughout the loan |
+| `x: &mut T` | `x.old` at entry | `x.old` at entry and `x.new` at the end of this loan |
+
+Use these selectors only for the corresponding borrow mode.
+Reject bare `x` for an `&mut` parameter in either clause and reject
+`x.new` in a precondition. Bind `result` and `law` only in postconditions. The static
+`Nat` index `precision` is local to the independent reference expression
+of a distribution postcondition. Resolve these names locally and reject
+ambiguous bindings. Give the reference only entry data
+and static parameters, never the observed result or an updated value.
+
+```qli
+fn flip(x: &mut Bit<1>)
+    ensures { x.new == !x.old }
+{
+    if *x { *x = 0; } else { *x = 1; }
+}
+```
+
+In `flip`, the pure update takes `x.old` to `x.new`. There is one
+write-back and the ordinary result is `Unit`. A [returned reference](#returned-references)
+can keep the loan live past the return. For `slot`, a caller can write
+`1` through the result after passing in `0`. Reject a guarantee of
+`x.new == x.old` on `slot`. A guarantee about `x.new` must hold for
+every legal use of the returned loan. The caller may use that fact
+about the final value only when the loan ends, after nested reborrows
+have written back to their enclosing loan.
+
+These names denote mathematical values. Equality in a clause creates
+a proof obligation. Reading a value in a clause never runs code, moves
+an owner, copies a referent, reads a live qubit or incurs an oracle query.
+
+#### Which propositions can be written
+
+v0.4.0 already allows a return predicate to depend on an input.
+The source fragment admits static `Nat` comparisons, equality and
+disequality (`==`, `!=`) between same-typed finite classical values
+with supported equality, and the dedicated distribution form above.
+Build finite terms from literals, the in-scope values above and the
+admitted total, pure operations on those types, such as bit negation.
+Repeated clauses express conjunction.
+Thus `result == x` and `x.new == !x.old` both fit. A program that always
+returns zero can meet a return constraint on its width while failing
+the uniform law at every positive width.
+
+v0.5.0 extends this fragment with general dependent QDTS predicates,
+quantified statements in the supported logical contexts and named
+`contract` and `qontract` laws. A quantifier in a generated Lean goal,
+such as the full-basis condition for a lift, needs no source quantifier
+in v0.4.0.
+
+Keep the instantiated premises and guarantees in the checked interface
+through imports, higher-order specialization and lowering to the same
+first-order Core. Bind evidence to the resolved body, substitutions,
+reference dependencies and experiment. A caller may use a checked
+guarantee only after discharging its premises. Report a missing premise
+at the call and a failed guarantee at its clause. Reject unsupported or
+circular evidence. Never silently strengthen a precondition, discard a
+postcondition or insert a runtime assertion.
+
 ### What is being checked
 
 | Claim | Independent obligation |
 | --- | --- |
 | `contract` | An ordinary software condition, such as a range, shape or classical result constraint. |
 | `qontract` | An exact quantum condition, such as an operator equation, an instrument or a restoration law. |
-| `spec` | A classical probability law for the full observable output of a fixed experiment. |
+| `ensures { law == ... }` | A classical probability law for the full observable output of a fixed experiment. |
 | Access to a provider | An actual executable witness and its laws for the selected implementation, specialization and use. |
 
 Keep these judgments separate.
-Check ownership in the program and the executable `spec` body before
+Check ownership in the program and the independent reference `fn` before
 evaluating either. A mathematical statement may refer to a denotation
 repeatedly. Even a correct equality cannot excuse an invalid source move.
 
@@ -965,11 +1118,23 @@ its checked inverse restores the interface. Test controlled +1 and
 
 ### The distribution contract
 
-Use `spec name<const m: Nat>(...) -> Distribution<m, B>` for a fixed
-finite interface. A size-dependent declaration also binds the static
-size, for example `spec reference<const N: Nat, const m: Nat>(x: Input<N>) -> Distribution<m, Output<N>>`.
-The body supplies an independent classical reference. The output type
-fixes the entire outcome space, including declared failures.
+Write the reference as an ordinary pure classical function. For a fixed
+interface use `fn reference<const m: Nat>(x: A) -> Distribution<m, B>`.
+For a family, the reference and the provider's postcondition have the
+following forms, shown without their bodies.
+
+```text
+fn reference<const N: Nat, const m: Nat>(x: Input<N>) -> Distribution<m, Output<N>>
+
+channel fn run<const N: Nat>(x: Input<N>) -> Output<N>
+    ensures { law == reference::<N, precision>(x) }
+```
+
+The output type fixes the entire outcome space, including declared
+failures. Check the reference independently of any provider. Multiple
+implementations can use it. In the clause, `precision` ranges over the
+index `m` in the theorem below. The equality states exact agreement with
+the certified limit. It selects no particular precision at runtime.
 
 For each admissible size `N`, precision `m` and input `a`, the total,
 uniformly computable generator `S(N,m)(a)` gives a finite distribution.
@@ -981,7 +1146,22 @@ in the effective parameters. This is required even if no consumer
 selects a precision at runtime.
 
 Fix the actual provider `f_N`, the classical experiment, input encoding,
-output ordering and decoder. Compare full laws in total variation.
+output ordering, decoder and failure policy. Reject an ambiguous
+observation. For every admitted size let `A_N` contain exactly the
+inputs satisfying the declared premises. This restriction applies to
+the experiment. It cannot narrow the input basis of a standard oracle
+lift inside it.
+
+For each such input, sum the original probabilities of **all terminal
+outcomes** before any conditioning. The sum must be one. Declared
+failures count toward this sum. Missing mass denotes nontermination
+and must never be renormalized away. For example, an experiment that
+returns `0` with probability one half and diverges otherwise satisfies
+`ensures { result == 0 }` but violates a point-mass law at zero.
+Almost-sure termination alone implies neither success with probability
+one, termination on every path nor finite expected cost.
+
+Compare the full laws in total variation.
 
 ```text
 dTV(P,Q) = (1/2) Σ_b |P(b) − Q(b)|
@@ -1484,7 +1664,8 @@ outputs and sampling limits unchanged.
 **QLT** parses tests separately from program source. Check finite exact
 `denote` comparisons against independent Fourier and permutation
 references, including QFT2, QFT3 and an arithmetic client. A standalone
-`spec` test supplies an input, precision and independent exact weights.
+test of a reference `fn` supplies an input, precision and independent
+exact weights. This finite check cannot prove a provider's full law.
 It needs no invented provider, simulator or target. A different but
 normalized law must fail the assertion. Use the shared execution bridge
 for closed protocols and QCP's structural metrics for `cost`.
@@ -1519,9 +1700,10 @@ exact witness independently in Lean. Include phase, axis, restoration
 and instrument counterexamples.
 
 **QDB-5 is a release gate.** Start only from an independently established
-specification, quantum-law or access failure. Freeze the requirements,
-their dependency closure, assumptions, precision, providers required
-by the claim, imports and verification settings. Generate a bounded
+specification, quantum-law or access failure. Freeze both clause sets,
+the independent reference functions, their dependency closure,
+assumptions, precision, providers required by the claim, imports and
+verification settings. Generate a bounded
 implementation-only diff and recheck every original obligation on the
 candidate. Keep the requirement identity fixed while recording distinct
 implementation identities. Present a checked proposal only after all
@@ -1731,10 +1913,11 @@ source-to-Core correspondence requires independent Lean validation.
 | --- | --- |
 | [One-qubit Fourier gate](#keeping-h-calls) | With and without the implicit prelude, check direct `qft1(q)`, imported `h(q)` and the missing-import diagnostic. Compare exact operators, wire order and gate counts, including permitted controlled and adjoint uses. Reject a second use of the input owner. |
 | Source | Check positive and negative cases independently of the implementation. Include classical and quantum higher-order calls, erasure, capture refusal, zero-width interfaces, wrong effects, conflicting loans and exhausted limits. |
-| Borrowing | Compare the [borrowed calls](#borrowing-mutation-and-release) with explicit pure functions. Check both inputs to [`set_one`](#returned-references) in all three uses. Reject a changed shared value, a false origin, an early loan end or a missing or duplicated write-back even when the ordinary result agrees. |
+| [Function contracts](#function-contracts) | Round-trip absent, individual, paired and repeated clauses. Reject missing braces, retired declarations, a false premise, a false conjunct and a stale imported guarantee. Compare Core obligations across commands. Test the zero-width call, the constant-zero counterexample and the [half-divergent experiment](#the-distribution-contract). |
+| Borrowing | Compare the [borrowed calls](#borrowing-mutation-and-release) with explicit pure functions. Check both inputs to [`set_one`](#returned-references) and [`flip`](#values-in-a-contract). Reject a bare exclusive parameter in a clause, a changed shared value, a false origin, an early loan end or a missing or duplicated write-back even when the ordinary result agrees. Exercise all three uses of `set_one`. |
 | Lens lowering | Check `(a, b) ↦ (1 − a, b)` on all four bit pairs in an internal test. Require one transfer of the pair and one reconstruction. Reject passing the original pair by value to both `get` and `put` even if the output bits agree. |
 | Guards and references | Test [`pending`](#reading-a-guard) on both bits. Check an initial and a later false guard. Reject a consumed carry flag and a reference returned through a local callable before erasure. |
-| Oracles | Compare the [ordered result](#ordered-result-of-a-lift) across a qrate boundary. Reject swapped updates and an omitted zero-width field. Check [prefix bounds](#counts-on-returns-and-prefixes) before and after a query, a normal return and an unequal early return. |
+| Oracles | Compare the [ordered result](#ordered-result-of-a-lift) across a qrate boundary. Exercise the [direct call and both lift refusals](#preconditions-for-a-coherent-lift). Reject swapped updates and an omitted zero-width field. Check [prefix bounds](#counts-on-returns-and-prefixes) before and after a query, a normal return and an unequal early return. |
 | Control and repetition | Test [same-interface checks](#control-and-repetition) at zero width. Reject unequal ports even at power zero and refuse missing control evidence on matching ports. |
 | Quantum views | Compare [exclusive targets](#exclusive-targets) and [coherent controls](#coherent-controls) with explicit owner flow in Lean. Check ordered axes, exact phase, entangled references and both CNOT examples. Reject an in-range misrouting, an altered branch sign, overlapping views, missing control evidence and a lost or duplicated root. |
 | Generation | Compare one pure helper across all three uses. For `qfor static`, check explicit and implicit `yield` with `carry mut` and reject a plain exclusive carry. Exercise both quantum runtime loops with tuple and single-owner cases. |
@@ -1846,10 +2029,14 @@ partition the finite input exhaustively and disjointly, with compatible
 owner flow, phase and access on every arm.
 
 The shared Lean proof and classical computation DSL and the separate
-Lean interop program are scheduled across v0.4.1–v0.4.9. Broader
-classical indices, general dependent result specifications, public
-`requires`, `!{...}`, broader inference, automatic quantum cleanup
-experiments and runtime `for` and `qfor` belong to later work. No
+Lean interop program are scheduled across v0.4.1–v0.4.9. v0.5.0 extends
+the existing clauses to dependent predicates such as
+`ensures { R(x, result) }` and provider requirements such as
+`requires { IsAdjointable(f) }`. The latter needs the selected executable
+reverse operation and its checked laws. Keep the full distribution
+theorem whenever `law` is requested. Broader classical indices,
+`!{...}`, broader inference, automatic quantum cleanup experiments
+and runtime `for` and `qfor` belong to later work. No
 v0.4.0 requirement depends on their completion or on delivering the
 [six v1 algorithm families](../imaginary-v1/index.md).
 
@@ -1884,7 +2071,7 @@ A stage conveys neither completion nor a separate release gate.
   offline repair qualification belongs to release.
 
 The maintainer settled the named-call view forms, the two oracle lift
-spellings, the `spec` signature, ordinary surface extensions and binary
+spellings, ordinary surface extensions and binary
 callable combinators in the 18 December review. Both classical loops return
 `Unit`. Division and remainder take only a static positive divisor and
 round Euclidean, and runtime divisors move to v0.5.0
@@ -1892,6 +2079,13 @@ round Euclidean, and runtime divisors move to v0.5.0
 and displays the ASCII banner before the first prompt. It keeps counts text-only and uses
 `qlirgo check-interface` for the online check. These decisions take
 precedence over conflicting examples in the linked discussions.
+
+The 24 December [function contract decision](#function-contracts)
+in [#744](https://github.com/MGYamada/Qleisli/issues/744) supersedes
+the 18 December reference declaration syntax. [#332](https://github.com/MGYamada/Qleisli/issues/332)
+checks both clauses in v0.4.0. [#1060](https://github.com/MGYamada/Qleisli/issues/1060)
+and [#1113](https://github.com/MGYamada/Qleisli/issues/1113) extend their
+interpretation in v0.5.0.
 
 The 21 December [ownership decision](#classical-and-quantum-ownership)
 in [#1374](https://github.com/MGYamada/Qleisli/issues/1374) ends the
@@ -1944,7 +2138,7 @@ This proposal carries no release gate.
 | [View syntax, exclusive access and static iteration](#scoped-views-and-finite-iteration) | [#36](https://github.com/MGYamada/Qleisli/issues/36), [#863](https://github.com/MGYamada/Qleisli/issues/863), [#870](https://github.com/MGYamada/Qleisli/issues/870) |
 | [Partial channels, runtime loops and ordered exits](#runtime-loops) | [#344](https://github.com/MGYamada/Qleisli/issues/344), [#885](https://github.com/MGYamada/Qleisli/issues/885), [#980](https://github.com/MGYamada/Qleisli/issues/980) |
 | [First-order oracle accounting](#oracle-calls-and-exact-query-counts) | [#1208](https://github.com/MGYamada/Qleisli/issues/1208) |
-| [Classical laws, quantum obligations and actual providers](#what-is-being-checked) | [#332](https://github.com/MGYamada/Qleisli/issues/332), [#341](https://github.com/MGYamada/Qleisli/issues/341), [#744](https://github.com/MGYamada/Qleisli/issues/744), [#838](https://github.com/MGYamada/Qleisli/issues/838) |
+| [Function contracts](#function-contracts), [quantum obligations and actual providers](#what-is-being-checked) | [#332](https://github.com/MGYamada/Qleisli/issues/332), [#341](https://github.com/MGYamada/Qleisli/issues/341), [#744](https://github.com/MGYamada/Qleisli/issues/744), [#838](https://github.com/MGYamada/Qleisli/issues/838) |
 | [Proof environment, analytic completion and proof-only choice](#proof-checking-and-the-analytic-boundary) | [#677](https://github.com/MGYamada/Qleisli/issues/677), [#886](https://github.com/MGYamada/Qleisli/issues/886), [#1000](https://github.com/MGYamada/Qleisli/issues/1000) |
 | [Indexed representation and structural induction](#nat-indexed-qirf) | [#884](https://github.com/MGYamada/Qleisli/issues/884) |
 | [Canonical IR, generic contracts and rewrite authority](#one-core-and-a-distinct-circuit-ir) | [#153](https://github.com/MGYamada/Qleisli/issues/153), [#273](https://github.com/MGYamada/Qleisli/issues/273), [#382](https://github.com/MGYamada/Qleisli/issues/382), [#625](https://github.com/MGYamada/Qleisli/issues/625) |
