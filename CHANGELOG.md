@@ -19,6 +19,10 @@ development milestones from the scope of their evidence.
 
 ## 0.3.5 — 2026-12-23
 
+- Use the qlirgo companion with qlidoc records replayed against the
+  0.3.5 standard library. The records cover the identity measurement,
+  the Bell pair and the Lean theorem `Qleisli.QftGraph.check_fourier`.
+
 - Update the unpublished qlirgo companion to test two refusals separately.
   Nested manifests cannot declare dependencies, and a consumer cannot
   write its lock file inside a dependency's captured inputs. Keep all
