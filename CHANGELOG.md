@@ -6,6 +6,11 @@ development milestones from the scope of their evidence.
 
 ## Unreleased
 
+- Specify how v0.4.0 reuses static functions and checks
+  `requires { IsControllable(f) }` in phase estimation. Define finite
+  contract expressions, classical branch facts, proof visibility across
+  qrates and the distinction between instance and family guarantees.
+  This changes the design target only.
 - Specify `requires { P }` and `ensures { Q }` together for v0.4.0.
   Replace the proposed `spec` declaration with independent reference
   functions and distinguish return predicates from full distribution
