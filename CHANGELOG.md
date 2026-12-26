@@ -19,6 +19,11 @@ development milestones from the scope of their evidence.
 
 ## 0.3.5 — 2026-12-23
 
+- Update the unpublished qlirgo companion to test two refusals separately.
+  Nested manifests cannot declare dependencies, and a consumer cannot
+  write its lock file inside a dependency's captured inputs. Keep all
+  four workspace locks unchanged.
+
 - Prepare the 0.3.5 compiler, native checker and tooling library with the
   source-linked qlirgo companion. Require separate review of the candidate
   tree and all four original companion locks.
