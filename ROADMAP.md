@@ -192,6 +192,12 @@ answer three different questions ([#751](https://github.com/MGYamada/Qleisli/iss
 can establish a supported family claim. General production symbolic
 acceptance has a later milestone.
 
+For [exact dyadic phases](docs/src/design/qleisli-v0.4.md#phase-precision-and-budgets),
+replace fixed exponent cutoffs with explicit work and storage budgets
+([#836](https://github.com/MGYamada/Qleisli/issues/836)). Require a
+sixteenth-turn `apply_contract` check with sparse R∞ coefficients.
+Keep the R₃ rule that the reduced denominator divides eight.
+
 The adopted v0.4.0 runtime forms are classical `loop` and `while`, quantum
 `qloop` and classically guarded `qwhile`. Only the two quantum loops admit
 `qbreak`, which transfers the complete ordered carry to the result ([#885](https://github.com/MGYamada/Qleisli/issues/885),

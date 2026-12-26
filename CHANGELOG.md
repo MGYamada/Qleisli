@@ -10,6 +10,9 @@ development milestones from the scope of their evidence.
   explicit conversions to and from affine bits and integers. Document
   how to reuse one measurement and how to check ownership before lowering.
   This changes the design target only.
+- Specify phase budgets for v0.4.0 in place of fixed exponent cutoffs.
+  Require exact sixteenth-turn contracts in R∞ and preserve the R₃
+  domain restriction.
 - Specify `use std::gate::h;` for v0.4.0 clients that keep calling `h(q)`.
   The checked library wrapper calls the one-qubit primitive `qft1` once.
 - Track a register `basis` table and a sixteenth turn in the same program.

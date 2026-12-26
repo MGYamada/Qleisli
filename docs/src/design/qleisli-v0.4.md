@@ -243,20 +243,66 @@ operation returning `Option<U32>` produces an affine enum.
 
 ### Exact phase literals
 
-`phase::<j,d>(q)` uses checked static arguments with `j < 2^d`.
+Evaluate the two static expressions in `phase::<j,d>(q)` as natural
+numbers. Require `j < 2^d` before reduction. Equivalently, the bit
+length of `j` must be at most `d`, counting zero as having length zero.
+This comparison avoids constructing `2^d`.
+
 `phase::<0x1p-3>(q)` uses one closed literal in turns. Both denote
 `diag(1, exp(2πit))`, with `t = j/2^d` or `t = s·2^e`. The literal
 grammar is `-?0x[0-9A-Fa-f]+p[+-]?[0-9]+` with hexadecimal integer
 significand and decimal exponent. It applies only to the resolved
 primitive. Preserve shadowing, the original bytes and their span.
 
-Reduce generated literals modulo one. Print zero as `0x0p0` and other
-residues as `0xnp-k` for odd lowercase hexadecimal `n` and decimal `k`.
-Reparse generated output canonically, including numerators wider than
-128 bits. `0x8p-6`, `0x1p-3` and the pair `1,3` denote the same eighth
-turn. In R₃ the reduced denominator must divide eight. A sixteenth turn
-fails with `coefficient_domain` there and is eligible in R∞ subject to
-limits. Lean reconstructs the exact phase independently from the source.
+Use arbitrary-precision integers for literal operands and phase
+numerators. Reduce the one-literal form modulo one for generated source.
+Print zero as `0x0p0` and other residues as `0xnp-k` for odd lowercase
+hexadecimal `n` and decimal `k`. Reparse generated output canonically,
+including numerators wider than 128 bits. Lean independently reconstructs
+the exact turn from the original source and checks the artifact and
+selected coefficient domain.
+
+#### Phase precision and budgets
+
+Remove the finite and legacy `k <= 8` cutoff and replace the hierarchy's
+`k <= 1000000` ceiling with finite work and memory budgets. Neither
+the written nor the reduced denominator exponent has a fixed cutoff.
+For both phase forms, charge for input bytes, integer storage,
+normalization, sparse arithmetic and transport. Rust and Lean independently
+check the same costs before expensive work or allocation. Preserve
+earlier wire formats under their original versions. A typed capacity
+refusal reports the stage, counter, limit, requested amount and source span.
+
+Decide domain membership for each gate after reducing its turn and
+before combining rotations. In R₃ the reduced denominator must divide
+eight. Thus `phase::<64,9>` gives one eighth even though the written
+exponent is nine. Increasing a budget cannot admit a sixteenth turn there.
+The following cases assume sufficient budgets.
+
+| Phase arguments | R₃ | R∞ |
+| --- | --- | --- |
+| `0x8p-6`, `0x1p-3`, `1,3` or `64,9` | Accept one eighth | Accept one eighth |
+| `0x1p-4` or `1,4` | Report `coefficient_domain` at the phase | Accept one sixteenth |
+| `1,9` or `0x1p-1000001` | Report `coefficient_domain` at the phase | Accept the exact written turn |
+| `512,9` | Reject the out-of-range numerator | Reject the out-of-range numerator |
+
+#### Exact phases in function contracts
+
+The eighth-root coefficients of the finite matrix checker cannot
+represent a primitive sixteenth root of unity. In R∞ use sparse exact
+coefficients for matrix entries and arithmetic throughout contract
+checking. Preserve the exact embedding of the earlier coefficients.
+Lean must check the operator equation on the original implementation
+and reference, including phase. Rounding, sampling and equality up to
+global phase cannot establish this equation.
+
+Exercise the pure `apply_contract(implementation, reference, q)` on
+one qubit. The implementation applies `phase::<0x1p-4>` once. The
+reference applies `phase::<1,5>` twice on the same wire. In R∞ require
+acceptance of the common operator `diag(1, exp(2πi/16))`. Replace the
+reference with one `phase::<1,3>` and require an equation failure.
+In R₃ test the sixteenth turn separately and retain the eighth-turn
+positive control.
 
 ### Ordinary expressions and modules
 
@@ -1730,6 +1776,7 @@ source-to-Core correspondence requires independent Lean validation.
 | Area | Evidence to collect |
 | --- | --- |
 | [One-qubit Fourier gate](#keeping-h-calls) | With and without the implicit prelude, check direct `qft1(q)`, imported `h(q)` and the missing-import diagnostic. Compare exact operators, wire order and gate counts, including permitted controlled and adjoint uses. Reject a second use of the input owner. |
+| [Phase precision](#phase-precision-and-budgets) | Compare Rust and Lean one unit below, at and above each budget. Only the last case exceeds the limit. Check both domains and the [exact contract](#exact-phases-in-function-contracts) with its altered reference. |
 | Source | Check positive and negative cases independently of the implementation. Include classical and quantum higher-order calls, erasure, capture refusal, zero-width interfaces, wrong effects, conflicting loans and exhausted limits. |
 | Borrowing | Compare the [borrowed calls](#borrowing-mutation-and-release) with explicit pure functions. Check both inputs to [`set_one`](#returned-references) in all three uses. Reject a changed shared value, a false origin, an early loan end or a missing or duplicated write-back even when the ordinary result agrees. |
 | Lens lowering | Check `(a, b) ↦ (1 − a, b)` on all four bit pairs in an internal test. Require one transfer of the pair and one reconstruction. Reject passing the original pair by value to both `get` and `put` even if the output bits agree. |
