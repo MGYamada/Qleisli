@@ -12,7 +12,7 @@ import time
 
 from check_ratification_packet import json_object
 from check_release_ready import require
-from v034_companion import ARCHIVE, GNU, SUPPORT, TOOLS, encode, identity, pin
+from v034_companion import ARCHIVE, GNU, SUPPORT, TOOLS, VERSION, encode, identity, pin
 from v034_transfer import put, read
 from verify_v033_acquisition import MUSL, TARGETS, file_id, pin as checked_pin
 import v034_trial as trial
@@ -167,7 +167,14 @@ def run(work, report, snapshot, prefix):
     route = routes(acquired, snapshot)
     trial.unexpired(acquired, int(time.time()))
     check_pass(report, acquired)
-    packages = {report["package"]: "upstream_asset", ARCHIVE: "companion_asset", SUPPORT: "support_crate"}
+    support = SUPPORT
+    if acquired["product_version"] == "0.3.5":
+        import v035_pair
+        v035_pair.check_report(report, snapshot)
+        support = v035_pair.SUPPORT
+    else:
+        require(acquired["product_version"] == snapshot["product_version"] == VERSION, "wrong pair version")
+    packages = {report["package"]: "upstream_asset", ARCHIVE: "companion_asset", support: "support_crate"}
     require(len(packages) == 3, "overlapping archives")
     for name, field in packages.items():
         require(identity(read(work / name, 256 << 20)) == snapshot[field], "changed approved archive")

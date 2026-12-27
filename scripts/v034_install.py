@@ -31,8 +31,13 @@ import v034_tool_images
 SYSTEM = "/usr/bin:/bin:/usr/sbin:/sbin"
 
 
-def trial_version(report):
-    """Keep the two authenticated 0.3.5 profiles separate from activated installations."""
+def trial_version(report, snapshot=None):
+    """Keep source trials, published pairs and installed operations separate."""
+    import v035_pair
+    if report.get("format") == v035_pair.FORMAT:
+        require(snapshot is not None, "missing published pair snapshot")
+        v035_pair.check_report(report, snapshot)
+        return v035_pair.VERSION
     acquired = report.get("acquisition", {})
     profiles = {"qleisli.v035-candidate-observation": ("candidate", ("initial", "replay")),
                 "qleisli.v035-public-observation": ("public", ("public_initial", "public_replay"))}
@@ -64,7 +69,7 @@ def pair(prefix, snapshot):
 
 
 def mac_preflight(work, report, snapshot):
-    version = trial_version(report)
+    version = trial_version(report, snapshot)
     target, archive = report["target"], work / report["package"]
     require_native_target(target)
     run("/usr/bin/xcrun", "stapler", "validate", archive)
@@ -96,7 +101,7 @@ def mac_install(work, report, snapshot, disconnected):
 
 
 def mac_verify(report, snapshot, disconnected):
-    version = trial_version(report)
+    version = trial_version(report, snapshot)
     identifier, location = component(report["target"], version)
     install = report["macos"]
     require(install["installer_client_profile"] == (OFFLINE_PROFILE if disconnected else None),
@@ -117,7 +122,7 @@ def mac_verify(report, snapshot, disconnected):
 
 
 def linux_install(work, report, snapshot, disconnected):
-    version = trial_version(report)
+    version = trial_version(report, snapshot)
     from audit_linux_runtime import network_snapshot
     from rehearse_linux_package import REQUEST, audit_extracted_package
     previous = report["original_namespace"] if disconnected else None
@@ -152,10 +157,10 @@ def child(work, expected, port, disconnected):
     report = json_object(raw, "native pass")
     require(report["mode"] in ("online", "fresh_offline", "replay")
             and disconnected == (report["mode"] != "online"), "incorrect isolation request")
-    version = trial_version(report)
+    snapshot = snapshot_file(work, report)
+    version = trial_version(report, snapshot)
     mac = report["target"] != GNU
     network = check_network(port, mac, disconnected)
-    snapshot = snapshot_file(work, report)
     trial.unexpired(report["acquisition"], int(time.time()))
     old = work / "old-checker"
     require(digest(read(old, 256 << 20)) == report["legacy_sha256"], "wrong refusal control")
@@ -193,6 +198,8 @@ def child(work, expected, port, disconnected):
 
 def launch(work, report, snapshot):
     trial.private(work)
+    if trial_version(report, snapshot) == "0.3.5" and report["acquisition"]["stage"] in ("pair", "installed"):
+        require(snapshot_file(work, report) == snapshot, "different published pair snapshot")
     disconnected = report["mode"] != "online"
     mac = report["target"] != GNU
     if mac:

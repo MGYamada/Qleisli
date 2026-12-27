@@ -47,7 +47,18 @@ def natural(value):
     return type(value) is int and 0 < value < 2**64
 
 
-def check_policy(policy, version, *, published=False):
+def check_pair(policy, phase, route, target):
+    """Require an independently selected v0.3.5 operation, route and native host."""
+    require(phase in ("pair_initial", "pair_replay", "installed") and route in ("crates_io", "prebuilt")
+            and target in TARGETS, "unsupported published pair selection")
+    companion = MUSL if target == GNU and route == "prebuilt" else target
+    require(policy["stage"] == ("installed" if phase == "installed" else "pair")
+            and ("replay_sha256" in policy) == (phase == "pair_replay")
+            and policy["route"] == route and policy["target"] == target
+            and policy["companion_target"] == companion, "wrong published pair operation, route or target")
+
+
+def check_policy(policy, version, *, published=False, pair=None):
     fields = {"source_commit", "requirements_sha256", "os_abi", "stage", "clock", "max_offline_seconds",
               "key_sha256", "snapshot_sha256", "revocations_sha256"}
     stage = policy["stage"]
@@ -66,7 +77,10 @@ def check_policy(policy, version, *, published=False):
     routes = ("candidate",) if stage in ("candidate", "public") else ("crates_io", "prebuilt")
     require(route in routes, "route does not match acquisition stage")
     target, companion = policy["target"], policy["companion_target"]
-    if version == "0.3.5":
+    if pair is not None:
+        require(version == "0.3.5" and published is False, "ambiguous acquisition profile")
+        check_pair(policy, *pair)
+    elif version == "0.3.5":
         expected = "public" if published else "candidate"
         require(stage == expected and target == companion, f"only native v0.3.5 {expected} trials are supported")
     require(target in TARGETS and ((target == GNU and companion == MUSL)
@@ -196,13 +210,13 @@ def check_compatibility(raw, snapshot, version):
             f"unsupported v{version} pair declaration")
 
 
-def signed_inputs(args, *, version, published=False):
+def signed_inputs(args, *, version, published=False, pair=None):
     """Authenticate the selected stage before allowing access to installation inputs."""
     expected_namespace = namespace(version)
     raw_policy = bounded(args.policy)
     require(digest(raw_policy) == pin(args.policy_sha256), "untrusted acquisition policy")
     policy = json_object(raw_policy, "acquisition policy")
-    check_policy(policy, version, published=published)
+    check_policy(policy, version, published=published, pair=pair)
     public_key = bounded(args.key)
     raw = bounded(args.records / "snapshot.json")
     revoked = bounded(args.records / "revocations.json")
@@ -239,8 +253,8 @@ def signed_inputs(args, *, version, published=False):
     return policy, snapshot, revocations, now
 
 
-def verify(args, *, version=VERSION, published=False):
-    policy, snapshot, revocations, now = signed_inputs(args, version=version, published=published)
+def verify(args, *, version=VERSION, published=False, pair=None):
+    policy, snapshot, revocations, now = signed_inputs(args, version=version, published=published, pair=pair)
     for name, path in ARCHIVES.items():
         check_asset(snapshot[name], getattr(args, path))
     completed = int(time.time())
