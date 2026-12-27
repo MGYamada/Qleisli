@@ -142,6 +142,8 @@ to the three-host relink and Mac review workflows. Their original
 `v034-` paths default to v0.3.4. The unsigned ZIP reader compares the
 three packages with the selected CI tooling crate. The separate native
 measurement requires owner-approved criteria and issues no release decision.
+Follow the [v0.3.5 Mac distribution procedure](../../release/v0.3.5-distribution.md)
+for the separate owner decision on each installer and its two encrypted copies.
 
 For v0.3.4, run the [three-host relink workflow](../workflows/v034-relink-rehearsal.yml)
 on the reviewed source commit. Supply both the commit and its tree. The controller

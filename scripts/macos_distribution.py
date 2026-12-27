@@ -10,6 +10,7 @@ import tomllib
 
 import check_v033_requirements as criteria
 import check_v034_requirements as v034
+import check_v035_requirements as v035
 import v032_distribution as previous
 from check_ratification_packet import ROOT, exact_keys, json_object, read_file
 from check_release_ready import COMMIT, SHA, digest, git, require, resolve_requirements_commit
@@ -18,7 +19,7 @@ from stable_readiness import positive_id
 from stage_github_macos_signing_input import MAX_COMPONENT
 
 VERSION = criteria.PRODUCT_VERSION
-PROFILES = {item.PRODUCT_VERSION: item for item in (criteria, v034)}
+PROFILES = {item.PRODUCT_VERSION: item for item in (criteria, v034, v035)}
 PREFIX = previous.PREFIX
 SELECTED = ("source_commit", "target", "run_id", "attempt", "artifact_id", "artifact")
 
@@ -34,8 +35,7 @@ def input_path(version):
 
 
 def unsigned_inputs(data, version=VERSION):
-    # 0.3.5 is an unsigned review profile only. Keep the signing allowlist separate.
-    require(version in (*PROFILES, "0.3.5"), "unsupported Mac rehearsal version")
+    require(version in PROFILES, "unsupported Mac rehearsal version")
     inputs = json_object(data, f"release/v{version}-unsigned-macos.json")
     exact_keys(inputs, set(TARGETS), f"both v{version} Mac inputs")
     for target, item in inputs.items():
@@ -67,6 +67,18 @@ def unsigned_inputs(data, version=VERSION):
     return inputs
 
 
+def check_rehearsals(records, scope):
+    """Match both approved Mac rows to the independent three-host inventory."""
+    hosts = scope["distribution"]["unsigned_rehearsals"]
+    for target, row in records.items():
+        host = hosts[target]
+        expected = dict(artifact_id=row["artifact_id"], run_id=int(row["run_id"]),
+                        attempt=int(row["attempt"]), zip_sha256=row["artifact"]["sha256"])
+        require(same({key: host[key] for key in expected}, expected)
+                and host["executables"]["qleisli-kernel"] == row["checker"]["sha256"],
+                "Mac input differs from the approved host rehearsal")
+
+
 def preflight(selection, approval_commit, *, root=ROOT, api=None):
     """Run on protected main before requesting access to the signing environment."""
     source = selection["source_commit"]
@@ -76,7 +88,8 @@ def preflight(selection, approval_commit, *, root=ROOT, api=None):
     inputs = input_path(version)
     profile = PROFILES[version]
     raw = read_file(root, inputs)
-    record = unsigned_inputs(raw, version)[selection["target"]]
+    records = unsigned_inputs(raw, version)
+    record = records[selection["target"]]
     require(same(selection, {key: record[key] for key in SELECTED}), f"unexpected v{version} unsigned selection")
     resolve_requirements_commit(root, approval_commit)
     approval = json_object(git(root, "--no-replace-objects", "show", f"{approval_commit}:{profile.APPROVAL}"),
@@ -91,6 +104,17 @@ def preflight(selection, approval_commit, *, root=ROOT, api=None):
     binding = dict(path=inputs, sha256=digest(raw))
     require(raw == reviewed and requirements["scope"].get("macos_inputs") == binding,
             f"Mac inputs differ from the v{version} requirements")
+    if version == v035.PRODUCT_VERSION:
+        # The reviewed sequence is C -> R -> A. Later controllers also contain the
+        # same approval file, but are not the commit recording that decision.
+        for commit, parent in ((base, source), (approval_commit, base)):
+            parents = git(root, "--no-replace-objects", "rev-parse", f"{commit}^@").decode().splitlines()
+            require(parents == [parent], "expected the original v0.3.5 criteria and approval commits")
+        check_rehearsals(records, requirements["scope"])
+        for commit, path in ((base, profile.REQUIREMENTS), (base, profile.REVIEW),
+                             (approval_commit, profile.APPROVAL)):
+            require(read_file(root, path) == git(root, "--no-replace-objects", "show", f"{commit}:{path}"),
+                    "controller differs from the approved v0.3.5 records")
     result = profile.check(root, base, approval_commit, candidate=source, api=api)
     require(result["source_tree"] == record["source_tree"], "unsigned source tree mismatch")
     return result | dict(macos_inputs=binding, target=selection["target"], artifact_id=selection["artifact_id"])

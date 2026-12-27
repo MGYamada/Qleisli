@@ -105,13 +105,17 @@ class HostSource(unittest.TestCase):
         self.assertEqual(mac.unsigned_inputs(encode(records), VERSION), records)
         with self.assertRaises(ValueError):
             mac.unsigned_inputs(encode(records), "0.3.4")
-        with self.assertRaises(ValueError):
-            mac.input_path(VERSION)
+        self.assertEqual(mac.input_path(VERSION), "release/v0.3.5-unsigned-macos.json")
+        with patch.object(stage, "git", side_effect=[manifest, SOURCE["tree"].encode(), manifest]):
+            self.assertEqual(stage.source_product(SOURCE["commit"], distribution=True), (VERSION, SOURCE["tree"]))
+            with self.assertRaisesRegex(ValueError, "exclusive"):
+                stage.source_product(SOURCE["commit"], unsigned_version=VERSION, distribution=True)
         for target in records:
             with self.assertRaises(ValueError):
                 mac.signing_input(records[target])
+            self.assertNotEqual(mac.component(target, VERSION)[1], records[target]["install_location"])
             with self.assertRaises(ValueError):
-                mac.component(target, VERSION)
+                mac.component(target, "0.3.6")
 
     def test_recorded_refusals_require_unchanged_executables(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -181,6 +185,7 @@ class Measurements(unittest.TestCase):
                           (rules[0], dict(reviewers=[owner, owner])), (owner, dict(type="Team")),
                           (owner["reviewer"], dict(id=12)), (policies, dict(total_count=2)),
                           (policies["branch_policies"][0], dict(type="tag")),
+                          (policies["branch_policies"][0], dict(id=13)),
                           (policies["branch_policies"][0], dict(name="*"))):
             with self.subTest(change=edit), patch.dict(obj, edit), self.assertRaises(ValueError):
                 check()

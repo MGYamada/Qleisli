@@ -124,8 +124,8 @@ def dispatch(raw, expected, controller):
     return plan, rows
 
 
-def protected_dispatch():
-    """Read the owner dispatch before applying a release-specific plan schema."""
+def protected_controller():
+    """Verify the owner and the exact controller on the first protected main dispatch."""
     env = os.environ
     require(env["GITHUB_REPOSITORY"] == REPO and env["GITHUB_REPOSITORY_ID"] == "1388276590"
             and env["GITHUB_ACTOR_ID"] == "26708589" and env["GITHUB_ACTOR"] == "MGYamada"
@@ -135,7 +135,13 @@ def protected_dispatch():
     head = env["GITHUB_SHA"]
     require(git("rev-parse", "HEAD").decode().strip() == head == env["GITHUB_WORKFLOW_SHA"],
             "unexpected controller")
-    return base64.b64decode(env["NATIVE_PLAN"], validate=True), env["PLAN_SHA256"], head
+    return head
+
+
+def protected_dispatch():
+    """Read the owner dispatch before applying a release-specific plan schema."""
+    head = protected_controller()
+    return base64.b64decode(os.environ["NATIVE_PLAN"], validate=True), os.environ["PLAN_SHA256"], head
 
 
 def inputs():

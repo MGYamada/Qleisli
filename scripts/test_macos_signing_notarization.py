@@ -294,6 +294,16 @@ class InstallationTests(unittest.TestCase):
                 self.check_installation()
             self.product["install_location"] = "/Library/Qleisli/0.3.3"
             self.check_installation()
+            for version in ("0.3.4", "0.3.5"):
+                self.args.distribution_version = version
+                self.product["component"]["version"] = version
+                with self.assertRaisesRegex(PacketError, "distribution component"):
+                    self.check_installation()
+                self.product["install_location"] = f"/Library/Qleisli/{version}"
+                self.check_installation()
+            self.args.distribution_version = self.product["component"]["version"] = "0.3.6"
+            with self.assertRaisesRegex(PacketError, "unreviewed wide-phase"):
+                self.check_installation()
 
     def check_installation(self):
         commands = []

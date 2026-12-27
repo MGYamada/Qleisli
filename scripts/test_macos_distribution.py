@@ -108,7 +108,7 @@ class DistributionInputs(unittest.TestCase):
         fixed = ["notarize_macos_package.py", "verify-installed", "--offline-first-use",
                  "--legacy-kernel", "legacy", "--archive", "stapled-distribution.pkg", "--sha256", "a" * 64,
                  "--team", "TESTTEAM01", "--target", "aarch64-apple-darwin", "--minimum-macos", "15.0"]
-        for version in (None, "0.3.2", "0.3.3", "0.3.4"):
+        for version in (None, "0.3.2", "0.3.3", "0.3.4", "0.3.5"):
             argv = fixed + ["--install-distribution"]
             if version:
                 argv.extend(["--distribution-version", version])
@@ -167,6 +167,12 @@ class ReviewedInputs(unittest.TestCase):
         self.scope = dict(source_tree=tree, support_pair=support_pin(pin, self.version),
                           macos_inputs=dict(path=self.input_path, sha256=digest(self.inputs)),
                           review=dict(path=self.profile.REVIEW, sha256=digest(text)))
+        if self.version == "0.3.5":
+            self.scope["distribution"] = dict(unsigned_rehearsals={
+                target: dict(run_id=int(item["run_id"]), attempt=1, artifact_id=item["artifact_id"],
+                             zip_sha256=item["artifact"]["sha256"],
+                             executables={"qleisli-kernel": item["checker"]["sha256"]})
+                for target, item in self.rows.items()})
         requirements = encoded(dict(format=f"qleisli.{self.label}-release-requirements", version=1, product_version=self.version,
                                     candidate=source, lineage="independent-review", scope=self.scope))
         self.base = self.commit({self.input_path: self.inputs, self.profile.REVIEW: text,
@@ -213,14 +219,55 @@ class ReviewedInputs034(ReviewedInputs):
         with patch.object(dist, "read_file", return_value=self.inputs) as read:
             for target, entry in self.rows.items():
                 product = dist.signing_input(entry)
-                read.assert_called_with(ROOT, "release/v0.3.4-unsigned-macos.json")
-                self.assertEqual(product["install_location"], "/Library/Qleisli/0.3.4")
+                read.assert_called_with(ROOT, f"release/v{self.version}-unsigned-macos.json")
+                self.assertEqual(product["install_location"], f"/Library/Qleisli/{self.version}")
                 product["component"] = dict(version=self.version, identifier=product["identifier"])
                 dist.check_product(product, target, self.version)
                 with self.assertRaises(PacketError):
                     dist.check_product(product, target, "0.3.3")
                 with self.assertRaises(PacketError):
                     dist.signing_input(entry | {"product_version": "0.3.3"})
+
+
+class ReviewedInputs035(ReviewedInputs034):
+    version = "0.3.5"
+    label = "v035"
+
+    def test_later_controller_with_identical_bytes_is_not_the_approval_commit(self):
+        controller = self.commit({"controller.txt": b"later controller\n"})
+        with self.assertRaisesRegex(PacketError, "original v0.3.5"):
+            dist.preflight(self.selected[0], controller, root=self.root, api=self.fail)
+        for item in self.selected:
+            result = dist.preflight(item, self.approval, root=self.root, api=lambda _: encoded(self.comment))
+            self.assertEqual(result["approval_commit"], self.approval)
+
+    def test_both_rows_match_the_approved_host_inventory(self):
+        for target in self.rows:
+            for field, wrong in (("run_id", True), ("attempt", 1.0), ("artifact_id", 9),
+                                 ("zip_sha256", "a" * 64), ("executables", {"qleisli-kernel": "f" * 64})):
+                with self.subTest(target=target, field=field), self.assertRaisesRegex(PacketError, "host rehearsal"):
+                    scope = copy.deepcopy(self.scope)
+                    scope["distribution"]["unsigned_rehearsals"][target][field] = wrong
+                    dist.check_rehearsals(self.rows, scope)
+
+    def test_the_controller_cannot_replace_approval_or_review_bytes(self):
+        for name in (self.profile.APPROVAL, self.profile.REVIEW, self.profile.REQUIREMENTS):
+            path = self.root / name
+            original = path.read_bytes()
+            path.write_bytes(original + b"\n")
+            with self.subTest(name=name), self.assertRaisesRegex(PacketError, "controller differs"):
+                dist.preflight(self.selected[0], self.approval, root=self.root, api=self.fail)
+            path.write_bytes(original)
+
+    def test_previous_distribution_is_not_interchangeable(self):
+        with patch.object(dist, "read_file", return_value=self.inputs):
+            for target, entry in self.rows.items():
+                with self.assertRaises(PacketError):
+                    dist.signing_input(entry | {"product_version": "0.3.4"})
+                product = dist.signing_input(entry)
+                product["component"] = dict(version=self.version, identifier=product["identifier"])
+                with self.assertRaises(PacketError):
+                    dist.check_product(product | {"install_location": "/Library/Qleisli/0.3.4"}, target, self.version)
 
 
 if __name__ == "__main__":

@@ -99,6 +99,10 @@
         ],
         [
           "python3",
+          "scripts/test_v035_transfer.py"
+        ],
+        [
+          "python3",
           "scripts/test_check_release_tag.py"
         ],
         [

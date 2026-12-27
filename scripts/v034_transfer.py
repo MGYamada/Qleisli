@@ -72,15 +72,23 @@ def prepare(selected, source, target, owner, pin):
 
 
 def seal(work, source, target, owner, pin):
+    selected = json_object(read(work / "receipts/source-selection.json", 4 << 20), "source-selection")
+    pem = prepare(selected, source, target, owner, pin)
+    seal_verified(work, source, target, owner, pin, pem, "0.3.4")
+
+
+def seal_verified(work, source, target, owner, pin, pem, version):
+    """Seal the verified owner's exact installer under a separately validated public certificate."""
+    require(version in ("0.3.4", "0.3.5"), "unsupported transfer version")
+    profile = "v" + version.replace(".", "")
     records = work / "receipts"
 
     def record(name):
         return json_object(read(records / (name + ".json"), 4 << 20), name)
 
-    pem = prepare(record("source-selection"), source, target, owner, pin)
     data = read(work / "stapled-distribution.pkg")
     archive = dict(sha256=digest(data), size=len(data))
-    filename = f"qleisli-0.3.4-{target}.pkg"
+    filename = f"qleisli-{version}-{target}.pkg"
     retained = record("encrypted-package")
     require(retained == dict(format="qleisli.encrypted-macos-package", version=1, source_commit=source,
                              target=target, archive=archive, recipient_der_sha256=owner,
@@ -91,8 +99,8 @@ def seal(work, source, target, owner, pin):
             "installed, stapled and retained files must match")
     ciphertext = encrypt(pem, data, work)
     require(len(data) < len(ciphertext) <= LIMIT and data not in ciphertext, "missing encrypted transfer")
-    put(work / ENVELOPE, ciphertext)
-    report = dict(format="qleisli.v034-verification-transfer", version=1, source_commit=source,
+    put(work / f"qualification-{profile}.cms", ciphertext)
+    report = dict(format=f"qleisli.{profile}-verification-transfer", version=1, source_commit=source,
                   target=target, filename=filename, archive=archive, recipient_der_sha256=pin,
                   cms_sha256=digest(ciphertext), retention_sha256=retained["cms_sha256"])
     put(records / "qualification-transfer.json", (json.dumps(report, sort_keys=True, indent=2) + "\n").encode())
@@ -100,14 +108,22 @@ def seal(work, source, target, owner, pin):
 
 def open_transfer(package, output, expected, key):
     """The caller supplies an independent selection before decryption."""
-    require(package.name == ENVELOPE and not output.exists() and not output.is_symlink(), "invalid transfer path")
-    require(expected["target"] in TARGETS and expected["recipient_der_sha256"] == PIN
-            and expected["filename"] == output.name == f"qleisli-0.3.4-{expected['target']}.pkg"
-            and expected["format"] == "qleisli.v034-verification-transfer" and expected["version"] == 1,
+    open_verified(package, output, expected, key, "0.3.4", PIN, certificate(PIN))
+
+
+def open_verified(package, output, expected, key, version, pin, pem):
+    require(version in ("0.3.4", "0.3.5"), "unsupported transfer version")
+    profile = "v" + version.replace(".", "")
+    require(package.name == f"qualification-{profile}.cms" and not output.exists() and not output.is_symlink(),
+            "invalid transfer path")
+    require(expected["target"] in TARGETS and expected["recipient_der_sha256"] == pin
+            and expected["filename"] == output.name == f"qleisli-{version}-{expected['target']}.pkg"
+            and expected["format"] == f"qleisli.{profile}-verification-transfer"
+            and type(expected["version"]) is int and expected["version"] == 1,
             "invalid transfer receipt")
     raw = read(package)
     require(digest(raw) == expected["cms_sha256"], "changed encrypted transfer")
-    public = openssl("x509", "-pubkey", "-noout", data=certificate(PIN))
+    public = openssl("x509", "-pubkey", "-noout", data=pem)
     require(openssl("pkey", "-pubout", data=key) == public, "wrong temporary key")
     clear = openssl("cms", "-decrypt", "-binary", "-inform", "DER", "-in", str(package),
                     "-inkey", "/dev/stdin", data=key)

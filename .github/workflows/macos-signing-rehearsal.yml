@@ -9,7 +9,7 @@ on:
         type: boolean
         default: false
       requirements_approval:
-        description: Exact approval commit for a v0.3.3 or v0.3.4 distribution candidate. Leave empty for v0.3.2 and rehearsals.
+        description: Exact approval commit for a v0.3.3 through v0.3.5 distribution candidate. Leave empty for v0.3.2 and rehearsals.
         type: string
         required: false
         default: ''
@@ -44,7 +44,7 @@ on:
         required: false
         default: ''
       qualification_certificate_sha256:
-        description: Optional approved v0.3.4 verification recipient. Requires separate owner retention.
+        description: Verification certificate DER SHA-256. Required for v0.3.5, optional for v0.3.4. Separate owner retention required.
         type: string
         required: false
         default: ''
@@ -63,9 +63,11 @@ jobs:
     permissions:
       actions: read
       contents: read
+      deployments: read
       issues: read
     outputs:
       evidence: ${{ steps.unsigned.outputs.evidence }}
+      transfer: ${{ steps.unsigned.outputs.transfer }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -83,6 +85,7 @@ jobs:
           APPROVAL: ${{ inputs.requirements_approval }}
           INSTALL: ${{ inputs.verify_installed }}
           RECIPIENT: ${{ inputs.retention_certificate_sha256 }}
+          VERIFICATION_SHA256: ${{ inputs.qualification_certificate_sha256 }}
           SOURCE: ${{ inputs.source_commit }}
           UNSIGNED_RUN: ${{ inputs.unsigned_run }}
           UNSIGNED_ATTEMPT: ${{ inputs.unsigned_attempt }}
@@ -92,9 +95,15 @@ jobs:
           test "$GITHUB_RUN_ATTEMPT" = 1
           [[ "$SOURCE" =~ ^[0-9a-f]{40}$ ]]
           git merge-base --is-ancestor "$SOURCE" "$GITHUB_SHA"
+          transfer="$(python3 -I -B scripts/v035_transfer.py route)"
+          if [[ "$transfer" = v035 ]]; then
+            test "$GITHUB_TRIGGERING_ACTOR" = "$GITHUB_REPOSITORY_OWNER"
+          fi
+          set --
+          if [[ "$DISTRIBUTION" = true ]]; then set -- --distribution-candidate; fi
           evidence="$(python3 scripts/stage_github_macos_signing_input.py select \
             --source-commit "$SOURCE" --run "$UNSIGNED_RUN" --attempt "$UNSIGNED_ATTEMPT" \
-            --target "$TARGET" --sha256 "$ARTIFACT_SHA256")"
+            --target "$TARGET" --sha256 "$ARTIFACT_SHA256" "$@")"
           if [[ "$DISTRIBUTION" = true ]]; then
             test "$INSTALL" = true
             [[ "$RECIPIENT" =~ ^[0-9a-f]{64}$ ]]
@@ -107,6 +116,7 @@ jobs:
             test -z "$APPROVAL"
           fi
           printf 'evidence=%s\n' "$evidence" >> "$GITHUB_OUTPUT"
+          printf 'transfer=%s\n' "$transfer" >> "$GITHUB_OUTPUT"
           printf 'Reviewed unsigned artifact for %s from %s (%s:%s)\n' \
             "$TARGET" "$SOURCE" "$UNSIGNED_RUN" "$UNSIGNED_ATTEMPT" >> "$GITHUB_STEP_SUMMARY"
 
@@ -116,6 +126,10 @@ jobs:
     name: Sign and submit the reviewed macOS package to Apple
     env:
       DISTRIBUTION_CANDIDATE: ${{ inputs.distribution_candidate }}
+      VERIFY_INSTALLED: ${{ inputs.verify_installed }}
+      TRANSFER_PROFILE: ${{ needs.select-unsigned.outputs.transfer }}
+      OWNER_SHA256: ${{ inputs.retention_certificate_sha256 }}
+      VERIFICATION_SHA256: ${{ inputs.qualification_certificate_sha256 }}
     environment: macos-release-signing
     runs-on: ${{ inputs.target == 'x86_64-apple-darwin' && 'macos-15-intel' || 'macos-15' }}
     timeout-minutes: 100
@@ -144,8 +158,10 @@ jobs:
             --header "Authorization: Bearer $GH_TOKEN" \
             "https://api.github.com/repos/MGYamada/Qleisli/actions/artifacts/$artifact/zip" \
             --output "$work/unsigned.zip"
+          set --
+          if [[ "$DISTRIBUTION_CANDIDATE" = true ]]; then set -- --distribution-candidate; fi
           python3 scripts/stage_github_macos_signing_input.py stage \
-            --archive "$work/unsigned.zip" --selection "$work/selection.json" --output "$work/staged"
+            --archive "$work/unsigned.zip" --selection "$work/selection.json" --output "$work/staged" "$@"
           mkdir "$work/receipts"
           cp "$work/staged/selection.json" "$work/receipts/source-selection.json"
       - name: Validate optional encrypted retention before signing
@@ -153,21 +169,25 @@ jobs:
         env:
           RECIPIENT_DER_BASE64: ${{ vars.MACOS_RETENTION_CERTIFICATE_DER_BASE64 }}
           RECIPIENT_SHA256: ${{ inputs.retention_certificate_sha256 }}
-          VERIFY_INSTALLED: ${{ inputs.verify_installed }}
         run: |
           set -euo pipefail
           test "$VERIFY_INSTALLED" = true
           work="$RUNNER_TEMP/macos-signed-rehearsal"
           test -f "$work/staged/legacy-checker"
           python3 scripts/retain_macos_package.py prepare --work "$work"
-      - name: Check the optional verification certificate before signing
+      - name: Check the selected verification certificate before signing
         if: inputs.qualification_certificate_sha256 != ''
         env:
           SOURCE_COMMIT: ${{ inputs.source_commit }}
           TARGET: ${{ inputs.target }}
-          OWNER_SHA256: ${{ inputs.retention_certificate_sha256 }}
-          VERIFICATION_SHA256: ${{ inputs.qualification_certificate_sha256 }}
-        run: python3 -I -B scripts/v034_transfer.py check --work "$RUNNER_TEMP/macos-signed-rehearsal"
+          VERIFICATION_DER_BASE64: ${{ vars.QLEISLI_V035_VERIFICATION_DER_BASE64 }}
+        run: |
+          work="$RUNNER_TEMP/macos-signed-rehearsal"
+          case "$TRANSFER_PROFILE" in
+            v034) python3 -I -B scripts/v034_transfer.py check --work "$work" ;;
+            v035) python3 -I -B scripts/v035_transfer.py check --work "$work" ;;
+            *) exit 1 ;;
+          esac
       - name: Sign the exact checker
         env:
           APPLE_TEAM_ID: ${{ vars.APPLE_TEAM_ID }}
@@ -262,15 +282,20 @@ jobs:
         env:
           SOURCE_COMMIT: ${{ inputs.source_commit }}
           TARGET: ${{ inputs.target }}
-          OWNER_SHA256: ${{ inputs.retention_certificate_sha256 }}
-          VERIFICATION_SHA256: ${{ inputs.qualification_certificate_sha256 }}
-        run: python3 -I -B scripts/v034_transfer.py seal --work "$RUNNER_TEMP/macos-signed-rehearsal"
+          VERIFICATION_DER_BASE64: ${{ vars.QLEISLI_V035_VERIFICATION_DER_BASE64 }}
+        run: |
+          work="$RUNNER_TEMP/macos-signed-rehearsal"
+          case "$TRANSFER_PROFILE" in
+            v034) python3 -I -B scripts/v034_transfer.py seal --work "$work" ;;
+            v035) python3 -I -B scripts/v035_transfer.py seal --work "$work" ;;
+            *) exit 1 ;;
+          esac
       - name: Retain only the encrypted verification copy
         if: success() && inputs.distribution_candidate && inputs.verify_installed && inputs.qualification_certificate_sha256 != ''
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: verification-v034-${{ inputs.target }}-${{ github.run_id }}-${{ github.run_attempt }}
-          path: ${{ runner.temp }}/macos-signed-rehearsal/qualification-v034.cms
+          name: verification-${{ needs.select-unsigned.outputs.transfer }}-${{ inputs.target }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/macos-signed-rehearsal/qualification-${{ needs.select-unsigned.outputs.transfer }}.cms
           if-no-files-found: error
           compression-level: 0
           retention-days: 7
