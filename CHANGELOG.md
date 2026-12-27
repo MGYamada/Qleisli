@@ -6,6 +6,9 @@ development milestones from the scope of their evidence.
 
 ## Unreleased
 
+- Check both approved v0.3.5 Mac inputs before a protected distribution
+  request. Require separate encrypted copies for the owner and clean
+  verification hosts. Keep signing rehearsals on their existing versions.
 - Specify the eleven unrestricted classical primitives for v0.4.0 and
   explicit conversions to and from affine bits and integers. Document
   how to reuse one measurement and how to check ownership before lowering.

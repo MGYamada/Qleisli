@@ -45,12 +45,13 @@ def dispatch(raw, expected, controller):
     return plan
 
 
-def check_environment(plan, env):
+def environment_identity(env):
+    """Verify the owner and main-only policy and return their deployment identities."""
     route = "/environments/" + ENVIRONMENT
     config = hosted.api(route)
     filters = hosted.api(route + "/deployment-branch-policies?per_page=100")
     reviewers = [rule for rule in config["protection_rules"] if rule["type"] == "required_reviewers"]
-    require(config["name"] == ENVIRONMENT and hosted.positive(config["id"]) == plan["environment_id"]
+    require(config["name"] == ENVIRONMENT
             and config["can_admins_bypass"] is False
             and config["deployment_branch_policy"]["protected_branches"] is False
             and config["deployment_branch_policy"]["custom_branch_policies"] is True
@@ -63,8 +64,13 @@ def check_environment(plan, env):
     require(hosted.positive(filters["total_count"]) == len(filters["branch_policies"]) == 1,
             "expected a single deployment branch")
     [policy] = filters["branch_policies"]
-    require(policy["name"] == "main" and policy["type"] == "branch"
-            and hosted.positive(policy["id"]) == plan["branch_policy_id"], "expected the reviewed main branch rule")
+    require(policy["name"] == "main" and policy["type"] == "branch", "expected the reviewed main branch rule")
+    return dict(environment_id=hosted.positive(config["id"]), branch_policy_id=hosted.positive(policy["id"]))
+
+
+def check_environment(plan, env):
+    identity = environment_identity(env)
+    require(all(identity[k] == plan[k] for k in identity), "unreviewed environment or deployment rule")
 
 
 def review(plan):

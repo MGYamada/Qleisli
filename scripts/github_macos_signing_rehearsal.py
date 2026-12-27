@@ -17,7 +17,8 @@ from check_release_ready import require
 from notarize_macos_package import finish, submit, write_record
 from rehearse_macos_pkg import CHECKER, CLI, run
 from macos_distribution import check_product, signing_input
-from sign_macos_package import SIGNING_VERSIONS, identity_of, prepare, require_native_target, sign_prebuild_image
+from sign_macos_package import (DISTRIBUTION_VERSIONS, SIGNING_VERSIONS, identity_of, prepare,
+                                require_native_target, sign_prebuild_image)
 
 
 def receipt(path):
@@ -69,7 +70,7 @@ def sign_product(work, selection, records, *, distribution=False):
                                sha256=identity_of(component)["sha256"],
                                application_identity=inputs["APPLE_APPLICATION_IDENTITY"],
                                installer_identity=inputs["APPLE_INSTALLER_IDENTITY"])
-        result = prepare(args)
+        result = prepare(args, distribution_version=selection["product_version"] if distribution else None)
     if distribution:
         check_product(result, selection["target"], selection["product_version"])
     write_record(records / "product-signing.json", result)
@@ -104,13 +105,17 @@ def main():
     args = parser.parse_args()
     try:
         selection = receipt(args.work / "staged/selection.json")
-        require(selection["product_version"] in SIGNING_VERSIONS, "unsupported signing product version")
         require_native_target(selection["target"])
         records = args.work / "receipts"
         records.mkdir(exist_ok=True)
         distribution = os.environ.get("DISTRIBUTION_CANDIDATE", "false")
         require(distribution in ("true", "false"), "invalid signing mode")
+        allowed = DISTRIBUTION_VERSIONS if distribution == "true" else SIGNING_VERSIONS
+        require(selection["product_version"] in allowed, "unsupported signing product version")
         if distribution == "true":
+            if selection["product_version"] == "0.3.5":
+                from v035_transfer import require_prepared
+                require_prepared(args.work, selection, os.environ)
             selection = signing_input(selection)
         if args.stage == "sign-checker":
             if distribution == "true":

@@ -26,6 +26,7 @@ from rehearse_macos_pkg import CHECKER, CLI, GMP, INSTALLER_ENV, TARGETS, first_
 
 # An unsigned probe must never enable another signing or installation profile.
 SIGNING_VERSIONS = ("0.3.2", "0.3.3", "0.3.4")
+DISTRIBUTION_VERSIONS = (*SIGNING_VERSIONS, "0.3.5")
 
 
 def require_team(team):
@@ -152,7 +153,7 @@ def sign_prebuild_image(args):
                     team=args.team, image=identity_of(image))
 
 
-def prepare(args):
+def prepare(args, *, distribution_version=None):
     require_native_target(args.target)
     require_identity(args.application_identity, "Application", args.team)
     require_identity(args.installer_identity, "Installer", args.team)
@@ -166,7 +167,14 @@ def prepare(args):
         extracted = root / "input"
         run("/usr/sbin/pkgutil", "--expand-full", component, extracted)
         identifier, version, location = component_metadata(extracted)
-        require(version in SIGNING_VERSIONS, "unsupported signing product version")
+        if distribution_version is None:
+            require(version in SIGNING_VERSIONS, "unsupported signing product version")
+        else:
+            from macos_distribution import check_product
+            require(version == distribution_version and version in DISTRIBUTION_VERSIONS,
+                    "wrong distribution version")
+            check_product(dict(component=dict(version=version, identifier=identifier), install_location=location,
+                               minimum_macos=args.minimum_macos, target=args.target), args.target, version)
         original = inventory(extracted / "Payload")
         payload = readback(extracted, original, identifier, version, location)
         images = (CLI, CHECKER, GMP) if GMP in original else (CLI, CHECKER)

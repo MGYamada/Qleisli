@@ -182,6 +182,8 @@ separate release steps.
 Leave `distribution_candidate` disabled for rehearsals. The separate
 [distribution procedure](v0.3.2-distribution.md) uses a versioned prefix and
 requires both installation and encrypted retention.
+For [v0.3.5](v0.3.5-distribution.md), only an approved distribution
+candidate may proceed. A rehearsal cannot authorize signing that version.
 
 Use the manually dispatched macOS package signing workflow with a successful
 [unsigned run](#manual-hosted-rehearsal). Supply the full source commit, the

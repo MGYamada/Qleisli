@@ -394,12 +394,24 @@ cp "$FIXTURE" "$2"
         self.assertEqual(protected.count(transfer), 2)
         self.assertIn("default: ''", triggers.split('      qualification_certificate_sha256:\n')[1])
         self.assertNotIn('QLEISLI_V034_TRANSFER_KEY', workflow)
-        self.assertLess(protected.index('v034_transfer.py check'), protected.index('sign-checker --work'))
-        self.assertLess(protected.index('retain_macos_package.py seal'), protected.index('v034_transfer.py seal'))
+        self.assertNotIn('QLEISLI_V035_TRANSFER_KEY', workflow)
+        self.assertNotIn('VERIFICATION_DER_BASE64', preflight)
+        self.assertIn('v035_transfer.py route', preflight)
+        self.assertIn('test "$GITHUB_TRIGGERING_ACTOR" = "$GITHUB_REPOSITORY_OWNER"', preflight)
+        self.assertIn('deployments: read', preflight)
+        self.assertNotIn('deployments: write', workflow)
+        self.assertIn('transfer: ${{ steps.unsigned.outputs.transfer }}', preflight)
+        self.assertIn('TRANSFER_PROFILE: ${{ needs.select-unsigned.outputs.transfer }}', protected)
+        self.assertEqual(protected.count('vars.QLEISLI_V035_VERIFICATION_DER_BASE64'), 2)
+        for job in (preflight, protected):
+            self.assertIn('set -- --distribution-candidate', job)
+        for profile in ('v034', 'v035'):
+            self.assertLess(protected.index(profile + '_transfer.py check'), protected.index('sign-checker --work'))
+            self.assertLess(protected.index('retain_macos_package.py seal'), protected.index(profile + '_transfer.py seal'))
         self.assertEqual(protected.count('uses: actions/upload-artifact@'), 3)
         self.assertEqual(re.findall(r'(?m)^          path: (.+)$', protected),
                          ['${{ runner.temp }}/macos-signed-rehearsal/stapled.pkg.cms',
-                          '${{ runner.temp }}/macos-signed-rehearsal/qualification-v034.cms',
+                          '${{ runner.temp }}/macos-signed-rehearsal/qualification-${{ needs.select-unsigned.outputs.transfer }}.cms',
                           '${{ runner.temp }}/macos-signed-rehearsal/receipts/*.json'])
 
     def test_install_step_with_and_without_a_legacy_checker(self):
@@ -407,7 +419,8 @@ cp "$FIXTURE" "$2"
         step = workflow.split('      - name: Install the stapled native package and verify first use\n', 1)[1]
         script = textwrap.dedent(step.split('        run: |\n', 1)[1].split('      - name: ', 1)[0])
         stubs = 'jq() { if [[ "$2" == .product_version ]]; then echo "$VERSION"; else echo "$TARGET"; fi; }\npython3() { printf "%s\\n" "$@"; }\n'
-        for legacy, version in ((False, None), (True, None), (True, "0.3.2"), (True, "0.3.3")):
+        for legacy, version in ((False, None), (True, None), (True, "0.3.2"), (True, "0.3.3"),
+                                (True, "0.3.4"), (True, "0.3.5")):
             distribution = version is not None
             with self.subTest(legacy=legacy, version=version), tempfile.TemporaryDirectory(prefix='install test ') as tmp:
                 work = Path(tmp) / 'macos-signed-rehearsal'
