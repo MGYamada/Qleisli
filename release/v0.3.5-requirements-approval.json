@@ -2,9 +2,9 @@
   "format": "qleisli.stable-requirements-approval",
   "version": 1,
   "product_version": "0.3.5",
-  "requirements_base": "6dfb64135b00929bdb3e0d0c74ebd7116a925b9b",
-  "requirements_sha256": "ddf47a64af9442e105d456754d498dc1acd28aaeff335c15f63e6afe591d7ba9",
+  "requirements_base": "f8f6cedeae2a8acaa72d45ced04ad564f05cd962",
+  "requirements_sha256": "254394d0a243101a2a5521a0997eadea89f21f2b99ff8a6fb646d370cc8640e0",
   "decision": "approved-before-release",
   "approver": "MGYamada",
-  "record": "https://github.com/MGYamada/Qleisli/pull/1430#issuecomment-8005989563"
+  "record": "https://github.com/MGYamada/Qleisli/pull/1450#issuecomment-8093175403"
 }
