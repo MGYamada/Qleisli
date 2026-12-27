@@ -31,6 +31,18 @@ import v034_tool_images
 SYSTEM = "/usr/bin:/bin:/usr/sbin:/sbin"
 
 
+def trial_version(report):
+    """Only the separately authenticated 0.3.5 candidate may use its installation layout."""
+    acquired = report.get("acquisition", {})
+    if report.get("format") == "qleisli.v035-candidate-observation":
+        require(acquired["product_version"] == "0.3.5" and acquired["stage"] == acquired["route"] == "candidate"
+                and report["phase"] in ("initial", "replay") and report["release_authority"] is False,
+                "unexpected v0.3.5 installation scope")
+        return acquired["product_version"]
+    require(acquired.get("product_version", VERSION) == VERSION, "wrong installation profile")
+    return VERSION
+
+
 def snapshot_file(work, report):
     raw = read(work / "acquisition/snapshot.json")
     require(pin(raw) == report["acquisition"]["snapshot_sha256"], "changed snapshot")
@@ -48,14 +60,15 @@ def pair(prefix, snapshot):
 
 
 def mac_preflight(work, report, snapshot):
+    version = trial_version(report)
     target, archive = report["target"], work / report["package"]
     require_native_target(target)
     run("/usr/bin/xcrun", "stapler", "validate", archive)
     verify_gatekeeper(archive)
     product, payload = checked_product(archive, target, "15.0", report["apple_team"], work / "expansion")
-    check_product(product, target, VERSION)
+    check_product(product, target, version)
     pair(payload, snapshot)
-    identifier, location = component(target, VERSION)
+    identifier, location = component(target, version)
     require(PREFIX.resolve() == PREFIX and not os.path.lexists(location)
             and identifier not in run("/usr/sbin/pkgutil", "--pkgs").decode().splitlines(),
             "macOS installation or receipt already present")
@@ -79,14 +92,15 @@ def mac_install(work, report, snapshot, disconnected):
 
 
 def mac_verify(report, snapshot, disconnected):
-    identifier, location = component(report["target"], VERSION)
+    version = trial_version(report)
+    identifier, location = component(report["target"], version)
     install = report["macos"]
     require(install["installer_client_profile"] == (OFFLINE_PROFILE if disconnected else None),
             "unexpected installer isolation")
     product = install["product"]
-    check_product(product, report["target"], VERSION)
+    check_product(product, report["target"], version)
     receipt = plistlib.loads(run("/usr/sbin/pkgutil", "--pkg-info-plist", identifier))
-    require(receipt.get("pkg-version") == VERSION and receipt.get("volume") == "/"
+    require(receipt.get("pkg-version") == version and receipt.get("volume") == "/"
             and receipt.get("install-location", "").strip("/") == location.lstrip("/"), "incorrect receipt")
     prefix = Path(location)
     require(prefix.resolve(strict=True) == prefix and inventory(prefix) == product["payload"],
@@ -99,6 +113,7 @@ def mac_verify(report, snapshot, disconnected):
 
 
 def linux_install(work, report, snapshot, disconnected):
+    version = trial_version(report)
     from audit_linux_runtime import network_snapshot
     from rehearse_linux_package import REQUEST, audit_extracted_package
     previous = report["original_namespace"] if disconnected else None
@@ -107,11 +122,11 @@ def linux_install(work, report, snapshot, disconnected):
     source, destination = work / "product", work / "installed"
     baseline = read(work / "baseline.json")
     require(pin(baseline) == report["platform"]["baseline"], "changed Linux platform")
-    extract_checked(read_archive(package, f"qleisli-{VERSION}-{GNU}"), destination)
+    extract_checked(read_archive(package, f"qleisli-{version}-{GNU}"), destination)
     pair(destination, snapshot)
     area = work / "linux-check"
     area.mkdir(mode=0o700)
-    tests = audit_extracted_package(destination, area, VERSION, read(source / REQUEST), baseline,
+    tests = audit_extracted_package(destination, area, version, read(source / REQUEST), baseline,
                                     digest(baseline), previous, source=source, wide_phase=True)
     require(network_snapshot(previous) == network, "network changed during installation")
     tests["network"] = network
@@ -133,6 +148,7 @@ def child(work, expected, port, disconnected):
     report = json_object(raw, "native pass")
     require(report["mode"] in ("online", "fresh_offline", "replay")
             and disconnected == (report["mode"] != "online"), "incorrect isolation request")
+    version = trial_version(report)
     mac = report["target"] != GNU
     network = check_network(port, mac, disconnected)
     snapshot = snapshot_file(work, report)
@@ -146,19 +162,19 @@ def child(work, expected, port, disconnected):
     old_image = (old, report["legacy_sha256"])
     cli = (prefix / CLI, snapshot["executables"]["qleisli"]["sha256"].removeprefix("sha256:"))
     checker = (prefix / CHECKER, snapshot["executables"]["kernel"]["sha256"].removeprefix("sha256:"))
-    tests["wide_compatibility"] = wide(prefix, cli[1], checker[1], version=VERSION, legacy=old_image)
+    tests["wide_compatibility"] = wide(prefix, cli[1], checker[1], version=version, legacy=old_image)
     tests["matrices"] = verify_matrices(cli, old_image, checker)
     tests["checker_selection"] = smoke(cli[0], checker[0], legacy=old_image, require_bound_identity=True)
     if report["acquisition"]["stage"] in ("pair", "installed"):
         import v034_pair_use as released
         retained = released.run(work, report, snapshot, prefix)
-        if report["acquisition"]["stage"] == "installed":
-            from check_packaged_qft import check as qft
-            tests["book_qft"] = qft(prefix, {"qleisli": cli[1], "qleisli-kernel": checker[1]}, work / "book-qft")
         tools = released.tools_path(work, report["acquisition"]["route"])
     else:
         retained = trial.run(work, report, snapshot, prefix)
         tools = work / "source-tools/bin"
+    if version == "0.3.5" or report["acquisition"]["stage"] == "installed":
+        from check_packaged_qft import check as qft
+        tests["book_qft"] = qft(prefix, {"qleisli": cli[1], "qleisli-kernel": checker[1]}, work / "book-qft")
     tests["companion_native"] = v034_tool_images.audit(work, report, tests, tools=tools)
     require(snapshot_file(work, report) == snapshot and check_network(port, mac, disconnected) == network,
             "changed acquisition or network")

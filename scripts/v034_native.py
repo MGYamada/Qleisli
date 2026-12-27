@@ -27,8 +27,8 @@ from verify_v034_acquisition import verify
 
 
 
-def upstream(target):
-    return "qleisli-0.3.4-" + target + (".tar.gz" if target == GNU else ".pkg")
+def upstream(target, *, version=VERSION):
+    return f"qleisli-{version}-" + target + (".tar.gz" if target == GNU else ".pkg")
 
 
 def platform_record(work, target):
@@ -59,11 +59,11 @@ def record_inputs(work, host, replay, *, published=False):
     return folder
 
 
-def bind_acquisition(receipt, report, target, mode, host):
+def bind_acquisition(receipt, report, target, mode, host, *, version=VERSION):
     expected_stage = "public" if report["phase"] in public.PHASES else "candidate"
     require(receipt["source_commit"] == report["source"]
             and receipt["requirements_sha256"] == "sha256:" + report["requirements_sha256"]
-            and receipt["product_version"] == VERSION and receipt["target"] == receipt["companion_target"] == target
+            and receipt["product_version"] == version and receipt["target"] == receipt["companion_target"] == target
             and receipt["stage"] == expected_stage and receipt["route"] == "candidate" and receipt["os_abi"] == host["os_abi"]
             and receipt["clock"] == "system_utc" and receipt["key_sha256"] == host["authority_sha256"]
             and receipt["policy_sha256"] == host["policy_sha256"]
@@ -118,6 +118,11 @@ def legacy_control(work, target):
 
 
 def select(work, report, host):
+    return select_trial(work, report, host, VERSION, SUPPORT, verify)
+
+
+def select_trial(work, report, host, version, support, verifier):
+    """Check the release-specific acquisition against the measured pair before installing."""
     target, mode = report["target"], report["mode"]
     require(mode in {"online", "fresh_offline", "replay"}, "unknown trial pass")
     require(pin(encode(report["build"])) == host["build_sha256"]
@@ -126,11 +131,11 @@ def select(work, report, host):
     folder = record_inputs(work, host, mode == "replay", published=published)
     args = SimpleNamespace(policy=folder / "policy.json", policy_sha256=host["policy_sha256"],
                            key=folder / "authority.pub", signature=folder / "policy.sig", records=folder,
-                           upstream=work / upstream(target), companion=work / ARCHIVE, support=work / SUPPORT)
+                           upstream=work / upstream(target, version=version), companion=work / ARCHIVE, support=work / support)
     reference = clock.reference("public" if published else "candidate")
-    acquisition = verify(args)
+    acquisition = verifier(args)
     acquired = clock.sample()
-    bind_acquisition(acquisition, report, target, mode, host)
+    bind_acquisition(acquisition, report, target, mode, host, version=version)
     clock.check(reference, acquisition, acquired)
     report.update(clock_reference=reference, clock_acquired=acquired)
     snapshot = json_object(read(folder / "snapshot.json"), "trial inputs")
@@ -145,7 +150,7 @@ def select(work, report, host):
     scope = json_object(read(work / "scope.json"), "release scope")
     require(snapshot["std_content_id"] == scope["source_audit"]["std_content_id"], "wrong standard library")
     receipt = legacy_control(work, target)
-    report.update(acquisition=acquisition, legacy_sha256=receipt["checker_sha256"], package=upstream(target),
+    report.update(acquisition=acquisition, legacy_sha256=receipt["checker_sha256"], package=upstream(target, version=version),
                   legacy_receipt=receipt)
     if target != GNU:
         team = host["apple_team"]

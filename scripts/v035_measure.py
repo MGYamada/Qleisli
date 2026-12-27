@@ -34,15 +34,19 @@ def dispatch(raw, expected, controller):
     require(len(raw) <= 4096 and digest(raw) == expected, "unexpected measurement plan")
     plan = json_object(raw, "native measurement plan")
     exact_keys(plan, PLAN, "measurement inputs")
-    require(plan["format"] == "qleisli.v035-native-plan" and type(plan["version"]) is int and plan["version"] == 1
-            and plan["phase"] == "measure" and plan["controller"] == controller
+    require(plan["format"] == "qleisli.v035-native-plan" and plan["phase"] == "measure", "wrong measurement inputs")
+    check_selection(plan, controller)
+    return plan
+
+
+def check_selection(plan, controller):
+    require(type(plan["version"]) is int and plan["version"] == 1 and plan["controller"] == controller
             and all(type(plan[k]) is str and COMMIT.fullmatch(plan[k]) for k in OBJECTS)
             and re.fullmatch("[0-9a-f]{32}", plan["challenge"]) and SHA.fullmatch(plan["requirements_sha256"])
             and re.fullmatch("sha256:[0-9a-f]{64}", plan["support_sha256"]), "wrong measurement inputs")
     hosted.artifact(plan["support"])
     hosted.positive(plan["environment_id"])
     hosted.positive(plan["branch_policy_id"])
-    return plan
 
 
 def environment_identity(env):
@@ -86,6 +90,7 @@ def review(plan):
     for mac in unsigned_inputs(raw, VERSION).values():
         require(mac["source_commit"] == plan["source"] and mac["source_tree"] == plan["tree"],
                 "Mac rehearsal differs from the approved candidate")
+    return scope
 
 
 def compare(pair, platform, plan, target, locks):

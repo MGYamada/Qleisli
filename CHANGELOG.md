@@ -6,6 +6,10 @@ development milestones from the scope of their evidence.
 
 ## Unreleased
 
+- Add owner-dispatched v0.3.5 candidate trials on clean native hosts.
+  Verify the selected inputs before installation and retain the original
+  results for independent review and a separate offline replay.
+
 - Check both approved v0.3.5 Mac inputs before a protected distribution
   request. Require separate encrypted copies for the owner and clean
   verification hosts. Keep signing rehearsals on their existing versions.

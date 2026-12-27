@@ -103,6 +103,10 @@
         ],
         [
           "python3",
+          "scripts/test_v035_candidate.py"
+        ],
+        [
+          "python3",
           "scripts/test_check_release_tag.py"
         ],
         [
