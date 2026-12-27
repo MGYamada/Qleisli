@@ -48,14 +48,17 @@ def decision(selection):
     digest = base64.b64encode(sha256(raw).digest()).decode().rstrip("=")
     require(raw.startswith(b"\x00\x00\x00\x0bssh-ed25519\x00\x00\x00\x20") and len(raw) == 51
             and selection["tag_fingerprint"] == "SHA256:" + digest, "unexpected release signer")
-    assets = selection["assets"]
-    require(type(assets) is dict and set(assets) == NAMES, "wrong public manifest")
+    check_assets(selection["assets"], NAMES)
+
+
+def check_assets(assets, names):
+    require(type(assets) is dict and set(assets) == names, "wrong public manifest")
     for name, item in assets.items():
         require(type(item) is dict and set(item) == {"id", "bytes", "sha256"}
                 and positive(item["id"]) and positive(item["bytes"]) and item["bytes"] <= LIMIT
                 and re.fullmatch("sha256:[a-f0-9]{64}", item["sha256"]), "invalid asset selection")
     for field in ("id", "sha256"):
-        require(len({a[field] for a in assets.values()}) == len(NAMES), "repeated asset identity")
+        require(len({a[field] for a in assets.values()}) == len(names), "repeated asset identity")
     require(assets["SHA256SUMS"]["bytes"] <= 8192, "oversized checksum list")
 
 
@@ -79,30 +82,39 @@ def tag(selection, source):
 
 
 def anonymous(url, limit):
-    require(url in {API + "tags/" + TAG, *(DOWNLOAD + n for n in NAMES)} and 0 < limit <= LIMIT,
+    return get_https(url, limit, {API + "tags/" + TAG, *(DOWNLOAD + n for n in NAMES)}, "0.3.4")
+
+
+def get_https(url, limit, allowed, version):
+    require(url in allowed and 0 < limit <= LIMIT,
             "unsupported public URL or size")
     # Never forward the job token, user configuration or authentication headers.
     args = ["/usr/bin/curl", "--disable", "--no-netrc", "--silent", "--fail", "--location",
             "--proto", "=https", "--proto-redir", "=https", "--max-redirs", "4",
             "--connect-timeout", "20", "--max-time", "270", "--max-filesize", str(limit),
-            "--user-agent", "Qleisli-0.3.4-public-verification", url]
+            "--user-agent", f"Qleisli-{version}-public-verification", url]
     data = subprocess.check_output(args, env={"LC_ALL": "C"}, timeout=280)
     require(0 < len(data) <= limit, "wrong public response size")
     return data
 
 
 def manifest(data, selection):
+    check_manifest(data, selection, TAG, NAMES)
+
+
+def check_manifest(data, selection, tag, names):
+    download = ORIGIN + "/releases/download/" + tag + "/"
     doc = json_object(data, "published Qleisli release")
-    require(positive(doc["id"]) and doc["id"] == selection["id"] and doc["tag_name"] == TAG
-            and doc["html_url"] == ORIGIN + "/releases/tag/" + TAG and doc["immutable"] is True
+    require(positive(doc["id"]) and doc["id"] == selection["id"] and doc["tag_name"] == tag
+            and doc["html_url"] == ORIGIN + "/releases/tag/" + tag and doc["immutable"] is True
             and doc["draft"] is doc["prerelease"] is False and doc["published_at"], "wrong public release")
     assets = doc["assets"]
-    require(type(assets) is list and len(assets) == len(NAMES)
-            and {item["name"] for item in assets} == NAMES, "incorrect public assets")
+    require(type(assets) is list and len(assets) == len(names)
+            and {item["name"] for item in assets} == names, "incorrect public assets")
     for item in assets:
         expected = selection["assets"][item["name"]]
         require(positive(item["id"]) and positive(item["size"]) and item["state"] == "uploaded"
-                and item["browser_download_url"] == DOWNLOAD + item["name"]
+                and item["browser_download_url"] == download + item["name"]
                 and expected == dict(id=item["id"], bytes=item["size"], sha256=item["digest"]),
                 "changed public asset")
 

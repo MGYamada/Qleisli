@@ -6,6 +6,9 @@ development milestones from the scope of their evidence.
 
 ## Unreleased
 
+- Verify all seven v0.3.5 downloads against the approved inventory and
+  signed tag. Bind public installation trials and offline review to each
+  host's candidate replay without an encrypted installer transfer.
 - Add owner-dispatched v0.3.5 candidate trials on clean native hosts.
   Verify the selected inputs before installation and retain the original
   results for independent review and a separate offline replay.

@@ -25,13 +25,19 @@ from v034_transfer import digest, put, read
 import v035_candidate as candidate
 from v035_companion import GNU, TARGETS, VERSION, encode, pin
 import v035_inputs as inputs
+import v035_public as public
 
 
 def observe(raw, expected, plan, snapshot, locks, files):
-    report = json_object(raw, "candidate observation")
+    report = json_object(raw, "native observation")
     target, mode = expected["target"], expected["mode"]
     host = plan["hosts"][target]
     require(encode({k: report[k] for k in expected}) == encode(expected), "wrong observation context")
+    if "previous-replay.json" in files:
+        download = public.receipt(plan, target, expected["plan_sha256"], expected["run_id"])
+        require(encode(report.get("public")) == encode(download), "wrong public package or download record")
+    else:
+        require("public" not in report, "unexpected public download")
     result, end, finished = (report.pop(k) for k in ("trial", "completed", "clock_finished"))
     require(result["selection"] == pin(encode(report))
             and result["network"] == ("connected" if mode == "online" else "denied")
@@ -71,6 +77,10 @@ def observe(raw, expected, plan, snapshot, locks, files):
     for name in ("receipt", "doctor", "check"):
         files[f"{mode.replace('_', '-')}-{name}.json"] = observed[name].encode()
     receipt = json_object(observed["receipt"].encode(), "trial receipt")
+    if "previous-replay.json" in files:
+        prior = json_object(files["previous-replay.json"], "candidate replay")
+        require(receipt["qrate_input_id"] == prior["qrate_input_id"]
+                and receipt["environment_id"] != prior["environment_id"], "changed project or reused candidate host")
     return dict(environment_id=receipt["environment_id"], acquired_at=receipt["acquired_at"],
                 verified_at=receipt["verified_at"], receipt_sha256=observed["receipt_sha256"])
 
@@ -93,35 +103,46 @@ def request(files, observed, issued_at):
     return dict(kind="draft", issued_at=issued_at, **observed)
 
 
-def prepare(args):
-    plan, _ = inputs.dispatch(read(args.plan, 48000), args.plan_sha256, args.controller)
+def prepare(args, *, published=False):
+    stage = "public" if published else "candidate"
+    plan, _ = inputs.dispatch(read(args.plan, 48000), args.plan_sha256, args.controller, published=published)
     target = args.target
     host = plan["hosts"][target]
     require(host["authority_sha256"] == args.authority_sha256, "unexpected authority key")
-    snapshot = inputs.documents(plan, target)
+    snapshot = inputs.documents(plan, target, published=published)
+    if published:
+        raw = read(args.downloads, 16384)
+        require(digest(raw) == args.downloads_sha256
+                and raw == encode(public.audit_record(plan, args.plan_sha256, args.run_id)),
+                "different seven-file download record")
+        public.tag(plan["release"], plan["source"], remote=False)
     pair = support_pin(hosted.git("show", f"{plan['source']}:{PIN}"), VERSION)
     require(pair["commit"] == plan["companion"], "wrong source pair")
     files = {name: base64.b64decode(data, validate=True) for name, data in host["documents"].items()
-             if name in ("snapshot.json", "compatibility.json", "revocations.json", "issued.json")}
+             if name in ("snapshot.json", "compatibility.json", "revocations.json", "previous-replay.json", "issued.json")}
     observed = {}
     for mode, path, sha in args.observation:
         require(mode in host["modes"] and mode not in observed, "unexpected or repeated pass")
         raw = read(Path(path), 32 << 20)
         require(digest(raw) == sha, "changed observation")
-        expected = candidate.context(plan, args.plan_sha256, target, mode, hosted.positive(args.run_id))
+        expected = candidate.context(plan, args.plan_sha256, target, mode, hosted.positive(args.run_id),
+                                     published=published)
         observed[mode] = observe(raw, expected, plan, snapshot, pair["locks"], files)
-    require(set(observed) == set(host["modes"]), "incomplete candidate observations")
+    require(set(observed) == set(host["modes"]), f"incomplete {stage} observations")
     review = request(files, observed, args.issued_at)
     fields = {k: snapshot[k] for k in ("product_version", "route", "target", "companion_target", "os_abi")}
-    control = dict(schema=1, stage="candidate", **fields, snapshot_sha256=pin(files["snapshot.json"]),
+    control = dict(schema=1, stage=stage, **fields, snapshot_sha256=pin(files["snapshot.json"]),
                    revocations_sha256=pin(files["revocations.json"]),
                    max_offline_seconds=snapshot["test_scope"]["max_offline_seconds"], review=review)
     files["review.json"] = encode(control)
     return files
 
 
-def main():
+def main(*, published=False):
     parser = argparse.ArgumentParser(description=__doc__)
+    if published:
+        parser.add_argument("--downloads", type=Path, required=True)
+        parser.add_argument("--downloads-sha256", required=True)
     parser.add_argument("--plan", type=Path, required=True)
     for name in ("plan-sha256", "controller", "authority-sha256"):
         parser.add_argument("--" + name, required=True)
@@ -132,7 +153,7 @@ def main():
     parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args()
     os.umask(0o077)
-    files = prepare(args)
+    files = prepare(args, published=published)
     args.output.mkdir(mode=0o700)
     for name, raw in files.items():
         put(args.output / name, raw)

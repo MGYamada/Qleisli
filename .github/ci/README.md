@@ -145,8 +145,10 @@ measurement requires owner-approved criteria and issues no release decision.
 Follow the [v0.3.5 Mac distribution procedure](../../release/v0.3.5-distribution.md)
 for the separate owner decision on each installer and its two encrypted copies.
 The [clean-host procedure](../../release/v0.3.5-native-qualification.md)
-requires its own acquisition review and owner dispatch. Ordinary CI exercises
-the input checks using disposable fixtures.
+requires its own acquisition review and owner dispatch. After separate
+publication approval, follow the [public download procedure](../../release/v0.3.5-public-qualification.md)
+to recheck every asset and repeat native trials with the candidate replay.
+Ordinary CI exercises the input checks using disposable fixtures.
 
 For v0.3.4, run the [three-host relink workflow](../workflows/v034-relink-rehearsal.yml)
 on the reviewed source commit. Supply both the commit and its tree. The controller

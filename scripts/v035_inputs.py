@@ -1,4 +1,4 @@
-"""Review one protected, candidate-only native selection before opening any transfer.
+"""Review a protected v0.3.5 plan against the calling workflow's explicit stage.
 
 Copyright 2026 Qleisli Project Contributors. SPDX-License-Identifier: Apache-2.0
 """
@@ -12,9 +12,11 @@ from check_release_ready import SHA, require
 import v034_clock as clock
 import v034_inputs as hosted
 import v034_native as native
+from v034_public import PHASES
 from v034_transfer import digest, put
 from v035_companion import GNU, SUPPORT, TARGETS, VERSION, encode, native_host, pin
 import v035_measure as measure
+import v035_public as public
 import v035_transfer as transfer
 from verify_v033_acquisition import signed_inputs
 
@@ -28,18 +30,22 @@ SELECTIONS = {
 }
 
 
-def dispatch(raw, expected, controller):
-    require(len(raw) <= 48000 and digest(raw) == expected, "unexpected candidate plan")
-    plan = json_object(raw, "candidate plan")
-    exact_keys(plan, measure.PLAN | {"hosts"}, "candidate inputs")
+def dispatch(raw, expected, controller, *, published=False):
+    stage = "public" if published else "candidate"
+    modes = PHASES if published else MODES
+    require(len(raw) <= 48000 and digest(raw) == expected, f"unexpected {stage} plan")
+    plan = json_object(raw, f"{stage} plan")
+    exact_keys(plan, measure.PLAN | {"hosts"} | ({"release"} if published else set()), f"{stage} inputs")
+    if published:
+        public.decision(plan["release"])
     measure.check_selection(plan, controller)
     phase = plan["phase"]
-    require(plan["format"] == "qleisli.v035-candidate-plan" and phase in MODES
+    require(plan["format"] == f"qleisli.v035-{stage}-plan" and phase in modes
             and type(plan["hosts"]) is dict and 0 < len(plan["hosts"]) <= len(TARGETS),
-            "expected initial or replay candidate trials")
+            f"expected initial or replay {stage} trials")
     rows = []
     for target, host in plan["hosts"].items():
-        require(target in TARGETS and type(host) is dict and host["modes"] == MODES[phase],
+        require(target in TARGETS and type(host) is dict and host["modes"] == list(modes[phase]),
                 "require the complete set of native passes for this phase")
         hosted.host_inputs(target, host, phase)
         rows.extend(dict(target=target, runner=hosted.RUNNERS[target], mode=mode) for mode in host["modes"])
@@ -62,22 +68,33 @@ def check_selection(plan, target, snapshot):
             "changed candidate inventory, measurements or transfer")
 
 
-def documents(plan, target):
+def documents(plan, target, *, published=False):
     """Check signature, clock policy, expiry and revocations before scheduling or fetching."""
     host = plan["hosts"][target]
-    replay = plan["phase"] == "replay"
+    stage = "public" if published else "candidate"
+    require(plan["phase"] in (PHASES if published else MODES), "wrong verification stage")
+    replay = plan["phase"] in ("replay", "public_replay")
     with tempfile.TemporaryDirectory() as tmp:
-        root = native.record_inputs(Path(tmp), host, replay)
+        root = native.record_inputs(Path(tmp), host, replay, published=published)
         args = SimpleNamespace(records=root, policy=root / "policy.json", policy_sha256=host["policy_sha256"],
                                key=root / "authority.pub", signature=root / "policy.sig")
-        policy, snapshot, _, _ = signed_inputs(args, version=VERSION)
+        policy, snapshot, revocations, _ = signed_inputs(args, version=VERSION, published=published)
+        if published:
+            prior = json_object((root / "previous-replay.json").read_bytes(), "candidate replay")
+            require(revocations["issued_at"] > prior["revocations_as_of"]
+                    or (revocations["issued_at"] == prior["revocations_as_of"]
+                        and policy["revocations_sha256"] == prior["revocations_sha256"]),
+                    "stale public revocations")
     require(policy["source_commit"] == plan["source"] and policy["target"] == target
             and policy["requirements_sha256"] == "sha256:" + plan["requirements_sha256"]
             and policy["os_abi"] == host["os_abi"] and policy["key_sha256"] == host["authority_sha256"]
-            and policy["time_source_id"] == clock.source_id("candidate")
+            and policy["time_source_id"] == clock.source_id(stage)
             and snapshot["support_crate"]["sha256"] == plan["support_sha256"]
-            and ("replay_sha256" in policy) == replay, "wrong signed candidate selection")
-    check_selection(plan, target, snapshot)
+            and ("replay_sha256" in policy) == replay, f"wrong signed {stage} selection")
+    if published:
+        public.check_selection(plan, target, snapshot)
+    else:
+        check_selection(plan, target, snapshot)
     return snapshot
 
 
@@ -119,8 +136,8 @@ def installer(plan, scope, target, work, snapshot):
     return dict(transfer=digest(raw), recipient=recipient)
 
 
-def protected():
-    plan, rows = dispatch(*hosted.protected_dispatch())
+def protected(*, published=False):
+    plan, rows = dispatch(*hosted.protected_dispatch(), published=published)
     require(os.environ["GITHUB_TRIGGERING_ACTOR"] == os.environ["GITHUB_ACTOR"], "unexpected triggering actor")
     return plan, rows
 
@@ -132,19 +149,27 @@ def job(plan):
     return target, mode, Path(os.environ["MEASURE"])
 
 
-def prepare(action, plan, rows):
+def prepare(action, plan, rows, *, published=False):
     scope = measure.review(plan)
+    if published:
+        head = hosted.api("/git/ref/heads/main")
+        require(head["ref"] == "refs/heads/main" and head["object"]["type"] == "commit"
+                and head["object"]["sha"] == plan["controller"], "main changed after dispatch")
+        signer = dict(commit=public.CRITERIA, sha256=public.SIGNER, path=f"release/{public.TAG}-signer.txt")
+        require(scope["distribution"]["signer_record"] == signer, "unapproved public signer record")
     require(scope["companion"]["tree"] == plan["companion_tree"], "unapproved companion tree")
     if action == "plan":
         for target in plan["hosts"]:
-            documents(plan, target)
+            documents(plan, target, published=published)
         return dict(source=plan["source"], companion=plan["companion"], matrix=encode(dict(include=rows)).decode().strip())
-    require(action == "fetch", "unsupported candidate action")
+    require(action == "fetch", "unsupported native action")
     target, _, work = job(plan)
     require(os.environ["AUTHORITY_SHA256"] == plan["hosts"][target]["authority_sha256"],
             "acquisition key differs from the independent environment pin")
-    snapshot = documents(plan, target)
+    snapshot = documents(plan, target, published=published)
     require(snapshot["std_content_id"] == scope["source_audit"]["std_content_id"], "wrong standard library")
     hosted.fetch_support(plan, work, SUPPORT)
     put(work / "scope.json", encode(scope))
+    if published:
+        return {}
     return installer(plan, scope, target, work, snapshot)

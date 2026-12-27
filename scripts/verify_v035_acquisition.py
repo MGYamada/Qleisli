@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Authenticate pinned v0.3.5 candidate inputs using a distinct SSH namespace.
+"""Authenticate v0.3.5 candidate or explicitly selected public inputs using a distinct SSH namespace.
 
 Copyright 2026 Qleisli Project Contributors. SPDX-License-Identifier: Apache-2.0
 """
@@ -19,6 +19,10 @@ def trial_subject(snapshot):
 
 def verify(args):
     return paired.verify(args, version=VERSION)
+
+
+def verify_public(args):
+    return paired.verify(args, version=VERSION, published=True)
 
 
 if __name__ == "__main__":

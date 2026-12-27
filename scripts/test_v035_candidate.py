@@ -25,6 +25,7 @@ import v034_trial as trial
 import v035_candidate as candidate
 from v035_companion import ARCHIVE, GNU, SUPPORT, TARGETS, TOOLS, VERSION, encode, identity, pin
 import v035_inputs as inputs
+import v035_public as public
 import v035_transfer as transfer
 import verify_v034_acquisition as previous
 import verify_v035_acquisition as current
@@ -212,7 +213,7 @@ class Candidate(unittest.TestCase):
         control = trial.trial_control(report, "/prefix", "/tools", "/project/Qlirgo.toml")
         mode, acquired = report["mode"], report["acquisition"]
         run = {"replay": acquired["replay_sha256"]} if mode == "replay" else mode
-        receipt = self.fixture.receipt("candidate", run, 138)
+        receipt = self.fixture.receipt(acquired["stage"], run, 138, snapshot.get("candidate_id"))
         receipt["environment_id"] = control["environment_id"]
         files = {"/bin/" + k: v["sha256"] for k, v in snapshot["executables"].items()}
         path = "/prefix/bin/qleisli-kernel"
@@ -238,7 +239,7 @@ class Candidate(unittest.TestCase):
                     tests=tests, control=control, project=trial.FIRST, installed=files, result=result,
                     rejected=dict(doctor="pair_qualification", check="pair_qualification"))
 
-    def run_fixture(self, mode, args):
+    def run_fixture(self, mode, args, published):
         work = self.root / mode
         work.mkdir(mode=0o700)
         path = work / "product" / candidate.PIN
@@ -246,12 +247,16 @@ class Candidate(unittest.TestCase):
         put(path, hosts.pairing())
         put(work / SUPPORT, b"support")
         put(work / ARCHIVE, b"companion")
-        put(work / native.upstream(GNU, version=VERSION), b"upstream")
+        if published:
+            public.acquire(self.plan, GNU, work, args.plan_sha256, args.run_id, args.downloads_sha256)
+        else:
+            put(work / native.upstream(GNU, version=VERSION), b"upstream")
         put(work / "scope.json", encode(dict(source_audit=dict(std_content_id=pin(b"stdlib")))))
         policy, env, _ = prior.legacy_fixture(work)
         env.update(GITHUB_RUN_ID=str(args.run_id), RUST_BIN="bin", PLAN_SHA256=args.plan_sha256)
         self.fixture.now.return_value = 137
-        ref = dict(start=tick(136), end=tick(137), date="Thu, 01 Jan 1970 00:02:17 GMT", age=0, source_id=clock.TIME_SOURCE)
+        ref = dict(start=tick(136), end=tick(137), date="Thu, 01 Jan 1970 00:02:17 GMT", age=0,
+                   source_id=self.fixture.policy["time_source_id"])
         with (patch.dict(os.environ, env), patch.object(inputs, "job", return_value=(GNU, mode, work)),
               patch.object(candidate, "clean_candidate", return_value=hosts.SOURCE),
               patch.object(candidate, "build", return_value=self.build),
@@ -259,19 +264,25 @@ class Candidate(unittest.TestCase):
               patch.object(native, "load_pins", return_value=policy),
               patch.object(clock, "reference", return_value=ref), patch.object(clock, "sample", side_effect=[tick(138), tick(139)]),
               patch.object(install, "launch", side_effect=self.observation)):
-            candidate.run(self.plan)
+            candidate.run(self.plan, published=published)
         path = work / "observation.json"
         args.observation.append((mode, path, digest(path.read_bytes())))
         return policy
 
-    def review_fixture(self):
+    def review_fixture(self, *, published=False):
         raw = encode(self.plan)
         args = SimpleNamespace(run_id=23, plan=self.root / "plan.json", controller=self.plan["controller"],
                                plan_sha256=digest(raw), target=GNU, authority_sha256=self.host["authority_sha256"],
-                               observation=[], issued_at=140 if self.plan["phase"] == "initial" else None)
+                               observation=[], issued_at=140 if "online" in self.host["modes"] else None)
         put(args.plan, raw)
-        self.enterContext(patch.dict(inputs.SELECTIONS, {GNU: self.expected}))
-        policies = {mode: self.run_fixture(mode, args) for mode in self.host["modes"]}
+        if published:
+            args.downloads = self.root / "downloads.json"
+            record = public.audit(self.plan, args.plan_sha256, args.run_id)
+            put(args.downloads, record)
+            args.downloads_sha256 = digest(record)
+        else:
+            self.enterContext(patch.dict(inputs.SELECTIONS, {GNU: self.expected}))
+        policies = {mode: self.run_fixture(mode, args, published) for mode in self.host["modes"]}
         self.enterContext(patch.object(hosted, "git", return_value=hosts.pairing()))
         def check_legacy(target, receipt, checker, sha):
             with patch.object(native, "load_pins", return_value=policies[checker.parents[2].name]):
