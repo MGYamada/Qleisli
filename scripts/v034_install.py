@@ -32,11 +32,15 @@ SYSTEM = "/usr/bin:/bin:/usr/sbin:/sbin"
 
 
 def trial_version(report):
-    """Only the separately authenticated 0.3.5 candidate may use its installation layout."""
+    """Keep the two authenticated 0.3.5 profiles separate from activated installations."""
     acquired = report.get("acquisition", {})
-    if report.get("format") == "qleisli.v035-candidate-observation":
-        require(acquired["product_version"] == "0.3.5" and acquired["stage"] == acquired["route"] == "candidate"
-                and report["phase"] in ("initial", "replay") and report["release_authority"] is False,
+    profiles = {"qleisli.v035-candidate-observation": ("candidate", ("initial", "replay")),
+                "qleisli.v035-public-observation": ("public", ("public_initial", "public_replay"))}
+    if report.get("format") in profiles:
+        stage, phases = profiles[report["format"]]
+        require(acquired["product_version"] == "0.3.5" and acquired["stage"] == stage
+                and acquired["route"] == "candidate" and report["phase"] in phases
+                and ("public" in report) == (stage == "public") and report["release_authority"] is False,
                 "unexpected v0.3.5 installation scope")
         return acquired["product_version"]
     require(acquired.get("product_version", VERSION) == VERSION, "wrong installation profile")

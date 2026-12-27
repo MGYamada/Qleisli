@@ -118,7 +118,8 @@ class CIActions(unittest.TestCase):
                           'unsigned-package-macos-intel.yml', 'v033-macos-inputs.yml', 'v033-relink-rehearsal.yml',
                           'v033-site-rehearsal.yml', 'v034-macos-inputs.yml', 'v034-native-qualification.yml',
                           'v034-relink-rehearsal.yml', 'v034-site-rehearsal.yml',
-                          'v035-candidate-qualification.yml', 'v035-native-qualification.yml'])
+                          'v035-candidate-qualification.yml', 'v035-native-qualification.yml',
+                          'v035-public-qualification.yml'])
         workflow = (workflows / 'ci.yml').read_text()
         self.assertIn("tags: ['v*']", workflow)
         self.assertIn("  pull_request:\n  workflow_dispatch:", workflow)

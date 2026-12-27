@@ -80,7 +80,7 @@ class SourceChecksTests(unittest.TestCase):
             'test_ci_rust_producers', 'test_ci_rust_artifacts', 'test_rust_test_partition',
             'test_run_rust_tests', 'test_native_verification_scheduler', 'test_ci_actions',
             'test_v034_transfer', 'test_v034_native', 'test_v035_hosts', 'test_v035_transfer',
-            'test_v035_candidate', 'test_check_release_tag',
+            'test_v035_candidate', 'test_v035_public', 'test_check_release_tag',
             'test_build_pinned_gmp', 'test_build_paired_native', 'test_gmp_relink',
             'test_rehearse_source_companion',
             'test_check_gmp_boundary', 'check_gmp_boundary', 'test_check_rinf_limits', 'check_rinf_limits',

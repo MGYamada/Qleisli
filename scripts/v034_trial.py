@@ -121,7 +121,8 @@ def validate(result, control, snapshot, acquired, files, now):
     subject = check_receipt(receipt, expected, now)
     stage = acquired["stage"]
     version = acquired["product_version"]
-    require(version == "0.3.4" or (version == "0.3.5" and stage == "candidate"), "unsupported trial release")
+    require(version == "0.3.4" or (version == "0.3.5" and stage in ("candidate", "public")),
+            "unsupported trial release")
     up, companion = trial_subject(snapshot, version=version)
     is_pair = stage == "pair"
     require(stage in ("candidate", "public", "pair")
