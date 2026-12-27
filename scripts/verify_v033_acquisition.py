@@ -29,7 +29,7 @@ PARENTS = {"candidate": 0, "public": 1, "pair": 2, "installed": 3}
 
 
 def namespace(version):
-    require(version in ("0.3.3", "0.3.4"), "unreviewed acquisition release")
+    require(version in ("0.3.3", "0.3.4", "0.3.5"), "unreviewed acquisition release")
     return "qleisli-v" + version.replace(".", "") + "-acquisition"
 
 
@@ -66,6 +66,8 @@ def check_policy(policy, version):
     routes = ("candidate",) if stage in ("candidate", "public") else ("crates_io", "prebuilt")
     require(route in routes, "route does not match acquisition stage")
     target, companion = policy["target"], policy["companion_target"]
+    if version == "0.3.5":
+        require(stage == "candidate" and target == companion, "only native v0.3.5 candidate trials are supported")
     require(target in TARGETS and ((target == GNU and companion == MUSL)
             or (target == companion and (target != GNU or route != "prebuilt"))),
             "unsupported package and companion targets")
@@ -193,7 +195,8 @@ def check_compatibility(raw, snapshot, version):
             f"unsupported v{version} pair declaration")
 
 
-def verify(args, *, version=VERSION):
+def signed_inputs(args, *, version):
+    """Authenticate metadata before a host may request access to an encrypted archive."""
     expected_namespace = namespace(version)
     raw_policy = bounded(args.policy)
     require(digest(raw_policy) == pin(args.policy_sha256), "untrusted acquisition policy")
@@ -232,6 +235,11 @@ def verify(args, *, version=VERSION):
                 snapshot["compatibility_id"], snapshot["std_content_id"]])
     require(type(revocations["revoked"]) is list and not set(ids).intersection(
         {pin(value) for value in revocations["revoked"]}), "revoked acquisition input")
+    return policy, snapshot, revocations, now
+
+
+def verify(args, *, version=VERSION):
+    policy, snapshot, revocations, now = signed_inputs(args, version=version)
     for name, path in ARCHIVES.items():
         check_asset(snapshot[name], getattr(args, path))
     completed = int(time.time())
