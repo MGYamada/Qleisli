@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Authenticate v0.3.5 candidate or explicitly selected public inputs using a distinct SSH namespace.
+"""Authenticate v0.3.5 acquisition inputs using a distinct SSH namespace.
 
 Copyright 2026 Qleisli Project Contributors. SPDX-License-Identifier: Apache-2.0
 """
@@ -23,6 +23,16 @@ def verify(args):
 
 def verify_public(args):
     return paired.verify(args, version=VERSION, published=True)
+
+
+def signed_pair_inputs(args, *, phase, route, target):
+    """Check the signed documents before obtaining a published companion."""
+    return paired.signed_inputs(args, version=VERSION, pair=(phase, route, target))
+
+
+def verify_pair(args, *, phase, route, target):
+    """Repeat authentication and compare all three actual archives on the native host."""
+    return paired.verify(args, version=VERSION, pair=(phase, route, target))
 
 
 if __name__ == "__main__":

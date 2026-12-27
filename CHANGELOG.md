@@ -6,6 +6,9 @@ development milestones from the scope of their evidence.
 
 ## Unreleased
 
+- Check the public v0.3.5 pair against the reviewed Qleisli downloads and
+  replays. Require separate inputs for first use, replay and installation
+  on both the registry and prebuilt routes.
 - Verify all seven v0.3.5 downloads against the approved inventory and
   signed tag. Bind public installation trials and offline review to each
   host's candidate replay without an encrypted installer transfer.

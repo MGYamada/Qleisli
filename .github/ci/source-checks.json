@@ -111,6 +111,10 @@
         ],
         [
           "python3",
+          "scripts/test_v035_pair.py"
+        ],
+        [
+          "python3",
           "scripts/test_check_release_tag.py"
         ],
         [

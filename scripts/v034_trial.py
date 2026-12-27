@@ -121,7 +121,9 @@ def validate(result, control, snapshot, acquired, files, now):
     subject = check_receipt(receipt, expected, now)
     stage = acquired["stage"]
     version = acquired["product_version"]
-    require(version == "0.3.4" or (version == "0.3.5" and stage in ("candidate", "public")),
+    require(version == "0.3.4" or (version == "0.3.5" and stage in ("candidate", "public", "pair")
+            and snapshot["product_version"] == control["product_version"] == version and control["stage"] == stage
+            and mode in ("online", "fresh_offline", "replay") and ("replay_sha256" in acquired) == (mode == "replay")),
             "unsupported trial release")
     up, companion = trial_subject(snapshot, version=version)
     is_pair = stage == "pair"
