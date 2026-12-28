@@ -1,0 +1,19 @@
+// Experimental qRAII input. The original exit still owns a.
+use std::state::init0;
+use std::gate::{cnot, z};
+
+unitary fn logical_phase(q: Q<Bit>) -> Q<Bit> {
+    z(q)
+}
+
+unitary fn phase_oracle(q: Q<Bit>) -> Q<Bit> {
+    let (q, a) = cnot(q, init0());
+    let a = z(a);
+    q
+}
+
+observe fn main() -> Bit {
+    let q = h(init0());
+    let q = apply_contract(phase_oracle, logical_phase, q);
+    measure_z(h(q))
+}

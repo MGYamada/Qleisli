@@ -1,0 +1,25 @@
+// Experimental qRAII input. Only the mark operation needs cleanup.
+use std::state::init0;
+use std::gate::{toffoli, controlled_phase, z};
+use std::transform::hadamard2;
+use std::reflection::reflect_uniform2;
+use std::measurement::measure_z2;
+
+unitary fn logical_cz(q: Q<(Bit, Bit)>) -> Q<(Bit, Bit)> {
+    let (x, y) = split(q);
+    let (x, y) = controlled_phase[1, 1](x, y);
+    join(x, y)
+}
+
+unitary fn mark11(q: Q<(Bit, Bit)>) -> Q<(Bit, Bit)> {
+    let (x, y) = split(q);
+    let ((x, y), a) = toffoli(x, y, init0());
+    let a = z(a);
+    join(x, y)
+}
+
+observe fn main() -> (Bit, Bit) {
+    let q = hadamard2(join(init0(), init0()));
+    let q = apply_contract(mark11, logical_cz, q);
+    measure_z2(reflect_uniform2(q))
+}

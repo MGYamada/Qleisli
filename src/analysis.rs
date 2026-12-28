@@ -21,6 +21,7 @@ mod straight;
 mod suite;
 #[path = "../qcp/src/target.rs"]
 mod target;
+mod uncompute;
 
 #[path = "../qcp/src/logical.rs"]
 pub mod qcp;

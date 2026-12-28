@@ -1,3 +1,9 @@
+The [qRAII phase oracle](qraii-746/phase/main.qli) and
+[Grover mark](qraii-746/grover/main.qli) retain the original incomplete
+local-owner exits. The [phase](qraii-746/phase.txt) and
+[Grover](qraii-746/grover.txt) diagnostics omit the checkout prefix.
+The CLI tests preserve these ordinary refusals alongside explicit replay.
+
 The [v0.3.5 analysis study](analysis-v035/README.md) records the first
 QDB proof searches, exact phase controls, QLT handoffs and QCP target.
 

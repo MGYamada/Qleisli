@@ -822,6 +822,17 @@ pub(crate) fn propose_pure_meaning(
     Ok(Matrix::new(rows, cols, entries)?)
 }
 
+/// Extract a bounded proposal from a previously accepted unary program.
+/// Consumers still need native checks on the resulting circuit.
+pub(crate) fn extract_checked(
+    program: &crate::AcceptedProgram,
+    signature: &BasisType,
+    budget: &mut Budget,
+) -> Result<Circuit, ContractError> {
+    preflight(program.raw(), signature.bits()?, budget)?;
+    extract(program.raw(), signature, budget)
+}
+
 fn extract(
     raw: &RawProgram,
     signature: &BasisType,

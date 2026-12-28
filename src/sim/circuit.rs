@@ -177,6 +177,8 @@ pub(super) fn run_circuit(
 
 fn run_circuit_precharged(component: &mut Component, axes: &[usize], steps: &[CircuitStep]) {
     for step in steps {
+        #[cfg(test)]
+        super::trace::record(|| super::trace::Event::Step(axes.to_vec(), step.clone()));
         let enabled = |index| {
             step.controls
                 .iter()

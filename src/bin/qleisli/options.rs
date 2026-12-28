@@ -34,6 +34,9 @@ pub(super) const USAGE: &str = "usage:
   qleisli profile <source-root> --entry=MODULE::FUNCTION [--format=json]
   qleisli check <source-root> [--entry-only] [--format=json] [source-options]
   qleisli run <source-root> [--format=json | --show-exact-zeros] [source-options]
+  qleisli think uncompute <source-root> --method=baseline --out=PATH (experimental)
+  qleisli think uncompute --help (including explicit Codex options)
+  qleisli run <source-root> --qraii=PATH (experimental, offline)
   qleisli sample <source-root> --shots=N --seed=S [--format=json] [source-options]
   qleisli emit-ir <source-root> --output=PATH [--format=json] [source-options]
   qleisli verify-ir <artifact-file> --edition=2026 [--against=REQUEST] [--paradigm=R_3|R_infty] [--lean-kernel=PATH] [--format=json]
