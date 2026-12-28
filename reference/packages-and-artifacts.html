@@ -38,7 +38,7 @@
             const path_to_root = "../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../searchindex-e314f11d.js";
+            window.path_to_searchindex_js = "../searchindex-06f38cb1.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../toc-6addd5e9.js"></script>
@@ -670,6 +670,18 @@ ordinary checking.</li>
 <li>A meta expansion must not inspect live quantum state, inject trusted IR or
 escape the source, effect and evidence obligations of the original.</li>
 </ul>
+<h4 id="experimental-local-uncomputation"><a class="header" href="#experimental-local-uncomputation">Experimental local uncomputation</a></h4>
+<p>The development build accepts <code>qleisli think uncompute ROOT --method=baseline --out=PATH</code>
+for the <a href="https://github.com/MGYamada/Qleisli/tree/main/experimental/raii">two finite qRAII examples</a>.
+The input uses ordinary local variables and one explicit
+<code>apply_contract(F, V, q)</code>. The search proposes an inverse at the return
+of F. The file records its source occurrence, ordered axes and replay
+evidence. Use <code>qleisli think uncompute --help</code> for the optional live
+Codex configuration.</p>
+<p><code>qleisli run ROOT --qraii=PATH</code> reconstructs and checks the physical
+workspace circuit offline. Every invocation requires a fresh native
+decision on the completed program. A proposal cannot authorize execution.
+Regular checking and running retain the original linear ownership rules.</p>
 <h3 id="derived-artifacts"><a class="header" href="#derived-artifacts">Derived artifacts</a></h3>
 <p>Serialized Core or IR, caches and generated artifacts are derivative: a tool
 produces each of them from source or from another artifact.</p>
