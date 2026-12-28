@@ -1,0 +1,82 @@
+{
+  "format": 1,
+  "kind": "curated_repair_replay",
+  "task": "Exercise phase-sensitive local cleanup beyond the two pilot examples.",
+  "author": "Codex, informed by the pilot implementation and its tests",
+  "project_version": "0.3.5",
+  "baseline_commit": "3885fa067662afa6854a3fb8422d59812573d13e",
+  "context": "README.md",
+  "attempts": [
+    {
+      "id": "attempt-01",
+      "reason": "First Bell-pair callers using meaning as the specification name.",
+      "sha256": {
+        "bell.qli": "4c8fe0247a4c61c59a6085b055e3d8ddf8844673a0433f2bc0e5faf43ee64c7d",
+        "bell_clean.qli": "b99215fb45b15f9e8dd4a63e31956994eb8f9b225f1b2591434e89cebbff818e",
+        "two_bells.qli": "f7a476c508338fa3997bc788873f2a1e1933648aa4f7c15ab3bb51e245254306",
+        "phase_first.qli": "5031abab2853cfdb4ba005f9d4d2c3ea065a92f20c45f51c91097a5eae9da449",
+        "quarter.qli": "8b52719235d7fef34f27096bb5887073b1d1d493045670bb6989fa84bbced2b8",
+        "subset.qli": "61530da7205c4b2a5a56e14095fe605256dd2210b3884da3eecedbcd4ecdf158",
+        "reverse.qli": "87e599d48f4ccd0a5c1829ddb926ab678686cbcfffe432d547b7326b5ae20884",
+        "parity.qli": "eb89071dcd95445f491ba6656398c4bab485cf2579bd13f9d9495248af9d5e51",
+        "masked.qli": "08a8ba06b4b6b87784cba34f085c55f86847313311935431dd4a6a55acc25680",
+        "chain.qli": "c42520246753ea0aee2d5f15805ab00bc5746a26cf3a2d175199906f7903703c",
+        "chain_clean.qli": "23b018bc7f5b02c8266afdecdcc002ae0edf4eb67c18d338a4a3d98ce074438f",
+        "parity3.qli": "7ec66af1d9fe1a9a4bc7017e833a3a4da1d26951071144bba205e54622e7d289",
+        "negated.qli": "afd6b69c0b62b94f5387f0a800be9756b7d22e3c8949c2e6619277d2a1a24640",
+        "erased.qli": "81f12e6463453f58aa54349a0803d8240e1adf832c46574fbcd2589c01301832"
+      },
+      "observations": [
+        "attempt-01/bell-check.json"
+      ]
+    },
+    {
+      "id": "attempt-02",
+      "reason": "Rename the reserved word meaning to expected_map. Retain the unary alias and the first explicit clean controls.",
+      "sha256": {
+        "bell.qli": "7aa61ba2d61bc455640855baa17b59d0c92ee8be7a594a608ec0a049a9eb93f6",
+        "bell_clean.qli": "7e86b03a9965e51e5cdac6f3d5982335b9ee96a16cc46629b217a3d22670ddb3",
+        "two_bells.qli": "1da83b0d237f26b6b2d815521a87de218099b8af6241401fa7d07f46f7a03a75",
+        "phase_first.qli": "d5dab7634c30c27585567ee024c291ec2c941017ed40661b249162e70e11495f",
+        "quarter.qli": "5e72ce27cf3ecaef033c710611d09c5b37a45b184b7bb5f7a1f57a3f943a8b63",
+        "subset.qli": "3ad995afdafe07d2d9b117a1d51e637c867bda168f1bd93664484eda01e5a2cb",
+        "reverse.qli": "29317c66c8c6eaa05253e47faefec909994438dd3cfb962a240b6fcaef64d2a8",
+        "parity.qli": "4ee432b77ec35011b134da209f8a6244c6804efde378c6e26fa4cf2f8827ac93",
+        "masked.qli": "5d212ada4d562f744ae9b24341b5bce0d259a9620f4153fb46de322e8a5ef936",
+        "chain.qli": "ef40b381d599e8f946f20638541bbbd5177fe58404eb8d09a8ff547e5c854fac",
+        "chain_clean.qli": "c131cdd4e92a27165e281ea2a91646163f207dfca52131f3580beaad6d1a5014",
+        "parity3.qli": "19969a4fa015419f991eaf7d0f1d174da9a7546b286847f6024a2c019f8e415e",
+        "negated.qli": "613052f40a49f4261a0697c48494ea8905154ea69ea212a8b1151085f89b297b",
+        "erased.qli": "909102938af0e451968cab1666beba1d17e2346ba4af81d53b335d0e0a340463"
+      },
+      "observations": [
+        "attempt-02/bell-baseline.json",
+        "attempt-02/bell-explicit.json",
+        "attempt-02/chain-explicit.json"
+      ]
+    },
+    {
+      "id": "attempt-03",
+      "reason": "Use the parameter directly in unary marks. Check completed controls on explicit joint wires separately.",
+      "sha256": {
+        "bell.qli": "b262d1e594436b19c3e4d6e2d6d2b3e72012148e1742a525cfe80ac4bcd7b488",
+        "two_bells.qli": "1da83b0d237f26b6b2d815521a87de218099b8af6241401fa7d07f46f7a03a75",
+        "phase_first.qli": "b6382473d2d5463bb4b117bd6103f72fe35b10731faf7087f897721e15134246",
+        "quarter.qli": "fd2cdf53837c3fcddd1e7ed0407f12af42b23641a5a489354d95c5a8622f92c9",
+        "subset.qli": "3ad995afdafe07d2d9b117a1d51e637c867bda168f1bd93664484eda01e5a2cb",
+        "reverse.qli": "29317c66c8c6eaa05253e47faefec909994438dd3cfb962a240b6fcaef64d2a8",
+        "parity.qli": "4ee432b77ec35011b134da209f8a6244c6804efde378c6e26fa4cf2f8827ac93",
+        "masked.qli": "5d212ada4d562f744ae9b24341b5bce0d259a9620f4153fb46de322e8a5ef936",
+        "chain.qli": "9289f751fdfcb7a095638ca32930a394b584331a82514c30d4d67b46f197fdae",
+        "parity3.qli": "19969a4fa015419f991eaf7d0f1d174da9a7546b286847f6024a2c019f8e415e",
+        "negated.qli": "2e490d423c5c41cdd67bf4810f9c95253318a3c13270f29f6bdeaa0e37993715",
+        "erased.qli": "909102938af0e451968cab1666beba1d17e2346ba4af81d53b335d0e0a340463"
+      },
+      "observations": [
+        "attempt-03/bell-replay.json",
+        "attempt-03/masked-baseline.json",
+        "attempt-03/negated-baseline.json"
+      ]
+    }
+  ]
+}

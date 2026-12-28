@@ -1,3 +1,7 @@
+The [qRAII generalization study](qraii-generalization/README.md)
+retains Bell-pair callers, two early workspace controls and the diagnostics
+that motivated the separate joint-wire comparisons.
+
 The [qRAII phase oracle](qraii-746/phase/main.qli) and
 [Grover mark](qraii-746/grover/main.qli) retain the original incomplete
 local-owner exits. The [phase](qraii-746/phase.txt) and

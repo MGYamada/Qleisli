@@ -1,0 +1,14 @@
+{
+  "source": "negated.qli",
+  "command": [
+    "qleisli",
+    "think",
+    "uncompute",
+    "input",
+    "--method=baseline",
+    "--out=plan.json"
+  ],
+  "exit_code": 1,
+  "recorded_utc": "2026-12-28T12:54:40.232428+00:00",
+  "transcript": "qRAII unresolved: contract: function semantic contract: exact equation U E_in = E_out u does not hold; input |0⟩, output |0⟩: actual 1, expected -1\n"
+}

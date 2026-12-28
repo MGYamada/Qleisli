@@ -1,0 +1,1 @@
+{"initial": 0, "logical": "CZ", "scratch": 2, "width": 2, "word": [{"axes": [0, 2], "gate": "cnot"}, {"axes": [0, 1, 2], "gate": "toffoli"}, {"axes": [0, 2], "gate": "cnot"}, {"axes": [2], "gate": "z"}]}

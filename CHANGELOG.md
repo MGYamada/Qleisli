@@ -6,6 +6,10 @@ development milestones from the scope of their evidence.
 
 ## Unreleased
 
+- Add a [twelve-case qRAII replay](experimental/raii/generalization/README.md)
+  covering entangled references, multiple updates and dependent locals.
+  Check producer proposals separately from CLI support.
+
 - Add an [experimental qRAII pilot](experimental/raii/README.md) for
   one local Bit in a phase oracle or Grover mark. Search with
   `qleisli think uncompute` and recheck offline with `qleisli run --qraii=PATH`.

@@ -1,0 +1,31 @@
+use std::state::init0;
+use std::gate::{cnot, toffoli, z, x, s, sdg};
+
+unitary fn meaning(q: Q<(Bit, Bit)>) -> Q<(Bit, Bit)> {
+    let (p, r) = split(q);
+    let (p, r) = cnot(p, h(r));
+    let r = h(r);
+    join(p, r)
+}
+
+unitary fn mark(q: Q<(Bit, Bit)>) -> Q<(Bit, Bit)> {
+    let (p, r) = split(q);
+    let a = init0();
+    let ((r, p), a) = toffoli(r, p, a);
+    let a = z(a);
+    join(p, r)
+}
+
+observe fn main() -> ((Bit, Bit), (Bit, Bit)) {
+    let (p, refp) = cnot(h(init0()), init0());
+    let (r, refr) = cnot(h(init0()), init0());
+    let input = join(p, r);
+    let output = apply_contract(mark, meaning, input);
+    let (p, r) = split(output);
+    let (p, r) = controlled(z)(p, r);
+    let (p, refp) = cnot(p, refp);
+    let (r, refr) = cnot(r, refr);
+    let p = h(p);
+    let r = h(r);
+    ((measure_z(p), measure_z(refp)), (measure_z(r), measure_z(refr)))
+}

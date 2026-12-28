@@ -1,0 +1,11 @@
+{
+  "source": "bell.qli",
+  "command": [
+    "qleisli",
+    "check",
+    "input"
+  ],
+  "exit_code": 1,
+  "recorded_utc": "2026-12-28T12:53:54.671229+00:00",
+  "transcript": "input/main.qli:4:12: parse: `meaning` is a reserved word and cannot be used as a name. Please rename it, for example `meaning_choice`.\n"
+}

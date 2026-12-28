@@ -1,0 +1,14 @@
+{
+  "source": "masked.qli",
+  "command": [
+    "qleisli",
+    "think",
+    "uncompute",
+    "input",
+    "--method=baseline",
+    "--out=plan.json"
+  ],
+  "exit_code": 1,
+  "recorded_utc": "2026-12-28T12:54:40.232428+00:00",
+  "transcript": "qRAII unresolved: expected a compute followed by one auxiliary phase\n"
+}
