@@ -94,6 +94,7 @@ CLAIMS = {
     'groups:ordinary-result': 'dcffc5df716233373cc1916a2e97f2c47f375e886242221b50506c46340b8fb9',
     'groups:preparation': 'f012b92535e4b7aa562a1877f123cd84e730002cf98a94ddb7a9aebc1129dff1',
     'groups:qmatch-component': '7316397bd598e8983b93d1d976358de7f3447848cd0d5f954c2c83b2f7680912',
+    'groups:qraii-local-exit': '7453178a6ec25b58ea7bdd09fc0ac034327e1ef6bd3ab2dffd0a0b94617f3091',
     'groups:raw-ApplyUnitary': '4b57b297fb80fe6df20ffc077988cc241e8cd7b932afe799b612fd95c2cafbdc',
     'groups:raw-CertifiedCompute': '4b57b297fb80fe6df20ffc077988cc241e8cd7b932afe799b612fd95c2cafbdc',
     'groups:raw-ClassicalAnd': '4b57b297fb80fe6df20ffc077988cc241e8cd7b932afe799b612fd95c2cafbdc',

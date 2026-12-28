@@ -6,6 +6,12 @@ development milestones from the scope of their evidence.
 
 ## Unreleased
 
+- Add an [experimental qRAII pilot](experimental/raii/README.md) for
+  one local Bit in a phase oracle or Grover mark. Search with
+  `qleisli think uncompute` and recheck offline with `qleisli run --qraii=PATH`.
+  The online Codex provider requires explicit selection. Ordinary runs
+  still reject the incomplete input.
+
 - Check the public v0.3.5 pair against the reviewed Qleisli downloads and
   replays. Require separate inputs for first use, replay and installation
   on both the registry and prebuilt routes.

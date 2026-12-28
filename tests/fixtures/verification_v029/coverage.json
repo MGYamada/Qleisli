@@ -48,7 +48,7 @@
       "evidence": ["tests/interchange.rs","src/interchange/native/recheck_tests.rs"],
       "proof_gates": ["S05-C1","S05-C2","S05-C3","S05-C4","S05-C5"],
       "cutover_gates": ["MIG-1","MIG-2","MIG-3","MIG-4","MIG-5"],
-      "surface_sha256": "c6390f5b161cdcb602516c05be9e452fe0f69db6517f9eb14245c11cc832b736"
+      "surface_sha256": "4ab997a1f6cf9538473b4157606670328b942759d70b407f81369203eb46a6c3"
     },
     {
       "id": "finite-leaf",
@@ -127,7 +127,7 @@
       "evidence": ["tests/sampling.rs","src/interchange/native/ordinary_root/tests.rs"],
       "proof_gates": ["S05-C1","S05-C2","S05-C3","S05-C4","S05-C5"],
       "cutover_gates": ["MIG-1","MIG-2","MIG-3","MIG-4","MIG-5"],
-      "surface_sha256": "84656d66b86264f8f952af67ec53800b3c04c188f9889fa8581263e59d2b8121"
+      "surface_sha256": "d62187b065b8461544ee64b0b44976d48554d03281e974b5dd8cc1bd6cb42e80"
     },
     {
       "id": "raw-CertifiedCompute",
@@ -563,8 +563,9 @@
       "evidence": ["tests/analysis_prototypes.rs","tests/fixtures/authoring_sessions/analysis-v032/README.md","tests/analysis_cli.rs","tests/fixtures/authoring_sessions/analysis-v033/README.md","tests/check_scope_cli.rs","tests/check_scope_cli/work.rs","tests/fixtures/authoring_sessions/command-routes-v035/README.md","scripts/test_check_route_matrix.py"],
       "proof_gates": ["S05-C1","S05-C2","S05-C3","S05-C4","S05-C5"],
       "cutover_gates": ["MIG-1","MIG-2","MIG-3","MIG-4","MIG-5"],
-      "surface_sha256": "a0c073ffe43d2dd36fa995cf7eba02bfdfc0afd5970f3045a508016ed192b77e"
-    }
+      "surface_sha256": "590400ec0a58633ce9d3da11b24cfa40a92b53f93f0cfb6c6df46dd44a768d0d"
+    },
+    {"id":"qraii-local-exit","status":"untrusted-host","blocker":"Only a bounded experiment. General source preservation, ownership discharge, runtime correspondence and Soundness remain open.","evidence":["src/analysis/uncompute/tests.rs","tests/qraii.rs"],"proof_gates":["S05-C1","S05-C2","S05-C3","S05-C4","S05-C5"],"cutover_gates":["MIG-1","MIG-2","MIG-3","MIG-4","MIG-5"],"surface_sha256":"cc3084a327dc59f8e59ae7128cb491985ebede1142c4d220c26876264c3bc9eb"}
   ],
   "boundaries": [
     {

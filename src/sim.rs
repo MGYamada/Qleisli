@@ -49,6 +49,29 @@ impl ExecutableProgram for AcceptedProgram {
     }
 }
 
+#[cfg(test)]
+pub(crate) mod trace {
+    use crate::ir::{CircuitStep, WireId};
+    use std::cell::RefCell;
+
+    #[derive(Debug, PartialEq)]
+    pub(crate) enum Event {
+        Step(Vec<usize>, CircuitStep),
+        Release(WireId),
+    }
+
+    thread_local! {
+        pub(crate) static EVENTS: RefCell<Option<Vec<Event>>> = const { RefCell::new(None) };
+    }
+    pub(crate) fn record(event: impl FnOnce() -> Event) {
+        EVENTS.with_borrow_mut(|log| {
+            if let Some(events) = log {
+                events.push(event());
+            }
+        });
+    }
+}
+
 mod circuit;
 mod exact_zero;
 mod state;
@@ -290,6 +313,8 @@ fn execute_op(
             run_circuit(&mut component, &axes, use_steps, budget)?;
             compute(&mut component);
             component = component.remove_certified_zero(auxiliary, budget)?;
+            #[cfg(test)]
+            trace::record(|| trace::Event::Release(auxiliary));
             component.tokens.insert(*source_out, wires);
         }
         RawOp::StructuralCompute {

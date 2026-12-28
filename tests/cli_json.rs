@@ -933,7 +933,12 @@ fn json_usage_is_atomic_and_keeps_the_usage_exit_code() {
         .replace(retired, "")
         .replace(
             run,
-            "  qleisli run <source-root> [--format=json | --show-exact-zeros] [source-options]\n",
+            concat!(
+                "  qleisli run <source-root> [--format=json | --show-exact-zeros] [source-options]\n",
+                "  qleisli think uncompute <source-root> --method=baseline --out=PATH (experimental)\n",
+                "  qleisli think uncompute --help (including explicit Codex options)\n",
+                "  qleisli run <source-root> --qraii=PATH (experimental, offline)\n",
+            ),
         )
         .replace(
             verify_ir,

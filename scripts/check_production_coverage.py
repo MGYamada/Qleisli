@@ -2806,6 +2806,8 @@ def check(root, data=None, inventory=None):
     for row in rows + entries:
         require(row['status'] in {'untrusted-host', 'lean-component', 'native-execution', 'mixed-boundary',
                                  'engineering-check'}, 'unknown migration status')
+        if row['id'] == 'qraii-local-exit':
+            require(row['status'] == 'untrusted-host', 'qRAII proposal search cannot authorize execution')
         if row['id'] == 'analysis-observation':
             require(row['status'] == 'untrusted-host', 'draft analyses must keep their untrusted-host status')
         require((row['status'] == 'engineering-check') == (row['id'] in {

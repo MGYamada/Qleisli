@@ -526,6 +526,21 @@ Rules:
 - A meta expansion must not inspect live quantum state, inject trusted IR or
   escape the source, effect and evidence obligations of the original.
 
+#### Experimental local uncomputation
+
+The development build accepts `qleisli think uncompute ROOT --method=baseline --out=PATH`
+for the [two finite qRAII examples](https://github.com/MGYamada/Qleisli/tree/main/experimental/raii).
+The input uses ordinary local variables and one explicit
+`apply_contract(F, V, q)`. The search proposes an inverse at the return
+of F. The file records its source occurrence, ordered axes and replay
+evidence. Use `qleisli think uncompute --help` for the optional live
+Codex configuration.
+
+`qleisli run ROOT --qraii=PATH` reconstructs and checks the physical
+workspace circuit offline. Every invocation requires a fresh native
+decision on the completed program. A proposal cannot authorize execution.
+Regular checking and running retain the original linear ownership rules.
+
 ### Derived artifacts
 
 Serialized Core or IR, caches and generated artifacts are derivative: a tool

@@ -610,3 +610,5 @@ fn run(args: &[OsString], tool: Tool) -> ExitCode {
     }
     ExitCode::from(code)
 }
+
+pub use super::uncompute::uncompute;
