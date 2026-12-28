@@ -1,0 +1,11 @@
+{
+  "source": "chain_clean.qli",
+  "command": [
+    "qleisli",
+    "run",
+    "explicit"
+  ],
+  "exit_code": 1,
+  "recorded_utc": "2026-12-28T12:53:59.894579+00:00",
+  "transcript": "explicit/main.qli:14:17: unsupported: workspace scope requires the original source-body gate\n"
+}

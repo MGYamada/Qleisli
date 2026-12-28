@@ -1,0 +1,11 @@
+{
+  "source": "bell_clean.qli",
+  "command": [
+    "qleisli",
+    "run",
+    "explicit"
+  ],
+  "exit_code": 1,
+  "recorded_utc": "2026-12-28T12:53:59.894579+00:00",
+  "transcript": "explicit/main.qli:10:1: invalid_ir: contract: Lean native checker rejected the artifact/request; no fallback while checking main::mark\n"
+}

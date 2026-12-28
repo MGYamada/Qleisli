@@ -1,0 +1,42 @@
+use std::state::init0;
+use std::gate::{cnot, toffoli, z, x, s, sdg};
+
+unitary fn meaning(q: Q<((Bit, Bit), Bit)>) -> Q<((Bit, Bit), Bit)> {
+    let (both, t) = split(q);
+    let (p, r) = split(both);
+    let p = z(p);
+    let r = z(r);
+    let t = z(t);
+    join(join(p, r), t)
+}
+
+unitary fn mark(q: Q<((Bit, Bit), Bit)>) -> Q<((Bit, Bit), Bit)> {
+    let (both, t) = split(q);
+    let (p, r) = split(both);
+    let a = init0();
+    let (p, a) = cnot(p, a);
+    let (r, a) = cnot(r, a);
+    let (t, a) = cnot(t, a);
+    let a = z(a);
+    join(join(p, r), t)
+}
+
+observe fn main() -> (((Bit, Bit), (Bit, Bit)), (Bit, Bit)) {
+    let (p, refp) = cnot(h(init0()), init0());
+    let (r, refr) = cnot(h(init0()), init0());
+    let (t, reft) = cnot(h(init0()), init0());
+    let input = join(join(p, r), t);
+    let output = apply_contract(mark, meaning, input);
+    let (both, t) = split(output);
+    let (p, r) = split(both);
+    let p = z(p);
+    let r = z(r);
+    let t = z(t);
+    let (p, refp) = cnot(p, refp);
+    let (r, refr) = cnot(r, refr);
+    let (t, reft) = cnot(t, reft);
+    let p = h(p);
+    let r = h(r);
+    let t = h(t);
+    (((measure_z(p), measure_z(refp)), (measure_z(r), measure_z(refr))), (measure_z(t), measure_z(reft)))
+}

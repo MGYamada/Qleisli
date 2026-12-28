@@ -15,6 +15,11 @@ minus sign survives the inverse. Undoing the phase as well would erase
 the mark. Grover uses the existing uniform reflection in the caller.
 Its own internal auxiliary is separate from the mark's local variable.
 
+The [generalization study](generalization/README.md) tests twelve
+Bell-pair callers. It separates CLI replay from isolated proposals and
+explicit joint-wire controls, including a counterexample to reversing
+the last update.
+
 ## Try the development build
 
 Use a paired development binary and native checker. From the checkout root,

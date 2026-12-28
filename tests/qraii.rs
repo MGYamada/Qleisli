@@ -232,3 +232,52 @@ fn local_provenance_and_independent_specification_required() {
     );
     replay(&root, true);
 }
+
+#[cfg_attr(
+    not(qleisli_native_tests),
+    ignore = "native-kernel gate: requires QLEISLI_KERNEL"
+)]
+#[test]
+fn bell_references_survive_replay_and_unsupported_marks_leave_no_plan() {
+    macro_rules! input {
+        ($name:literal) => {
+            include_str!(concat!(
+                "fixtures/authoring_sessions/qraii-generalization/attempt-03/",
+                $name,
+                ".qli"
+            ))
+        };
+    }
+
+    // Each datum is half of a Bell pair. The caller undoes the logical
+    // phase and decodes the pairs, so loss of coherence changes readout.
+    for (source, zero) in [(input!("bell"), "00"), (input!("two_bells"), "0000")] {
+        let root = SourceRoot::new(source);
+        assert!(invoke(&root, &["check", "."], false).contains("ownership"));
+        assert!(think(&root, true).contains("\"launches\":0"));
+        assert!(
+            replay(&root, true)
+                .lines()
+                .any(|row| row == format!("{zero}: 1.000000000000e0"))
+        );
+        assert_eq!(fs::read_to_string(root.0.join("main.qli")).unwrap(), source);
+    }
+
+    // A valid completion can exist outside the current source profile.
+    for (source, reason) in [
+        (input!("phase_first"), "expected direct cnot"),
+        (input!("quarter"), "expected direct z"),
+        (input!("subset"), "expected direct toffoli"),
+        (input!("reverse"), "reordered owner"),
+        (input!("parity"), "expected a compute"),
+        (input!("masked"), "expected a compute"),
+        (input!("chain"), "expected a compute"),
+        (input!("parity3"), "expected Q<Bit>"),
+        (input!("negated"), "exact equation"),
+        (input!("erased"), "exact equation"),
+    ] {
+        let root = SourceRoot::new(source);
+        assert!(think(&root, false).contains(reason));
+        assert!(!root.0.join("exit.json").exists());
+    }
+}

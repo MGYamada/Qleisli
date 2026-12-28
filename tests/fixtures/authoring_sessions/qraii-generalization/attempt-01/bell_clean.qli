@@ -1,0 +1,29 @@
+use std::state::init0;
+use std::gate::{cnot, toffoli, z, x, s, sdg};
+
+unitary fn meaning(q: Q<Bit>) -> Q<Bit> {
+    let p = q;
+    let p = s(s(p));
+    p
+}
+
+unitary fn mark(q: Q<Bit>) -> Q<Bit> {
+    clean(q, meaning) { |data, a|
+        let p = data;
+        let (p, a) = cnot(p, a);
+        let a = z(a);
+        let (p, a) = cnot(p, a);
+        (p, a)
+    }
+}
+
+observe fn main() -> (Bit, Bit) {
+    let (p, refp) = cnot(h(init0()), init0());
+    let input = p;
+    let output = apply_contract(mark, meaning, input);
+    let p = output;
+    let p = z(p);
+    let (p, refp) = cnot(p, refp);
+    let p = h(p);
+    (measure_z(p), measure_z(refp))
+}

@@ -1,0 +1,12 @@
+{
+  "source": "bell.qli",
+  "command": [
+    "qleisli",
+    "run",
+    "input",
+    "--qraii=plan.json"
+  ],
+  "exit_code": 0,
+  "recorded_utc": "2026-12-28T12:54:40.232428+00:00",
+  "transcript": "00: 1.000000000000e0\n10: 6.162975822039e-33\n"
+}
