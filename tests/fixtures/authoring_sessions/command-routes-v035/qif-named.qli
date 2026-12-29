@@ -1,0 +1,5 @@
+use std::gate::{x, z};
+pub observe fn main() -> (Bit, Bit) {
+    let (a, b) = qif(h(init0()), init0()) { 0 => x, 1 => z };
+    (measure_z(a), measure_z(b))
+}

@@ -772,6 +772,40 @@ fn selected_explicit_raw_checks_a_retained_zero_width_quantum_owner() {
     not(qleisli_native_tests),
     ignore = "native-kernel gate: requires QLEISLI_KERNEL"
 )]
+fn selected_named_qif_samples_preserve_branch_order() {
+    let source = include_str!("fixtures/authoring_sessions/command-routes-v035/qif-named.qli");
+    let files = SourceRoot::new(source);
+    for profile in ["raw", "auto"] {
+        let output = selected("sample", &files.0.join("main.qli"), "main::main")
+            .args(["--shots=16", "--seed=37"])
+            .arg(format!("--ir-profile={profile}"))
+            .arg(format!("--lean-kernel={}", kernel().display()))
+            .output()
+            .unwrap();
+        let text = result(output, "sample", true);
+        for field in [
+            "\"scope\":\"finite-source-qmatch-context-v5\"",
+            "\"runtime_result_checked\":true",
+            "\"source_steps_checked\":true",
+            "\"source_meaning_verified\":false",
+        ] {
+            assert!(text.contains(field), "{text}");
+        }
+        assert_eq!(text.matches("\"bits\":[").count(), 16);
+        for row in text.split("\"bits\":[").skip(1) {
+            assert!(
+                row.starts_with("true,false]") || row.starts_with("false,true]"),
+                "{text}"
+            );
+        }
+    }
+}
+
+#[test]
+#[cfg_attr(
+    not(qleisli_native_tests),
+    ignore = "native-kernel gate: requires QLEISLI_KERNEL"
+)]
 fn selected_qmatch_calls_preserve_interference_and_choose_original_runtime_lowering() {
     let source = "pub unitary fn idle(q:Q<Bit>)->Q<Bit>{q}
         pub unitary fn negative(q:Q<Bit>)->Q<Bit>{

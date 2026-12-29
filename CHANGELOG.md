@@ -6,6 +6,9 @@ development milestones from the scope of their evidence.
 
 ## Unreleased
 
+- Use the same selected runtime emitter for `qif` with named and block
+  arms. Check both forms, `qmatch` and `clean` across command routes.
+
 - Refuse QCP schedules when circuit extraction hides workspace steps.
   Locate unsupported `global_phase_eighth` actions in the selected source.
   Schedule S, S† and T† as single gates in the Clifford+T profile.
