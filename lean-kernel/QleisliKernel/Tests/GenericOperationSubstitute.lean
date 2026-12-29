@@ -207,4 +207,29 @@ private def foldFrames (supply : Bool) : WorkM (List (Int × List Int × List St
   some ([(1,[1,1],["k","i"]),(1,[1,1],["k","i"])],true)
 #guard ((foldFrames false).run 10000000).1 matches .error .request
 
+-- A non-generic gate inside a fold brings its own duties. Transporting
+-- those duties again through the enclosing call must not make the gate
+-- depend on an iteration it cannot name, even when the fold is empty.
+private def closedGateThroughFold : WorkM (List String × List String × List String) := do
+  let source := "#![no_implicit_prelude]\n" ++
+    "unitary fn leaf(q:Q<Bit>)->Q<Bit>{q}\n" ++
+    "unitary fn gate(q:Q<Bit>)->Q<Bit>{adjoint(leaf)(q)}\n" ++
+    "unitary fn loop[const n:Nat](q:Q<Bit>)->Q<Bit>{" ++
+    "qfor static i in 0..n carry r=q{yield gate(r);}}\n" ++
+    "unitary fn caller(q:Q<Bit>)->Q<Bit>{loop[0](q)}"
+  let catalogue ← GenericCatalogue.read #[("main",source)]
+  let some gate := catalogue.records.find? (·.name == "gate") | throw .request
+  let some middle := catalogue.records.find? (·.name == "loop") | throw .request
+  let some outer := catalogue.records.find? (·.name == "caller") | throw .request
+  let some duty := gate.outcome.duties.head? | throw .request
+  let some inner := middle.outcome.applications.find? (·.name == "gate") | throw .request
+  let some call := outer.outcome.applications.find? (·.name == "loop") | throw .request
+  let first ← GenericOperationSubstitute.read inner duty.subject duty.suppliers
+  let subject := first.result.subject
+  let second ← GenericOperationSubstitute.read call subject.description subject.suppliers
+  return (inner.state.frame.binders.map (·.name),subject.description.frame.binders.map (·.name),
+    second.result.subject.description.frame.binders.map (·.name))
+
+#guard closedGateThroughFold.run 10000000 |>.1.toOption == some (["n","i"],["n"],[])
+
 end QleisliKernel.Tests.GenericOperationSubstitute

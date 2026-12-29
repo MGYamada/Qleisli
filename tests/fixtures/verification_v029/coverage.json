@@ -507,7 +507,7 @@
       ],
       "proof_gates": ["S05-C1","S05-C2","S05-C3","S05-C4","S05-C5"],
       "cutover_gates": ["MIG-1","MIG-2","MIG-3","MIG-4","MIG-5"],
-      "surface_sha256": "70f79ce8d382d80489e374db514a440cdd265433c5559a534798342d1a5899f5"
+      "surface_sha256": "6fa0d53b53186b840d5b0afa271658c64098f768c6e8fe373bf309dfbfc64342"
     },
     {
       "id": "runtime-result",

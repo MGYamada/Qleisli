@@ -13,8 +13,15 @@ Copyright 2026 Qleisli Project Contributors. SPDX-License-Identifier: Apache-2.0
 namespace QleisliKernel.SourceTypes.GenericOperationSubstitute
 open Finite GenericOperation Semantics.SymbolicBasis Semantics.SourceAffine
 
+/-- Only static actuals can capture a caller's iteration coordinate.
+For a declaration with no formals, importing the enclosing fold index
+would attach it to transitive duties whose suppliers never saw that fold.
+The caller's header still fixes the ambient substitution coordinates.
+The callee's own local binders are preserved separately by `resultFrame`. -/
 def callerFrame {sources} (application : ApplicationSource sources) : NaturalFrames.Frame :=
-  application.state.frame
+  if application.target.header.formals.isEmpty then
+    StaticHeaders.frame application.state.prepared.original
+  else application.state.frame
 
 def calleeFrame {sources} (application : ApplicationSource sources) : NaturalFrames.Frame :=
   StaticHeaders.frame application.target
