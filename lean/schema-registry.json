@@ -5,7 +5,7 @@
   "lean_toolchain": "leanprover/lean4:v4.35.0",
   "source_revision": {
     "algorithm": "sha256-sorted-path-and-content-map-v1",
-    "sha256": "334508eedbb444d6525a93f93e89ae9be2b28a2e6433d298e800497d46fa29a9",
+    "sha256": "b76d9e97896da0801c5fcfd2b0611b1e4929cf2cd34980b1c9e1087d30f5a743",
     "files": {
       "lean/Audit.lean": "769d64e8aa64d7e00217c3ca69857c07e86955cabc606b95621c8d068b7de87a",
       "lean/Qleisli/CallLowering.lean": "8c32e9499e5f66f6a214bec53c091dcdaafb881e57dcaaeadfaf912b03b0f95f",
@@ -402,7 +402,7 @@
       "lean/lake-manifest.json": "48acce1c3eeb2ebbc55343d99c685f87c75c1c7aff0074233b976f9b248d503f",
       "lean/lakefile.toml": "2e50037c7cfb5cc6f1973a761063908be1114c194edb5552922bd68740d9bc05",
       "lean/lean-toolchain": "ca5f1f601d34c49079e38d7e7041eb0f2a9c227fbc1df0f404820069a052330c",
-      "lean-kernel/Audit.lean": "ff02b550a01c38e1c43014bcf63360f0fc954c2a02881b71d68d87dff131ae04",
+      "lean-kernel/Audit.lean": "30346782ddbd1b3dd9871c996d102c62a0e070c1635c108490118f41af23a8ae",
       "lean-kernel/Cli/Common.lean": "a06429168fedf0a5997fadeac786ad4d0ca9fc259d2a10fd460a701c51488c8c",
       "lean-kernel/Cli/EngineeringInstrument.lean": "bbc18551b1fe70097c59349539ef95bb814bc0160f3269fa310b83114ed7d027",
       "lean-kernel/Cli/EngineeringOpenQasm.lean": "4bb57298fd3a6b6a3b7989a7c71bc23d879b62a89070825380e366e12510da25",
@@ -1150,8 +1150,8 @@
       "lean-kernel/lake-manifest.json": "5eb05929ae45cf44747aceac9fd93aaa01ea3e7e12ac19c159d280fc5abe8e28",
       "lean-kernel/lakefile.toml": "95de35c87cfab153aac89825375e18f10c49b2eaf41d95a3259400a8341738c2",
       "lean-kernel/lean-toolchain": "ca5f1f601d34c49079e38d7e7041eb0f2a9c227fbc1df0f404820069a052330c",
-      "scripts/SourceAudit.lean": "abd84f0c5e46cb15cdfa6ff8366e3f49870cdf0c3b81b941e6b7f58f4b712bb9",
-      "scripts/check_lean_kernel.py": "fce695184623b2b3ef3ab91b814217b1f066dc512d6d5f9174b20b613df71dac",
+      "scripts/SourceAudit.lean": "601be8289b06098d1bf7e529c2c8a7e8e84e21b92b79ccff0a7434fb957030bc",
+      "scripts/check_lean_kernel.py": "05a19b22f45c2775ce7818a4545df6cbcc9d8baa940494568b18de53cb714da7",
       "scripts/check_schema_registry.py": "37bc7d11832fc983e845647955c260168f5b2f1d16f51480eacde376092a034e",
       "scripts/lean-syntax.txt": "9764236c6e758a27690f1bb9330763974834c5c841845d0f364d585cb1fcf576",
       "tests/fixtures/authoring_sessions/affine-ownership-v035/attempt-01/Qlirgo.toml": "680bb4c9356ba638c4fe2dbeba1bd53c0dff644a3b7a5a985fc4cb89eec63b37",
