@@ -38,7 +38,7 @@
             const path_to_root = "../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../searchindex-964091ef.js";
+            window.path_to_searchindex_js = "../searchindex-1c90c04b.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../toc-6addd5e9.js"></script>
@@ -206,8 +206,9 @@ changes only the named IR profile.</p>
 finite documentation runner use their own fixed profiles with the same
 eighth-turn restriction. The other tables use <code>R_infty</code>. QCP measures the
 pure operation called by <code>main</code>, normally <code>main::apply</code> and for <code>wrapped</code>
-the entry <code>main::wrapped</code>. Where there is no such operation, the probe
-submits <code>main::main</code> itself. Every input is closed, with no static arguments.</p>
+the entry <code>main::wrapped</code>. For the measured control, coherent branch,
+<code>clean</code> and affine examples the probe submits <code>main::main</code> itself.
+Every input is closed, with no static arguments.</p>
 <!-- route-matrix:start -->
 <p>CI counts <strong>3 mismatches</strong> across the following command profiles.</p>
 <h3 id="eighth-turn-profiles"><a class="header" href="#eighth-turn-profiles">Eighth-turn profiles</a></h3>
@@ -221,6 +222,10 @@ submits <code>main::main</code> itself. Every input is closed, with no static ar
 <tr><td><a href="https://github.com/MGYamada/Qleisli/blob/main/tests/fixtures/authoring_sessions/command-routes-v035/computed.qli">computed</a></td><td>S</td><td>S</td><td>S</td><td>S</td><td>S</td><td>S</td><td>S</td><td>S</td><td>S</td></tr>
 <tr><td><a href="https://github.com/MGYamada/Qleisli/blob/main/tests/fixtures/authoring_sessions/command-routes-v035/wrapped.qli">wrapped</a></td><td>S</td><td>S</td><td>S</td><td>S</td><td>S</td><td>S</td><td>S</td><td>S</td><td>S</td></tr>
 <tr><td><a href="https://github.com/MGYamada/Qleisli/blob/main/tests/fixtures/authoring_sessions/command-routes-v035/if.qli">if</a></td><td>S</td><td>S</td><td>S</td><td>S</td><td>S</td><td>S</td><td>N</td><td>N</td><td>S</td></tr>
+<tr><td><a href="https://github.com/MGYamada/Qleisli/blob/main/tests/fixtures/authoring_sessions/command-routes-v035/qif-named.qli">qif-named</a></td><td>S</td><td>S</td><td>S</td><td>S</td><td>S</td><td>S</td><td>N</td><td>N</td><td>S</td></tr>
+<tr><td><a href="https://github.com/MGYamada/Qleisli/blob/main/tests/fixtures/authoring_sessions/command-routes-v035/qif-block.qli">qif-block</a></td><td>S</td><td>S</td><td>S</td><td>S</td><td>S</td><td>S</td><td>N</td><td>N</td><td>S</td></tr>
+<tr><td><a href="https://github.com/MGYamada/Qleisli/blob/main/tests/fixtures/authoring_sessions/command-routes-v035/qmatch.qli">qmatch</a></td><td>S</td><td>S</td><td>S</td><td>S</td><td>S</td><td>S</td><td>N</td><td>N</td><td>S</td></tr>
+<tr><td><a href="https://github.com/MGYamada/Qleisli/blob/main/tests/fixtures/authoring_sessions/command-routes-v035/clean.qli">clean</a></td><td>S</td><td>S</td><td>S</td><td>S</td><td>S</td><td>S</td><td>N</td><td>N</td><td>S</td></tr>
 <tr><td><a href="https://github.com/MGYamada/Qleisli/blob/main/tests/fixtures/authoring_sessions/command-routes-v035/word6.qli">word6</a></td><td>S</td><td>S</td><td>S</td><td>C</td><td>C</td><td>C</td><td>N</td><td>N</td><td>C</td></tr>
 <tr><td><a href="https://github.com/MGYamada/Qleisli/blob/main/tests/fixtures/authoring_sessions/command-routes-v035/narrow7.qli">narrow7</a></td><td>S</td><td>S</td><td>S</td><td>C</td><td>C</td><td>C</td><td>N</td><td>N</td><td>C</td></tr>
 <tr><td><a href="https://github.com/MGYamada/Qleisli/blob/main/tests/fixtures/authoring_sessions/command-routes-v035/word8.qli">word8</a></td><td>S</td><td>S</td><td>S</td><td>N</td><td>N</td><td>N</td><td>N</td><td>N</td><td>N</td></tr>
@@ -246,6 +251,10 @@ submits <code>main::main</code> itself. Every input is closed, with no static ar
 <tr><td><a href="https://github.com/MGYamada/Qleisli/blob/main/tests/fixtures/authoring_sessions/command-routes-v035/computed.qli">computed</a></td><td>S</td><td>S</td><td>S</td><td>S</td><td>S</td><td>S</td></tr>
 <tr><td><a href="https://github.com/MGYamada/Qleisli/blob/main/tests/fixtures/authoring_sessions/command-routes-v035/wrapped.qli">wrapped</a></td><td>S</td><td>S</td><td>S</td><td>S</td><td>S</td><td>S</td></tr>
 <tr><td><a href="https://github.com/MGYamada/Qleisli/blob/main/tests/fixtures/authoring_sessions/command-routes-v035/if.qli">if</a></td><td>S</td><td>S</td><td>S</td><td>S</td><td>S</td><td>N</td></tr>
+<tr><td><a href="https://github.com/MGYamada/Qleisli/blob/main/tests/fixtures/authoring_sessions/command-routes-v035/qif-named.qli">qif-named</a></td><td>S</td><td>S</td><td>S</td><td>S</td><td>S</td><td>N</td></tr>
+<tr><td><a href="https://github.com/MGYamada/Qleisli/blob/main/tests/fixtures/authoring_sessions/command-routes-v035/qif-block.qli">qif-block</a></td><td>S</td><td>S</td><td>S</td><td>S</td><td>S</td><td>N</td></tr>
+<tr><td><a href="https://github.com/MGYamada/Qleisli/blob/main/tests/fixtures/authoring_sessions/command-routes-v035/qmatch.qli">qmatch</a></td><td>S</td><td>S</td><td>S</td><td>S</td><td>S</td><td>N</td></tr>
+<tr><td><a href="https://github.com/MGYamada/Qleisli/blob/main/tests/fixtures/authoring_sessions/command-routes-v035/clean.qli">clean</a></td><td>S</td><td>S</td><td>S</td><td>S</td><td>S</td><td>N</td></tr>
 <tr><td><a href="https://github.com/MGYamada/Qleisli/blob/main/tests/fixtures/authoring_sessions/command-routes-v035/word6.qli">word6</a></td><td>S</td><td>S</td><td>S</td><td>C</td><td>C</td><td>N</td></tr>
 <tr><td><a href="https://github.com/MGYamada/Qleisli/blob/main/tests/fixtures/authoring_sessions/command-routes-v035/narrow7.qli">narrow7</a></td><td>S</td><td>S</td><td>S</td><td>C</td><td>C</td><td>N</td></tr>
 <tr><td><a href="https://github.com/MGYamada/Qleisli/blob/main/tests/fixtures/authoring_sessions/command-routes-v035/word8.qli">word8</a></td><td>S</td><td>S</td><td>S</td><td>N</td><td>N</td><td>N</td></tr>
@@ -312,6 +321,10 @@ whole example. The second counts the phase operation once.</p>
 <pre><code class="language-sh">qleisli run --entry=main::main --module=main=main.qli --ir-profile=hierarchy --paradigm=R_infty --format=json
 qleisli profile . --entry=main::apply --paradigm=R_infty --format=json
 </code></pre>
+<p><strong>Coherent control and scratch.</strong> Both <code>qif</code> spellings and <code>qmatch</code> give
+<code>01</code> and <code>10</code> with equal probabilities. The zero arm flips the target.
+The <code>clean</code> example restores its scratch qubit and returns <code>1</code>.
+The QCP columns check rejection of the closed measuring entries.</p>
 <p><strong>Measured control.</strong> The <code>if</code> example measures the flag and the selected
 qubit. Only <code>00</code> and <code>11</code> occur, each with probability one half. In the
 word examples the first measured output bit varies and the rest stay zero.</p>

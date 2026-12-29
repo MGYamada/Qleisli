@@ -38,7 +38,7 @@
             const path_to_root = "../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../searchindex-964091ef.js";
+            window.path_to_searchindex_js = "../searchindex-1c90c04b.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../toc-6addd5e9.js"></script>
@@ -282,7 +282,13 @@ project checks. Selected-source <code>Error::move_span()</code> retains the byte
 range even for in-memory source. <code>Error::move_location()</code> also gives
 the path and coordinates when loaded from a source file. The compact
 error text used by analysis commands includes both module byte ranges.</li>
+<li>For a source syntax error, <code>test</code>, <code>profile</code> and <code>debug</code> include the
+original file, line and column in both the text and JSON message.</li>
 <li>Other project-route source diagnostics have an empty <code>related</code> array.</li>
+<li><code>interop --input=qli</code> loads and checks the project’s source, then checks
+the concrete entry and its dependencies for every action, including
+<code>interop check</code>. Use <code>qleisli check .</code> to check all concrete roots.
+The interop JSON envelope includes the same related locations on source errors.</li>
 <li>An artifact diagnostic, such as one from <code>verify-ir</code>, has <code>primary</code> equal to
 <code>null</code>. Its <code>related</code> array holds one note whose <code>message</code> is
 <code>json_pointer: </code> followed by the pointer into the artifact, and whose
@@ -300,6 +306,14 @@ a single phase, <code>primary</code> is <code>null</code>. A note with the messa
 the context note on the next line in the form
 <code>path:line:column: note: selected specialization declared here</code>.</p>
 <h3 id="portable-artifact-verification"><a class="header" href="#portable-artifact-verification">Portable artifact verification</a></h3>
+<p><code>emit-ir</code> and <code>interop emit-ir --input=qli</code> cannot preserve a separate
+typed checking frame. A record or enum in a helper can require that frame
+even when <code>main</code> returns <code>Bit</code>. Other examples include <code>clean</code> and <code>dirty</code>
+workspaces and <code>with_computed</code> on a <code>Q&lt;Bits&lt;n&gt;&gt;</code> register. A computed
+operation on a product can use a different route. The refusal identifies
+a source use and suggests <code>interop emit-qasm</code> when the terminal OpenQASM
+export succeeds. The experimental CUDA-Q and <code>interop emit-llq</code> file
+routes require portable QIRF. See the <a href="production-boundary.html#ordinary-inputresult-requests">transport boundary</a>.</p>
 <p>For <code>verify-ir</code>, <code>format</code> identifies malformed UTF-8, JSON, or schema in a
 QIRF artifact or caller request. <code>invalid_ir</code> identifies a failed structural
 check after decoding, such as an out-of-range dependency or a dependency
@@ -313,10 +327,20 @@ the wrong context, an invalid work count or request flag, and disagreement
 between the reply and the process status. A replayed reply for a different
 stream request also fails the digest check. These failures give no decision
 about the input. A correctly framed refusal bound to the request keeps its
-usual code on each route.</p>
+usual code on each route.
+This distinction also applies to <code>interop emit-qasm --resources</code> and to
+engineering comparisons. The Rust placement adapter reports an unusable
+checker reply as <code>InteropErrorKind::Project</code>.</p>
 <p>These diagnostic codes describe the failure shown to the caller. The typed
 admission outcome identifies whether the checker issued a refusal for the
 exact request or whether setup or transport failed.</p>
+<h2 id="choosing-a-source-root"><a class="header" href="#choosing-a-source-root">Choosing a source root</a></h2>
+<p>When the chosen directory declares a nested source root, a missing
+module can exist under that root. The loader can suggest
+<code>qleisli run . --qrate</code> or <code>qleisli test . --qrate</code> using the captured
+manifest and modules. For a named entry use the source directory itself,
+for example <code>qleisli profile ./src --entry=util::g</code>. The hint does not
+retry the command or change the selected modules.</p>
 <h2 id="local-qrate-graph-inputs"><a class="header" href="#local-qrate-graph-inputs">Local qrate graph inputs</a></h2>
 <p>The frozen graph API requires schema 2 and edition 2026. Each selected
 manifest has exactly <code>name</code>, <code>version</code> and <code>edition</code> in <code>[qrate]</code>. Each of

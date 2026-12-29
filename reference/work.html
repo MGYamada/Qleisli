@@ -38,7 +38,7 @@
             const path_to_root = "../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../searchindex-964091ef.js";
+            window.path_to_searchindex_js = "../searchindex-1c90c04b.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../toc-6addd5e9.js"></script>
@@ -268,7 +268,8 @@ checking got before a failure. Omitted rows have no observation.
 <code>execution: "unavailable_before_execution"</code> means no simulator steps were
 observed. These observations give no proof of a program’s resource bound.</p>
 <ul>
-<li><code>source_expansion</code> measures the producer’s source work or retained cells.
+<li>
+<p><code>source_expansion</code> measures the producer’s source work or retained cells.
 <code>selected_calls</code>, <code>fold_iterations</code>, <code>source_steps</code>, <code>basis_evaluation</code>
 and <code>basis_row</code> show the corresponding specialization limits. Within
 an entry, identify a counter by its name, unit and limit. For example,
@@ -277,37 +278,60 @@ implementation. The two <code>source_expansion</code> rows measure retained cell
 and work units separately. The single <code>selected_calls</code> row reports the
 peak across the two independent passes. A typed
 root can continue under a larger <code>source_with_evidence</code> ceiling after
-its own producer check. Those readings share the same running total.</li>
-<li><code>exact_work</code> records debits to the enclosing exact budget. <code>native_exact</code>
+its own producer check. Those readings share the same running total.</p>
+</li>
+<li>
+<p><code>exact_work</code> records debits to the enclosing exact budget. <code>native_exact</code>
 shows the largest individual native request, or the failed request.
 <code>requests</code> counts measured replies and <code>request_total</code> sums their reported
 charges. The native contributors show each function’s share of
-<code>request_total</code>. The enclosing budget includes native charges where required.
+<code>request_total</code>. On both the named and project routes the function
+containing <code>apply_contract</code> owns the comparison request and its debit.
+The provider owns its own checks. The enclosing budget includes
+native charges where required.
 Keep these rows separate. A wide pure-leaf check can also hit a nested
-root ceiling whose subtotal is unavailable.</li>
-<li><code>source_judgment</code> and <code>retained_scope</code> cover the supplied source.
+root ceiling whose subtotal is unavailable.</p>
+<p>A record or enum constructed only inside a helper can select the typed
+ordinary check for its caller, even if the helper returns a single <code>Bit</code>.
+The exact check can grow exponentially with the number of live qubits,
+including unrelated ones. For example, when a helper wraps one measured bit in a record,
+each additional live qubit roughly quadruples the peak charge before
+the request hits its limit. On that refusal the diagnostic names the
+nominal type and counts live qubits at its first encountered source site.
+This is a local count, independent of the peak reported for the request.</p>
+</li>
+<li>
+<p><code>source_judgment</code> and <code>retained_scope</code> cover the supplied source.
 The producer charges full comparisons of nominal origins to
 <code>source_snapshot</code> and <code>source_snapshot_with_evidence</code>. Cloning a selected
 operation charges the entry for its type tree and matrix.
 <code>source_identity</code> covers original source storage, evidence serialization
 and byte comparisons on selected routes. Each applicable native request
-has a separate <code>native_source</code> ceiling of 20,000,000 work units.</li>
-<li>Serialized evidence can include a complete original file. The project
+has a separate <code>native_source</code> ceiling of 20,000,000 work units.
+One pure engineering comparison shares that ceiling across both graphs.
+One tensor comparison shares it across all six graphs. Repeated references
+to the same source count each time.</p>
+</li>
+<li>
+<p>Serialized evidence can include a complete original file. The project
 rows include <code>contract_sources</code>, <code>contract_source_bytes</code>,
 <code>contract_artifacts</code>, <code>meaning_target</code>, <code>meaning_contract</code>, <code>meaning_providers</code>,
 <code>hierarchy_proposal</code> and <code>hierarchy_transport</code>. For example, an unused
 function can increase the 100,000-byte aggregate artifact cost of
 <code>apply_contract</code>. The hierarchy transport row shows the largest of the
 serialized proposal, comparison and precursor. Independent checks show
-the peak or the refused charge.</li>
-<li><code>contract_obligations</code> counts original function equalities.
+the peak or the refused charge.</p>
+</li>
+<li>
+<p><code>contract_obligations</code> counts original function equalities.
 The Raw and hierarchy counters measure lowering, replay or structural
 checks in the units shown. A <code>per_pass</code> row reports the most expensive
 pass or the refused pass, including its own contributors.
 <code>qcp_logical</code>, <code>target_expansion</code>, per-definition gate and repetition limits, and
 <code>qlt_comparison</code> report applicable analysis limits. <code>simulation</code> counts
 steps executed. Project sampling shows the aggregate and the peak step
-count for an individual shot. Per-row basis work also reports a peak.</li>
+count for an individual shot. Per-row basis work also reports a peak.</p>
+</li>
 </ul>
 <p>Where a charge has a source owner, the report lists up to five largest
 contributors with function, module, line, column, charged amount and

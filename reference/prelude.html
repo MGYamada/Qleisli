@@ -38,7 +38,7 @@
             const path_to_root = "../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../searchindex-964091ef.js";
+            window.path_to_searchindex_js = "../searchindex-1c90c04b.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../toc-6addd5e9.js"></script>
@@ -349,6 +349,9 @@ selected toolchain.</li>
 source byte, module and work limits.</li>
 <li>Two names with one canonical target are the same declaration. The source
 snapshots keep the implicit opening and the reexport chain all the same.</li>
+<li>The version 5 body check follows root-qualified calls in the other
+declarations of each retained module. An extra <code>use</code> of the same module
+is unnecessary.</li>
 <li>When the host selects a reexported <code>main::main</code>, the project source
 receipts include the export chain. This holds even without a reference in
 a function body.</li>

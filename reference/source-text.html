@@ -38,7 +38,7 @@
             const path_to_root = "../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../searchindex-964091ef.js";
+            window.path_to_searchindex_js = "../searchindex-1c90c04b.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../toc-6addd5e9.js"></script>
@@ -1050,7 +1050,10 @@ the module with the code <code>contract</code>.</p>
 arm Raw and the positions of the events within the original block. The v5
 source check follows those events in the arm Raw, checks the control
 evidence of their operations, and checks the resulting sector against the
-enclosing Raw interval. For an <code>if static</code>, the check covers the original
+enclosing Raw interval. An arm can apply a supported adjoint or static
+power such as <code>adjoint(t)(q)</code> or <code>power(h, 2)(q)</code>. A named arm such as
+<code>std::gate::tdg</code> retains its original forward operation even beside a block.</p>
+<p>For an <code>if static</code>, the check covers the original
 Raw interval of the selected branch and its local owner frame. For an <code>excl</code>
 call, the checker binds the written selectors to the Raw extraction, checks
 the original callee, and reinserts the returned owners in their written

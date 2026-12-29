@@ -38,7 +38,7 @@
             const path_to_root = "../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../searchindex-964091ef.js";
+            window.path_to_searchindex_js = "../searchindex-1c90c04b.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../toc-6addd5e9.js"></script>
@@ -280,6 +280,21 @@ The function below can inspect the bit twice and then return the ticket.</p>
 
 classical fn inspect(t: Ticket) -&gt; (Bit, Bit, Ticket) {
     (t.valid, t.valid, t)
+}
+</code></pre>
+<p>Taking a noncopyable field consumes the entire record. For example, if
+<code>Pair</code> holds two enum values, reading <code>p.a</code> prevents a subsequent read of
+<code>p.b</code>. Field access respects visibility. The language has no record
+destructuring pattern. When both values must move, use a tuple in the
+interface and bind both elements in one pattern.</p>
+<pre><code class="language-qli">enum Side { L, R }
+
+classical fn bit(s: Side) -&gt; Bit {
+    match s { Side::L =&gt; 0, Side::R =&gt; 1 }
+}
+
+classical fn differ((a, b): (Side, Side)) -&gt; Bit {
+    bit(a) xor bit(b)
 }
 </code></pre>
 <p>If the result must contain the ticket first, save the bit in a local

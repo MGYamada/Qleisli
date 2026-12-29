@@ -39,7 +39,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-964091ef.js";
+            window.path_to_searchindex_js = "searchindex-1c90c04b.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-6addd5e9.js"></script>
@@ -387,9 +387,10 @@ If both manifest names are present in a directory, their bytes must match.</p>
 <pre><code class="language-sh">git clone --branch v0.3.0 --single-branch https://github.com/MGYamada/Qleisli.git qleisli-0.3.0
 cd qleisli-0.3.0
 </code></pre>
-<p>For development, use the exact candidate checkout you want to test. Build both
-tools from that checkout with Cargo, Rust 1.85 or later, and the Lean toolchain
-pinned in <code>lean-kernel/lean-toolchain</code>. Rustup can install Rust and Elan selects
+<p>For development, use the exact candidate checkout you want to test. Install
+Python 3.11 or later for the GMP build script, Cargo, Rust 1.85 or later
+and the Lean toolchain pinned in <code>lean-kernel/lean-toolchain</code>.
+Check the interpreter with <code>python3 --version</code>. Rustup can install Rust and Elan selects
 Lean from that file when you run Lake in <code>lean-kernel/</code>. On macOS, install the
 Xcode Command Line Tools for the native build. Run these commands from the
 checkout root.</p>
@@ -478,6 +479,25 @@ the checker.</p>
 on GitHub Releases. Each package holds the CLI together with its matching
 checker. Cargo does not install these packages, and <code>cargo install qleisli</code>
 cannot select a release after v0.3.1.</p>
+<h3 id="verifying-v035"><a class="header" href="#verifying-v035">Verifying v0.3.5</a></h3>
+<p>The published <code>SHA256SUMS</code> lets you check the downloaded bytes. A
+checksum from the same page cannot authenticate the publisher. The
+macOS packages also carry Developer ID Installer signatures. These
+signatures cover neither the Ubuntu archive nor an installed-file
+inventory. The downloads include no independently authenticated package
+record or installed-file inventory. If your installation requires that
+evidence, obtain it from a source you already trust before proceeding.</p>
+<p>The <a href="https://github.com/MGYamada/Qleisli/releases/tag/v0.3.5">release notes</a>
+give the Git tag key fingerprint and link to the
+<a href="https://github.com/MGYamada/Qleisli/blob/4312c24f295ab824b2bade6ecd78b0407a4e13ac/release/v0.3.5-signer.txt">signer record</a>.
+Verify it against a trusted source. Git tag verification covers the source
+revision. The macOS installer uses Apple Developer ID. The attached
+<code>INSTALL.md</code> refers to an approved installer identity and team without
+naming either. Run its <code>pkgutil --check-signature</code> and <code>spctl --assess</code>
+commands. Require a trusted installer signature, a trusted timestamp and
+Gatekeeper acceptance from Notarized Developer ID. If your policy requires
+a specific team, obtain that approval independently before installation.
+Stop if a required check fails.</p>
 <h3 id="verifying-v034"><a class="header" href="#verifying-v034">Verifying v0.3.4</a></h3>
 <p><a href="https://github.com/MGYamada/Qleisli/releases/tag/v0.3.4">Qleisli v0.3.4</a>
 ships one package for each supported host. Choose the Intel or Apple Silicon
@@ -4709,7 +4729,10 @@ the module with the code <code>contract</code>.</p>
 arm Raw and the positions of the events within the original block. The v5
 source check follows those events in the arm Raw, checks the control
 evidence of their operations, and checks the resulting sector against the
-enclosing Raw interval. For an <code>if static</code>, the check covers the original
+enclosing Raw interval. An arm can apply a supported adjoint or static
+power such as <code>adjoint(t)(q)</code> or <code>power(h, 2)(q)</code>. A named arm such as
+<code>std::gate::tdg</code> retains its original forward operation even beside a block.</p>
+<p>For an <code>if static</code>, the check covers the original
 Raw interval of the selected branch and its local owner frame. For an <code>excl</code>
 call, the checker binds the written selectors to the Raw extraction, checks
 the original callee, and reinserts the returned owners in their written
@@ -5871,7 +5894,13 @@ project checks. Selected-source <code>Error::move_span()</code> retains the byte
 range even for in-memory source. <code>Error::move_location()</code> also gives
 the path and coordinates when loaded from a source file. The compact
 error text used by analysis commands includes both module byte ranges.</li>
+<li>For a source syntax error, <code>test</code>, <code>profile</code> and <code>debug</code> include the
+original file, line and column in both the text and JSON message.</li>
 <li>Other project-route source diagnostics have an empty <code>related</code> array.</li>
+<li><code>interop --input=qli</code> loads and checks the project’s source, then checks
+the concrete entry and its dependencies for every action, including
+<code>interop check</code>. Use <code>qleisli check .</code> to check all concrete roots.
+The interop JSON envelope includes the same related locations on source errors.</li>
 <li>An artifact diagnostic, such as one from <code>verify-ir</code>, has <code>primary</code> equal to
 <code>null</code>. Its <code>related</code> array holds one note whose <code>message</code> is
 <code>json_pointer: </code> followed by the pointer into the artifact, and whose
@@ -5889,6 +5918,14 @@ a single phase, <code>primary</code> is <code>null</code>. A note with the messa
 the context note on the next line in the form
 <code>path:line:column: note: selected specialization declared here</code>.</p>
 <h3 id="portable-artifact-verification"><a class="header" href="#portable-artifact-verification">Portable artifact verification</a></h3>
+<p><code>emit-ir</code> and <code>interop emit-ir --input=qli</code> cannot preserve a separate
+typed checking frame. A record or enum in a helper can require that frame
+even when <code>main</code> returns <code>Bit</code>. Other examples include <code>clean</code> and <code>dirty</code>
+workspaces and <code>with_computed</code> on a <code>Q&lt;Bits&lt;n&gt;&gt;</code> register. A computed
+operation on a product can use a different route. The refusal identifies
+a source use and suggests <code>interop emit-qasm</code> when the terminal OpenQASM
+export succeeds. The experimental CUDA-Q and <code>interop emit-llq</code> file
+routes require portable QIRF. See the <a href="#ordinary-inputresult-requests">transport boundary</a>.</p>
 <p>For <code>verify-ir</code>, <code>format</code> identifies malformed UTF-8, JSON, or schema in a
 QIRF artifact or caller request. <code>invalid_ir</code> identifies a failed structural
 check after decoding, such as an out-of-range dependency or a dependency
@@ -5902,10 +5939,20 @@ the wrong context, an invalid work count or request flag, and disagreement
 between the reply and the process status. A replayed reply for a different
 stream request also fails the digest check. These failures give no decision
 about the input. A correctly framed refusal bound to the request keeps its
-usual code on each route.</p>
+usual code on each route.
+This distinction also applies to <code>interop emit-qasm --resources</code> and to
+engineering comparisons. The Rust placement adapter reports an unusable
+checker reply as <code>InteropErrorKind::Project</code>.</p>
 <p>These diagnostic codes describe the failure shown to the caller. The typed
 admission outcome identifies whether the checker issued a refusal for the
 exact request or whether setup or transport failed.</p>
+<h2 id="choosing-a-source-root"><a class="header" href="#choosing-a-source-root">Choosing a source root</a></h2>
+<p>When the chosen directory declares a nested source root, a missing
+module can exist under that root. The loader can suggest
+<code>qleisli run . --qrate</code> or <code>qleisli test . --qrate</code> using the captured
+manifest and modules. For a named entry use the source directory itself,
+for example <code>qleisli profile ./src --entry=util::g</code>. The hint does not
+retry the command or change the selected modules.</p>
 <h2 id="local-qrate-graph-inputs"><a class="header" href="#local-qrate-graph-inputs">Local qrate graph inputs</a></h2>
 <p>The frozen graph API requires schema 2 and edition 2026. Each selected
 manifest has exactly <code>name</code>, <code>version</code> and <code>edition</code> in <code>[qrate]</code>. Each of
@@ -6268,7 +6315,8 @@ checking got before a failure. Omitted rows have no observation.
 <code>execution: "unavailable_before_execution"</code> means no simulator steps were
 observed. These observations give no proof of a program’s resource bound.</p>
 <ul>
-<li><code>source_expansion</code> measures the producer’s source work or retained cells.
+<li>
+<p><code>source_expansion</code> measures the producer’s source work or retained cells.
 <code>selected_calls</code>, <code>fold_iterations</code>, <code>source_steps</code>, <code>basis_evaluation</code>
 and <code>basis_row</code> show the corresponding specialization limits. Within
 an entry, identify a counter by its name, unit and limit. For example,
@@ -6277,37 +6325,60 @@ implementation. The two <code>source_expansion</code> rows measure retained cell
 and work units separately. The single <code>selected_calls</code> row reports the
 peak across the two independent passes. A typed
 root can continue under a larger <code>source_with_evidence</code> ceiling after
-its own producer check. Those readings share the same running total.</li>
-<li><code>exact_work</code> records debits to the enclosing exact budget. <code>native_exact</code>
+its own producer check. Those readings share the same running total.</p>
+</li>
+<li>
+<p><code>exact_work</code> records debits to the enclosing exact budget. <code>native_exact</code>
 shows the largest individual native request, or the failed request.
 <code>requests</code> counts measured replies and <code>request_total</code> sums their reported
 charges. The native contributors show each function’s share of
-<code>request_total</code>. The enclosing budget includes native charges where required.
+<code>request_total</code>. On both the named and project routes the function
+containing <code>apply_contract</code> owns the comparison request and its debit.
+The provider owns its own checks. The enclosing budget includes
+native charges where required.
 Keep these rows separate. A wide pure-leaf check can also hit a nested
-root ceiling whose subtotal is unavailable.</li>
-<li><code>source_judgment</code> and <code>retained_scope</code> cover the supplied source.
+root ceiling whose subtotal is unavailable.</p>
+<p>A record or enum constructed only inside a helper can select the typed
+ordinary check for its caller, even if the helper returns a single <code>Bit</code>.
+The exact check can grow exponentially with the number of live qubits,
+including unrelated ones. For example, when a helper wraps one measured bit in a record,
+each additional live qubit roughly quadruples the peak charge before
+the request hits its limit. On that refusal the diagnostic names the
+nominal type and counts live qubits at its first encountered source site.
+This is a local count, independent of the peak reported for the request.</p>
+</li>
+<li>
+<p><code>source_judgment</code> and <code>retained_scope</code> cover the supplied source.
 The producer charges full comparisons of nominal origins to
 <code>source_snapshot</code> and <code>source_snapshot_with_evidence</code>. Cloning a selected
 operation charges the entry for its type tree and matrix.
 <code>source_identity</code> covers original source storage, evidence serialization
 and byte comparisons on selected routes. Each applicable native request
-has a separate <code>native_source</code> ceiling of 20,000,000 work units.</li>
-<li>Serialized evidence can include a complete original file. The project
+has a separate <code>native_source</code> ceiling of 20,000,000 work units.
+One pure engineering comparison shares that ceiling across both graphs.
+One tensor comparison shares it across all six graphs. Repeated references
+to the same source count each time.</p>
+</li>
+<li>
+<p>Serialized evidence can include a complete original file. The project
 rows include <code>contract_sources</code>, <code>contract_source_bytes</code>,
 <code>contract_artifacts</code>, <code>meaning_target</code>, <code>meaning_contract</code>, <code>meaning_providers</code>,
 <code>hierarchy_proposal</code> and <code>hierarchy_transport</code>. For example, an unused
 function can increase the 100,000-byte aggregate artifact cost of
 <code>apply_contract</code>. The hierarchy transport row shows the largest of the
 serialized proposal, comparison and precursor. Independent checks show
-the peak or the refused charge.</li>
-<li><code>contract_obligations</code> counts original function equalities.
+the peak or the refused charge.</p>
+</li>
+<li>
+<p><code>contract_obligations</code> counts original function equalities.
 The Raw and hierarchy counters measure lowering, replay or structural
 checks in the units shown. A <code>per_pass</code> row reports the most expensive
 pass or the refused pass, including its own contributors.
 <code>qcp_logical</code>, <code>target_expansion</code>, per-definition gate and repetition limits, and
 <code>qlt_comparison</code> report applicable analysis limits. <code>simulation</code> counts
 steps executed. Project sampling shows the aggregate and the peak step
-count for an individual shot. Per-row basis work also reports a peak.</li>
+count for an individual shot. Per-row basis work also reports a peak.</p>
+</li>
 </ul>
 <p>Where a charge has a source owner, the report lists up to five largest
 contributors with function, module, line, column, charged amount and
@@ -6502,6 +6573,9 @@ selected toolchain.</li>
 source byte, module and work limits.</li>
 <li>Two names with one canonical target are the same declaration. The source
 snapshots keep the implicit opening and the reexport chain all the same.</li>
+<li>The version 5 body check follows root-qualified calls in the other
+declarations of each retained module. An extra <code>use</code> of the same module
+is unnecessary.</li>
 <li>When the host selects a reexported <code>main::main</code>, the project source
 receipts include the export chain. This holds even without a reference in
 a function body.</li>
@@ -6846,9 +6920,13 @@ profiler does not retry the request. For example, the
 <a href="https://github.com/MGYamada/Qleisli/blob/main/tests/fixtures/authoring_sessions/qcp-profiles-v033/attempt-01/fourier/main.qli">four-wire Fourier transform</a>
 requires the wider domain. Its logical width is four. The profile supplies
 no exact target decomposition or target T count.</p>
-<p>With <code>--target=clifford-t</code>, QCP schedules H, X, Z, T and positive CNOT on
-a fully connected target with at most four wires and 8,192 emitted gates.
-The identity layout reserves no ancillas. The earliest free layer on every
+<p>With <code>--target=clifford-t</code>, QCP schedules H, X, Z, S, S†, T, T† and
+positive CNOT on a fully connected target with at most four wires and
+8,192 emitted gates. The schedule records S† as <code>Sdg</code> and T† as <code>Tdg</code>.
+Each T or T† contributes one to the T count. S and S† contribute zero.
+An explicit sequence of three T gates and a Z costs three T gates even
+when it implements T†.</p>
+<p>The identity layout reserves no ancillas. The earliest free layer on every
 operand determines the unit-duration gate’s layer. The JSON artifact records
 the output permutation and schedule. Its digest covers the compact sorted
 UTF-8 JSON plus one LF. The target binding includes the logical subject.
@@ -6937,13 +7015,20 @@ expands its implementation circuit in the given axis order. An adjoint
 reverses step order. Every enclosed action depends on the outer controls.
 Thus a call of the standard CNOT uses three layers for the controlled
 H, phase and H. Calls with internal workspace or branch operations
-receive no schedule because circuit extraction can hide their costs.</li>
+receive no schedule because circuit extraction can hide their costs.
+This includes an adjoint, a power or a coherent arm whose extraction
+replaces a compute scope by its logical action. Profiling a direct
+call retains the explicit scope and its scratch intervals.</li>
 <li>The same 8,192-unit limit charges each visited circuit step, each target
 and control axis including inherited controls, and each Raw operation
 inspected in a called implementation. A table is charged as one operation,
 independently of its size. The source and native checks have separate
 limits for constructing and checking the table.</li>
 </ul>
+<p>The hierarchy and finite profiles refuse a <code>global_phase_eighth</code> scalar
+that has no wire schedule. The diagnostic names the operation and its
+source location. A control makes a global phase relative to the other
+arm. Never drop it when calculating a schedule.</p>
 <p>Two kinds of computed scope have explicit workspace rules.</p>
 <ul>
 <li>For <code>ComputeUseUncompute</code>, each forward and inverse XOR table is one
@@ -7393,6 +7478,21 @@ components without backslashes, colons or NUL. The source root supplied
 by the caller must match the declared spelling or its normalized label.
 Selected and nested manifests share the ordinary nesting limit of 64.
 Grouped imports share one expansion allowance across the graph.</p>
+<p>A separate 1,000,000-unit source expansion allowance covers finite
+lowering for the entire graph. All reachable dependencies contribute,
+even when a function is never called by the application. A successful
+standalone check gives no reservation in the combined check. Moving
+unused modules into a different qrate saves their work only if that
+qrate becomes unreachable from the root.</p>
+<p><code>qrate_graph::check_graph_with_work</code> returns the usual result and an
+optional <code>GraphWork</code> reading from that same run. The reading becomes
+available once finite lowering charges the counter. It includes the
+ceiling, charged units and any refused increment. The per-instance
+declaration body subtotals include nested calls in each root. Bundled
+roots and charges outside bodies are listed separately. The subtotals
+sum to the charged units even for an interrupted root. A zero subtotal
+can mean a root has not yet been visited. Source expansion refusals on
+either graph API include the same breakdown.</p>
 <p>The root may select a custom manifest filename. A dependency directory
 uses its conventional manifest. The request records the selection even
 when two files have identical contents. The following table
@@ -7903,8 +8003,9 @@ changes only the named IR profile.</p>
 finite documentation runner use their own fixed profiles with the same
 eighth-turn restriction. The other tables use <code>R_infty</code>. QCP measures the
 pure operation called by <code>main</code>, normally <code>main::apply</code> and for <code>wrapped</code>
-the entry <code>main::wrapped</code>. Where there is no such operation, the probe
-submits <code>main::main</code> itself. Every input is closed, with no static arguments.</p>
+the entry <code>main::wrapped</code>. For the measured control, coherent branch,
+<code>clean</code> and affine examples the probe submits <code>main::main</code> itself.
+Every input is closed, with no static arguments.</p>
 <!-- route-matrix:start -->
 <p>CI counts <strong>3 mismatches</strong> across the following command profiles.</p>
 <h3 id="eighth-turn-profiles"><a class="header" href="#eighth-turn-profiles">Eighth-turn profiles</a></h3>
@@ -7918,6 +8019,10 @@ submits <code>main::main</code> itself. Every input is closed, with no static ar
 <tr><td><a href="https://github.com/MGYamada/Qleisli/blob/main/tests/fixtures/authoring_sessions/command-routes-v035/computed.qli">computed</a></td><td>S</td><td>S</td><td>S</td><td>S</td><td>S</td><td>S</td><td>S</td><td>S</td><td>S</td></tr>
 <tr><td><a href="https://github.com/MGYamada/Qleisli/blob/main/tests/fixtures/authoring_sessions/command-routes-v035/wrapped.qli">wrapped</a></td><td>S</td><td>S</td><td>S</td><td>S</td><td>S</td><td>S</td><td>S</td><td>S</td><td>S</td></tr>
 <tr><td><a href="https://github.com/MGYamada/Qleisli/blob/main/tests/fixtures/authoring_sessions/command-routes-v035/if.qli">if</a></td><td>S</td><td>S</td><td>S</td><td>S</td><td>S</td><td>S</td><td>N</td><td>N</td><td>S</td></tr>
+<tr><td><a href="https://github.com/MGYamada/Qleisli/blob/main/tests/fixtures/authoring_sessions/command-routes-v035/qif-named.qli">qif-named</a></td><td>S</td><td>S</td><td>S</td><td>S</td><td>S</td><td>S</td><td>N</td><td>N</td><td>S</td></tr>
+<tr><td><a href="https://github.com/MGYamada/Qleisli/blob/main/tests/fixtures/authoring_sessions/command-routes-v035/qif-block.qli">qif-block</a></td><td>S</td><td>S</td><td>S</td><td>S</td><td>S</td><td>S</td><td>N</td><td>N</td><td>S</td></tr>
+<tr><td><a href="https://github.com/MGYamada/Qleisli/blob/main/tests/fixtures/authoring_sessions/command-routes-v035/qmatch.qli">qmatch</a></td><td>S</td><td>S</td><td>S</td><td>S</td><td>S</td><td>S</td><td>N</td><td>N</td><td>S</td></tr>
+<tr><td><a href="https://github.com/MGYamada/Qleisli/blob/main/tests/fixtures/authoring_sessions/command-routes-v035/clean.qli">clean</a></td><td>S</td><td>S</td><td>S</td><td>S</td><td>S</td><td>S</td><td>N</td><td>N</td><td>S</td></tr>
 <tr><td><a href="https://github.com/MGYamada/Qleisli/blob/main/tests/fixtures/authoring_sessions/command-routes-v035/word6.qli">word6</a></td><td>S</td><td>S</td><td>S</td><td>C</td><td>C</td><td>C</td><td>N</td><td>N</td><td>C</td></tr>
 <tr><td><a href="https://github.com/MGYamada/Qleisli/blob/main/tests/fixtures/authoring_sessions/command-routes-v035/narrow7.qli">narrow7</a></td><td>S</td><td>S</td><td>S</td><td>C</td><td>C</td><td>C</td><td>N</td><td>N</td><td>C</td></tr>
 <tr><td><a href="https://github.com/MGYamada/Qleisli/blob/main/tests/fixtures/authoring_sessions/command-routes-v035/word8.qli">word8</a></td><td>S</td><td>S</td><td>S</td><td>N</td><td>N</td><td>N</td><td>N</td><td>N</td><td>N</td></tr>
@@ -7943,6 +8048,10 @@ submits <code>main::main</code> itself. Every input is closed, with no static ar
 <tr><td><a href="https://github.com/MGYamada/Qleisli/blob/main/tests/fixtures/authoring_sessions/command-routes-v035/computed.qli">computed</a></td><td>S</td><td>S</td><td>S</td><td>S</td><td>S</td><td>S</td></tr>
 <tr><td><a href="https://github.com/MGYamada/Qleisli/blob/main/tests/fixtures/authoring_sessions/command-routes-v035/wrapped.qli">wrapped</a></td><td>S</td><td>S</td><td>S</td><td>S</td><td>S</td><td>S</td></tr>
 <tr><td><a href="https://github.com/MGYamada/Qleisli/blob/main/tests/fixtures/authoring_sessions/command-routes-v035/if.qli">if</a></td><td>S</td><td>S</td><td>S</td><td>S</td><td>S</td><td>N</td></tr>
+<tr><td><a href="https://github.com/MGYamada/Qleisli/blob/main/tests/fixtures/authoring_sessions/command-routes-v035/qif-named.qli">qif-named</a></td><td>S</td><td>S</td><td>S</td><td>S</td><td>S</td><td>N</td></tr>
+<tr><td><a href="https://github.com/MGYamada/Qleisli/blob/main/tests/fixtures/authoring_sessions/command-routes-v035/qif-block.qli">qif-block</a></td><td>S</td><td>S</td><td>S</td><td>S</td><td>S</td><td>N</td></tr>
+<tr><td><a href="https://github.com/MGYamada/Qleisli/blob/main/tests/fixtures/authoring_sessions/command-routes-v035/qmatch.qli">qmatch</a></td><td>S</td><td>S</td><td>S</td><td>S</td><td>S</td><td>N</td></tr>
+<tr><td><a href="https://github.com/MGYamada/Qleisli/blob/main/tests/fixtures/authoring_sessions/command-routes-v035/clean.qli">clean</a></td><td>S</td><td>S</td><td>S</td><td>S</td><td>S</td><td>N</td></tr>
 <tr><td><a href="https://github.com/MGYamada/Qleisli/blob/main/tests/fixtures/authoring_sessions/command-routes-v035/word6.qli">word6</a></td><td>S</td><td>S</td><td>S</td><td>C</td><td>C</td><td>N</td></tr>
 <tr><td><a href="https://github.com/MGYamada/Qleisli/blob/main/tests/fixtures/authoring_sessions/command-routes-v035/narrow7.qli">narrow7</a></td><td>S</td><td>S</td><td>S</td><td>C</td><td>C</td><td>N</td></tr>
 <tr><td><a href="https://github.com/MGYamada/Qleisli/blob/main/tests/fixtures/authoring_sessions/command-routes-v035/word8.qli">word8</a></td><td>S</td><td>S</td><td>S</td><td>N</td><td>N</td><td>N</td></tr>
@@ -8009,6 +8118,10 @@ whole example. The second counts the phase operation once.</p>
 <pre><code class="language-sh">qleisli run --entry=main::main --module=main=main.qli --ir-profile=hierarchy --paradigm=R_infty --format=json
 qleisli profile . --entry=main::apply --paradigm=R_infty --format=json
 </code></pre>
+<p><strong>Coherent control and scratch.</strong> Both <code>qif</code> spellings and <code>qmatch</code> give
+<code>01</code> and <code>10</code> with equal probabilities. The zero arm flips the target.
+The <code>clean</code> example restores its scratch qubit and returns <code>1</code>.
+The QCP columns check rejection of the closed measuring entries.</p>
 <p><strong>Measured control.</strong> The <code>if</code> example measures the flag and the selected
 qubit. Only <code>00</code> and <code>11</code> occur, each with probability one half. In the
 word examples the first measured output bit varies and the rest stay zero.</p>
@@ -12805,7 +12918,7 @@ not quantum resource bounds.</p>
 <tr><td>Aggregate fold iterations</td><td>1,024</td><td>Selected-entry route</td></tr>
 <tr><td>Emitted source-order steps</td><td>10,000</td><td>Selected-entry route</td></tr>
 <tr><td>Charged storage</td><td>100,000 cells</td><td>Selected-entry route</td></tr>
-<tr><td>Work of finite lowering</td><td>1,000,000 units</td><td>Project route</td></tr>
+<tr><td>Work of finite lowering</td><td>1,000,000 units</td><td>Project route, shared across all reachable qrates in a <a href="#captured-local-graphs">captured graph</a></td></tr>
 <tr><td>Shared depth of expressions and ordinary function expansion</td><td>64 per expansion, with a fresh counter for <a href="#recursion-and-finite-elaboration">iterative self-calls</a></td><td>Project route</td></tr>
 <tr><td>Distinct ordinary closed specializations</td><td>256 across the project and bundled modules</td><td>Project route</td></tr>
 </tbody>
@@ -13687,13 +13800,13 @@ separate recursion depth limit. It handles direct calls in statements,
 block results, selected <code>if static</code> arms, static fold initializers and
 iteration bodies, call arguments, Boolean operands, runtime conditions,
 tuple and record fields, and field receivers.</li>
-<li>A recursive register builder can execute <code>put_bit</code> in a selected
-<code>if static</code> arm. The original-body check required by a structural
-<code>with_computed</code> scope cannot replay that register insertion in a
-static arm. When the two occur in the same project root, the compiler
-can identify the builder call and the computed scope before submitting
-that root. Merely declaring the unused builder does not trigger this
-diagnostic. For a fixed width, write the explicit sequence of insertions.</li>
+<li>A structural <code>with_computed</code> scope requires the original body check.
+Its queue follows recursive declarations called by the same project
+root, even at a base case that emits no operations. The check cannot
+replay those calls. The diagnostic identifies the call and the computed
+scope. Declaring an unused recursive helper does not trigger it.
+Replace a register layer with <code>qfor static</code> where possible. For a
+fixed-width recursive <code>put_bit</code> builder, spell out the insertions.</li>
 <li>Operation parameters can require separate materialization before that
 suspension. One supported project case is a unitary <code>Q&lt;Bit&gt; -&gt; Q&lt;Bit&gt;</code>
 function with a decreasing <code>Nat</code> and one <code>Op&lt;Bit&gt;</code>. For example, it can
@@ -13707,6 +13820,12 @@ slot. The total size of the submitted circuits can grow quadratically.</li>
 Meaning requirements and bodies requiring original selection or access
 evidence are outside that case. Separate materialization can reach the
 concrete depth limit of 64 or exhaust the work budget earlier.</li>
+<li>When the original-body check is required, for example by <code>clean</code>,
+a named by-value helper with a runtime <code>if</code> can fail if the caller
+holds a separate live quantum owner. The branch merges every live
+owner, but the named call is replayed on its arguments alone. When
+independent, create the separate owner after the call. Another option
+is to bind the arguments first and write the <code>if</code> directly in the caller.</li>
 <li>Calls inside runtime branch bodies, marked access, transforms and other
 specialized forms retain their existing nesting checks. The depth-64
 expression counter can reject these forms. The independent depth
@@ -14050,6 +14169,21 @@ The function below can inspect the bit twice and then return the ticket.</p>
 
 classical fn inspect(t: Ticket) -&gt; (Bit, Bit, Ticket) {
     (t.valid, t.valid, t)
+}
+</code></pre>
+<p>Taking a noncopyable field consumes the entire record. For example, if
+<code>Pair</code> holds two enum values, reading <code>p.a</code> prevents a subsequent read of
+<code>p.b</code>. Field access respects visibility. The language has no record
+destructuring pattern. When both values must move, use a tuple in the
+interface and bind both elements in one pattern.</p>
+<pre><code class="language-qli">enum Side { L, R }
+
+classical fn bit(s: Side) -&gt; Bit {
+    match s { Side::L =&gt; 0, Side::R =&gt; 1 }
+}
+
+classical fn differ((a, b): (Side, Side)) -&gt; Bit {
+    bit(a) xor bit(b)
 }
 </code></pre>
 <p>If the result must contain the ticket first, save the bit in a local
@@ -15228,6 +15362,9 @@ has one of these forms:</p>
 </tbody>
 </table>
 </div>
+<p><code>prepend_bit</code> is unavailable in <code>classical fn</code> and <code>basis</code> bodies.
+To build a nonempty result from individual bits, use a tuple label
+such as <code>(Bit, Bit)</code>.</p>
 <p><a href="#total-classical-declarations">Total classical declarations</a>
 gives the rules of <code>classical fn</code>, and
 <a href="#parsed-finite-type-declarations">Parsed finite type declarations</a>
@@ -18079,7 +18216,12 @@ portable handle. It refuses a separate typed result frame.</p>
 available. A classical branch points to the feed-forward step even when
 a literal bit supplies its condition. Portable QIRF has no source map.
 When exporting QLI directly to OpenQASM or QIR, the CLI can also report
-the original expression location from the compiled project.</p>
+the original expression location from the compiled project. For a failed
+bundled operation it prefers the call in project source and names the
+bundled target. After the first measurement or discard, a zero-input,
+zero-output <code>LiftBasis</code> with table <code>[0]</code> and no axes can transfer its
+empty owner. This emits no physical action. The usual terminal restrictions
+continue to apply to nonempty lifts.</p>
 <p>The output is UTF-8 <a href="https://github.com/llvqm/llvqm-project/blob/ff6697d79368da4124a6c801933013730a3b4b58/docs/Guide.md">LLQ 1 Lean source</a>
 with the header <code>llq 1</code>, a closed <code>circuit : Circuit (Vector Bool n)</code> for
 the visible width <code>n</code>, and <code>#run circuit</code>. Qleisli emits fixed declarations,
@@ -23671,7 +23813,7 @@ selects. The accepted program records the checked profile, which
 <tr><th>Profile</th><th>Body that earns it</th></tr>
 </thead>
 <tbody>
-<tr><td><code>finite-source-qmatch-context-v5</code></td><td>A body with checked selections</td></tr>
+<tr><td><code>finite-source-qmatch-context-v5</code></td><td>A body with checked selections. Pending recursion must be outside the selected invocation and its callees. The checker requires all concrete Meaning demands to be discharged.</td></tr>
 <tr><td><code>finite-source-meaning-context-v5</code></td><td>A standalone Meaning application. The native traversal binds an actual application interval and discharges the original Meaning duties of the selected invocation. Other roots retain their pending positions for separate checks.</td></tr>
 <tr><td><code>finite-source-basis-context-v5</code></td><td>A body with no selection or Meaning context. The checked basis lift or computed interval must occur in the emitted body, a named call or a branch. A transform’s separate forward program cannot earn this scope. The check discharges the selected invocation’s original duties and keeps other invocations’ pending positions.</td></tr>
 <tr><td><code>finite-source-access-context-v5</code></td><td>A standalone original access body. The native replay finds an access receipt in the actual checked steps of the selected invocation, its named calls or its branches.</td></tr>
@@ -23688,6 +23830,11 @@ in the <a href="#prelude-imports-and-qualified-names">implicit prelude</a> by on
 the original prelude module even when the selected function uses only
 local names. This includes a lookup that precedes primitive resolution.
 An enabled prelude alone does not justify adding it to the source table.</li>
+<li>A root-qualified path in an original sibling can require a module
+without an explicit import. The native runtime check follows actual
+rows read by a checked body in an already reached module. It compares
+both the module name and the original source bytes. A path in a comment
+or a module outside this closure cannot authorize an extra row.</li>
 <li>A nominal origin selects a unique module by name. The checker compares
 its original bytes and reads the declaration in that module. A missing
 or repeated module name fails the check.</li>
@@ -23755,7 +23902,10 @@ retains the pending positions of the other invocations.</li>
 its source positions and its literal Raw body. Lean replays the original
 block in the isolated target frame. It compares the resulting exact action
 with the controlled implementation and with the Raw sector of the caller.
-Mixed named and inline arms use that same sector check.</li>
+Mixed named and inline arms use that same sector check. A transform
+inside an isolated arm checks the original suspended owners against the
+issued and held sets. They cannot occupy local ports. All other owners
+must cover the complete local entry and exit frames.</li>
 <li>For a supported original <code>qfor</code> with closed bounds, Lean follows the written
 iteration order. It checks that the literal Raw intervals cover the loop
 body contiguously. It checks the carried register and the surviving owner
@@ -24349,7 +24499,10 @@ across all sites and calls.</li>
 declarations and required identities before acceptance. These costs use
 a separate project counter. Source-only differences can exhaust that
 counter while leaving the selected entry’s exact work unchanged.
-For a selected entry Rust separately bounds storage, transport and
+A pure engineering comparison totals both original graphs. A tensor
+comparison totals the four component graphs and both parent graphs.
+Each receipt pays for each reference even when two graphs share a source.</li>
+<li>For a selected entry Rust separately bounds storage, transport and
 comparison of source identities and serialized evidence. File, artifact and transport
 limits apply to all original bytes. Whole-project validation retains its aggregate Rust
 allowances.
@@ -24771,6 +24924,10 @@ Source text, file names and diagnostic messages are excluded from this record.
 Stdout and the command exit status keep their regular meaning. The trace
 is an observation for debugging and does not authorize execution.</p>
 <h2 id="history-18"><a class="header" href="#history-18">History</a></h2>
+<p>The shared producer and artifact work in
+<a href="https://github.com/MGYamada/Qleisli/issues/382">#382</a> and
+<a href="https://github.com/MGYamada/Qleisli/issues/625">#625</a> provides context
+for the <a href="#portable-artifact-verification">typed export restriction</a>.</p>
 <ul>
 <li>The <a href="https://github.com/MGYamada/Qleisli/issues/622">0.3.0 stable cutover</a>
 converged native dispatch. <a href="https://github.com/MGYamada/Qleisli/issues/625">Raw emitter convergence</a>
