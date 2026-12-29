@@ -166,6 +166,20 @@ readouts across commands under equal budgets. Count a capacity refusal
 against a successful peer at the same stage as a mismatch. Keep
 simulator memory settings independent of source checking.
 
+Apply one rule across v0.4.0. A program's finite size alone cannot
+justify refusal. Assess the work and memory needed for construction,
+verification and execution at each stage
+([#94](https://github.com/MGYamada/Qleisli/issues/94)).
+Share [source checks](docs/src/design/qleisli-v0.4.md#source-structure-and-specialization)
+across commands ([#1442](https://github.com/MGYamada/Qleisli/issues/1442)).
+Keep a checked repetition compact until expansion is required
+([#749](https://github.com/MGYamada/Qleisli/issues/749)).
+Test recursive preparation with clean uncomputation
+([#358](https://github.com/MGYamada/Qleisli/issues/358)).
+Charge [QLT suites](docs/src/design/qleisli-v0.4.md#qlt-suite-accounting)
+for work performed across files
+([#1443](https://github.com/MGYamada/Qleisli/issues/1443)).
+
 ### One definition, three uses
 
 [#669](https://github.com/MGYamada/Qleisli/issues/669) and [#1125](https://github.com/MGYamada/Qleisli/issues/1125) precede the joint proof and computation work. Retire
