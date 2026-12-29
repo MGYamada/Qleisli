@@ -1142,27 +1142,43 @@ fn workspace_schedule_matches_hand_traces() {
 fn structural_compute_profiles_the_literal_words_and_keeps_source_errors() {
     let study = Path::new("tests/fixtures/authoring_sessions/analysis-v034");
     for (case, entry, depth, live, work) in [
+        ("attempt-01", "work", 3, 2, 11),
+        ("direct-phase", "work", 3, 2, 11),
         ("direct-single", "work", 3, 2, 11),
         ("direct-standalone", "work", 3, 2, 11),
         ("direct-pair", "keep", 5, 5, 20),
     ] {
-        let output = profile(&study.join(case), entry, &["--lifetimes"], 0);
-        for field in [
-            format!(
-                "\"first_layer\":1,\"last_layer\":{depth},\"operation\":0,\"scope_form\":\"structural_xor\",\"slot\":0"
-            ),
-            format!("\"dependency_depth\":{depth},"),
-            format!("\"logical_actions\":{depth},"),
-            format!("\"peak_live\":{live},\"peak_workspace\":1,"),
-            format!("\"work_used\":{work}}}"),
-        ] {
-            assert!(output.contains(&field), "{case}, {field}: {output}");
+        for flags in [&[][..], &["--lifetimes"]] {
+            let output = profile(&study.join(case), entry, flags, 0);
+            for field in [
+                format!(
+                    "\"first_layer\":1,\"last_layer\":{depth},\"operation\":0,\"scope_form\":\"structural_xor\",\"slot\":0"
+                ),
+                format!("\"dependency_depth\":{depth},"),
+                format!("\"logical_actions\":{depth},"),
+                format!("\"peak_live\":{live},\"peak_workspace\":1,"),
+                format!("\"work_used\":{work}}}"),
+            ] {
+                assert!(output.contains(&field), "{case}, {field}: {output}");
+            }
         }
     }
+    // The first two sources import qft3. Its unused fold no longer blocks
+    // this entry. Keep the historical refusal below and exercise a false
+    // data-action claim for the negative control.
+    let phase = include_str!("fixtures/authoring_sessions/analysis-v034/direct-phase/main.qli");
+    let wrong_action = SourceRoot::new(&phase.replace(
+        "with_computed(q, predicate)",
+        "let q = clean(q, x) { |d,w| (d,w) }; with_computed(q, predicate)",
+    ));
     for flags in [&[][..], &["--lifetimes"]] {
-        let refused = profile(&study.join("direct-phase"), "work", flags, 1);
+        let refused = profile(&wrong_action.0, "work", flags, 1);
         assert!(refused.contains("\"code\":\"source_error\""), "{refused}");
-        assert!(refused.contains("no fallback") && !refused.contains("dependency_depth"));
+        assert!(
+            refused.contains("contract: clean workspace restoration failed")
+                && !refused.contains("dependency_depth"),
+            "{refused}"
+        );
     }
 }
 
