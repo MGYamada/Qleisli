@@ -6,6 +6,12 @@ development milestones from the scope of their evidence.
 
 ## Unreleased
 
+- Align the [v0.4.0 design](docs/src/design/qleisli-v0.4.md) and
+  [roadmap](ROADMAP.md) on `Bool` results for integer comparisons,
+  static query sums, QLT usage reports and loader budgets. Clarify the
+  Lean 4.36.0 target, cleanup milestones and cross-qrate phase tests.
+  The current toolchain and runtime behavior are unchanged.
+
 - Add a [twelve-case qRAII replay](experimental/raii/generalization/README.md)
   covering entangled references, multiple updates and dependent locals.
   Check producer proposals separately from CLI support.

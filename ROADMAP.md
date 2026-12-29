@@ -172,13 +172,21 @@ verification and execution at each stage
 ([#94](https://github.com/MGYamada/Qleisli/issues/94)).
 Share [source checks](docs/src/design/qleisli-v0.4.md#source-structure-and-specialization)
 across commands ([#1442](https://github.com/MGYamada/Qleisli/issues/1442)).
+Keep bounded CLI defaults. In v0.4.0 the explicit `--legacy-source-limits`
+flag and compatibility APIs omit only the old byte ceilings. Apply
+finite work and memory budgets from loading through verification on
+every route ([#273](https://github.com/MGYamada/Qleisli/issues/273)).
 Keep a checked repetition compact until expansion is required
 ([#749](https://github.com/MGYamada/Qleisli/issues/749)).
 Test recursive preparation with clean uncomputation
 ([#358](https://github.com/MGYamada/Qleisli/issues/358)).
+
 Charge [QLT suites](docs/src/design/qleisli-v0.4.md#qlt-suite-accounting)
-for work performed across files
-([#1443](https://github.com/MGYamada/Qleisli/issues/1443)).
+for measured work across files, including failed and interrupted calls
+([#442](https://github.com/MGYamada/Qleisli/issues/442), [#1443](https://github.com/MGYamada/Qleisli/issues/1443)).
+Enforce the smaller of the call limit and the suite balance. Release
+unused reservations on every exit and stop on unknown usage. Compare
+the same refusal in text, JSON and `--work`.
 
 ### One definition, three uses
 
@@ -209,6 +217,14 @@ by value when it resolves statically, captures nothing, makes no oracle
 queries even through callees and erases before first-order Core. Evaluate
 its producer once. Check ownership, access and resource costs at every
 use. Only the eleven unrestricted primitives have runtime `Copy`.
+
+[Integer comparisons](docs/src/design/qleisli-v0.4.md#integer-comparisons)
+on two values of the same resolved integer type return a reusable `Bool`
+in all three uses ([#604](https://github.com/MGYamada/Qleisli/issues/604), [#1431](https://github.com/MGYamada/Qleisli/issues/1431)).
+For `x > 0`, range-check `0` at the type of `x`. The comparison copies
+`x: U32` and moves `x: U<32>`. Equality on two `Bit<1>` values still
+returns `Bit<1>`. In a contract the integer relation forms a QDTS
+proposition about the tested values without consuming them.
 
 Migrate the [phase estimation examples](examples/operation_algorithms/estimation.qli)
 by passing the same function to `controlled` and `power`. When a public
@@ -244,7 +260,11 @@ and runtime `qfor` lie outside v0.4.0.
 Keep `qfor static` for finite generation, including the required
 `carry mut` binding for mutable carry ([#870](https://github.com/MGYamada/Qleisli/issues/870)). The `oracle fn` decision
 ([#1208](https://github.com/MGYamada/Qleisli/issues/1208)) marks a checked classical body for type-level query counting.
-Static iteration multiplies the count by the number of iterations.
+For [static iteration](docs/src/design/qleisli-v0.4.md#oracle-calls-and-exact-query-counts),
+sum per-oracle counts across iterations using the selected static arms.
+Multiply by the trip count only when every iteration has the same count
+vector. A closed sum `0 + 1 + 2 = 3` fits. A general `N(N−1)/2` falls
+outside the admitted natural polynomials built with `+` and `*`.
 The four runtime loops reject oracle uses, including through calls.
 After static specialization, a classical call needs `P(a)` at the
 actual input. Both [standard lifts](docs/src/design/qleisli-v0.4.md#preconditions-for-a-coherent-lift),
@@ -258,6 +278,22 @@ quantum program. For example, `Z` and `−Z` induce the same channel, but
 they differ as operators. An equality of instruments cannot supply the
 phase-sensitive equality needed to substitute one controlled operation
 for another.
+
+Keep the [cross-qrate checks](docs/src/design/qleisli-v0.4.md#required-checks)
+separate. Without an exact identity promise, `I` and `−I` pass the same
+channel check. Reject stale control evidence and distinguish fresh
+controls by X-basis readout. An exact identity promise rules out `−I`
+even without control ([#728](https://github.com/MGYamada/Qleisli/issues/728)).
+For the explicit bit flip, test application, adjoint and public control
+access independently, including a controlled square with the correct
+exported evidence ([#745](https://github.com/MGYamada/Qleisli/issues/745)).
+
+The [v0.4.0 cleanup experiment](docs/src/design/qleisli-v0.4.md#qlt-qdb-and-qcp)
+offers verified edits only on explicit `qleisli think uncompute` requests
+([#746](https://github.com/MGYamada/Qleisli/issues/746), [#496](https://github.com/MGYamada/Qleisli/issues/496)).
+Recheck the edited source normally. Ordinary compilation inserts no
+cleanup and makes no model call. Model availability is independent of
+QDB-5 and release qualification.
 
 ### Function contracts
 
@@ -348,11 +384,17 @@ provider identity, access and workspace obligations remain independent.
 In the initial qrate layout, `src/*.qli` contains programs and requirements,
 and `proofs/*.lean` supplies external Lean evidence. Reconstruct the
 proposition from the actual QIRF, provider, dependencies and context.
-**Official** rechecks the proof with pinned Lean 4.35.0. **Fast** uses
-matching, qualified `nanoda_bin` on its supported exports ([#332](https://github.com/MGYamada/Qleisli/issues/332), [#470](https://github.com/MGYamada/Qleisli/issues/470)).
-Both routes must check the same obligation and audit the transitive
-statement, proof and witness dependencies. Final quantum admission stays
-with the single production checker.
+For v0.4.0 pin `leanprover/lean4:v4.36.0` across Qleisli and QPTL,
+with one qualified Lean 4.36.0 build per supported host
+([#1423](https://github.com/MGYamada/Qleisli/issues/1423)).
+**Official** rechecks the proof with that build. For **Fast** requalify
+the matching exporter and `nanoda_bin` against Official in CI on supported
+exports ([#332](https://github.com/MGYamada/Qleisli/issues/332), [#470](https://github.com/MGYamada/Qleisli/issues/470)).
+Check the same obligation, proof, assumptions and transitive dependencies
+on both routes, including executable witnesses. Reject mismatches.
+Preserve historical replays. Shared distribution starts in v0.4.1
+([#1422](https://github.com/MGYamada/Qleisli/issues/1422)).
+Final quantum admission stays with the single production checker.
 
 [#1000](https://github.com/MGYamada/Qleisli/issues/1000) allows approved proof-only classical reasoning, including indirect
 `Classical.choice` through mathlib. Reject unauthorized axioms, `sorryAx`,
@@ -480,7 +522,8 @@ infers, what it can build, and what the independent verifier can prove.
   static expressions built from literals, scoped variables, successor,
   addition and multiplication by numerals. Compare normalized affine
   forms. Preserve ordered shapes and reject unresolved ambiguity.
-* **Cleanup.** In the opt-in experimental qRAII profile, both P0 and
+* **Cleanup.** The v0.5.0 opt-in experimental qRAII profile constructs
+  certified cleanup deterministically. Both P0 and
   bounded P1 are required ([#747](https://github.com/MGYamada/Qleisli/issues/747), [#969](https://github.com/MGYamada/Qleisli/issues/969), [#970](https://github.com/MGYamada/Qleisli/issues/970), [#971](https://github.com/MGYamada/Qleisli/issues/971)). Generate the structural
   adjoint of the compute region. Establish that the actual intervening
   block preserves the clean image and implements the specified live
