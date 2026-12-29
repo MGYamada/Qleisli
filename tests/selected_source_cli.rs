@@ -43,6 +43,26 @@ fn selected(action: &str, path: &Path, entry: &str) -> Command {
     ignore = "native-kernel gate: requires QLEISLI_KERNEL"
 )]
 #[test]
+fn documented_std_qrate_command_checks_the_library_sources() {
+    let output = Command::new(env!("CARGO_BIN_EXE_qleisli"))
+        .args(["check", "stdlib", "--qrate"])
+        .env("QLEISLI_KERNEL", kernel())
+        .output()
+        .unwrap();
+    assert!(output.status.success(), "{output:?}");
+    let report = String::from_utf8(output.stdout).unwrap();
+    assert!(report.replace('\\', "/").contains("stdlib/src"), "{report}");
+    assert!(
+        report.contains("concrete scope: all project roots"),
+        "{report}"
+    );
+}
+
+#[cfg_attr(
+    not(qleisli_native_tests),
+    ignore = "native-kernel gate: requires QLEISLI_KERNEL"
+)]
+#[test]
 fn selected_word_limits_report_the_quantum_branch_and_retain_the_failed_site() {
     let eight = include_str!("fixtures/authoring_sessions/command-routes-v035/word8.qli");
     let nine = include_str!("fixtures/authoring_sessions/command-routes-v035/word9.qli");

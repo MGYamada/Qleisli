@@ -308,6 +308,21 @@ impl FlatCircuit<'_> {
     ) -> Result<(), CompileError> {
         for (index, op) in operations.iter().enumerate() {
             compiler.tick(module, span)?;
+            // Logical extraction keeps the unitary, but can replace a whole
+            // workspace lifetime with a single monomial, even inside an arm.
+            if compiler.force_typed_root
+                && matches!(
+                    op,
+                    RawOp::ComputeUseUncompute { .. }
+                        | RawOp::StructuralCompute { .. }
+                        | RawOp::CertifiedCompute { .. }
+                )
+            {
+                compiler
+                    .schedule_sites
+                    .flattened_workspace
+                    .get_or_insert_with(|| (module.to_owned(), span));
+            }
             let begin = self.steps.len();
             if self.sources.is_some() {
                 self.path.push(index);

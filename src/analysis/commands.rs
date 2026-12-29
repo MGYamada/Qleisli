@@ -71,6 +71,20 @@ impl Tool {
 pub(super) struct Failure(pub &'static str, pub String);
 
 impl Failure {
+    pub(super) fn locate_scalar(
+        self,
+        root: &Path,
+        site: impl FnOnce() -> Option<SourceLocation>,
+    ) -> Self {
+        if self.0 == "unsupported" && self.1 == qcp::SCALAR_ACTION {
+            if let Some(location) = site() {
+                return Self("unsupported", format!("global_phase_eighth: {}", self.1))
+                    .located(root, Some(&location));
+            }
+        }
+        self
+    }
+
     // Use validated source coordinates and keep checkout paths out of reports.
     pub(super) fn located(mut self, root: &Path, source: Option<&SourceLocation>) -> Self {
         if let Some(location) = source.filter(|loc| loc.line != 0 && loc.column != 0) {
@@ -421,6 +435,15 @@ fn finite_profile(
             let primary = diagnostic.primary.take();
             Failure::from(diagnostic).located(root, primary.as_ref())
         })?;
+    if let Some((module, span)) = &compiled.schedule_sites.flattened_workspace {
+        let site = selection.program().source_location(module, *span);
+        return Err(Failure(
+            "unsupported",
+            "circuit extraction hides workspace steps in this operation. No schedule is available."
+                .into(),
+        )
+        .located(root, site.as_ref()));
+    }
     let checked = compiled.program();
     let subject = CheckedSubject {
         identity: super::identify(
@@ -432,7 +455,12 @@ fn finite_profile(
         )?,
         program: checked.clone(),
     };
-    workspace_report(&subject, lifetimes)
+    workspace_report(&subject, lifetimes).map_err(|failure| {
+        failure.locate_scalar(root, || {
+            let (module, span) = compiled.schedule_sites.scalar.as_ref()?;
+            selection.program().source_location(module, *span)
+        })
+    })
 }
 
 fn workspace_report(subject: &CheckedSubject, lifetimes: bool) -> Result<Report, Failure> {

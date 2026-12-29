@@ -1366,6 +1366,71 @@ fn raw_schedule_expands_the_checked_control_and_tracks_both_owners() {
     not(qleisli_native_tests),
     ignore = "native-kernel gate: requires QLEISLI_KERNEL"
 )]
+fn profiling_refuses_erased_workspace_even_alongside_visible_scratch() {
+    let root = project(
+        "use std::gate::z;
+use std::state::init0;
+classical fn both((a, b): (Bit, Bit)) -> Bit { a and b }
+pub unitary fn keep(q: Q<(Bit, Bit)>) -> Q<(Bit, Bit)> { q }
+pub unitary fn oracle(q: Q<(Bit, Bit)>) -> Q<(Bit, Bit)> { with_computed(q, both) { |f| z(f) } }
+pub unitary fn step(q: Q<(Bit, Bit)>) -> Q<(Bit, Bit)> {
+    let (a, b) = split(oracle(q));
+    oracle(join(h(a), h(b)))
+}
+pub unitary fn direct1(q: Q<(Bit, Bit)>) -> Q<(Bit, Bit)> { oracle(q) }
+pub unitary fn power1(q: Q<(Bit, Bit)>) -> Q<(Bit, Bit)> { power(oracle, 1)(q) }
+pub unitary fn adjoint1(q: Q<(Bit, Bit)>) -> Q<(Bit, Bit)> { adjoint(oracle)(q) }
+pub unitary fn direct3(q: Q<(Bit, Bit)>) -> Q<(Bit, Bit)> { step(step(step(q))) }
+pub unitary fn power3(q: Q<(Bit, Bit)>) -> Q<(Bit, Bit)> { power(step, 3)(q) }
+pub unitary fn arm(c: Q<Bit>, q: Q<(Bit, Bit)>) -> (Q<Bit>, Q<(Bit, Bit)>) { qif(c, q) { 0 => keep, 1 => oracle } }
+pub unitary fn matched(c: Q<Bit>, q: Q<(Bit, Bit)>) -> (Q<Bit>, Q<(Bit, Bit)>) {
+    qmatch(c, q) { 0 => keep, 1 => oracle }
+}
+pub unitary fn mixed(q: Q<(Bit, Bit)>) -> Q<(Bit, Bit)> { adjoint(oracle)(oracle(q)) }
+pub unitary fn zero(q: Q<(Bit, Bit)>) -> Q<(Bit, Bit)> { power(oracle, 0)(q) }",
+    );
+    finite_schedule(&root.0, "direct1", 2, 1, 3, 3);
+    finite_schedule(&root.0, "direct3", 2, 1, 24, 21);
+    for entry in ["adjoint1", "power1", "power3", "arm", "matched", "mixed"] {
+        for flags in [&[][..], &["--lifetimes"]] {
+            let msg = profile(&root.0, entry, flags, 1);
+            assert!(
+                msg.contains("main.qli:") && msg.contains("hides workspace"),
+                "{entry}: {msg}"
+            );
+            assert!(!msg.contains("peak_workspace") && !msg.contains("logical_actions"));
+        }
+    }
+    finite_schedule(&root.0, "zero", 2, 0, 0, 0);
+}
+
+#[test]
+#[cfg_attr(
+    not(qleisli_native_tests),
+    ignore = "native-kernel gate: requires QLEISLI_KERNEL"
+)]
+fn profiling_identifies_the_scalar_in_the_selected_helper() {
+    let root = project(
+        "unitary fn scalar(q: Q<Bit>) -> Q<Bit> { global_phase_eighth(h(q)) }
+         pub unitary fn outer(q: Q<Bit>) -> Q<Bit> { scalar(q) }
+         pub unitary fn plain(q: Q<Bit>) -> Q<Bit> { h(q) }",
+    );
+    for flags in [&[][..], &["--lifetimes"], &["--target=clifford-t"]] {
+        let msg = profile(&root.0, "outer", flags, 1);
+        assert!(
+            msg.contains("main.qli:1:") && msg.contains("global_phase_eighth"),
+            "{msg}"
+        );
+        assert!(!msg.contains("logical_actions") && !msg.contains("target_t_count"));
+        profile(&root.0, "plain", flags, 0);
+    }
+}
+
+#[test]
+#[cfg_attr(
+    not(qleisli_native_tests),
+    ignore = "native-kernel gate: requires QLEISLI_KERNEL"
+)]
 fn finite_profiles_keep_native_and_resource_refusals() {
     let collision = project(
         "classical fn collapse((a,b): (Bit,Bit)) -> (Bit,Bit) { (a,a) }
@@ -1450,6 +1515,66 @@ fn debug_tracks_reordered_wires_and_stops_unsupported_thinking_before_launch() {
         );
         assert!(report.contains(r#""code":"unsupported""#), "{report}");
         assert!(!report.contains(r#""api":"#));
+    }
+}
+
+#[test]
+#[cfg_attr(
+    not(qleisli_native_tests),
+    ignore = "native-kernel gate: requires QLEISLI_KERNEL"
+)]
+fn clifford_t_counts_each_emitted_t_or_inverse_t_once() {
+    let root = project(
+        "use std::gate::{s, sdg, t, tdg, z, cnot};
+pub unitary fn one_t(q: Q<Bit>) -> Q<Bit> { t(q) }
+pub unitary fn one_tdg(q: Q<Bit>) -> Q<Bit> { tdg(q) }
+pub unitary fn one_s(q: Q<Bit>) -> Q<Bit> { s(q) }
+pub unitary fn one_sdg(q: Q<Bit>) -> Q<Bit> { sdg(q) }
+pub unitary fn tdg_as_words(q: Q<Bit>) -> Q<Bit> { z(t(t(t(q)))) }
+pub unitary fn seven_t(a: Q<Bit>, b: Q<Bit>, c: Q<Bit>) -> ((Q<Bit>, Q<Bit>), Q<Bit>) {
+    let (b, c) = cnot(b, h(c));
+    let (a, c) = cnot(a, tdg(c));
+    let (b, c) = cnot(b, t(c));
+    let (a, c) = cnot(a, tdg(c));
+    let (b, c) = (t(b), h(t(c)));
+    let (a, b) = cnot(a, b);
+    let (a, b) = cnot(t(a), tdg(b));
+    ((a, b), c)
+}
+pub unitary fn again(q: Q<Bit>) -> Q<Bit> { adjoint(one_tdg)(q) }
+pub unitary fn inverse_pair(q: Q<Bit>) -> Q<Bit> { adjoint(pair)(q) }
+unitary fn pair(q: Q<Bit>) -> Q<Bit> { s(t(q)) }",
+    );
+    let flags = ["--target=clifford-t"];
+    for (entry, gate, count) in [
+        ("one_s", "S", 0),
+        ("one_sdg", "Sdg", 0),
+        ("one_t", "T", 1),
+        ("one_tdg", "Tdg", 1),
+        ("again", "T", 1),
+    ] {
+        let out = profile(&root.0, entry, &flags, 0);
+        for expected in [
+            format!(r#""op":"{gate}""#),
+            format!(r#""target_t_count":{count}"#),
+            r#""gate_count":1"#.to_owned(),
+        ] {
+            assert!(out.contains(&expected), "{entry}: {out}");
+        }
+    }
+    let pair = profile(&root.0, "inverse_pair", &flags, 0);
+    assert!(
+        pair.contains(
+            r#""gates":[{"layer":1,"op":"Sdg","wires":[0]},{"layer":2,"op":"Tdg","wires":[0]}]"#
+        ),
+        "{pair}"
+    );
+    for (entry, count) in [("tdg_as_words", 3), ("seven_t", 7)] {
+        let out = profile(&root.0, entry, &flags, 0);
+        assert!(
+            out.contains(&format!(r#""target_t_count":{count}"#)),
+            "{out}"
+        );
     }
 }
 

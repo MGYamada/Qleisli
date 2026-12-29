@@ -116,7 +116,7 @@
       ],
       "proof_gates": ["S05-C1","S05-C2","S05-C3","S05-C4","S05-C5"],
       "cutover_gates": ["MIG-1","MIG-2","MIG-3","MIG-4","MIG-5"],
-      "surface_sha256": "b6caa37a6f7ecc6ac3104609d15f59ddcd31d91bdd0922d77a48059529583fd7"
+      "surface_sha256": "13b3e96908fc1be8b6c0fa429fc27e28a7c7ba47141b35173ed54f57219fded5"
     },
     {"id":"foreign","status":"mixed-boundary","blocker":"Full-profile Soundness, source/native/decoder/runtime correspondence and independent specification review remain open; release checks are separate from implementation authority.","evidence":["tests/interop.rs"],"proof_gates":["S05-C1","S05-C2","S05-C3","S05-C4","S05-C5"],"cutover_gates":["MIG-1","MIG-2","MIG-3","MIG-4","MIG-5"],"surface_sha256":"201db75653fd302d3ecd123ef69cd2220501e496dba80eb6eb3f804778dd0851"},
     {"id":"hierarchy","status":"mixed-boundary","blocker":"Full-profile Soundness, source/native/decoder/runtime correspondence and independent specification review remain open; release checks are separate from implementation authority.","evidence":["tests/hierarchical_host.rs"],"proof_gates":["S05-C1","S05-C2","S05-C3","S05-C4","S05-C5"],"cutover_gates":["MIG-1","MIG-2","MIG-3","MIG-4","MIG-5"],"surface_sha256":"bfdd4101d2215d28ff1b464315ca0ee5d60f7cac9a086cb56ee0b45c620bcd3d"},
@@ -563,7 +563,7 @@
       "evidence": ["tests/analysis_prototypes.rs","tests/fixtures/authoring_sessions/analysis-v032/README.md","tests/analysis_cli.rs","tests/fixtures/authoring_sessions/analysis-v033/README.md","tests/check_scope_cli.rs","tests/check_scope_cli/work.rs","tests/fixtures/authoring_sessions/command-routes-v035/README.md","scripts/test_check_route_matrix.py"],
       "proof_gates": ["S05-C1","S05-C2","S05-C3","S05-C4","S05-C5"],
       "cutover_gates": ["MIG-1","MIG-2","MIG-3","MIG-4","MIG-5"],
-      "surface_sha256": "590400ec0a58633ce9d3da11b24cfa40a92b53f93f0cfb6c6df46dd44a768d0d"
+      "surface_sha256": "39151a659e55bc0df001e4a7c12b7d4c8abf85afc410962bcbcc7661bdb085e2"
     },
     {"id":"qraii-local-exit","status":"untrusted-host","blocker":"Only a bounded experiment. General source preservation, ownership discharge, runtime correspondence and Soundness remain open.","evidence":["src/analysis/uncompute/tests.rs","tests/qraii.rs"],"proof_gates":["S05-C1","S05-C2","S05-C3","S05-C4","S05-C5"],"cutover_gates":["MIG-1","MIG-2","MIG-3","MIG-4","MIG-5"],"surface_sha256":"cc3084a327dc59f8e59ae7128cb491985ebede1142c4d220c26876264c3bc9eb"}
   ],

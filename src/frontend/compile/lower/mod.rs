@@ -1152,6 +1152,10 @@ impl Lowerer<'_, '_> {
         } else {
             Access::Apply
         };
+        // Zero copies still check the body, but only the input contributes to
+        // the selected schedule.
+        let input_sites =
+            (count == Some(0)).then(|| std::mem::take(&mut self.compiler.schedule_sites));
         let operation = self.operation_steps(module, function, &basis, env, access, input.span)?;
         let is_operation = operation.is_some();
         let mut steps = match operation {
@@ -1199,6 +1203,9 @@ impl Lowerer<'_, '_> {
             }
         }
         self.check_transformed(module, span, &basis, &steps, expected.as_ref())?;
+        if let Some(sites) = input_sites {
+            self.compiler.schedule_sites = sites;
+        }
         let start = self.raw.operations.len();
         self.apply_circuit(slot, steps);
         if primitive_adjoint {

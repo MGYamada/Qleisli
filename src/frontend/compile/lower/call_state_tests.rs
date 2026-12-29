@@ -58,6 +58,7 @@ fn compiler_from_prepared<'p>(
         locals: Forest::from_occurrences(occurrences),
         declarations,
         force_typed_root: false,
+        schedule_sites: Default::default(),
         selected_work: None,
         selected_entry: None,
         selected_calls: 0,

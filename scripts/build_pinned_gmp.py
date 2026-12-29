@@ -21,6 +21,10 @@ import subprocess
 import sys
 import tarfile
 import tempfile
+
+if sys.version_info < (3, 11):
+    sys.exit("build_pinned_gmp.py requires Python 3.11 or later. Check python3 --version.")
+
 import tomllib
 
 ROOT = Path(__file__).resolve().parents[1]

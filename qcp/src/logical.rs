@@ -12,6 +12,7 @@ use crate::ir::{
 
 pub const LIFETIME_PROFILE: &str = "raw-workspace-v1";
 pub(super) const FINITE_PROFILE: &str = "finite-logical-v1";
+pub(super) const SCALAR_ACTION: &str = "a scalar action has no wire schedule";
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct Lifetime {
@@ -265,7 +266,7 @@ impl LogicalLayers {
             .iter()
             .map(|&i| self.last_layer[i])
             .max()
-            .ok_or(Error::Unsupported("a scalar action has no wire schedule"))?
+            .ok_or(Error::Unsupported(SCALAR_ACTION))?
             .checked_add(1)
             .ok_or(Error::WorkLimit)?;
         self.gates = self.gates.checked_add(1).ok_or(Error::WorkLimit)?;

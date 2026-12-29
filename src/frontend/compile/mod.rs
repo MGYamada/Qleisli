@@ -236,6 +236,8 @@ struct Compiler<'a> {
     locals: Forest<'a>,
     declarations: BTreeMap<Key, &'a Decl>,
     force_typed_root: bool,
+    // Diagnostic metadata only, outside the checked program and its evidence.
+    schedule_sites: selected::ScheduleSites,
     // The selected root's own source work ceiling. None shares MAX_WORK with
     // the declaration checks that follow, as a project check does.
     selected_work: Option<usize>,
@@ -1418,6 +1420,7 @@ fn process_loaded_project_recording(
         interface_naturals,
         declarations,
         force_typed_root: false,
+        schedule_sites: Default::default(),
         selected_work: None,
         selected_entry: None,
         selected_calls: 0,
@@ -1776,6 +1779,7 @@ mod snapshot_tests {
             interface_naturals,
             declarations,
             force_typed_root: false,
+            schedule_sites: Default::default(),
             selected_work: None,
             selected_entry: None,
             selected_calls: 0,

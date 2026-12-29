@@ -27,7 +27,10 @@ pub(super) enum Kind {
     H,
     X,
     Z,
+    S,
+    Sdg,
     T,
+    Tdg,
     Cnot,
 }
 impl Kind {
@@ -36,8 +39,21 @@ impl Kind {
             Self::H => "H",
             Self::X => "X",
             Self::Z => "Z",
+            Self::S => "S",
+            Self::Sdg => "Sdg",
             Self::T => "T",
+            Self::Tdg => "Tdg",
             Self::Cnot => "CNOT",
+        }
+    }
+
+    fn adjoint(self) -> Self {
+        match self {
+            Self::S => Self::Sdg,
+            Self::Sdg => Self::S,
+            Self::T => Self::Tdg,
+            Self::Tdg => Self::T,
+            Self::H | Self::X | Self::Z | Self::Cnot => self,
         }
     }
 }
@@ -119,13 +135,11 @@ impl Circuit {
         }
         Ok(())
     }
-    fn inverse(&mut self) -> Result<()> {
-        if self.gates.iter().any(|g| g.kind == Kind::T) {
-            return Err(unsupported("inverse T is outside the target"));
-        }
+    fn inverse(&mut self) {
         self.gates.reverse();
         let mut end = true;
         for g in &mut self.gates {
+            g.kind = g.kind.adjoint();
             std::mem::swap(&mut end, &mut g.end);
         }
         for (i, w) in self.layout.clone().into_iter().enumerate() {
@@ -135,7 +149,6 @@ impl Circuit {
             g.wire = self.layout[g.wire];
             g.control = g.control.map(|i| self.layout[i]);
         }
-        Ok(())
     }
     pub(super) fn decode(checked: &NativeChecked, proof: bool) -> Result<Self> {
         let graph = json::parse(checked.payload())?;
@@ -213,7 +226,7 @@ impl Circuit {
                     }
                     if body.field("tag")?.text()? == "inverse" {
                         c.append(sub, 0, &mut remaining)?;
-                        c.inverse()?;
+                        c.inverse();
                     } else {
                         let times = at(body.field("count")?)?;
                         crate::frontend::work::peak(
@@ -276,7 +289,10 @@ impl Circuit {
                 "dyadic_phase" if n == 1 => {
                     let kind = match (at(body.field("j")?)?, at(body.field("k")?)?) {
                         (1, 1) => Kind::Z,
+                        (1, 2) => Kind::S,
+                        (3, 2) => Kind::Sdg,
                         (1, 3) => Kind::T,
+                        (7, 3) => Kind::Tdg,
                         _ => {
                             return Err(unsupported(
                                 "dyadic phase outside the exact Clifford+T reference mapping",

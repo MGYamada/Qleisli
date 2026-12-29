@@ -352,8 +352,13 @@ profiler does not retry the request. For example, the
 requires the wider domain. Its logical width is four. The profile supplies
 no exact target decomposition or target T count.
 
-With `--target=clifford-t`, QCP schedules H, X, Z, T and positive CNOT on
-a fully connected target with at most four wires and 8,192 emitted gates.
+With `--target=clifford-t`, QCP schedules H, X, Z, S, S†, T, T† and
+positive CNOT on a fully connected target with at most four wires and
+8,192 emitted gates. The schedule records S† as `Sdg` and T† as `Tdg`.
+Each T or T† contributes one to the T count. S and S† contribute zero.
+An explicit sequence of three T gates and a Z costs three T gates even
+when it implements T†.
+
 The identity layout reserves no ancillas. The earliest free layer on every
 operand determines the unit-duration gate's layer. The JSON artifact records
 the output permutation and schedule. Its digest covers the compact sorted
@@ -448,11 +453,19 @@ actions on the checked implementation.
   Thus a call of the standard CNOT uses three layers for the controlled
   H, phase and H. Calls with internal workspace or branch operations
   receive no schedule because circuit extraction can hide their costs.
+  This includes an adjoint, a power or a coherent arm whose extraction
+  replaces a compute scope by its logical action. Profiling a direct
+  call retains the explicit scope and its scratch intervals.
 - The same 8,192-unit limit charges each visited circuit step, each target
   and control axis including inherited controls, and each Raw operation
   inspected in a called implementation. A table is charged as one operation,
   independently of its size. The source and native checks have separate
   limits for constructing and checking the table.
+
+The hierarchy and finite profiles refuse a `global_phase_eighth` scalar
+that has no wire schedule. The diagnostic names the operation and its
+source location. A control makes a global phase relative to the other
+arm. Never drop it when calculating a schedule.
 
 Two kinds of computed scope have explicit workspace rules.
 

@@ -54,14 +54,17 @@ cargo run --bin qleisli -- check examples/bell
 This checks every bundled library declaration, including private/unused bodies,
 as well as the Bell client. Ordinary source judgment, concrete eligibility and
 fresh native acceptance remain separate; namespace placement grants no trust.
-To check the qrate sources with qlirgo, run the following command.
+
+qlirgo 0.3.5 reserves the qrate name `std` for the bundled standard
+library. To check the canonical library sources directly, run this
+command from the Qleisli repository root with the matching native checker.
 
 ```sh
-qlirgo check --manifest-path=stdlib/Qlirgo.toml
+qleisli check stdlib --qrate
 ```
 
-Record the identity of the checker linked into qlirgo separately from the
-qrate's version and edition. A successful `qlirgo check` validates the source
+Record the checker identity separately from the qrate's version and
+edition. A successful `qleisli check` validates the source
 and IR. The mathematical contracts require separate evidence.
 The v0.3.1 [operator migration](../../docs/src/reference/stdlib.md#std-basis-migration)
 removes the former `std::basis` module. The removal also clears the reserved

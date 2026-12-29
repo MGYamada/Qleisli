@@ -6,6 +6,15 @@ development milestones from the scope of their evidence.
 
 ## Unreleased
 
+- Refuse QCP schedules when circuit extraction hides workspace steps.
+  Locate unsupported `global_phase_eighth` actions in the selected source.
+  Schedule S, S† and T† as single gates in the Clifford+T profile.
+  Count each T and T† once in the emitted schedule.
+
+- Document and check the Python 3.11 prerequisite for building GMP from
+  source. Use `qleisli check stdlib --qrate` to check the standard library
+  with the v0.3.5 tools.
+
 - Align the [v0.4.0 design](docs/src/design/qleisli-v0.4.md) and
   [roadmap](ROADMAP.md) on `Bool` results for integer comparisons,
   static query sums, QLT usage reports and loader budgets. Clarify the

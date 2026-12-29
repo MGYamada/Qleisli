@@ -67,9 +67,10 @@ git clone --branch v0.3.0 --single-branch https://github.com/MGYamada/Qleisli.gi
 cd qleisli-0.3.0
 ```
 
-For development, use the exact candidate checkout you want to test. Build both
-tools from that checkout with Cargo, Rust 1.85 or later, and the Lean toolchain
-pinned in `lean-kernel/lean-toolchain`. Rustup can install Rust and Elan selects
+For development, use the exact candidate checkout you want to test. Install
+Python 3.11 or later for the GMP build script, Cargo, Rust 1.85 or later
+and the Lean toolchain pinned in `lean-kernel/lean-toolchain`.
+Check the interpreter with `python3 --version`. Rustup can install Rust and Elan selects
 Lean from that file when you run Lake in `lean-kernel/`. On macOS, install the
 Xcode Command Line Tools for the native build. Run these commands from the
 checkout root.

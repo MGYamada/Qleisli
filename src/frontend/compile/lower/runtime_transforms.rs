@@ -208,6 +208,7 @@ impl Lowerer<'_, '_> {
         }
         // Even zero copies must prepare/check the real original body, including
         // its dormant contracts. No result is admitted by a host cache alone.
+        let prior_sites = (copies == 0).then(|| std::mem::take(&mut self.compiler.schedule_sites));
         let body = self
             .compiler
             .materialize_finite_transform(instance, module, original.span)?;
@@ -221,6 +222,9 @@ impl Lowerer<'_, '_> {
         }
         let mut steps =
             super::super::circuit::flatten(self.compiler, module, original.span, &body)?;
+        if let Some(sites) = prior_sites {
+            self.compiler.schedule_sites = sites;
+        }
         let control = if access == Access::Controlled {
             let ExprKind::Controlled { args, .. } = &original.kind else {
                 unreachable!("original operands checked")

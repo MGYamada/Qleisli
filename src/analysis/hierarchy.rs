@@ -96,6 +96,20 @@ fn leaf(
                 "toffoli"
             }
             "split" | "join" | "pack_unit" | "unpack_unit" => continue,
+            "apply_unitary" => {
+                // The checked scalar leaf acts on no axes. A controlled
+                // wrapper must preserve its relative phase as well.
+                if let [step] = op.field("steps")?.array()? {
+                    let action = step.field("action")?;
+                    if step.field("controls")?.array()?.is_empty()
+                        && action.field("tag")?.text()? == "monomial"
+                        && action.field("indices")?.array()?.is_empty()
+                    {
+                        return Err(Error::Unsupported(qcp::SCALAR_ACTION).into());
+                    }
+                }
+                return Err(Error::Unsupported("unsupported logical leaf operation").into());
+            }
             _ => return Err(Error::Unsupported("unsupported logical leaf operation").into()),
         };
         counts.primitives += 1;
@@ -278,7 +292,22 @@ pub(super) fn profile(
 ) -> Result<Report, Failure> {
     let (checked, id, steps, call_sites) = check_elaborated(source, path, root_dir, paradigm)?;
     let mut budget = Budget::new(qcp::MAX_WORK).observed("qcp_logical");
-    let m = measure(&checked, &mut budget)?;
+    let m = measure(&checked, &mut budget).map_err(|failure| {
+        failure.locate_scalar(root_dir, || {
+            let step = source
+                .definitions()
+                .iter()
+                .flat_map(|d| d.steps())
+                .find(|s| {
+                    s.primitive_identity()
+                        == Some(crate::frontend::core::PrimitiveId::GlobalPhaseEighth)
+                })?;
+            source
+                .instantiation()
+                .program()
+                .source_location(step.module(), step.span())
+        })
+    })?;
     charge(&mut budget, steps)?;
 
     let used = qcp::MAX_WORK - budget.remaining();
