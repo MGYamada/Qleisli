@@ -281,6 +281,14 @@ When a mismatch is fixed, append `--write` to the last command locally.
 Review and commit both generated changes with the fix. The count and exact
 set must decrease together. No historical command in a fixture is executed.
 
+When a width limit is lifted, update the matching `selected` bound in
+`scripts/route_corpus.py` before running the same live `--write` command.
+Keep the original input, flags and oracle. An excluded cell may become
+applicable only if its command now succeeds and passes that oracle. An
+increase in `carrier_bits` or `typed_word_bits` must admit a previously
+excluded width. Reversing this change, loosening a tolerance or changing
+unrelated budgets still fails. The scope-only check cannot replace the live run.
+
 The same run measures [basis-phase4](../../tests/fixtures/authoring_sessions/command-routes-v035/basis-phase4.qli)
 against the separately declared `m3_target` in the matrix. The report's
 `mixed` section retains the actual observations. The six wider-domain

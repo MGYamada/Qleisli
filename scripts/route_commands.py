@@ -12,7 +12,7 @@ import tempfile
 
 from check_pr_size import unique_object
 from route_corpus import (
-    CASES, CORPUS, ENTRY, FINITE, INSTRUMENT, LIFETIMES, LIMITS, LOGICAL, MIXED, QLT, RAW, TYPED,
+    CASES, COHERENT, CORPUS, ENTRY, FINITE, INSTRUMENT, LIFETIMES, LIMITS, LOGICAL, MIXED, QLT, RAW, TYPED, WORKSPACE,
     profiles, sha256,
 )
 
@@ -103,9 +103,12 @@ def cli(case, profile, code, data, kernel):
             fields(result, dict(ir_profile="hierarchy" if expected == INSTRUMENT else "raw"))
         fields(result["verification"], dict(scope=expected, source_meaning_verified=False,
                                             request_origin="none" if expected == RAW else "producer"))
+        runtime = expected in (COHERENT, WORKSPACE)
         if expected != INSTRUMENT:
-            fields(result["verification"], dict(source_steps_checked=expected == RAW))
-        if profile.command == "check" or expected == TYPED:
+            fields(result["verification"], dict(source_steps_checked=expected == RAW or runtime))
+        if runtime:
+            fields(result, dict(source_body_scope=expected, runtime_result_checked=True))
+        if profile.command == "check" or expected == TYPED or runtime:
             fields(result, dict(request_checked=expected != RAW, checker_path=str(kernel),
                                 ordinary_result_checked=expected == TYPED, source_preservation_verified=False))
         if profile.command == "check":
@@ -114,12 +117,17 @@ def cli(case, profile, code, data, kernel):
         fields(result, dict(checker_paths=[str(kernel)], source_preservation_verified=False,
                             source_scope="project", concrete_scope=ENTRY if "--entry-only" in profile.flags else "project"))
         nominal = case.feature == "affine"
+        # Project checking requests a source-body context for an inline
+        # arm or explicit workspace. A named selection requests it for all four.
+        runtime = case.name in ("qif-block", "clean")
         fields(result["entry"], dict(present=True, ordinary_result_checked=nominal,
-                                     request_checked=nominal, runtime_result_checked=False))
+                                     request_checked=nominal or runtime, runtime_result_checked=runtime))
+        if runtime:
+            fields(result["entry"], dict(source_body_scope=case.verification))
         fields(result["native_decisions"], dict(complete=True))
         require(result["native_decisions"]["count"] > 0 and result["concrete_ir_roots"]["local"] > 0,
                 "project check has no native entry decision")
-        if case.name in ("computed", "wrapped", "ctrl", "affine"):
+        if runtime or case.name in ("computed", "wrapped", "ctrl", "affine"):
             require(result["native_decisions"]["requests_checked"] > 0,
                     "project check lost all native requests")
     if profile.command == "run":

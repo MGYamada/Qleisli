@@ -8,6 +8,8 @@ development milestones from the scope of their evidence.
 
 - Use the same selected runtime emitter for `qif` with named and block
   arms. Check both forms, `qmatch` and `clean` across command routes.
+  Let the support matrix record a lifted width limit when the original
+  commands pass their existing checks.
 
 - Refuse QCP schedules when circuit extraction hides workspace steps.
   Locate unsupported `global_phase_eighth` actions in the selected source.
