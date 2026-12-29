@@ -90,7 +90,9 @@ private def formal := "unitary fn keep(q:Q<Bit>)->Q<Bit>{q}" ++
 #guard order ("pub unitary fn route(c:Q<Bit>,q:Q<Bit>)->(Q<Bit>,Q<Bit>){controlled(h)(c,q)}") = some [0,1]
 #guard order "pub unitary fn route(u:Q<Unit>)->Q<Unit>{adjoint(global_phase_eighth)(u)}" = some [0]
 #guard (read "pub unitary fn route(u:Q<Unit>)->Q<Unit>{adjoint(h)(u)}").isNone
-#guard (read (single "power(h,2)(q)")).isNone
+#guard order (single "power(h,2)(q)") = some [0]
+#guard (read (single "power(h,q)(q)")).isNone
+#guard (read "pub unitary fn route(u:Q<Unit>)->Q<Unit>{power(h,2)(u)}").isNone
 
 private def formalArms := "unitary fn keep(q:Q<Bit>)->Q<Bit>{q}" ++
   "unitary fn choose[const U:Op<Bit>](s:Q<Bit>,q:Q<Bit>)->(Q<Bit>,Q<Bit>)" ++
