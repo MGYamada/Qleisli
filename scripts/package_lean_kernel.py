@@ -17,7 +17,8 @@ import time
 import tomllib
 from native_packet import envelope, parse_reply, verification_projection, verification_request
 
-from check_lean_kernel import CHECKER_FIXTURES, POLICY, audit, build_environment, source_paths, verify_inputs
+from check_lean_kernel import (CHECKER_FIXTURES, POLICY, audit, build_environment, lean_panicked,
+                               source_paths, verify_inputs)
 
 ROOT = Path(__file__).resolve().parents[1]
 PRODUCT_VERSION = tomllib.loads((ROOT / "Cargo.toml").read_text())["package"]["version"]
@@ -82,7 +83,7 @@ def validate(package, validation):
         logs.append(dict(command=command, exit_code=result.returncode,
                          seconds=round(time.monotonic() - started, 3),
                          stdout=result.stdout, stderr=result.stderr))
-        if result.returncode:
+        if result.returncode or lean_panicked(result):
             raise RuntimeError(json.dumps(logs[-1]))
         print("passed:", " ".join(command), flush=True)
     verify_inputs(package.parent, report)

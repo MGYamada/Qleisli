@@ -13,7 +13,7 @@ import sys
 import tempfile
 
 from check_lean_kernel import (Auditor, CHECKER_FIXTURES, LEAN_REVISION, ROOT, WORKERS,
-                               audit, digest, policy_snapshot, require, snapshot, verify_inputs)
+                               audit, digest, lean_panicked, policy_snapshot, require, snapshot, verify_inputs)
 
 BOOTSTRAP = ("QleisliKernel.Interference", "Protocol.Qirf")
 LIBRARY = ("QleisliKernel", "+Main")
@@ -93,14 +93,21 @@ def run_family(package, folder, env):
                              "--proofs", library], cwd=package, env={**env, "LEAN_NUM_THREADS": "1"})
 
 
+def checked_build(command, package, env):
+    result = subprocess.run(command, cwd=package, env=env, capture_output=True, text=True)
+    sys.stdout.write(result.stdout)
+    sys.stderr.write(result.stderr)
+    result.check_returncode()
+    require(not lean_panicked(result), f"Lean PANIC during {command[0]}")
+
+
 def proof_build(package, folder, env, bootstrap, library, report):
     """Publish the read-only proof snapshot after the early audit completes."""
     bootstrap()
     family = run_family(package, folder, env)
     try:
         library()
-        subprocess.run(["lake", "env", "lean", "-DwarningAsError=true", "Audit.lean"],
-                       cwd=package, env=env, check=True)
+        checked_build(["lake", "env", "lean", "-DwarningAsError=true", "Audit.lean"], package, env)
     finally:
         report["family_status"] = family.wait()
     require(report["family_status"] == 0, "family proof replay failed")
@@ -141,9 +148,9 @@ def build(root, native, report, jobs=WORKERS):
             report["phases"].append(step)
             verify_inputs(root, report)
             try:
-                subprocess.run(frontend, cwd=package, env=env, check=True)
+                checked_build(frontend, package, env)
                 verify_phase(package, results, expected, report)
-                subprocess.run(stock, cwd=package, env=env, check=True)
+                checked_build(stock, package, env)
                 verify_inputs(root, report)
                 step["status"] = "passed"
             finally:

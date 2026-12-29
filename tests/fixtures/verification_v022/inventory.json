@@ -1604,7 +1604,7 @@
     "scopes": ["6 pure cases x QIRF1/2; independent phase-exact requests and global-phase faults; raw alias/zero-owner, axis/type/domain/work faults","6 retained simple corpus sources + Bell/feedback + 4 source rejections; diagnostic and emitted bytes; at most3 qubits","5 experimental PhaseWord component decisions and4 one-bit conditional hierarchy cases; R8 exponent1 maps to32/256; full finite/observing Lean replacement is not implemented"]
   },
   "sources": [
-    {"path":"lean-kernel/Audit.lean","sha256":"ff02b550a01c38e1c43014bcf63360f0fc954c2a02881b71d68d87dff131ae04","group":"hierarchy","surface":null},
+    {"path":"lean-kernel/Audit.lean","sha256":"30346782ddbd1b3dd9871c996d102c62a0e070c1635c108490118f41af23a8ae","group":"hierarchy","surface":null},
     {"path":"lean-kernel/Cli/Common.lean","sha256":"a06429168fedf0a5997fadeac786ad4d0ca9fc259d2a10fd460a701c51488c8c","group":"hierarchy","surface":null},
     {"path":"lean-kernel/Cli/EngineeringInstrument.lean","sha256":"bbc18551b1fe70097c59349539ef95bb814bc0160f3269fa310b83114ed7d027","group":"engineering-instrument","surface":null},
     {"path":"lean-kernel/Cli/EngineeringOpenQasm.lean","sha256":"4bb57298fd3a6b6a3b7989a7c71bc23d879b62a89070825380e366e12510da25","group":"engineering-openqasm","surface":null},

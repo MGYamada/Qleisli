@@ -1030,6 +1030,11 @@ python3() {
         self.assertIn("build: 'false'", kernel)
         self.assertIn("test: 'false'", kernel)
         self.assertNotIn('lake build ', kernel)
+        self.assertIn('python3 scripts/test_lean_source_audit.py -v', kernel)
+        for test in ('test_compiler_names_are_reserved_at_every_depth',
+                     'test_elaborator_references_use_resolved_names',
+                     'test_explicit_tactic_defaults_are_still_rejected_by_the_parser'):
+            self.assertLess(kernel.index(f'StructuralPolicy.{test}'), kernel.index('ci_lean_build.py library'))
         self.assertLess(kernel.index('python3 scripts/ci_lean_build.py library'), kernel.index('lake env lean '))
         self.assertIn('library-audit.json', kernel)
         runtime = (ROOT / '.github/actions/native-runtime/action.yml').read_text()

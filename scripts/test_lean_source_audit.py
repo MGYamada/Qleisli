@@ -103,6 +103,27 @@ class StructuralPolicy(unittest.TestCase):
         self.assertGreater(count, 0)
         return fixtures
 
+    def test_compiler_names_are_reserved_at_every_depth(self):
+        for key in ("_unsafe_rec", "_boxed", "_redArg"):
+            for ident in (key, f"Foo.«{key}»", f"Foo.{key}.bar"):
+                with self.subTest(ident=ident):
+                    self.check(f"def {ident} := 1", "reserved compiler identifier")
+        self.check('def harmless := "Foo._unsafe_rec"')
+
+    def test_elaborator_references_use_resolved_names(self):
+        for source in ("#check autoParam", "#check _root_.«autoParam»",
+                       "#check Lean.Syntax", "open Lean\n#check Syntax",
+                       "open Lean.Syntax\n#check ident", "open Lean\n#check mkIdent"):
+            with self.subTest(source=source):
+                self.check(source, "forbidden elaborator reference")
+        self.check("namespace Local\ndef Syntax := Nat\n#check Syntax\nend Local")
+
+        self.check("open Lean\ninductive Mode where\n  | quote\ndef m : Mode := .quote")
+
+    def test_explicit_tactic_defaults_are_still_rejected_by_the_parser(self):
+        self.check("def exampleDefault (h : True := by trivial) : True := h",
+                   "unreviewed syntax kind Lean.Parser.Term.binderTactic")
+
     def test_explicit_shared_libraries_and_elaborator_initializers(self):
         # Darwin can resolve these symbols indirectly through Lake. Check
         # the actual invocation there too, then exercise deriving and tactics.

@@ -6,6 +6,10 @@ development milestones from the scope of their evidence.
 
 ## Unreleased
 
+- Reserve compiler implementation names in kernel source, reject resolved
+  elaborator references and project-defined tactic defaults, and fail
+  checked builds and packaging on compiler panics.
+
 - Use the same selected runtime emitter for `qif` with named and block
   arms. Check both forms, `qmatch` and `clean` across command routes.
   Let the support matrix record a lifted width limit when the original

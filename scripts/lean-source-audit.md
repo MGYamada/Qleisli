@@ -54,6 +54,20 @@ Only literal and documentation payloads carry arbitrary text. Names are
 Lean identifiers, with an additional restriction on references to primitive
 proof escapes and parser descriptors.
 
+Every identifier component reserves `_unsafe_rec`, `_redArg` and `_boxed`
+for the compiler. The compiled audit also rejects a project declaration
+recognized by Lean's `Compiler.isUnsafeRecName?`. A compiler `PANIC` on
+either output stream fails the checked Lake build or package validation,
+even when Lake exits successfully.
+
+Before elaboration the auditor resolves global references using the
+current command context. It rejects `autoParam`, `Lean.Syntax`, `Lean.TSyntax`,
+their constructors and Lean builders whose signatures use these types.
+Declaration names and leading-dot constructors have a different resolution
+context. The source and compiled audits also inspect declaration types and
+values for automatic parameters with a project-defined tactic. This check
+does not authorize arbitrary tactic execution.
+
 | Surface | Scope of review |
 | --- | --- |
 | Modules | Parse ordinary headers first, including escaped components. Check every edge and require every kernel file to be reachable. A test import cannot rescue a disconnected production module. Both harnesses import the same test roots. No executable import may reach either harness or a test. |

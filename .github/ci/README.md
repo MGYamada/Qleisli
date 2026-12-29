@@ -24,6 +24,10 @@ the compatibility matrix against the pinned v0.3.1 checkers from
 | check-qleisli | Same-run native checker, Rust–Lean wide codec comparison, native R∞ scalar, selected-source and CLI phase checks, verified support crate and maintained-source audit | 25 |
 | check-source-audit | Run the [structural source audit](../../scripts/lean-source-audit.md), parser regressions and cold Lake comparison, then retain the module report | 20 |
 
+The `lean-kernel` job also runs the focused compiler-name and tactic-default
+regressions before building the library. Keep the independent
+`check-source-audit` job required for the full parser and build regressions.
+
 The hosted Lean library and CLI jobs each use their own fresh
 [audited Lake build](../../scripts/ci_lean_build.py). The source job's result
 cannot substitute for either build. Before each module elaborates, the
