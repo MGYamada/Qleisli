@@ -16,6 +16,7 @@ import tempfile
 import tomllib
 from xml.etree import ElementTree
 
+import rust_notices
 from audit_macos_native import inspect as inspect_macho, version_number
 from check_qleisli_sources import file_digest
 from check_ratification_packet import PacketError, json_object
@@ -71,6 +72,10 @@ def readback(expanded, expected, identifier, version, install_location):
     payload = expanded / "Payload"
     actual = inventory(payload)
     require(actual == expected, "expanded payload paths, modes or bytes differ from the staged inventory")
+    require(rust_notices.PAYLOAD in actual
+            and actual[rust_notices.PAYLOAD].get("mode") == "100644"
+            and rust_notices.matches(ROOT, (payload / rust_notices.PAYLOAD).read_bytes()),
+            "missing or changed Rust dependency notices")
     bom = run("/usr/bin/lsbom", "-pfmug", expanded / "Bom").decode().splitlines()
     expected_bom = [f"{'.' if path == '.' else './' + path}\t{entry['mode']}\t0\t0"
                     for path, entry in expected.items()]
@@ -157,7 +162,9 @@ def rehearse(args):
     output = args.output_directory.resolve(strict=True) / f"qleisli-{version}-{args.target}-rehearsal.pkg"
     require(not os.path.lexists(output), f"output already exists: {output}")
 
-    files = {CLI: args.cli, CHECKER: args.checker,
+    require(rust_notices.matches(ROOT, rust_notices.render(ROOT)),
+            "regenerate Rust dependency notices from the locked archives before packaging")
+    files = {CLI: args.cli, CHECKER: args.checker, rust_notices.PAYLOAD: ROOT / rust_notices.SOURCE,
              "share/licenses/Qleisli/LICENSE": ROOT / "LICENSE", "share/licenses/Qleisli/NOTICE": ROOT / "NOTICE"}
     if args.gmp:
         require(args.gmp_source, "supply the GMP source directory containing its license texts")

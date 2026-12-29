@@ -352,8 +352,13 @@ profiler does not retry the request. For example, the
 requires the wider domain. Its logical width is four. The profile supplies
 no exact target decomposition or target T count.
 
-With `--target=clifford-t`, QCP schedules H, X, Z, T and positive CNOT on
-a fully connected target with at most four wires and 8,192 emitted gates.
+With `--target=clifford-t`, QCP schedules H, X, Z, S, S†, T, T† and
+positive CNOT on a fully connected target with at most four wires and
+8,192 emitted gates. The schedule records S† as `Sdg` and T† as `Tdg`.
+Each T or T† contributes one to the T count. S and S† contribute zero.
+An explicit sequence of three T gates and a Z costs three T gates even
+when it implements T†.
+
 The identity layout reserves no ancillas. The earliest free layer on every
 operand determines the unit-duration gate's layer. The JSON artifact records
 the output permutation and schedule. Its digest covers the compact sorted
@@ -448,11 +453,19 @@ actions on the checked implementation.
   Thus a call of the standard CNOT uses three layers for the controlled
   H, phase and H. Calls with internal workspace or branch operations
   receive no schedule because circuit extraction can hide their costs.
+  This includes an adjoint, a power or a coherent arm whose extraction
+  replaces a compute scope by its logical action. Profiling a direct
+  call retains the explicit scope and its scratch intervals.
 - The same 8,192-unit limit charges each visited circuit step, each target
   and control axis including inherited controls, and each Raw operation
   inspected in a called implementation. A table is charged as one operation,
   independently of its size. The source and native checks have separate
   limits for constructing and checking the table.
+
+The hierarchy and finite profiles refuse a `global_phase_eighth` scalar
+that has no wire schedule. The diagnostic names the operation and its
+source location. A control makes a global phase relative to the other
+arm. Never drop it when calculating a schedule.
 
 Two kinds of computed scope have explicit workspace rules.
 
@@ -931,6 +944,23 @@ components without backslashes, colons or NUL. The source root supplied
 by the caller must match the declared spelling or its normalized label.
 Selected and nested manifests share the ordinary nesting limit of 64.
 Grouped imports share one expansion allowance across the graph.
+
+A separate 1,000,000-unit source expansion allowance covers finite
+lowering for the entire graph. All reachable dependencies contribute,
+even when a function is never called by the application. A successful
+standalone check gives no reservation in the combined check. Moving
+unused modules into a different qrate saves their work only if that
+qrate becomes unreachable from the root.
+
+`qrate_graph::check_graph_with_work` returns the usual result and an
+optional `GraphWork` reading from that same run. The reading becomes
+available once finite lowering charges the counter. It includes the
+ceiling, charged units and any refused increment. The per-instance
+declaration body subtotals include nested calls in each root. Bundled
+roots and charges outside bodies are listed separately. The subtotals
+sum to the charged units even for an interrupted root. A zero subtotal
+can mean a root has not yet been visited. Source expansion refusals on
+either graph API include the same breakdown.
 
 The root may select a custom manifest filename. A dependency directory
 uses its conventional manifest. The request records the selection even

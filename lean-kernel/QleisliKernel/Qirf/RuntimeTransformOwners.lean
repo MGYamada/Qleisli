@@ -23,12 +23,22 @@ def assigned {sources caller} (event : SourceRuntimeContext.TransformEvent sourc
     (returned : Map) : Map :=
   ((outputs event).zip returned).map fun (owner,binding) => ⟨owner,binding.port⟩
 
+/-- A coherent block arm has a literal one-owner program. Its selector and
+other suspended caller owners remain in the original event's held set, with
+no local ports. Every other block has an empty suspended set. -/
+def visibleHeld {sources caller} (event : SourceRuntimeContext.TransformEvent sources caller)
+    (suspended : List RuntimeOwnerMap.Owner) :=
+  event.held.filter (fun owner => !suspended.contains owner)
+
 structure Checked {dependencies program block start count sources caller}
     (interval : @RuntimeInterval.Checked dependencies program block start count)
     (event : SourceRuntimeContext.TransformEvent sources caller) (before : SourceState) where
   inputFrame : RuntimeOwnerMap.Checked (before.bindings.map (·.owner)) interval.before
   sameInput : inputFrame.bindings = before.bindings
-  complete : (event.held ++ inputs event ++ owners event.remaining).Perm (before.bindings.map (·.owner))
+  suspended : List RuntimeOwnerMap.Owner
+  separate : suspended.all (fun owner => before.issued.contains owner && event.held.contains owner &&
+    !(before.bindings.map (·.owner)).contains owner) = true
+  complete : (visibleHeld event suspended ++ inputs event ++ owners event.remaining).Perm (before.bindings.map (·.owner))
   issued : before.issued.map (·.ordinal) = List.range before.nextOrdinal
   liveIssued : before.bindings.all (fun binding => before.issued.contains binding.owner) = true
   entryOrdinal : event.nextOrdinal = before.nextOrdinal
@@ -47,12 +57,12 @@ structure Checked {dependencies program block start count sources caller}
   returnedPorts : literal.returned = returned.map (·.port)
   inputWidths : RuntimeStructuralAction.widths literal.selected (inputs event) = true
   outputWidths : RuntimeStructuralAction.widths literal.returned (outputs event) = true
-  afterFrame : RuntimeOwnerMap.Checked (event.held ++ outputs event ++ owners event.remaining) interval.after
+  afterFrame : RuntimeOwnerMap.Checked (visibleHeld event suspended ++ outputs event ++ owners event.remaining) interval.after
   afterRead : RuntimeInterval.Computed (do
     let kept := native.after.bindings.filter (fun binding => !(inputs event).contains binding.owner)
-    let mapped ← RuntimeOwnerMap.order (event.held ++ outputs event ++ owners event.remaining)
+    let mapped ← RuntimeOwnerMap.order (visibleHeld event suspended ++ outputs event ++ owners event.remaining)
       (kept ++ assigned event returned)
-    RuntimeOwnerMap.check (event.held ++ outputs event ++ owners event.remaining) interval.after mapped) afterFrame
+    RuntimeOwnerMap.check (visibleHeld event suspended ++ outputs event ++ owners event.remaining) interval.after mapped) afterFrame
 
 def Checked.after {dependencies program block start count sources caller interval event before}
     (checked : @Checked dependencies program block start count sources caller interval event before) : SourceState :=
@@ -60,15 +70,19 @@ def Checked.after {dependencies program block start count sources caller interva
 
 def read {dependencies program block start count sources caller}
     (interval : @RuntimeInterval.Checked dependencies program block start count)
-    (event : SourceRuntimeContext.TransformEvent sources caller) (before : SourceState) :
+    (event : SourceRuntimeContext.TransformEvent sources caller) (suspended : List RuntimeOwnerMap.Owner)
+    (before : SourceState) :
     WorkM (Checked interval event before) := do
-  let roles := event.held ++ inputs event ++ owners event.remaining
+  let allRoles := event.held ++ inputs event ++ owners event.remaining
   let candidates := before.bindings.map (·.owner)
-  let visits := roles.length+candidates.length+before.issued.length+event.allocated.length+before.nextOrdinal+1
+  let visits := suspended.length+allRoles.length+candidates.length+before.issued.length+
+    event.allocated.length+before.nextOrdinal+1
   exactWork (Exact.charge (16*(Raw.OwnerFlow.fields
-    (roles ++ candidates ++ before.issued ++ event.allocated ++ outputs event)+1)*visits+64*visits^2))
+    (suspended ++ allRoles ++ candidates ++ before.issued ++ event.allocated ++ outputs event)+1)*visits+64*visits^2))
+  let roles := visibleHeld event suspended ++ inputs event ++ owners event.remaining
   let inputFrame ← RuntimeOwnerMap.checkBindings candidates interval.before before.bindings
-  if complete : roles.Perm candidates then
+  if complete : roles.Perm candidates ∧ suspended.all (fun owner => before.issued.contains owner &&
+      event.held.contains owner && !candidates.contains owner) = true then
     if history : before.issued.map (·.ordinal) = List.range before.nextOrdinal ∧
         before.bindings.all (fun binding => before.issued.contains binding.owner) = true ∧
         event.nextOrdinal = before.nextOrdinal ∧
@@ -85,10 +99,10 @@ def read {dependencies program block start count sources caller}
           RuntimeStructuralAction.widths literal.val.returned (outputs event) = true then
         let after ← NaturalAffine.witness (do
           let kept := native.val.after.bindings.filter (fun binding => !(inputs event).contains binding.owner)
-          let mapped ← RuntimeOwnerMap.order (event.held ++ outputs event ++ owners event.remaining)
+          let mapped ← RuntimeOwnerMap.order (visibleHeld event suspended ++ outputs event ++ owners event.remaining)
             (kept ++ assigned event returned.val)
-          RuntimeOwnerMap.check (event.held ++ outputs event ++ owners event.remaining) interval.after mapped)
-        return ⟨inputFrame.val,inputFrame.property,complete,history.1,history.2.1,history.2.2.1,
+          RuntimeOwnerMap.check (visibleHeld event suspended ++ outputs event ++ owners event.remaining) interval.after mapped)
+        return ⟨inputFrame.val,inputFrame.property,suspended,complete.2,complete.1,history.1,history.2.1,history.2.2.1,
           history.2.2.2.1,history.2.2.2.2,native.val,by with_reducible exact native.property,
           selected.val,returned.val,by with_reducible exact selected.property,
           by with_reducible exact returned.property,literal.val,literal.property,ports.1,ports.2.1,

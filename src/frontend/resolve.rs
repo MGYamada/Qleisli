@@ -105,6 +105,11 @@ pub(super) struct Failure {
 
 pub(super) fn missing_module_message(module: &str) -> String {
     let mut message = format!("missing module `{module}`");
+    if let Some((prefix @ ("crate" | "self" | "super"), rest)) = module.split_once("::") {
+        message.push_str(&format!(
+            ". Module paths start at the source root. Try `{rest}` without `{prefix}::`."
+        ));
+    }
     if module == "std::basis" {
         message.push_str("; help: replace `xor2(x, y)` with `x xor y` and `and2(x, y)` with `x and y`; remove the old import");
     }

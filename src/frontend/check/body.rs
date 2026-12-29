@@ -1014,7 +1014,12 @@ impl Checker<'_, '_> {
     ) -> Result<Ty> {
         let mut place = None;
         let ty = self.projectable_expr(expr, scope, expected, boundary, &mut place)?;
-        self.by_value(scope, place, ty)
+        self.by_value(
+            scope,
+            place,
+            ty,
+            matches!(expr.kind, ExprKind::Field { .. }),
+        )
     }
 
     fn projectable_expr(

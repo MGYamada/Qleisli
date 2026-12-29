@@ -92,6 +92,91 @@ fn qrate_suite(root: &Path, expected: i32) -> String {
     not(qleisli_native_tests),
     ignore = "native-kernel gate: requires QLEISLI_KERNEL"
 )]
+fn unselected_qrate_root_suggests_a_working_command_before_suite_loading() {
+    let root = project("use util::g; pub observe fn main()->Bit{measure_z(g(init0()))}");
+    fs::create_dir(root.0.join("src")).unwrap();
+    fs::rename(root.0.join("main.qli"), root.0.join("src/main.qli")).unwrap();
+    fs::rename(root.0.join("Qargo.toml"), root.0.join("Qlirgo.toml")).unwrap();
+    root.write(
+        "Qlirgo.toml",
+        "schema-version=2\n[qrate]\nedition='2026'\n[source]\nroot='src'\n[tests]\nroot='tests'\n",
+    );
+    root.write(
+        "src/util.qli",
+        "pub unitary fn g(q:Q<Bit>)->Q<Bit>{h(h(q))}",
+    );
+    root.write("tests/test.qlt", "use qli::util::g; use qlt::math::permutation; #[test] fn ok(){ assert_eq!(denote(g),permutation([0,1])); }");
+    let run = |args: &str, success: bool| {
+        let out = Command::new(env!("CARGO_BIN_EXE_qleisli"))
+            .current_dir(&root.0)
+            .args(args.split_whitespace())
+            .output()
+            .unwrap();
+        let text = format!(
+            "{}{}",
+            String::from_utf8(out.stdout).unwrap(),
+            String::from_utf8(out.stderr).unwrap()
+        );
+        assert_eq!(
+            out.status.code(),
+            Some(if success { 0 } else { 1 }),
+            "{args}: {text}"
+        );
+        text
+    };
+    for (bad, good) in [
+        ("run .", "run . --qrate"),
+        (
+            "sample . --shots=1 --seed=0",
+            "sample . --qrate --shots=1 --seed=0",
+        ),
+        ("test .", "test . --qrate"),
+        ("check .", "check . --qrate"),
+        ("profile . --entry=util::g", "profile ./src --entry=util::g"),
+        (
+            "debug . --entry=util::g --claim=I",
+            "debug ./src --entry=util::g --claim=I",
+        ),
+    ] {
+        let error = run(bad, false);
+        assert!(
+            error.contains("missing module `util`")
+                && error.contains("declares source root")
+                && error.contains(&format!("qleisli {good}")),
+            "{bad}: {error}"
+        );
+        run(good, true);
+    }
+    root.write(
+        "src/main.qli",
+        "use nonexistent::g; pub observe fn main()->Bit{measure_z(g(init0()))}",
+    );
+    assert!(!run("run .", false).contains("--qrate"));
+    root.write(
+        "src/main.qli",
+        "pub observe fn main()->Bit{measure_z(init0())}",
+    );
+    let error = run("run .", false);
+    for args in [
+        "profile . --entry=util::g",
+        "debug . --entry=util::g --claim=Z",
+    ] {
+        let correction = args.replace(" . ", " ./src ");
+        let report = run(args, false);
+        assert!(report.contains(&correction), "{report}");
+        run(&correction, true);
+    }
+    assert!(
+        error.contains("invalid_entry") && error.contains("qleisli run . --qrate"),
+        "{error}"
+    );
+}
+
+#[test]
+#[cfg_attr(
+    not(qleisli_native_tests),
+    ignore = "native-kernel gate: requires QLEISLI_KERNEL"
+)]
 fn standard_library_qlt_suite() {
     let report = qrate_suite(Path::new("stdlib"), 0);
     for module in ["gate", "prelude", "structure", "transform"] {
@@ -1057,27 +1142,43 @@ fn workspace_schedule_matches_hand_traces() {
 fn structural_compute_profiles_the_literal_words_and_keeps_source_errors() {
     let study = Path::new("tests/fixtures/authoring_sessions/analysis-v034");
     for (case, entry, depth, live, work) in [
+        ("attempt-01", "work", 3, 2, 11),
+        ("direct-phase", "work", 3, 2, 11),
         ("direct-single", "work", 3, 2, 11),
         ("direct-standalone", "work", 3, 2, 11),
         ("direct-pair", "keep", 5, 5, 20),
     ] {
-        let output = profile(&study.join(case), entry, &["--lifetimes"], 0);
-        for field in [
-            format!(
-                "\"first_layer\":1,\"last_layer\":{depth},\"operation\":0,\"scope_form\":\"structural_xor\",\"slot\":0"
-            ),
-            format!("\"dependency_depth\":{depth},"),
-            format!("\"logical_actions\":{depth},"),
-            format!("\"peak_live\":{live},\"peak_workspace\":1,"),
-            format!("\"work_used\":{work}}}"),
-        ] {
-            assert!(output.contains(&field), "{case}, {field}: {output}");
+        for flags in [&[][..], &["--lifetimes"]] {
+            let output = profile(&study.join(case), entry, flags, 0);
+            for field in [
+                format!(
+                    "\"first_layer\":1,\"last_layer\":{depth},\"operation\":0,\"scope_form\":\"structural_xor\",\"slot\":0"
+                ),
+                format!("\"dependency_depth\":{depth},"),
+                format!("\"logical_actions\":{depth},"),
+                format!("\"peak_live\":{live},\"peak_workspace\":1,"),
+                format!("\"work_used\":{work}}}"),
+            ] {
+                assert!(output.contains(&field), "{case}, {field}: {output}");
+            }
         }
     }
+    // The first two sources import qft3. Its unused fold no longer blocks
+    // this entry. Keep the historical refusal below and exercise a false
+    // data-action claim for the negative control.
+    let phase = include_str!("fixtures/authoring_sessions/analysis-v034/direct-phase/main.qli");
+    let wrong_action = SourceRoot::new(&phase.replace(
+        "with_computed(q, predicate)",
+        "let q = clean(q, x) { |d,w| (d,w) }; with_computed(q, predicate)",
+    ));
     for flags in [&[][..], &["--lifetimes"]] {
-        let refused = profile(&study.join("direct-phase"), "work", flags, 1);
+        let refused = profile(&wrong_action.0, "work", flags, 1);
         assert!(refused.contains("\"code\":\"source_error\""), "{refused}");
-        assert!(refused.contains("no fallback") && !refused.contains("dependency_depth"));
+        assert!(
+            refused.contains("contract: clean workspace restoration failed")
+                && !refused.contains("dependency_depth"),
+            "{refused}"
+        );
     }
 }
 
@@ -1366,6 +1467,71 @@ fn raw_schedule_expands_the_checked_control_and_tracks_both_owners() {
     not(qleisli_native_tests),
     ignore = "native-kernel gate: requires QLEISLI_KERNEL"
 )]
+fn profiling_refuses_erased_workspace_even_alongside_visible_scratch() {
+    let root = project(
+        "use std::gate::z;
+use std::state::init0;
+classical fn both((a, b): (Bit, Bit)) -> Bit { a and b }
+pub unitary fn keep(q: Q<(Bit, Bit)>) -> Q<(Bit, Bit)> { q }
+pub unitary fn oracle(q: Q<(Bit, Bit)>) -> Q<(Bit, Bit)> { with_computed(q, both) { |f| z(f) } }
+pub unitary fn step(q: Q<(Bit, Bit)>) -> Q<(Bit, Bit)> {
+    let (a, b) = split(oracle(q));
+    oracle(join(h(a), h(b)))
+}
+pub unitary fn direct1(q: Q<(Bit, Bit)>) -> Q<(Bit, Bit)> { oracle(q) }
+pub unitary fn power1(q: Q<(Bit, Bit)>) -> Q<(Bit, Bit)> { power(oracle, 1)(q) }
+pub unitary fn adjoint1(q: Q<(Bit, Bit)>) -> Q<(Bit, Bit)> { adjoint(oracle)(q) }
+pub unitary fn direct3(q: Q<(Bit, Bit)>) -> Q<(Bit, Bit)> { step(step(step(q))) }
+pub unitary fn power3(q: Q<(Bit, Bit)>) -> Q<(Bit, Bit)> { power(step, 3)(q) }
+pub unitary fn arm(c: Q<Bit>, q: Q<(Bit, Bit)>) -> (Q<Bit>, Q<(Bit, Bit)>) { qif(c, q) { 0 => keep, 1 => oracle } }
+pub unitary fn matched(c: Q<Bit>, q: Q<(Bit, Bit)>) -> (Q<Bit>, Q<(Bit, Bit)>) {
+    qmatch(c, q) { 0 => keep, 1 => oracle }
+}
+pub unitary fn mixed(q: Q<(Bit, Bit)>) -> Q<(Bit, Bit)> { adjoint(oracle)(oracle(q)) }
+pub unitary fn zero(q: Q<(Bit, Bit)>) -> Q<(Bit, Bit)> { power(oracle, 0)(q) }",
+    );
+    finite_schedule(&root.0, "direct1", 2, 1, 3, 3);
+    finite_schedule(&root.0, "direct3", 2, 1, 24, 21);
+    for entry in ["adjoint1", "power1", "power3", "arm", "matched", "mixed"] {
+        for flags in [&[][..], &["--lifetimes"]] {
+            let msg = profile(&root.0, entry, flags, 1);
+            assert!(
+                msg.contains("main.qli:") && msg.contains("hides workspace"),
+                "{entry}: {msg}"
+            );
+            assert!(!msg.contains("peak_workspace") && !msg.contains("logical_actions"));
+        }
+    }
+    finite_schedule(&root.0, "zero", 2, 0, 0, 0);
+}
+
+#[test]
+#[cfg_attr(
+    not(qleisli_native_tests),
+    ignore = "native-kernel gate: requires QLEISLI_KERNEL"
+)]
+fn profiling_identifies_the_scalar_in_the_selected_helper() {
+    let root = project(
+        "unitary fn scalar(q: Q<Bit>) -> Q<Bit> { global_phase_eighth(h(q)) }
+         pub unitary fn outer(q: Q<Bit>) -> Q<Bit> { scalar(q) }
+         pub unitary fn plain(q: Q<Bit>) -> Q<Bit> { h(q) }",
+    );
+    for flags in [&[][..], &["--lifetimes"], &["--target=clifford-t"]] {
+        let msg = profile(&root.0, "outer", flags, 1);
+        assert!(
+            msg.contains("main.qli:1:") && msg.contains("global_phase_eighth"),
+            "{msg}"
+        );
+        assert!(!msg.contains("logical_actions") && !msg.contains("target_t_count"));
+        profile(&root.0, "plain", flags, 0);
+    }
+}
+
+#[test]
+#[cfg_attr(
+    not(qleisli_native_tests),
+    ignore = "native-kernel gate: requires QLEISLI_KERNEL"
+)]
 fn finite_profiles_keep_native_and_resource_refusals() {
     let collision = project(
         "classical fn collapse((a,b): (Bit,Bit)) -> (Bit,Bit) { (a,a) }
@@ -1458,6 +1624,66 @@ fn debug_tracks_reordered_wires_and_stops_unsupported_thinking_before_launch() {
     not(qleisli_native_tests),
     ignore = "native-kernel gate: requires QLEISLI_KERNEL"
 )]
+fn clifford_t_counts_each_emitted_t_or_inverse_t_once() {
+    let root = project(
+        "use std::gate::{s, sdg, t, tdg, z, cnot};
+pub unitary fn one_t(q: Q<Bit>) -> Q<Bit> { t(q) }
+pub unitary fn one_tdg(q: Q<Bit>) -> Q<Bit> { tdg(q) }
+pub unitary fn one_s(q: Q<Bit>) -> Q<Bit> { s(q) }
+pub unitary fn one_sdg(q: Q<Bit>) -> Q<Bit> { sdg(q) }
+pub unitary fn tdg_as_words(q: Q<Bit>) -> Q<Bit> { z(t(t(t(q)))) }
+pub unitary fn seven_t(a: Q<Bit>, b: Q<Bit>, c: Q<Bit>) -> ((Q<Bit>, Q<Bit>), Q<Bit>) {
+    let (b, c) = cnot(b, h(c));
+    let (a, c) = cnot(a, tdg(c));
+    let (b, c) = cnot(b, t(c));
+    let (a, c) = cnot(a, tdg(c));
+    let (b, c) = (t(b), h(t(c)));
+    let (a, b) = cnot(a, b);
+    let (a, b) = cnot(t(a), tdg(b));
+    ((a, b), c)
+}
+pub unitary fn again(q: Q<Bit>) -> Q<Bit> { adjoint(one_tdg)(q) }
+pub unitary fn inverse_pair(q: Q<Bit>) -> Q<Bit> { adjoint(pair)(q) }
+unitary fn pair(q: Q<Bit>) -> Q<Bit> { s(t(q)) }",
+    );
+    let flags = ["--target=clifford-t"];
+    for (entry, gate, count) in [
+        ("one_s", "S", 0),
+        ("one_sdg", "Sdg", 0),
+        ("one_t", "T", 1),
+        ("one_tdg", "Tdg", 1),
+        ("again", "T", 1),
+    ] {
+        let out = profile(&root.0, entry, &flags, 0);
+        for expected in [
+            format!(r#""op":"{gate}""#),
+            format!(r#""target_t_count":{count}"#),
+            r#""gate_count":1"#.to_owned(),
+        ] {
+            assert!(out.contains(&expected), "{entry}: {out}");
+        }
+    }
+    let pair = profile(&root.0, "inverse_pair", &flags, 0);
+    assert!(
+        pair.contains(
+            r#""gates":[{"layer":1,"op":"Sdg","wires":[0]},{"layer":2,"op":"Tdg","wires":[0]}]"#
+        ),
+        "{pair}"
+    );
+    for (entry, count) in [("tdg_as_words", 3), ("seven_t", 7)] {
+        let out = profile(&root.0, entry, &flags, 0);
+        assert!(
+            out.contains(&format!(r#""target_t_count":{count}"#)),
+            "{out}"
+        );
+    }
+}
+
+#[test]
+#[cfg_attr(
+    not(qleisli_native_tests),
+    ignore = "native-kernel gate: requires QLEISLI_KERNEL"
+)]
 fn clifford_t_uses_the_emitted_schedule_and_preserves_unsupported_logical_results() {
     let target = ["--target=clifford-t"];
     let output = profile(Path::new(V035), "hct", &target, 0);
@@ -1534,6 +1760,127 @@ fn debug_binds_the_actual_matrix_order_without_implicit_search() {
             2,
         );
         assert!(err.contains(r#""code":"usage""#));
+    }
+}
+
+#[test]
+#[cfg_attr(
+    not(qleisli_native_tests),
+    ignore = "native-kernel gate: requires QLEISLI_KERNEL"
+)]
+fn analysis_syntax_errors_keep_the_original_module_location() {
+    let root = project("fn main() -> Bit { 0 }");
+    root.write(
+        "other.qli",
+        "// source\npub unitary fn a(q: Q<Bit>) -> Q<Bit> { h(q }",
+    );
+    for (command, options) in [
+        ("profile", &["--entry=other::a"][..]),
+        ("test", &[]),
+        ("debug", &["--entry=other::a", "--claim=I"]),
+    ] {
+        for json in [false, true] {
+            let mut cmd = Command::new(env!("CARGO_BIN_EXE_qleisli"));
+            cmd.arg(command).arg(&root.0).args(options);
+            if json {
+                cmd.arg("--format=json");
+            }
+            let result = cmd.output().unwrap();
+            assert_eq!(result.status.code(), Some(1), "{result:?}");
+            let message = String::from_utf8([result.stdout, result.stderr].concat()).unwrap();
+            assert!(
+                message.contains("other.qli:2:45: parse:") && message.contains("source_error"),
+                "{message}"
+            );
+            assert!(!message.contains(root.0.to_str().unwrap()));
+        }
+    }
+}
+
+#[test]
+#[cfg_attr(
+    not(qleisli_native_tests),
+    ignore = "native-kernel gate: requires QLEISLI_KERNEL"
+)]
+fn qdb_checks_concrete_obligations_of_the_selected_entry() {
+    let root = project(
+        "use std::gate::cnot;
+use std::state::init0;
+pub unitary fn hh(q: Q<Bit>) -> Q<Bit> { h(h(q)) }
+pub unitary fn cx_reg(q: Q<Bits<2>>) -> Q<Bits<2>> { cnot(ctrl q[0], excl q[1]); q }
+pub observe fn main() -> Bit { measure_z(hh(init0())) }",
+    );
+    let report = run_cli_report(
+        Command::new(env!("CARGO_BIN_EXE_qleisli"))
+            .arg("debug")
+            .arg(&root.0)
+            .args(["--entry=main::hh", "--claim=I", "--format=json"]),
+        0,
+    );
+    assert!(report.contains("qdb.hierarchy.v1"), "{report}");
+}
+
+#[test]
+#[cfg_attr(
+    not(qleisli_native_tests),
+    ignore = "native-kernel gate: requires QLEISLI_KERNEL"
+)]
+fn qdb_classifies_cases_before_replaying_a_numerical_mismatch() {
+    let root = project(
+        "use std::gate::x;
+use std::state::init0;
+pub unitary fn flip(q: Q<Bit>) -> Q<Bit> { x(q) }
+pub observe fn coin() -> Bit { measure_z(h(init0())) }
+fn main() -> Bit { 0 }",
+    );
+    root.write(
+        "tests/a.qlt",
+        "use qli::main::coin;
+use qli::main::flip;
+use qlt::sim::distribution;
+use qlt::math::permutation;
+#[test]
+fn a() {
+    assert_close!(probabilities(coin), distribution([1, 0], 1));
+    assert_eq!(denote(flip), permutation([0, 1]));
+    assert_eq!(denote(flip), permutation([1, 0]));
+}",
+    );
+    let original = suite(&root.0, 1);
+    root.write("report.json", &original);
+    let ids: Vec<_> = original
+        .split(r#""case_id":""#)
+        .skip(1)
+        .map(|s| s.split('"').next().unwrap())
+        .collect();
+    assert_eq!(ids.len(), 3, "{original}");
+    for (id, expected, code) in [
+        (ids[0], "reproduced_numerical_mismatch", 0),
+        (ids[1], "exact mismatch has no numerical replay", 1),
+        (ids[2], "not a mismatch", 1),
+        ("deadbeef", "not in this QLT report", 1),
+    ] {
+        let report = run_cli_report(
+            Command::new(env!("CARGO_BIN_EXE_qleisli"))
+                .arg("debug")
+                .arg(&root.0)
+                .args([
+                    &format!("--case={id}"),
+                    &format!("--qlt-report={}", root.0.join("report.json").display()),
+                    "--format=json",
+                ]),
+            code,
+        );
+        assert!(
+            report.contains(expected) && !report.contains("stale_subject"),
+            "{report}"
+        );
+        if id == ids[1] {
+            assert!(
+                report.contains("--entry") && report.contains("--claim"),
+                "{report}"
+            );
+        }
     }
 }
 

@@ -11,6 +11,12 @@ libraries in the shared cache. [Dynamic Library Overview](https://developer.appl
 
 ## Link and audit the payload
 
+Run `cargo fetch --locked` before the rehearsal. Both architectures stage
+`release/RUST-NOTICES.txt` as `share/licenses/Rust/THIRD-PARTY.txt` with
+mode 0644. The rehearsal regenerates the notices from the verified archives.
+The expanded component and signed product checks compare the installed
+file with the original inventory and bytes.
+
 Use the deployment target selected for the exact candidate and host. Pass it
 to both the Rust build and the fresh Lean build through
 `MACOSX_DEPLOYMENT_TARGET`. Lean 4.35.0 defaults to `99.0` when the variable

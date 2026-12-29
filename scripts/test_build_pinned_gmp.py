@@ -11,6 +11,7 @@ import shutil
 import subprocess
 from pathlib import Path
 import re
+import sys
 import tempfile
 import time
 import unittest
@@ -53,6 +54,18 @@ HEADER = """#define GMP_LIMB_BITS                      64
 class ReviewedTable(unittest.TestCase):
     def setUp(self):
         self.baselines = load_baselines()
+
+    def test_old_python_reports_the_prerequisite_before_loading_tomllib(self):
+        result = subprocess.run(
+            [sys.executable, "-c",
+             "import runpy, sys; sys.version_info = (3, 10, 0); "
+             "sys.modules['tomllib'] = None; runpy.run_path(sys.argv[1], run_name='__main__')",
+             str(ROOT / "scripts/build_pinned_gmp.py"), "--help"],
+            capture_output=True, text=True, check=False,
+        )
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("requires Python 3.11 or later", result.stderr)
+        self.assertNotIn("Traceback", result.stderr)
 
     def test_pins_generic_triples_and_floors_for_the_three_rehearsal_hosts(self):
         targets = self.baselines["targets"]

@@ -144,6 +144,94 @@ pub fn check_graph(
     graph: &FrozenGraph<'_>,
     executable: Option<&Path>,
 ) -> Result<GraphReport, Failure> {
+    check_graph_with_work(graph, executable).0
+}
+
+/// Observed source expansion for one whole graph, including partial results.
+/// This is diagnostic metadata. It supplies no evidence or new allowance.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct GraphWork {
+    /// Shared source-expansion ceiling in work units.
+    pub limit: usize,
+    /// Last successful cumulative debit, excluding a refused increment.
+    pub used: usize,
+    /// First uncharged increment when source expansion exceeded the ceiling.
+    pub next_requested: Option<usize>,
+    /// Each instance's declaration bodies, including calls nested in each root.
+    pub by_instance: BTreeMap<String, usize>,
+    /// Work charged to declaration bodies rooted in the bundled library.
+    pub bundled: usize,
+    /// Other charged work, such as checking shared evidence outside bodies.
+    pub outside_bodies: usize,
+}
+
+impl GraphWork {
+    fn read(
+        report: &super::frontend::work::Report,
+        binding: &Binding,
+        modules: &modules::Collection<'_>,
+    ) -> Option<Self> {
+        let mut by_instance = binding
+            .instances
+            .keys()
+            .map(|name| (name.clone(), 0usize))
+            .collect::<BTreeMap<_, _>>();
+        let mut bundled = 0;
+        let (limit, used, next_requested) = report.project_expansion(|module, units| {
+            if let Some(owner) = modules.instance(module) {
+                if let Some(total) = by_instance.get_mut(owner) {
+                    *total += units;
+                }
+            } else {
+                bundled += units;
+            }
+        })?;
+        let outside_bodies = used.checked_sub(bundled + by_instance.values().sum::<usize>())?;
+        Some(Self {
+            limit,
+            used,
+            next_requested,
+            by_instance,
+            bundled,
+            outside_bodies,
+        })
+    }
+
+    fn append_refusal(&self, failure: &mut Failure) {
+        use std::fmt::Write;
+        if self.next_requested.is_none() || failure.class != "limit" {
+            return;
+        }
+        write!(failure.message,
+            ". All reachable qrates share one source expansion allowance ({} of {} units used). Declaration body work by qrate",
+            self.used, self.limit).unwrap();
+        for (name, units) in &self.by_instance {
+            write!(failure.message, " {name}={units}").unwrap();
+        }
+        write!(failure.message, ". Bundled bodies used {} units and work outside bodies used {}. A split saves work only if the new qrate is unreachable from the root",
+            self.bundled, self.outside_bodies).unwrap();
+    }
+}
+
+/// Run the same graph check once and expose the observed expansion on
+/// success or refusal. No reading is available until the counter runs.
+pub fn check_graph_with_work(
+    graph: &FrozenGraph<'_>,
+    executable: Option<&Path>,
+) -> (Result<GraphReport, Failure>, Option<GraphWork>) {
+    let mut work = None;
+    let mut result = check_graph_inner(graph, executable, &mut work);
+    if let (Err(failure), Some(observed)) = (&mut result, &work) {
+        observed.append_refusal(failure);
+    }
+    (result, work)
+}
+
+fn check_graph_inner(
+    graph: &FrozenGraph<'_>,
+    executable: Option<&Path>,
+    work: &mut Option<GraphWork>,
+) -> Result<GraphReport, Failure> {
     let binding = graph.bind()?;
     let Some(expected) = graph.checker else {
         if executable.is_some() {
@@ -194,10 +282,16 @@ pub fn check_graph(
         Ok(())
     };
     verify()?;
-    let checked = modules
-        .project
-        .check_report_with_kernel(&Kernel::new(executable, Edition::E2026));
+    let (checked, report) = super::frontend::work::capture(true, || {
+        super::frontend::work::begin("graph", graph.root, PROFILE, "project");
+        modules
+            .project
+            .check_report_with_kernel(&Kernel::new(executable, Edition::E2026))
+    });
     verify()?;
+    *work = report
+        .as_ref()
+        .and_then(|report| GraphWork::read(report, &binding, &modules));
     let ordinary = checked.map_err(|d| modules.diagnostic(d))?;
     let decisions = ordinary.native_decisions();
     if !decisions.complete()

@@ -146,6 +146,56 @@ pub(super) fn write_new(path: &Path, bytes: &[u8]) -> Result<(), Failure> {
     ))
 }
 
+/// Keep the original refusal. Only the source route can identify the
+/// construct, and only a successful export warrants suggesting OpenQASM.
+pub(super) fn portable<'a>(
+    program: &'a qleisli::AcceptedProgram,
+    project: Option<&qleisli::frontend::project::Project>,
+) -> Result<&'a [u8], Failure> {
+    program.portable_artifact().map_err(|error| {
+        let Some(project) = project.filter(|_| error.code == "unsupported") else {
+            return Failure::Artifact(error);
+        };
+        let site = program.typed_export_origin().or_else(|| {
+            let main = project
+                .modules
+                .get("main")?
+                .ast
+                .decls
+                .iter()
+                .find(|decl| decl.name.text == "main")?;
+            Some(("main", main.span, "the selected entry"))
+        });
+        let Some((module, span, construct)) = site else {
+            return Failure::Artifact(error);
+        };
+        let primary = project.modules.get(module).and_then(|source| {
+            qleisli::frontend::diagnostic::SourceLocation::from_span(
+                &source.path,
+                &source.source,
+                span,
+            )
+        });
+        let mut message = format!(
+            "emit-ir cannot preserve the typed checking frame used by {construct}. {}",
+            error.message
+        );
+        if qleisli::interop::export_openqasm_for_cli(program, false).is_ok() {
+            message.push_str(
+                ". OpenQASM export is available with `qleisli interop emit-qasm . --input=qli`",
+            );
+        }
+        Diagnostic {
+            code: error.code,
+            message,
+            primary,
+            counterexample: error.counterexample,
+            boundary: None,
+        }
+        .into()
+    })
+}
+
 pub(super) enum Success {
     Emitted(String, ArtifactReport),
     Checked(ArtifactReport),
@@ -170,7 +220,7 @@ pub(super) fn execute(
             // installing an artifact whose success report cannot be rendered.
             report.validate_json()?;
         }
-        write_new(output, program.portable_artifact()?)?;
+        write_new(output, portable(&program, Some(&project))?)?;
         Ok(Success::Emitted(label.into(), report))
     } else {
         let kernel = options.kernel(options.requested_edition()?)?;

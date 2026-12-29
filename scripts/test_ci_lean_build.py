@@ -15,6 +15,16 @@ import ci_lean_build as ci
 from check_lean_kernel import CHECKER_FIXTURES, METADATA, ROOT
 
 
+class BuildDiagnostics(unittest.TestCase):
+    def test_successful_exit_with_compiler_panic_rejects(self):
+        for stdout, stderr in (("", "PANIC at compiler"), ("info: stderr: PANIC at compiler", "")):
+            result = subprocess.CompletedProcess([], 0, stdout, stderr)
+            with (patch.object(ci.subprocess, "run", return_value=result),
+                  patch.object(ci.sys, "stdout"), patch.object(ci.sys, "stderr"),
+                  self.assertRaisesRegex(ValueError, "PANIC")):
+                ci.checked_build(["lake", "build"], ROOT, {})
+
+
 class CheckedLakeBuild(unittest.TestCase):
     def setUp(self):
         directory = tempfile.TemporaryDirectory(prefix="checked Lake ")

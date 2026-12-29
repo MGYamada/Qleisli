@@ -73,6 +73,10 @@ has one of these forms:
 | `Type::Variant`, `Type { field: e, ... }`, `e.field` | A nominal label, a record label and a field of one |
 | `match e { Type::Variant => e1, ... }` | Selection on a nominal label |
 
+`prepend_bit` is unavailable in `classical fn` and `basis` bodies.
+To build a nonempty result from individual bits, use a tuple label
+such as `(Bit, Bit)`.
+
 [Total classical declarations](source-text.md#total-classical-declarations)
 gives the rules of `classical fn`, and
 [Parsed finite type declarations](source-text.md#parsed-finite-type-declarations)

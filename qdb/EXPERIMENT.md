@@ -32,10 +32,15 @@ and select its `case_id` with `qleisli debug ROOT --qlt-report=FILE --case=ID`.
 The same source, test root and optional `--qrate` selection are required.
 The debugger reruns the original tests through ordinary acceptance and
 compares the full case. Its assurance remains a floating-point observation.
+Select a numerical mismatch. The debugger identifies missing cases, passing
+assertions and exact mismatches before rerunning the suite. A different or
+missing case in the rerun gives `stale_subject`.
 
 For exact diagnosis the native hierarchy checker binds the requested source
 instance or the explicit `--artifact=FILE --request=FILE --edition=2026`
-pair. QDB traverses implementation definitions in port order, tracking
+pair. With `--entry` the source judgment checks every loaded declaration.
+Concrete checks follow the entry, its dependencies and their evidence, as
+in QLT and QCP. QDB traverses implementation definitions in port order, tracking
 ownership rearrangements and rejecting an unmatched final permutation.
 The proof profile accepts one or two separate Bit ports, no assumptions,
 and R₃ identity, H, X and Z layers. A one-wire H-Z-H sequence can represent X.

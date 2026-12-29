@@ -179,4 +179,57 @@ private def expectedMarkers : List Marker :=
   childDuties := [(524,[.formal ⟨"main","middle",0⟩],[0]),(547,[.formal ⟨"main","middle",0⟩],[0])]
 }
 
+-- A callee's loop variable is independent of a caller parameter. Both
+-- loops spell it i, but their original binder offsets must stay distinct.
+private def folded := "#![no_implicit_prelude]\n" ++
+  "unitary fn leaf[const n:Nat](q:Q<Bit>)->Q<Bit>{q}\n" ++
+  "unitary fn middle[const n:Nat](q:Q<Bit>)->Q<Bit>{" ++
+  "let q=qfor static i in 0..2 carry r=q{yield adjoint(leaf[n+i])(r);};" ++
+  "qfor static i in 0..2 carry r=q{yield adjoint(leaf[n+i])(r);}}\n" ++
+  "unitary fn caller[const k:Nat](q:Q<Bit>)->Q<Bit>{middle[k+1](q)}"
+
+private def foldFrames (supply : Bool) : WorkM (List (Int × List Int × List String) × Bool) := do
+  let catalogue ← GenericCatalogue.read #[("main",folded)]
+  let some inner := catalogue.records.find? (·.name == "middle") | throw .request
+  let some outer := catalogue.records.find? (·.name == "caller") | throw .request
+  let some application := outer.outcome.applications.find? (·.name == "middle") | throw .request
+  let stages ← inner.outcome.duties.mapM fun duty => do
+    let checked ← GenericOperationSubstitute.read application duty.subject
+      (if supply then duty.suppliers else [])
+    let description := checked.result.subject.description
+    let some (.provider _ _ _ [(_,form)] _ _) := description.nodes[description.root]? | throw .request
+    let [_,index] := description.frame.binders | throw .request
+    pure ((form.constant,form.coefficients,description.frame.binders.map (·.name)),index.ordinal)
+  let [first,second] := stages | throw .request
+  return (stages.map (·.1),first.2 != second.2)
+
+#guard (foldFrames true).run 10000000 |>.1.toOption ==
+  some ([(1,[1,1],["k","i"]),(1,[1,1],["k","i"])],true)
+#guard ((foldFrames false).run 10000000).1 matches .error .request
+
+-- A non-generic gate inside a fold brings its own duties. Transporting
+-- those duties again through the enclosing call must not make the gate
+-- depend on an iteration it cannot name, even when the fold is empty.
+private def closedGateThroughFold : WorkM (List String × List String × List String) := do
+  let source := "#![no_implicit_prelude]\n" ++
+    "unitary fn leaf(q:Q<Bit>)->Q<Bit>{q}\n" ++
+    "unitary fn gate(q:Q<Bit>)->Q<Bit>{adjoint(leaf)(q)}\n" ++
+    "unitary fn loop[const n:Nat](q:Q<Bit>)->Q<Bit>{" ++
+    "qfor static i in 0..n carry r=q{yield gate(r);}}\n" ++
+    "unitary fn caller(q:Q<Bit>)->Q<Bit>{loop[0](q)}"
+  let catalogue ← GenericCatalogue.read #[("main",source)]
+  let some gate := catalogue.records.find? (·.name == "gate") | throw .request
+  let some middle := catalogue.records.find? (·.name == "loop") | throw .request
+  let some outer := catalogue.records.find? (·.name == "caller") | throw .request
+  let some duty := gate.outcome.duties.head? | throw .request
+  let some inner := middle.outcome.applications.find? (·.name == "gate") | throw .request
+  let some call := outer.outcome.applications.find? (·.name == "loop") | throw .request
+  let first ← GenericOperationSubstitute.read inner duty.subject duty.suppliers
+  let subject := first.result.subject
+  let second ← GenericOperationSubstitute.read call subject.description subject.suppliers
+  return (inner.state.frame.binders.map (·.name),subject.description.frame.binders.map (·.name),
+    second.result.subject.description.frame.binders.map (·.name))
+
+#guard closedGateThroughFold.run 10000000 |>.1.toOption == some (["n","i"],["n"],[])
+
 end QleisliKernel.Tests.GenericOperationSubstitute

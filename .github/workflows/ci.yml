@@ -57,10 +57,12 @@ jobs:
         if: github.event_name == 'push' && github.ref_type == 'tag'
         env:
           CRITERIA_COMMIT: ${{ vars.QLEISLI_RELEASE_CRITERIA }}
+          APPROVAL_COMMIT: ${{ vars.QLEISLI_RELEASE_APPROVAL }}
         run: |
           set -eu
           python3 scripts/check_release_tag.py "$GITHUB_REF_NAME" \
-            "$(git --no-replace-objects rev-parse HEAD)" --criteria-commit "$CRITERIA_COMMIT"
+            "$(git --no-replace-objects rev-parse HEAD)" --criteria-commit "$CRITERIA_COMMIT" \
+            --approval-commit "$APPROVAL_COMMIT"
       - name: Reject oversized PRs
         run: python3 scripts/check_pr_size.py --report "$RUNNER_TEMP/pr-size.json"
       - name: Bound fixture totals and PR growth
@@ -305,6 +307,12 @@ jobs:
           use-mathlib-cache: 'false'
           build: 'false'
           test: 'false'
+      - name: Test the compiler-name and tactic-default guards
+        run: |
+          python3 scripts/test_lean_source_audit.py -v \
+            StructuralPolicy.test_compiler_names_are_reserved_at_every_depth \
+            StructuralPolicy.test_elaborator_references_use_resolved_names \
+            StructuralPolicy.test_explicit_tactic_defaults_are_still_rejected_by_the_parser
       - name: Compile and audit the Lean kernel alongside the family proofs
         run: python3 scripts/ci_lean_build.py library "$RUNNER_TEMP/library-audit.json"
       - name: Retain each audited Lake frontend invocation

@@ -13,6 +13,7 @@ import subprocess
 import tempfile
 from xml.etree import ElementTree
 
+import rust_notices
 from audit_macos_native import inspect, version_number
 from check_qleisli_sources import file_digest
 from check_ratification_packet import PacketError
@@ -54,6 +55,9 @@ def verify_expanded(expanded, target, minimum, *, inspect_image=inspect):
             "component identity differs from the Distribution pkg-ref")
 
     files = inventory(payload)
+    require(files.get(rust_notices.PAYLOAD, {}).get("mode") == "100644"
+            and rust_notices.matches(rust_notices.ROOT, (payload / rust_notices.PAYLOAD).read_bytes()),
+            "missing or changed Rust dependency notices")
     for path in (CLI, CHECKER):
         entry = files.get(path, {})
         require("sha256" in entry and int(entry["mode"], 8) & 0o111,

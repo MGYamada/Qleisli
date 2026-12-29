@@ -1380,7 +1380,7 @@ not quantum resource bounds.
 | Aggregate fold iterations | 1,024 | Selected-entry route |
 | Emitted source-order steps | 10,000 | Selected-entry route |
 | Charged storage | 100,000 cells | Selected-entry route |
-| Work of finite lowering | 1,000,000 units | Project route |
+| Work of finite lowering | 1,000,000 units | Project route, shared across all reachable qrates in a [captured graph](packages-and-artifacts.md#captured-local-graphs) |
 | Shared depth of expressions and ordinary function expansion | 64 per expansion, with a fresh counter for [iterative self-calls](functional-boundary.md#recursion-and-finite-elaboration) | Project route |
 | Distinct ordinary closed specializations | 256 across the project and bundled modules | Project route |
 

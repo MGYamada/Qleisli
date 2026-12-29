@@ -24,6 +24,10 @@ the compatibility matrix against the pinned v0.3.1 checkers from
 | check-qleisli | Same-run native checker, Rust–Lean wide codec comparison, native R∞ scalar, selected-source and CLI phase checks, verified support crate and maintained-source audit | 25 |
 | check-source-audit | Run the [structural source audit](../../scripts/lean-source-audit.md), parser regressions and cold Lake comparison, then retain the module report | 20 |
 
+The `lean-kernel` job also runs the focused compiler-name and tactic-default
+regressions before building the library. Keep the independent
+`check-source-audit` job required for the full parser and build regressions.
+
 The hosted Lean library and CLI jobs each use their own fresh
 [audited Lake build](../../scripts/ci_lean_build.py). The source job's result
 cannot substitute for either build. Before each module elaborates, the
@@ -280,6 +284,14 @@ python3 scripts/check_route_matrix.py --base-ref "$BASE_SHA" \
 When a mismatch is fixed, append `--write` to the last command locally.
 Review and commit both generated changes with the fix. The count and exact
 set must decrease together. No historical command in a fixture is executed.
+
+When a width limit is lifted, update the matching `selected` bound in
+`scripts/route_corpus.py` before running the same live `--write` command.
+Keep the original input, flags and oracle. An excluded cell may become
+applicable only if its command now succeeds and passes that oracle. An
+increase in `carrier_bits` or `typed_word_bits` must admit a previously
+excluded width. Reversing this change, loosening a tolerance or changing
+unrelated budgets still fails. The scope-only check cannot replace the live run.
 
 The same run measures [basis-phase4](../../tests/fixtures/authoring_sessions/command-routes-v035/basis-phase4.qli)
 against the separately declared `m3_target` in the matrix. The report's

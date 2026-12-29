@@ -1117,7 +1117,7 @@ def runBlockStep (artifact : Artifact) (root : Validity.Root) (execution : Execu
           let (child,performed) ← next .pureBody .rootOrder (.whole body source.requiresControl) (.root body) forward.program
             transformed.request.context transformed.nested initial {} forward.prepared.block
           let logical ← RuntimeTransformAction.readForwardMap forward child.history.bindings
-          let owners ← RuntimeTransformOwners.read interval event before
+          let owners ← RuntimeTransformOwners.read interval event source.suspended before
           let action ← RuntimeTransformAction.read owners logical.code.logical
           let node : Node dependencies program block := .transform transformed.request transformed.original
             forward child.history.bindings logical owners action (Nodes.ofList child.actions)

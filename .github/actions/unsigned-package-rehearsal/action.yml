@@ -56,6 +56,8 @@ runs:
     - name: Verify the locked compiler and AC5 dependency graph
       shell: bash
       run: |
+        cargo +1.99.1 fetch --locked
+        python3 scripts/rust_notices.py
         cargo +1.99.1 metadata --locked --format-version 1 > /dev/null
         cargo +1.99.1 metadata --locked --format-version 1 \
           --manifest-path research/rinf-scalar-gmp/Cargo.toml > /dev/null
@@ -96,6 +98,7 @@ runs:
         lean_prefix=$(cd lean-kernel && lean --print-prefix)
         install -Dm 0644 LICENSE "$stage/share/licenses/Qleisli/LICENSE"
         install -Dm 0644 NOTICE "$stage/share/licenses/Qleisli/NOTICE"
+        install -Dm 0644 release/RUST-NOTICES.txt "$stage/share/licenses/Rust/THIRD-PARTY.txt"
         install -Dm 0644 "$lean_prefix/LICENSE" "$stage/share/licenses/Lean/LICENSE"
         install -Dm 0644 "$lean_prefix/LICENSES" "$stage/share/licenses/Lean/LICENSES"
         for name in COPYINGv2 COPYINGv3 COPYING.LESSERv3; do

@@ -236,6 +236,8 @@ struct Compiler<'a> {
     locals: Forest<'a>,
     declarations: BTreeMap<Key, &'a Decl>,
     force_typed_root: bool,
+    // Diagnostic metadata only, outside the checked program and its evidence.
+    schedule_sites: selected::ScheduleSites,
     // The selected root's own source work ceiling. None shares MAX_WORK with
     // the declaration checks that follow, as a project check does.
     selected_work: Option<usize>,
@@ -1418,6 +1420,7 @@ fn process_loaded_project_recording(
         interface_naturals,
         declarations,
         force_typed_root: false,
+        schedule_sites: Default::default(),
         selected_work: None,
         selected_entry: None,
         selected_calls: 0,
@@ -1482,7 +1485,12 @@ fn process_loaded_project_recording(
             span: Span::default(),
             line: 1,
             column: 1,
-            message: "expected ordinary fn main() with a closed classical result".to_owned(),
+            message: format!(
+                "expected ordinary fn main() with a closed classical result{}",
+                project
+                    .qrate_directory_hint("main", super::project::RootCommand::Source)
+                    .unwrap_or_default()
+            ),
         });
     }
     // All original classical bodies have been checked. Only finite-table
@@ -1776,6 +1784,7 @@ mod snapshot_tests {
             interface_naturals,
             declarations,
             force_typed_root: false,
+            schedule_sites: Default::default(),
             selected_work: None,
             selected_entry: None,
             selected_calls: 0,

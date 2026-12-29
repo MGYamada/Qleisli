@@ -132,6 +132,34 @@ private def inactiveForm : WorkM (Int × List Int × String × Nat) := do
 -- construction does not attempt to close -1 or erase independent fixed duties.
 #guard inactiveForm.run 10000000 |>.1.toOption == some (-1,[],"middle",1)
 
+-- The fold index enters the duty at a call, one declaration away from
+-- the original supplier. A second substitution needs the actual chain.
+private def nestedFold : WorkM (Int × List Int × List String × Bool × Bool) := do
+  let source := "#![no_implicit_prelude]\n" ++
+    "unitary fn leaf[const n:Nat](q:Q<Bit>)->Q<Bit>{q}\n" ++
+    "unitary fn gate[const n:Nat](q:Q<Bit>)->Q<Bit>{adjoint(leaf[n])(q)}\n" ++
+    "unitary fn loop[const k:Nat](q:Q<Bit>)->Q<Bit>{" ++
+    "qfor static i in 0..k carry r=q{yield gate[i+1](r);}}\n" ++
+    "unitary fn caller(q:Q<Bit>)->Q<Bit>{loop[2](q)}"
+  let catalogue ← GenericCatalogue.read #[("main",source)]
+  let some gate := catalogue.records.find? (·.name == "gate") | throw .request
+  let some middle := catalogue.records.find? (·.name == "loop") | throw .request
+  let some outer := catalogue.records.find? (·.name == "caller") | throw .request
+  let some duty := gate.outcome.duties.find? (·.kind == .runtimeTransform) | throw .request
+  let some inner := middle.outcome.applications.find? (·.name == "gate") | throw .request
+  let some call := outer.outcome.applications.find? (·.name == "loop") | throw .request
+  let first ← GenericOperationSubstitute.read inner duty.subject duty.suppliers
+  let subject := first.result.subject
+  let bare := GenericOperationSubstitute.read call subject.description subject.suppliers
+  let passed ← SourceTypes.GenericDutyQueue.readTransport [inner,call] ⟨duty.subject,duty.suppliers⟩
+  let result := passed.subject.description
+  let some (.provider _ _ _ [(_,count)] _ _) := result.nodes[result.root]? | throw .request
+  let queue ← SourceTypes.GenericDutyQueue.read catalogue
+  return (count.constant,count.coefficients,result.frame.binders.map (·.name),
+    (bare.run 10000000).1.toOption.isNone,queue.complete)
+
+#guard nestedFold.run 10000000 |>.1.toOption == some (1,[1],["i"],true,true)
+
 private def recursive : WorkM (Bool × Nat) := do
   let source := sourcePrelude ++
     "unitary fn recursive[const n:Nat,const U:Op<Bit>](q:Q<Bit>)->Q<Bit> requires Applicable(U){" ++

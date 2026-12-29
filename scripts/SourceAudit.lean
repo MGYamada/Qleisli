@@ -218,13 +218,47 @@ def checkSpecial (name : Name) (fixtures : Array String) (parent : Name) (s : Sy
 
 /-- Walk original syntax, including all choices, interpolation arguments,
 nested commands, binders, proof terms, tactics and local declarations. -/
-partial def checkSyntax (name : Name) (fixtures : Array String) (s : Syntax)
+def compilerName (id : Name) : Bool :=
+  id.components.any fun part => [`_unsafe_rec, `_redArg, `_boxed].contains part
+
+def syntaxDecl (env : Environment) (id : Name) : Bool := Id.run do
+  if id == ``autoParam || compilerName id then return true
+  unless (`Lean).isPrefixOf id do return false
+  let syntaxName := fun n => (``Lean.Syntax).isPrefixOf n || (``Lean.TSyntax).isPrefixOf n
+  if syntaxName id then return true
+  -- Include builders outside the Syntax namespace. Use the resolved
+  -- declaration, so an unrelated user type named Syntax stays available.
+  let some info := env.find? id (skipRealize := true) | return false
+  return (info.type.find? fun e => e.constName?.any syntaxName).isSome
+
+def checkDefaults (fileName : String) (env : Environment) : IO Unit := do
+  -- Check the declarations added by this module, including private helpers.
+  -- Imported defaults supplied by the pinned toolchain remain available.
+  let projectDefault := fun (e : Expr) => e.isAutoParam && match e.appArg!.getAppFn.constName? with
+    | none => true
+    | some n => match env.getModuleIdxFor? n with
+      | none => true
+      | some i => owned env.header.moduleNames[i]!
+  for (id, info) in env.constants.map₂.toList do
+    if (info.type.find? projectDefault).isSome ||
+        (info.value? true).any (fun value => (value.find? projectDefault).isSome) then
+      throw <| IO.userError s!"{fileName}: {id}: project autoParam tactic"
+
+partial def checkSyntax (ctx : Parser.ParserModuleContext) (name : Name) (fixtures : Array String) (s : Syntax)
     (parent := Name.anonymous) (included : Array String := #[]) :
     Except (Syntax × String) (Array String) := do
   let mut included := included
   match s with
   | .missing => throw (s, "missing syntax")
   | .ident _ _ id _ =>
+    if compilerName id then throw (s, s!"reserved compiler identifier {id}")
+    -- A constructor declaration and its leading-dot spelling do not refer
+    -- to an open namespace's constant (e.g. FiniteCodec.Mode.quote).
+    unless [`Lean.Parser.Command.ctor, `Lean.Parser.Command.declId,
+            `Lean.Parser.Term.dotIdent].contains parent do
+      for (target, _) in ResolveName.resolveGlobalName ctx.env ctx.options ctx.currNamespace ctx.openDecls id do
+        if syntaxDecl ctx.env target then
+          throw (s, s!"forbidden elaborator reference {target}")
     -- These primitives need no special syntax. Retain the independent compiled
     -- axiom and replacement audit even when the reference is indirect.
     if id.isStr && ["sorryAx", "ofReduceBool", "ofReduceNat", "trustCompiler",
@@ -246,7 +280,7 @@ partial def checkSyntax (name : Name) (fixtures : Array String) (s : Syntax)
       if let .atom _ value := child then
         unless literal || tokens.contains value do throw (child, s!"unreviewed atom {value} in {k}")
       else
-        included ← checkSyntax name fixtures child k included
+        included ← checkSyntax ctx name fixtures child k included
   return included
 
 structure Request extends Module where
@@ -299,7 +333,7 @@ def checkModule (request : Request) (artifacts? : Option (String × String) := n
     else
       if Parser.isTerminalCommand cmd || next.pos <= ps.pos then
         reject input cmd s!"unexpected terminal or stalled command {cmd.getKind}"
-      match checkSyntax name request.fixtures cmd (included := included) with
+      match checkSyntax ctx name request.fixtures cmd (included := included) with
       | .ok paths => included := paths
       | .error (bad, reason) => reject input bad s!"{name}: {reason}"
     let action := Frontend.runCommandElabM (Command.elabCommandTopLevel cmd commands)
@@ -317,6 +351,7 @@ def checkModule (request : Request) (artifacts? : Option (String × String) := n
     if done then break
     commands := commands.push cmd
     ps := next
+  checkDefaults input.fileName state.env
   if name != `Tests then
     let mut env := state.env
     for task in state.codeQualityEntryTasks do

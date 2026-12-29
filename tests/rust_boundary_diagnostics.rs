@@ -22,6 +22,36 @@ fn at(source: &str, marker: &str, offset: usize, length: usize) -> Span {
 }
 
 #[test]
+fn affine_field_move_explains_record_consumption_only_for_projection() {
+    let source = r#"enum Side { L, R }
+struct Pair { a: Side, b: Side }
+classical fn bit(s: Side) -> Bit { match s { Side::L => 0, Side::R => 1 } }
+classical fn differ(p: Pair) -> Bit { bit(p.a) xor bit(p.b) }
+observe fn main() -> Bit { differ(Pair { a: Side::L, b: Side::R }) }
+"#;
+    let parse = |text: &str| ParsedProgram::parse(qleisli::edition::Edition::E2026, sources(text));
+    let error = parse(source).unwrap_err();
+    assert_eq!(error.code(), "ownership");
+    assert!(
+        error.message().contains("entire record") && error.message().contains("tuple"),
+        "{error}"
+    );
+    assert_eq!(error.move_span(), Some(at(source, "p.a", 0, 1)));
+    assert_eq!(error.span(), at(source, "p.b", 0, 1));
+    let whole = source
+        .replace("classical fn differ", "fn differ")
+        .replace("bit(p.a) xor ", "let old = p; ");
+    let error = parse(&whole).unwrap_err();
+    assert_eq!(error.code(), "ownership");
+    assert!(!error.message().contains("entire record"), "{error}");
+    let tuple = source
+        .replace("p: Pair", "(a, b): (Side, Side)")
+        .replace("bit(p.a) xor bit(p.b)", "bit(a) xor bit(b)")
+        .replace("Pair { a: Side::L, b: Side::R }", "(Side::L, Side::R)");
+    parse(&tuple).unwrap();
+}
+
+#[test]
 fn affine_reexports_preserve_type_visibility_and_both_original_utf8_locations() {
     let types = "pub struct Ticket{pub valid:Bit,private:Unit} pub enum Status{Ready,Used}";
     let facade = "pub use types::Ticket;pub use types::Status;";

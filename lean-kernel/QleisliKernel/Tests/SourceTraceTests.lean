@@ -92,7 +92,9 @@ private def zeroSpectator (body : String) : String :=
   some ([⟨"h",[0],[],[0]⟩],[0])
 #guard view ("unitary fn f(q:Q<Bit>)->Q<Bit>{q}" ++ single "f(q)") =
   some ([⟨"f",[0],[],[0]⟩],[0])
-#guard rejected (single "power(h,2)(q)")
+#guard view (single "power(h,2)(q)") = some ([⟨"operation",[0],[],[0]⟩],[0])
+#guard rejected (single "power(h,2,1)(q)")
+#guard rejected (single "power(unknown,0)(q)")
 #guard view (single "phase[1,1](q)") = some ([⟨"phase",[0],[],[0]⟩],[0])
 #guard rejected (single "h(q);q")
 #guard rejected (single "h(q);f(q)")

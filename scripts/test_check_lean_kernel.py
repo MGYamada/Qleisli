@@ -286,6 +286,16 @@ theorem kernelDefinition : value = 1 := rfl
                 self.assertNotEqual(code, 0, output)
                 self.assertIn(expected, output)
 
+    def test_compiled_audit_blocks_reserved_implementation_names(self):
+        code, output = self.audit("def Placeholder._unsafe_rec : Nat := 0\n")
+        self.assertNotEqual(code, 0, output)
+        self.assertIn("reserved compiler implementation name", output)
+
+    def test_compiled_audit_checks_the_origin_of_tactic_defaults(self):
+        code, output = self.audit("def exampleDefault (h : True := by trivial) : True := h\n")
+        self.assertNotEqual(code, 0, output)
+        self.assertIn("project autoParam tactic", output)
+
     def test_plain_backend_definition_generated_helpers_are_audited(self):
         # Pinned Lean generates a partial _unsafe_rec helper for this total
         # equation-compiler definition. A source keyword check cannot see it.

@@ -6,6 +6,70 @@ development milestones from the scope of their evidence.
 
 ## Unreleased
 
+- Include the notices for all locked third-party Rust crates in new Linux
+  and macOS packages. Check the inventory against the original crate
+  archives and require the same bytes in the payload.
+
+- Bind tag checks to the candidate in the independently pinned approval.
+  Distinguish the Git tag key from macOS installer signatures in the
+  installation guide and link to the release signer and fingerprint.
+
+- Report source expansion per reachable qrate on a graph refusal. Expose
+  the same shared budget and body subtotals through `check_graph_with_work`.
+
+- Attribute `apply_contract` comparisons and refused work to their
+  original caller when checking a named entry.
+
+- Locate typed-frame `emit-ir` refusals and suggest direct OpenQASM export
+  when available. Include the nominal type and the live qubit count in
+  exact work refusals from the typed ordinary check.
+
+- In terminal OpenQASM and QIR export, locate bundled gates at the project
+  call and allow the empty identity basis map after measurement or discard.
+
+- Share native source work across the graphs of an engineering comparison.
+  Distinguish unusable replies from checked refusals in engineering and
+  placement. The new public `InteropErrorKind::Project` variant requires
+  a new match arm for exhaustive Rust clients in the next minor release.
+
+- Replay static fold indices, qualified source paths, inverse gates and
+  powers in original bodies. Check unrelated recursion separately from
+  the selected invocation. Locate unsupported recursive calls together
+  with the register `with_computed` that requires source replay. Explain
+  named runtime branches that also merge a caller's live quantum owner.
+
+- Point to a qrate's declared source root when it explains an unresolved
+  module. Explain whole-record moves from noncopyable fields and show a
+  tuple alternative.
+
+- Align `interop --input=qli` with the executable entry scope and retain
+  related source locations, including the first move of a classical binding.
+
+- Select concrete checks by entry in QDB, distinguish unsuitable QLT
+  cases from stale reruns and locate source syntax errors in analysis commands.
+
+- Explain owner groups in transformed calls, label construction limits,
+  missing `if` statement terminators and common Rust spellings. Point to
+  local, bundled and dependency paths when a module lookup fails.
+
+- Reserve compiler implementation names in kernel source, reject resolved
+  elaborator references and project-defined tactic defaults, and fail
+  checked builds and packaging on compiler panics.
+
+- Use the same selected runtime emitter for `qif` with named and block
+  arms. Check both forms, `qmatch` and `clean` across command routes.
+  Let the support matrix record a lifted width limit when the original
+  commands pass their existing checks.
+
+- Refuse QCP schedules when circuit extraction hides workspace steps.
+  Locate unsupported `global_phase_eighth` actions in the selected source.
+  Schedule S, S† and T† as single gates in the Clifford+T profile.
+  Count each T and T† once in the emitted schedule.
+
+- Document and check the Python 3.11 prerequisite for building GMP from
+  source. Use `qleisli check stdlib --qrate` to check the standard library
+  with the v0.3.5 tools.
+
 - Align the [v0.4.0 design](docs/src/design/qleisli-v0.4.md) and
   [roadmap](ROADMAP.md) on `Bool` results for integer comparisons,
   static query sums, QLT usage reports and loader budgets. Clarify the

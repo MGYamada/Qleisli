@@ -1,7 +1,7 @@
 import QleisliKernel.SourceTypes.GenericCatalogue
 import QleisliKernel.SourceTypes.SourceRows
 
-/-! Keep source rows required by imports and prelude lookups in the checked
+/-! Keep source rows required by imports, qualified references and prelude lookups in the checked
 catalogue. Only a row already justified by the body or an earlier lookup may
 anchor a path. Copyright 2026 Qleisli Project Contributors.
 SPDX-License-Identifier: Apache-2.0 -/
@@ -29,11 +29,11 @@ private def preludeEdges {sources} (catalogue : GenericCatalogue.Checked sources
     (body.outcome.rows.find? (fun row => row.1 == "std::prelude")).map fun row =>
       ((body.owner,body.definition.original.envelope.source),row)
 
-def edges {sources} (catalogue : GenericCatalogue.Checked sources) : List Edge :=
+def directEdges {sources} (catalogue : GenericCatalogue.Checked sources) : List Edge :=
   importEdges catalogue ++ preludeEdges catalogue
 
 theorem added_edge_checked {sources} (catalogue : GenericCatalogue.Checked sources) (edge : Edge)
-    (used : edge ∈ edges catalogue) (fresh : edge ∉ importEdges catalogue) :
+    (used : edge ∈ directEdges catalogue) (fresh : edge ∉ importEdges catalogue) :
     ∃ body ∈ catalogue.records, edge.1 = (body.owner,body.definition.original.envelope.source) ∧
       edge.2.1 = "std::prelude" ∧ edge.2 ∈ body.outcome.rows := by
   have member : edge ∈ preludeEdges catalogue := (List.mem_append.mp used).resolve_left fresh
@@ -42,6 +42,37 @@ theorem added_edge_checked {sources} (catalogue : GenericCatalogue.Checked sourc
   subst edge
   have hit := List.find?_some found
   exact ⟨body,checked,rfl,beq_iff_eq.mp hit,List.mem_of_find?_eq_some found⟩
+
+/-- A qualified body lookup can consult another source without an import.
+The separator only gates the scan. The target must be an actual row from
+the original checked body, including any intermediate reexport. -/
+private def pathEdges {sources} (catalogue : GenericCatalogue.Checked sources) : List Edge :=
+  catalogue.records.flatMap fun body =>
+    if body.definition.original.envelope.occurrence.body.any (·.text == "::") then
+      body.outcome.rows.filterMap fun row =>
+        if row.1 == body.owner || row.1 == "std::prelude" then none
+        else some ((body.owner,body.definition.original.envelope.source),row)
+    else []
+
+def edges {sources} (catalogue : GenericCatalogue.Checked sources) : List Edge :=
+  directEdges catalogue ++ pathEdges catalogue
+
+theorem path_edge_checked {sources} (catalogue : GenericCatalogue.Checked sources) (edge : Edge)
+    (used : edge ∈ edges catalogue) (fresh : edge ∉ directEdges catalogue) :
+    ∃ body ∈ catalogue.records, edge.1 = (body.owner,body.definition.original.envelope.source) ∧
+      body.definition.original.envelope.occurrence.body.any (·.text == "::") = true ∧
+      edge.2 ∈ body.outcome.rows := by
+  have member : edge ∈ pathEdges catalogue := (List.mem_append.mp used).resolve_left fresh
+  obtain ⟨body,checked,selected⟩ := List.mem_flatMap.mp member
+  split at selected
+  · rename_i hasPath
+    obtain ⟨row,present,chosen⟩ := List.mem_filterMap.mp selected
+    split at chosen
+    · contradiction
+    · have same := Option.some.inj chosen
+      subst edge
+      exact ⟨body,checked,rfl,hasPath,present⟩
+  · contradiction
 
 inductive Reachable (base : List Row) (paths : List Edge) : Row → Prop where
   | body {row} (original : row ∈ base) : Reachable base paths row
@@ -168,30 +199,38 @@ private theorem close_closed {base paths} (fuel : Nat) (held output : Rows base 
       · exact later.subset done
       · exact closed path waiting anchor
 
-private def closeOriginal {sources} (catalogue : GenericCatalogue.Checked sources)
-    (base : List Row) : WorkM (Rows base (edges catalogue)) := do
+private def chosenEdges {sources} (catalogue : GenericCatalogue.Checked sources) (full : Bool) :=
+  if full then edges catalogue else directEdges catalogue
+
+private def closeOriginal {sources} (catalogue : GenericCatalogue.Checked sources) (full : Bool)
+    (base : List Row) : WorkM (Rows base (chosenEdges catalogue full)) := do
   exactWork (Exact.charge (8*(catalogue.auxiliary.length+catalogue.records.length+1)))
-  -- Bound the scan before constructing the edges. The comparison is
-  -- against one fixed name. Source byte comparisons are metered in add.
+  -- Bound both scans before constructing the edges. A separator has a
+  -- fixed size. Comparing a row name with the owner costs at most the
+  -- owner's byte count. Exact source byte comparisons are metered in add.
   for body in catalogue.records do
-    exactWork (Exact.charge (16*(body.outcome.rows.length+1)))
+    if full then
+      exactWork (Exact.charge (16*(body.definition.original.envelope.occurrence.body.length+1) +
+        16*(body.owner.utf8ByteSize+1)*(body.outcome.rows.length+1)))
+    else
+      exactWork (Exact.charge (16*(body.outcome.rows.length+1)))
   for item in catalogue.auxiliary do
     if let .imported _ _ resolved _ := item then
       exactWork (Exact.charge (8*(resolved.visited.length+1)))
-  close (sources.size+1) ⟨base,(fun _ member => .body member),(edges catalogue).attach⟩
+  close (sources.size+1) ⟨base,(fun _ member => .body member),(chosenEdges catalogue full).attach⟩
 
 /-- The executable import walk returns exactly the rows reachable from the
 original seeds. Multiplicity affects the work paid, not which rows qualify. -/
-private theorem closeOriginal_exact {sources} (catalogue : GenericCatalogue.Checked sources) (base : List Row)
-    (output : Rows base (edges catalogue)) (before after : Nat)
-    (ran : (closeOriginal catalogue base).run before = (.ok output,after)) (row : Row) :
-    row ∈ output.rows ↔ Reachable base (edges catalogue) row := by
+private theorem closeOriginal_exact {sources} (catalogue : GenericCatalogue.Checked sources) (full : Bool) (base : List Row)
+    (output : Rows base (chosenEdges catalogue full)) (before after : Nat)
+    (ran : (closeOriginal catalogue full base).run before = (.ok output,after)) (row : Row) :
+    row ∈ output.rows ↔ Reachable base (chosenEdges catalogue full) row := by
   refine ⟨output.reachable row,?_⟩
   obtain ⟨_,charged,_,rest⟩ := bind_success _ _ _ _ _ ran
   obtain ⟨_,scanned,_,imports⟩ := bind_success _ _ _ _ _ rest
   obtain ⟨_,paid,_,closedRun⟩ := bind_success _ _ scanned _ _ imports
   obtain ⟨extension,closed⟩ :=
-    close_closed (sources.size+1) ⟨base,(fun _ member => .body member),(edges catalogue).attach⟩ output paid after closedRun
+    close_closed (sources.size+1) ⟨base,(fun _ member => .body member),(chosenEdges catalogue full).attach⟩ output paid after closedRun
   intro original
   induction original with
   | body member => exact extension.subset member
@@ -248,6 +287,32 @@ private theorem selectRows_fold (related original kept output : List Row) (befor
         · exact Or.inl (Or.inl same)
         · exact Or.inr ⟨later,linked⟩
 
+private theorem selectRows_order (related original kept output : List Row) (before after : Nat)
+    (ran : (original.foldlM (selectRow related) kept).run before = (.ok output,after)) :
+    output.Sublist (original.reverse ++ kept) := by
+  induction original generalizing kept before with
+  | nil =>
+    have same := (pure_success kept output before after ran).1
+    subst output
+    simp
+  | cons head tail ih =>
+    obtain ⟨next,middle,step,rest⟩ := bind_success _ _ _ _ _ ran
+    obtain ⟨includeRow,paid,_,returned⟩ := bind_success _ _ _ _ _ step
+    have update := (pure_success (if includeRow then head :: kept else kept) next paid middle returned).1
+    have ordered := ih next middle rest
+    subst next
+    simp only [List.reverse_cons,List.append_assoc,List.singleton_append]
+    cases includeRow
+    · exact ordered.trans ((List.Sublist.cons head (List.Sublist.refl kept)).append_left tail.reverse)
+    · exact ordered
+
+private theorem selected_order (related original output : List Row) (before after : Nat)
+    (ran : (selectRows related original).run before = (.ok output,after)) : output.Sublist original := by
+  obtain ⟨kept,middle,folded,returned⟩ := bind_success _ _ _ _ _ ran
+  have same := (pure_success kept.reverse output middle after returned).1
+  subst output
+  simpa using (selectRows_order related original [] kept before middle folded).reverse
+
 private theorem selectRows_exact (related original output : List Row) (before after : Nat)
     (ran : (selectRows related original).run before = (.ok output,after)) (row : Row) :
     row ∈ output ↔ row ∈ original ∧ row ∈ related := by
@@ -263,20 +328,52 @@ structure Coverage (sources : Sources) (base : List Row) (paths : List Edge) whe
   rows : List Row
   original : ∀ row, row ∈ rows ↔ row ∈ sources.toList ∧ Reachable base paths row
 
-def read {sources} (catalogue : GenericCatalogue.Checked sources)
-    (base : List Row) : WorkM (Coverage sources base (edges catalogue)) := do
-  let closed ← NaturalAffine.witness (closeOriginal catalogue base)
-  -- Array traversal and output cells. Exact row comparisons pay in contains.
+private def readRows {sources} (catalogue : GenericCatalogue.Checked sources) (full : Bool)
+    (base : List Row) : WorkM {result : Coverage sources base (chosenEdges catalogue full) //
+      result.rows.Sublist sources.toList} := do
+  let closed ← NaturalAffine.witness (closeOriginal catalogue full base)
+  -- Array traversal, output cells and the retained row count. Exact row
+  -- comparisons pay in contains.
   exactWork (Exact.charge (8*(sources.size+1)))
   let selected ← NaturalAffine.witness (selectRows closed.val.rows sources.toList)
-  return ⟨selected.val,by
+  have ordered : selected.val.Sublist sources.toList := by
+    obtain ⟨c,d,selectedRun⟩ := selected.property
+    exact selected_order _ _ _ c d selectedRun
+  return ⟨⟨selected.val,by
     intro row
     obtain ⟨a,b,closedRun⟩ := closed.property
     obtain ⟨c,d,selectedRun⟩ := selected.property
     exact (selectRows_exact _ _ _ c d selectedRun row).trans
-      (and_congr_right' (closeOriginal_exact _ _ _ a b closedRun row))⟩
+      (and_congr_right' (closeOriginal_exact _ _ _ _ a b closedRun row))⟩,ordered⟩
+
+private theorem direct_reachable {sources base row} (catalogue : GenericCatalogue.Checked sources)
+    (original : Reachable base (directEdges catalogue) row) : Reachable base (edges catalogue) row := by
+  induction original with
+  | body member => exact .body member
+  | imported edge _ ih => exact .imported (List.mem_append_left _ edge) ih
+
+/-- If the direct import and prelude walk already covers the entire
+original array, no qualified path can add a row to its intersection.
+Otherwise pay for the full walk on the same remaining budget. -/
+def read {sources} (catalogue : GenericCatalogue.Checked sources)
+    (base : List Row) : WorkM (Coverage sources base (edges catalogue)) := do
+  let direct ← readRows catalogue false base
+  if complete : direct.val.rows.length = sources.size then
+    return ⟨direct.val.rows,by
+      intro row
+      have same : direct.val.rows = sources.toList :=
+        direct.property.eq_of_length (complete.trans Array.length_toList.symm)
+      constructor
+      · intro member
+        have found := (direct.val.original row).mp member
+        exact ⟨found.1,direct_reachable catalogue found.2⟩
+      · intro member
+        exact same.symm ▸ member.1⟩
+  else
+    return (← readRows catalogue true base).val
 
 #print axioms added_edge_checked
+#print axioms path_edge_checked
 #print axioms read
 
 end QleisliKernel.Qirf.RuntimeCatalogueImports

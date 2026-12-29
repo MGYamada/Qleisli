@@ -97,7 +97,13 @@ Rules:
   range even for in-memory source. `Error::move_location()` also gives
   the path and coordinates when loaded from a source file. The compact
   error text used by analysis commands includes both module byte ranges.
+- For a source syntax error, `test`, `profile` and `debug` include the
+  original file, line and column in both the text and JSON message.
 - Other project-route source diagnostics have an empty `related` array.
+- `interop --input=qli` loads and checks the project's source, then checks
+  the concrete entry and its dependencies for every action, including
+  `interop check`. Use `qleisli check .` to check all concrete roots.
+  The interop JSON envelope includes the same related locations on source errors.
 - An artifact diagnostic, such as one from `verify-ir`, has `primary` equal to
   `null`. Its `related` array holds one note whose `message` is
   `json_pointer: ` followed by the pointer into the artifact, and whose
@@ -117,6 +123,15 @@ the context note on the next line in the form
 
 ### Portable artifact verification
 
+`emit-ir` and `interop emit-ir --input=qli` cannot preserve a separate
+typed checking frame. A record or enum in a helper can require that frame
+even when `main` returns `Bit`. Other examples include `clean` and `dirty`
+workspaces and `with_computed` on a `Q<Bits<n>>` register. A computed
+operation on a product can use a different route. The refusal identifies
+a source use and suggests `interop emit-qasm` when the terminal OpenQASM
+export succeeds. The experimental CUDA-Q and `interop emit-llq` file
+routes require portable QIRF. See the [transport boundary](production-boundary.md#ordinary-inputresult-requests).
+
 For `verify-ir`, `format` identifies malformed UTF-8, JSON, or schema in a
 QIRF artifact or caller request. `invalid_ir` identifies a failed structural
 check after decoding, such as an out-of-range dependency or a dependency
@@ -132,10 +147,22 @@ between the reply and the process status. A replayed reply for a different
 stream request also fails the digest check. These failures give no decision
 about the input. A correctly framed refusal bound to the request keeps its
 usual code on each route.
+This distinction also applies to `interop emit-qasm --resources` and to
+engineering comparisons. The Rust placement adapter reports an unusable
+checker reply as `InteropErrorKind::Project`.
 
 These diagnostic codes describe the failure shown to the caller. The typed
 admission outcome identifies whether the checker issued a refusal for the
 exact request or whether setup or transport failed.
+
+## Choosing a source root
+
+When the chosen directory declares a nested source root, a missing
+module can exist under that root. The loader can suggest
+`qleisli run . --qrate` or `qleisli test . --qrate` using the captured
+manifest and modules. For a named entry use the source directory itself,
+for example `qleisli profile ./src --entry=util::g`. The hint does not
+retry the command or change the selected modules.
 
 ## Local qrate graph inputs
 

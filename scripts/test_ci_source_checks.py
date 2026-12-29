@@ -177,7 +177,9 @@ class SourceChecksTests(unittest.TestCase):
             import check_rust_test_partition as partition
             heavy, rest = partition.selection(group, checks.definition(group)['commands'])
             self.assertEqual(heavy, ['frontend_ownership_differential', 'input_corpus', 'source_ir_correspondence'])
-            self.assertEqual(len(rest), 133)
+            self.assertEqual(len(rest), 135)
+            self.assertIn('catalogue_source', rest)
+            self.assertIn('interop_source', rest)
             self.assertIn('qraii', rest)
             self.assertIn('access_algorithms', rest)
             self.assertIn('analysis_cli', rest)

@@ -88,7 +88,8 @@ class Downloads(ReleaseFixture):
         self.assertFalse(json.loads(audit)["release_authority"])
         self.assertCountEqual([call.args[0] for call in self.fetch.call_args_list], list(public.URLS))
         self.verify.assert_called_once_with("v0.3.5", self.plan["source"], ssh_key=None, openpgp_fingerprint=None,
-                                            remote_object=self.release["tag_object"], criteria_commit=public.CRITERIA)
+                                            remote_object=self.release["tag_object"], criteria_commit=public.CRITERIA,
+                                            approval_commit=public.APPROVAL)
         for target in TARGETS:
             with self.subTest(target=target), tempfile.TemporaryDirectory() as tmp:
                 directory = Path(tmp)

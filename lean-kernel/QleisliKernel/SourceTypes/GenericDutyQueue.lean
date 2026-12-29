@@ -235,32 +235,33 @@ structure Transported {sources} (applications : List (ApplicationSource sources)
 def readTransport {sources} (applications : List (ApplicationSource sources)) (original : Subject sources) :
     WorkM (Transported applications original) :=
   (Nat.rec (motive := fun fuel => (applications : List (ApplicationSource sources)) → applications.length ≤ fuel →
-      (original : Subject sources) → WorkM (Transported applications original))
-    (fun applications bound original => match applications with
+      (original : Subject sources) → InputFrame original → WorkM (Transported applications original))
+    (fun applications bound original _ => match applications with
       | [] => pure ⟨original,.identity original⟩
       | _ :: rest => False.elim (Nat.not_succ_le_zero rest.length bound))
-    (fun _ visit applications bound original => match applications with
+    (fun _ visit applications bound original frame => match applications with
       | [] => pure ⟨original,.identity original⟩
       | application :: rest => do
-        let checked ← GenericOperationSubstitute.read application original.description original.suppliers
-        let next ← visit rest (Nat.le_of_succ_le_succ bound) checked.result.subject
+        let prepared ← GenericOperationSubstitute.prepare application
+        let checked ← GenericOperationSubstitute.readInFrame prepared original frame
+        let next ← visit rest (Nat.le_of_succ_le_succ bound) checked.result.subject checked.forward
         return ⟨next.subject,.step application rest original checked next.receipt⟩)
-    applications.length) applications (Nat.le_refl _) original
+    applications.length) applications (Nat.le_refl _) original ⟨none,.direct original⟩
 
 def readPreparedTransport {sources applications} (chain : @PreparedChain sources applications)
     (original : Subject sources) : WorkM (Transported applications original) :=
   (Nat.rec (motive := fun fuel => (applications : List (ApplicationSource sources)) → applications.length ≤ fuel →
-      PreparedChain applications → (original : Subject sources) → WorkM (Transported applications original))
-    (fun applications bound actual original => match applications,actual with
+      PreparedChain applications → (original : Subject sources) → InputFrame original → WorkM (Transported applications original))
+    (fun applications bound actual original _ => match applications,actual with
       | [],.nil => pure ⟨original,.identity original⟩
       | _ :: rest,.cons .. => False.elim (Nat.not_succ_le_zero rest.length bound))
-    (fun _ visit applications bound actual original => match applications,actual with
+    (fun _ visit applications bound actual original frame => match applications,actual with
       | [],.nil => pure ⟨original,.identity original⟩
       | _ :: _,.cons application prepared rest tail => do
-        let checked ← GenericOperationSubstitute.readWithPrepared prepared original.description original.suppliers
-        let next ← visit rest (Nat.le_of_succ_le_succ bound) tail checked.result.subject
+        let checked ← GenericOperationSubstitute.readInFrame prepared original frame
+        let next ← visit rest (Nat.le_of_succ_le_succ bound) tail checked.result.subject checked.forward
         return ⟨next.subject,.step application rest original checked next.receipt⟩)
-    applications.length) applications (Nat.le_refl _) chain original
+    applications.length) applications (Nat.le_refl _) chain original ⟨none,.direct original⟩
 
 structure Demand {sources catalogue record} (invocation : @Invocation sources catalogue record) where
   source : DutyAt catalogue record

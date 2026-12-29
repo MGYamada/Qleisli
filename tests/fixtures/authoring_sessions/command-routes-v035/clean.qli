@@ -1,0 +1,9 @@
+unitary fn logical(q: Q<Bit>) -> Q<Bit> { x(q) }
+pub unitary fn apply(q: Q<Bit>) -> Q<Bit> {
+    clean(q, logical) { |data, scratch|
+        let (data, scratch) = cnot(data, scratch);
+        let (data, scratch) = cnot(data, scratch);
+        (x(data), scratch)
+    }
+}
+pub observe fn main() -> Bit { measure_z(apply(init0())) }

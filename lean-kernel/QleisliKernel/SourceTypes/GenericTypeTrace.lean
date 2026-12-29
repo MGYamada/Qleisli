@@ -423,7 +423,7 @@ private def instantiateWithReader {sources : Sources} (state : GenericLexicalNat
       let some value := transfer.forms[formal.ordinal]? | throw .request
       pure (arguments ++ [(formal.name,value.form)])
     | _ => pure arguments) []
-  let frame := StaticHeaders.frame state.prepared.original
+  let frame := state.frame
   guard (operations.all fun (_,operation) => operation.subject.frame.binders == frame.binders) .request
   let subject := GenericOperation.provider frame owner name basisArguments naturalArguments
     (operations.map fun (name,operation) => (name,operation.subject))
@@ -564,11 +564,11 @@ private def operationWithModules {sources : Sources} (reader : DefinitionReader 
         | .h =>
           let _ ← SymbolicTypes.equate state target [.fixed .bit]
           pure ⟨target,target,direct .unitary,⟨true,true,true⟩,[],[],[],CallName.sourceRows candidate,
-            .singleton (StaticHeaders.frame state.prepared.original) (.primitive .h target),
+            .singleton state.frame (.primitive .h target),
             {origin with rows := CallName.sourceRows candidate},[],[]⟩
         | .globalPhaseEighth =>
           pure ⟨target,target,direct .unitary,⟨true,true,true⟩,[],[],[],CallName.sourceRows candidate,
-            .singleton (StaticHeaders.frame state.prepared.original) (.primitive .globalPhaseEighth target),
+            .singleton state.frame (.primitive .globalPhaseEighth target),
             {origin with rows := CallName.sourceRows candidate},[],[]⟩
         | _ => throw .request
       | _ =>
@@ -973,7 +973,7 @@ private def runtimeTransform {sources} (reader : DefinitionReader sources)
     if counts.isEmpty then return {value,remaining,quantumUse := true,rows := sourceRows}
     let origin ← GenericOperation.readOrigin state scope tokens sourceRows
     let primitive : OperationDescription.Primitive := if kind == .h then .h else .globalPhaseEighth
-    let leaf := GenericOperation.Description.singleton (StaticHeaders.frame state.prepared.original) (.primitive primitive target)
+    let leaf := GenericOperation.Description.singleton state.frame (.primitive primitive target)
     let subject := counts.foldl (fun op (count,_) => op.unary (fun child => .power child count)) leaf
     let requested : OperationPaths.Paths := match written.access with
       | .forward => ⟨true,false,underControl⟩
@@ -1048,7 +1048,7 @@ private def evaluator {sources owner name} (definition : Definition sources owne
     let reader : DefinitionReader sources := ⟨definition.context,prepared⟩
     exactWork (Exact.charge (16*((tokens.map fun token => token.text.utf8ByteSize+4).sum+
       (environment.map fun cell => cell.name.utf8ByteSize+valueFields cell.value+1).sum+1)))
-    let staticNames := state.environment.foldIndices ++ state.environment.aliases ++
+    let staticNames := state.environment.foldIndices.map (·.text) ++ state.environment.aliases ++
       definition.original.header.formals.map (·.name)
     let children (trees : List (Sigma SourceSyntax.Tree)) : WorkM (List Value × Outcome sources) :=
       trees.foldlM (fun (values,previous) child => do
@@ -1191,7 +1191,7 @@ private def evaluator {sources owner name} (definition : Definition sources owne
     | .staticFold written initial body =>
       let index := written.parts.index.text
       let (loopEnvironment,boundBindings) ← GenericLexicalNatural.underFold state.prepared state.environment
-        scope index written.start written.stop
+        scope written.parts.index written.start written.stop
       let seed ← next state scope environment initial
       guard ((written.parts.keyword.text == "qfor") == hasOwner seed.value) .request
       let names ← bindingNames written.parts.pattern

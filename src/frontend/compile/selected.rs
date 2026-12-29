@@ -4,6 +4,14 @@
 use super::*;
 use crate::frontend::source::SourceCollection;
 
+/// A checked logical circuit may have lost the steps needed for a physical
+/// workspace schedule. Retain only the first relevant site per selected root.
+#[derive(Debug, Default)]
+pub(crate) struct ScheduleSites {
+    pub(crate) flattened_workspace: Option<(String, Span)>,
+    pub(crate) scalar: Option<(String, Span)>,
+}
+
 /// A selected source and its actual native-accepted artifact. The
 /// retained request checks the original interface and every canonical input
 /// and hidden output history; it does not prove source preservation.
@@ -12,6 +20,7 @@ pub struct SelectedRuntimeProgram {
     source: Instantiation,
     program: AcceptedProgram,
     parameters: usize,
+    pub(crate) schedule_sites: ScheduleSites,
 }
 
 /// Compatibility name for clients selecting ordinary-only interfaces.
@@ -140,6 +149,7 @@ fn process(
         locals: Forest::from_occurrences(occurrences),
         declarations,
         force_typed_root: true,
+        schedule_sites: ScheduleSites::default(),
         selected_work: match work {
             RootWork::Selected => Some(MAX_SELECTED_WORK),
             RootWork::Project => None,
@@ -218,6 +228,9 @@ fn process(
     compiler.classify_classical_definitions(Some(&closure))?;
     compiler.plan_original_tables(Some(&closure))?;
     prepare_evidence_dependencies(&mut compiler, &closure, &module, span)?;
+    // Exclude preparation and the subsequent dormant checks from the
+    // selected implementation's diagnostic sites.
+    compiler.schedule_sites = ScheduleSites::default();
     let program = named_instance(&mut compiler, selected, entry, &module, span)
         .and_then(|instance| {
             lower::lower_instance_function(
@@ -228,6 +241,7 @@ fn process(
             )
         })
         .map_err(|error| explain_word_limit(&compiler, &closure, error))?;
+    let schedule_sites = std::mem::take(&mut compiler.schedule_sites);
     if compiler.declarations[&entry].static_params.is_empty() {
         compiler.checked.insert(entry, program.clone());
     }
@@ -250,6 +264,7 @@ fn process(
         source: selected.clone(),
         program,
         parameters,
+        schedule_sites,
     })
 }
 

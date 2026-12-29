@@ -11,7 +11,7 @@ use crate::{
     edition::Edition,
     frontend::{
         compile::ParsedProgram,
-        project::{Project, SourcePolicy},
+        project::{Project, RootCommand, SourcePolicy},
     },
     interchange::{
         hierarchical,
@@ -112,23 +112,45 @@ fn numerical(args: &[OsString]) -> Result<Report, Failure> {
     if previous.field("tool")?.text()? != "qlt" {
         return Err(invalid());
     }
-    let select = |data: &Value| -> Result<Value, Failure> {
+    let select = |data: &Value| -> Result<Option<Value>, Failure> {
         let mut found = None;
         for row in data.field("cases")?.array()? {
             if row.field("case_id")?.text()? == id {
-                if found.is_some()
-                    || row.field("outcome")?.text()? != "mismatch"
-                    || row.field("qdb_handoff")? == &Value::Null
-                {
-                    return Err(super::Error::StaleSubject.into());
+                if found.is_some() {
+                    return Err(Failure(
+                        "invalid_case",
+                        "duplicate case ID in the QLT report".into(),
+                    ));
                 }
                 found = Some(row.clone());
             }
         }
-        found.ok_or_else(|| super::Error::StaleSubject.into())
+        Ok(found)
     };
-    let expected = select(previous.field("result")?)?;
-    let actual = select(&super::commands::rerun_tests(&forwarded)?.data)?;
+    let expected = select(previous.field("result")?)?.ok_or_else(|| {
+        Failure(
+            "invalid_case",
+            "the selected case is not in this QLT report".into(),
+        )
+    })?;
+    if expected.field("outcome")?.text()? != "mismatch" {
+        return Err(Failure(
+            "invalid_case",
+            "the selected case is not a mismatch".into(),
+        ));
+    }
+    if expected.field("assurance")?.text()? == "exact_comparison" {
+        return Err(Failure("unsupported",
+            "an exact mismatch has no numerical replay. Use `debug --entry=MODULE::FUNCTION --claim=I|Z` for supported exact claims.".into()));
+    }
+    if expected.field("qdb_handoff")? == &Value::Null {
+        return Err(Failure(
+            "invalid_case",
+            "the selected case has no numerical handoff".into(),
+        ));
+    }
+    let actual = select(&super::commands::rerun_tests(&forwarded)?.data)?
+        .ok_or(super::Error::StaleSubject)?;
     if expected != actual {
         return Err(super::Error::StaleSubject.into());
     }
@@ -200,9 +222,20 @@ pub(super) fn execute(args: &[OsString]) -> Result<Report, Failure> {
     let paradigm = CoefficientParadigm::R3;
     let (checked, subject) = if let Some(dir) = root {
         let entry = options.remove("entry").ok_or_else(invalid)?;
-        let project = Project::load_with_policy(dir, SourcePolicy::default())?;
-        let program = ParsedProgram::from_project(&project)?;
-        let selection = program.instantiate(entry, nat, BTreeMap::new())?;
+        let project =
+            Project::load_detailed_with_policy(dir, SourcePolicy::default()).map_err(|e| {
+                Failure::load(
+                    e.into_diagnostic_for(RootCommand::Entry {
+                        entry,
+                        claim: Some(claim),
+                    }),
+                    dir,
+                )
+            })?;
+        let program = ParsedProgram::from_project(&project)?.for_entry_checks();
+        let selection = program
+            .instantiate(entry, nat, BTreeMap::new())
+            .map_err(|e| Failure::selection(e, &program, &project, entry, Some(claim)))?;
         let (checked, id, ..) =
             hierarchy::checked_source(&selection, &path, &project.root, paradigm)?;
         (checked, identity(&id))

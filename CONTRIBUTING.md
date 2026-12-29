@@ -144,9 +144,32 @@ for the SSH tag job. A missing record, an unapproved signer or a failed
 tag check blocks publication. An OpenPGP release also requires configuring
 the reviewed keyring and fingerprint in that job before switching formats.
 
+After the independent release readiness review authenticates the owner's
+decision, set `APPROVAL_COMMIT` to the full reviewed commit containing
+`release/$TAG-requirements-approval.json`. Pin the same ID in the repository
+variable `QLEISLI_RELEASE_APPROVAL` for the tag job. The approval can follow
+the candidate. It must be distinct from the tagged revision and from the
+reviewed requirements base. Fetch both commits before signing. The tag
+check reads the approved requirements by that base and digest and requires
+the recorded `candidate` to equal `COMMIT`. An older approval inside the
+tagged tree cannot select the candidate. This local comparison does not
+authenticate the original human decision.
+
 The new gate applies to future releases. The immutable v0.3.4 tag predates
 this record and the required changelog heading. Its signature alone cannot
 supply independent evidence of key authorization.
+
+### Rust notices for binary packages
+
+After changing the locked dependencies, run `cargo fetch --locked` and
+`python3 scripts/rust_notices.py --write`. Review the declarations, license
+texts and attributions in `release/RUST-NOTICES.txt` alongside `Cargo.lock`.
+The inventory includes every locked registry crate across the supported
+targets, including build dependencies. The generator checks each archive
+against its locked digest before reading the original files. Run
+`python3 scripts/rust_notices.py` without `--write` to verify the result.
+The three-host packaging rehearsal requires that check. Keep any additional
+third-party attribution required for other components.
 
 ### Before pushing
 
@@ -163,7 +186,7 @@ set -eu
 git tag -s "$TAG" -m "Qleisli $TAG" "$COMMIT"
 git tag -v "$TAG"
 set -- --ssh-key "$PUBLIC_KEY"
-TAG_OBJECT=$(python3 scripts/check_release_tag.py "$TAG" "$COMMIT" --criteria-commit "$CRITERIA_COMMIT" "$@")
+TAG_OBJECT=$(python3 scripts/check_release_tag.py "$TAG" "$COMMIT" --criteria-commit "$CRITERIA_COMMIT" --approval-commit "$APPROVAL_COMMIT" "$@")
 printf '%s\n' "$TAG_OBJECT"
 ```
 
@@ -180,7 +203,7 @@ compares the exact tag object with the one advertised by `origin`. Two
 different tags can point to the same commit.
 
 ```sh
-python3 scripts/check_release_tag.py "$TAG" "$COMMIT" --criteria-commit "$CRITERIA_COMMIT" "$@" --remote-object "$TAG_OBJECT"
+python3 scripts/check_release_tag.py "$TAG" "$COMMIT" --criteria-commit "$CRITERIA_COMMIT" --approval-commit "$APPROVAL_COMMIT" "$@" --remote-object "$TAG_OBJECT"
 ```
 
 Require the successful tag run for the same object. For the three-host

@@ -371,6 +371,52 @@ pub(crate) struct LoadFailure {
     pub error: ProjectError,
     pub coordinates: Option<(usize, usize)>,
     code: &'static str,
+    unselected: Option<Box<DeclaredRoot>>,
+}
+
+#[derive(Clone)]
+struct DeclaredRoot {
+    path: String,
+    tests: bool,
+}
+
+pub(crate) enum RootCommand<'a> {
+    Source,
+    Test,
+    Entry {
+        entry: &'a str,
+        claim: Option<&'a str>,
+    },
+}
+
+impl DeclaredRoot {
+    fn hint(&self, command: RootCommand<'_>) -> String {
+        let mut hint = format!(". This qrate declares source root {:?}.", self.path);
+        let example = match command {
+            RootCommand::Source => {
+                "`qleisli check . --qrate`, `qleisli run . --qrate` or `qleisli sample . --qrate --shots=1 --seed=0`"
+                    .to_owned()
+            }
+            RootCommand::Test if self.tests => "`qleisli test . --qrate`".to_owned(),
+            RootCommand::Test => return hint,
+            RootCommand::Entry { entry, claim } => {
+                if entry.is_empty()
+                    || !entry
+                        .bytes()
+                        .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'_' | b':'))
+                {
+                    return hint;
+                }
+                if let Some(claim) = claim {
+                    format!("`qleisli debug ./{} --entry={entry} --claim={claim}`", self.path)
+                } else {
+                    format!("`qleisli profile ./{} --entry={entry}`", self.path)
+                }
+            }
+        };
+        hint.push_str(&format!(" From the qrate directory, try {example}."));
+        hint
+    }
 }
 
 impl LoadFailure {
@@ -381,6 +427,13 @@ impl LoadFailure {
     }
 
     pub(crate) fn into_diagnostic(self) -> Diagnostic {
+        self.into_diagnostic_for(RootCommand::Source)
+    }
+
+    pub(crate) fn into_diagnostic_for(mut self, command: RootCommand<'_>) -> Diagnostic {
+        if let Some(root) = self.unselected.take() {
+            self.error.message.push_str(&root.hint(command));
+        }
         let coordinates = self.diagnostic_coordinates();
         Diagnostic {
             counterexample: None,
@@ -434,6 +487,7 @@ fn error(path: &Path, span: Span, message: impl Into<String>) -> LoadFailure {
         },
         coordinates: None,
         code: "project",
+        unselected: None,
     }
 }
 
@@ -613,7 +667,7 @@ impl Project {
     ) -> Result<(Self, BTreeMap<String, String>), Diagnostic> {
         let mut tests = BTreeMap::new();
         let project = Self::load_reporting(root, SourcePolicy::default(), None, Some(&mut tests))
-            .map_err(LoadFailure::into_diagnostic)?;
+            .map_err(|failure| failure.into_diagnostic_for(RootCommand::Test))?;
         Ok((project, tests))
     }
 
@@ -769,11 +823,60 @@ impl Project {
         Ok(result)
     }
 
+    /// Explain an unselected qrate only if the missing module actually
+    /// exists under the declared root in this same, already checked snapshot.
+    fn unselected_root(&self, module: &str) -> Option<DeclaredRoot> {
+        let ProjectEdition::Files { selected, .. } = &self.edition_context else {
+            return None;
+        };
+        if selected.path().parent()? != self.root {
+            return None;
+        }
+        let table: toml::Table = selected.source().parse().ok()?;
+        let root = qrate_root(table.get("source")?.get("root")?.as_str()?).ok()?;
+        let parts = root
+            .iter()
+            .map(|part| part.to_str())
+            .collect::<Option<Vec<_>>>()?;
+        if parts.is_empty()
+            || !parts.iter().all(|part| {
+                part.bytes()
+                    .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'_' | b'-'))
+            })
+        {
+            return None;
+        }
+        let name = format!("{}::{module}", parts.join("::"));
+        if self.module(&name)?.origin != ModuleOrigin::Local {
+            return None;
+        }
+        Some(DeclaredRoot {
+            path: parts.join("/"),
+            tests: table
+                .get("tests")
+                .and_then(|t| t.get("root"))
+                .and_then(toml::Value::as_str)
+                .is_some(),
+        })
+    }
+
+    pub(crate) fn qrate_directory_hint(
+        &self,
+        module: &str,
+        command: RootCommand<'_>,
+    ) -> Option<String> {
+        self.unselected_root(module).map(|root| root.hint(command))
+    }
+
     fn resolution_error(&self, failure: super::resolve::Failure) -> LoadFailure {
         use super::resolve::FailureKind;
+        let mut unselected = None;
         let message = match failure.kind {
             FailureKind::InvalidPath => "import needs a module and a name".into(),
-            FailureKind::MissingModule(module) => super::resolve::missing_module_message(&module),
+            FailureKind::MissingModule(module) => {
+                unselected = self.unselected_root(&module).map(Box::new);
+                super::resolve::missing_module_message(&module)
+            }
             FailureKind::MissingName { module, name } => format!(
                 "module `{module}` has no name `{name}`{}",
                 self.public_name_hint(&name, &module)
@@ -799,7 +902,9 @@ impl Project {
                 format!("duplicate member `{member}` in type `{owner}`")
             }
         };
-        source_error(&self.modules[&failure.module], failure.span, message)
+        let mut error = source_error(&self.modules[&failure.module], failure.span, message);
+        error.unselected = unselected;
+        error
     }
 
     fn resolve_imports(&mut self) -> Result<(), LoadFailure> {

@@ -32,6 +32,8 @@ pub enum InteropErrorKind {
     Unsupported,
     Limit,
     InvalidIr,
+    /// The checker or its transport could not supply a usable decision.
+    Project,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -180,10 +182,12 @@ fn export_diagnostic(
     failed_steps: Option<std::ops::Range<usize>>,
 ) -> TerminalExportDiagnostic<'_> {
     let specialization = error.operation.and_then(|operation| {
-        failed_steps
-            .and_then(|steps| program.circuit_specialization_origin(operation, steps))
-            .or_else(|| program.specialization_origin(operation))
-            .or_else(|| program.ordinary_export_origin(operation))
+        program.library_call_origin(operation).or_else(|| {
+            failed_steps
+                .and_then(|steps| program.circuit_specialization_origin(operation, steps))
+                .or_else(|| program.specialization_origin(operation))
+                .or_else(|| program.ordinary_export_origin(operation))
+        })
     });
     TerminalExportDiagnostic {
         error,

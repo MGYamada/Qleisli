@@ -240,8 +240,10 @@ impl Lowerer<'_, '_> {
                 vec![index],
                 OperationSource {
                     site,
+                    library_call: self.compiler.concrete_context.project_library_call.clone(),
                     circuit: Some(Box::new(circuit)),
                     recursive_put: None,
+                    parked_call: None,
                 },
             );
         }
@@ -280,6 +282,8 @@ impl Lowerer<'_, '_> {
             compiler: self.compiler,
             raw: RawState::new(),
             operation_sources: BTreeMap::new(),
+            recursive_call: None,
+            typed_site: self.typed_site.clone(),
             instrument_calls: Vec::new(),
             nominal_qmatch: None,
             source_context: None,

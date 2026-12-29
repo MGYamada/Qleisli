@@ -50,6 +50,16 @@ def approved_next_requirements(root, base, approval_commit, *, api=None):
 def approved_release_requirements(root, base, approval_commit, *, product_version,
                                   requirements_path, approval_path, api=None, candidate=None):
     """Authenticate a caller-selected criteria blob against the owner's exact decision."""
+    candidate, raw, approval = bound_release_requirements(
+        root, base, approval_commit, product_version=product_version,
+        requirements_path=requirements_path, approval_path=approval_path, candidate=candidate)
+    verify_next_approval(approval, product_version=product_version, api=api)
+    return candidate, raw
+
+
+def bound_release_requirements(root, base, approval_commit, *, product_version,
+                               requirements_path, approval_path, candidate):
+    """Read the local binding. This alone does not authenticate a human decision."""
     from check_release_ready import COMMIT, digest, envelope, git, require
 
     release = f"v{product_version}"
@@ -85,8 +95,7 @@ def approved_release_requirements(root, base, approval_commit, *, product_versio
             f"{release} approval does not bind the exact requirements base and digest")
     require(requirements.get("lineage") == "independent-review",
             f"{release} requires the adopted independent-review lineage (#791)")
-    verify_next_approval(approval, product_version=product_version, api=api)
-    return candidate, raw
+    return candidate, raw, approval
 
 
 def approved_next_companion(raw, candidate):
@@ -161,7 +170,7 @@ def require_unedited_decision(comment):
             "approval requires an unedited owner comment with matching GitHub timestamps")
 
 
-def verify_next_approval(approval, *, product_version="0.3.1", api=None):
+def approval_reference(approval, product_version):
     from check_release_ready import require
 
     url = approval["record"]
@@ -169,7 +178,14 @@ def verify_next_approval(approval, *, product_version="0.3.1", api=None):
                          r"#issuecomment-([1-9][0-9]*)", url) if type(url) is str else None
     require(approval["approver"] == "MGYamada" and match is not None,
             f"v{product_version} approval requires an attributable maintainer decision record")
-    issue, comment_id = match.groups()
+    return match.groups()
+
+
+def verify_next_approval(approval, *, product_version="0.3.1", api=None):
+    from check_release_ready import require
+
+    url = approval["record"]
+    issue, comment_id = approval_reference(approval, product_version)
     get = github if api is None else api
     comment = json_object(get(f"repos/MGYamada/Qleisli/issues/comments/{comment_id}"),
                           "maintainer approval comment")

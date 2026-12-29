@@ -67,9 +67,10 @@ git clone --branch v0.3.0 --single-branch https://github.com/MGYamada/Qleisli.gi
 cd qleisli-0.3.0
 ```
 
-For development, use the exact candidate checkout you want to test. Build both
-tools from that checkout with Cargo, Rust 1.85 or later, and the Lean toolchain
-pinned in `lean-kernel/lean-toolchain`. Rustup can install Rust and Elan selects
+For development, use the exact candidate checkout you want to test. Install
+Python 3.11 or later for the GMP build script, Cargo, Rust 1.85 or later
+and the Lean toolchain pinned in `lean-kernel/lean-toolchain`.
+Check the interpreter with `python3 --version`. Rustup can install Rust and Elan selects
 Lean from that file when you run Lake in `lean-kernel/`. On macOS, install the
 Xcode Command Line Tools for the native build. Run these commands from the
 checkout root.
@@ -178,6 +179,28 @@ Official Qleisli releases after v0.3.1 are distributed as prebuilt packages
 on GitHub Releases. Each package holds the CLI together with its matching
 checker. Cargo does not install these packages, and `cargo install qleisli`
 cannot select a release after v0.3.1.
+
+### Verifying v0.3.5
+
+The published `SHA256SUMS` lets you check the downloaded bytes. A
+checksum from the same page cannot authenticate the publisher. The
+macOS packages also carry Developer ID Installer signatures. These
+signatures cover neither the Ubuntu archive nor an installed-file
+inventory. The downloads include no independently authenticated package
+record or installed-file inventory. If your installation requires that
+evidence, obtain it from a source you already trust before proceeding.
+
+The [release notes](https://github.com/MGYamada/Qleisli/releases/tag/v0.3.5)
+give the Git tag key fingerprint and link to the
+[signer record](https://github.com/MGYamada/Qleisli/blob/4312c24f295ab824b2bade6ecd78b0407a4e13ac/release/v0.3.5-signer.txt).
+Verify it against a trusted source. Git tag verification covers the source
+revision. The macOS installer uses Apple Developer ID. The attached
+`INSTALL.md` refers to an approved installer identity and team without
+naming either. Run its `pkgutil --check-signature` and `spctl --assess`
+commands. Require a trusted installer signature, a trusted timestamp and
+Gatekeeper acceptance from Notarized Developer ID. If your policy requires
+a specific team, obtain that approval independently before installation.
+Stop if a required check fails.
 
 ### Verifying v0.3.4
 

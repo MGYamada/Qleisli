@@ -2,7 +2,7 @@
 //! This metadata grants no execution, native acceptance or operation access.
 // Copyright 2026 Qleisli Project Contributors. SPDX-License-Identifier: Apache-2.0.
 use crate::frontend::{
-    ast::{CoherentArm, ExprKind},
+    ast::ExprKind,
     check::{Budget, Interface, SourceError},
     resolve::{
         DefId, Target,
@@ -48,10 +48,12 @@ pub(super) fn roots(
                 continue;
             }
             runtime = match &expr.kind {
-                ExprKind::If { .. } | ExprKind::QuantumMatch(_) | ExprKind::Workspace(_) => true,
-                ExprKind::QuantumIf { zero, one, .. } => [zero, one]
-                    .iter()
-                    .any(|arm| matches!(arm, CoherentArm::Block(_))),
+                // Coherent control needs the same runtime emitter regardless
+                // of whether an arm names a function or contains a block.
+                ExprKind::If { .. }
+                | ExprKind::QuantumIf { .. }
+                | ExprKind::QuantumMatch(_)
+                | ExprKind::Workspace(_) => true,
                 ExprKind::AccessCall { args, .. } => {
                     budget.charge(expr.span, args.len())?;
                     args.iter().any(|argument| argument.access().is_none())

@@ -68,6 +68,8 @@ pub(super) fn inline_arm(
         compiler: lower.compiler,
         raw: RawState::new(),
         operation_sources: BTreeMap::new(),
+        recursive_call: None,
+        typed_site: Default::default(),
         instrument_calls: Vec::new(),
         nominal_qmatch: Some(frame),
         source_context: None,

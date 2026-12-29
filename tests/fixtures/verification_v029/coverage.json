@@ -48,7 +48,7 @@
       "evidence": ["tests/interchange.rs","src/interchange/native/recheck_tests.rs"],
       "proof_gates": ["S05-C1","S05-C2","S05-C3","S05-C4","S05-C5"],
       "cutover_gates": ["MIG-1","MIG-2","MIG-3","MIG-4","MIG-5"],
-      "surface_sha256": "4ab997a1f6cf9538473b4157606670328b942759d70b407f81369203eb46a6c3"
+      "surface_sha256": "e630ef5e8f39ad174925d15d3316ad0d248fc21d9016af3c99cdf942d4defb21"
     },
     {
       "id": "finite-leaf",
@@ -57,7 +57,7 @@
       "evidence": ["tests/finite_leaf.rs","lean-kernel/QleisliKernel/Qirf/ControlAccess.lean","lean-kernel/Tests.lean","tests/pure_leaf.rs","tests/rectangular_meanings.rs","tests/computed_derived_source.rs","src/frontend/compile/lower/computed_phase.rs"],
       "proof_gates": ["S05-C1","S05-C2","S05-C3","S05-C4","S05-C5"],
       "cutover_gates": ["MIG-1","MIG-2","MIG-3","MIG-4","MIG-5"],
-      "surface_sha256": "a5947a2a4ff4d29daaffe5a99f4b0d2838d60d9437a38b9ff241367b463dab63"
+      "surface_sha256": "11713bb299e572526d4327bd26268f741a5aec79ef7123c080629b0566a321e7"
     },
     {
       "id": "source",
@@ -116,10 +116,10 @@
       ],
       "proof_gates": ["S05-C1","S05-C2","S05-C3","S05-C4","S05-C5"],
       "cutover_gates": ["MIG-1","MIG-2","MIG-3","MIG-4","MIG-5"],
-      "surface_sha256": "b6caa37a6f7ecc6ac3104609d15f59ddcd31d91bdd0922d77a48059529583fd7"
+      "surface_sha256": "af58b42cc1f570d2bd1c02f42a99ffb1085d9315c5de36f06e3da213ca54e0a0"
     },
-    {"id":"foreign","status":"mixed-boundary","blocker":"Full-profile Soundness, source/native/decoder/runtime correspondence and independent specification review remain open; release checks are separate from implementation authority.","evidence":["tests/interop.rs"],"proof_gates":["S05-C1","S05-C2","S05-C3","S05-C4","S05-C5"],"cutover_gates":["MIG-1","MIG-2","MIG-3","MIG-4","MIG-5"],"surface_sha256":"201db75653fd302d3ecd123ef69cd2220501e496dba80eb6eb3f804778dd0851"},
-    {"id":"hierarchy","status":"mixed-boundary","blocker":"Full-profile Soundness, source/native/decoder/runtime correspondence and independent specification review remain open; release checks are separate from implementation authority.","evidence":["tests/hierarchical_host.rs"],"proof_gates":["S05-C1","S05-C2","S05-C3","S05-C4","S05-C5"],"cutover_gates":["MIG-1","MIG-2","MIG-3","MIG-4","MIG-5"],"surface_sha256":"bfdd4101d2215d28ff1b464315ca0ee5d60f7cac9a086cb56ee0b45c620bcd3d"},
+    {"id":"foreign","status":"mixed-boundary","blocker":"Full-profile Soundness, source/native/decoder/runtime correspondence and independent specification review remain open; release checks are separate from implementation authority.","evidence":["tests/interop.rs"],"proof_gates":["S05-C1","S05-C2","S05-C3","S05-C4","S05-C5"],"cutover_gates":["MIG-1","MIG-2","MIG-3","MIG-4","MIG-5"],"surface_sha256":"2f8624f9814883d7e43cf3a7dc08071c3c495d71c889a0377ec3db5d53e5e886"},
+    {"id":"hierarchy","status":"mixed-boundary","blocker":"Full-profile Soundness, source/native/decoder/runtime correspondence and independent specification review remain open; release checks are separate from implementation authority.","evidence":["tests/hierarchical_host.rs"],"proof_gates":["S05-C1","S05-C2","S05-C3","S05-C4","S05-C5"],"cutover_gates":["MIG-1","MIG-2","MIG-3","MIG-4","MIG-5"],"surface_sha256":"74458506524738a6b013559f34f9b338b389ed520d3ed16d9de87e9afd5ed29c"},
     {
       "id": "execution",
       "status": "untrusted-host",
@@ -313,7 +313,7 @@
       ],
       "proof_gates": ["S05-C1","S05-C2","S05-C3","S05-C4","S05-C5"],
       "cutover_gates": ["MIG-1","MIG-2","MIG-3","MIG-4","MIG-5"],
-      "surface_sha256": "102e70bdcdabf49afa04d9035804e4d38a10ed98616b0f93cbb4856a9805c565"
+      "surface_sha256": "2c454eaca1d37e1ff5fc4ca9518f755b02ca809d7b542619d6bc980861155596"
     },
     {
       "id": "named-qpe-host",
@@ -381,7 +381,7 @@
       "evidence": ["src/interchange/execution_view/finite/tests.rs","tests/execution_view_vectors.lean","docs/src/reference/execution-view.md","src/interchange/execution_view/finite/caller/tests.rs","lean-kernel/Protocol/ExecutionView/Native.lean","scripts/test_native_execution_protocol.py"],
       "proof_gates": ["S05-C1","S05-C2","S05-C3","S05-C4","S05-C5"],
       "cutover_gates": ["MIG-1","MIG-2","MIG-3","MIG-4","MIG-5"],
-      "surface_sha256": "bc0b56d7c3dba3b9b7f95179eb565797750499e9a4538770ee3b0cce33f60fa5"
+      "surface_sha256": "5bb505087b6ea667c9c5b1ab98f543624cf055e5e717c10ca2f53cf437095d94"
     },
     {
       "id": "engineering-pure",
@@ -390,7 +390,7 @@
       "evidence": ["src/interchange/engineering_pure.rs","src/interchange/engineering_pure/tests.rs","src/interchange/engineering_pure/runtime.rs","tests/engineering_pure_cli.rs","scripts/test_engineering_pure_cli.py","lean-kernel/Protocol/ExecutionView/CheckedEngineeringPure.lean","lean/Qleisli/NativeEngineeringPureProtocol.lean","lean/Qleisli/EngineeringPureComposition.lean"],
       "proof_gates": ["S05-C1","S05-C2","S05-C3","S05-C4","S05-C5"],
       "cutover_gates": ["MIG-1","MIG-2","MIG-3","MIG-4","MIG-5"],
-      "surface_sha256": "c9e81849515be72333cd70b07b55696d8c5083d82fb0178939d896c8b3fca258"
+      "surface_sha256": "825dc4729986cd41b4c51da7ead0a78b1f6131e2daca0adf5282c19d12ff82b6"
     },
     {
       "id": "engineering-instrument",
@@ -399,7 +399,7 @@
       "evidence": ["src/interchange/engineering_instrument.rs","src/interchange/engineering_instrument/tests.rs","src/interchange/engineering_instrument/runtime.rs","tests/engineering_instrument_cli.rs","scripts/test_engineering_instrument_cli.py","lean-kernel/Protocol/ExecutionView/CheckedEngineeringInstrument.lean","lean/Qleisli/NativeEngineeringInstrumentProtocol.lean"],
       "proof_gates": ["S05-C1","S05-C2","S05-C3","S05-C4","S05-C5"],
       "cutover_gates": ["MIG-1","MIG-2","MIG-3","MIG-4","MIG-5"],
-      "surface_sha256": "07565c97fe20feb1493db51fe9ba090eaf06435027887a914b52e9b4ab13636a"
+      "surface_sha256": "7ddfbed49b967fec34ab190e9154820df0353e5b5f259fe37a66febe8bc826c9"
     },
     {
       "id": "engineering-pure-tensor",
@@ -424,7 +424,7 @@
       ],
       "proof_gates": ["S05-C1","S05-C2","S05-C3","S05-C4","S05-C5"],
       "cutover_gates": ["MIG-1","MIG-2","MIG-3","MIG-4","MIG-5"],
-      "surface_sha256": "57724256431e896ec9083fdd91121d69e6c726090ab64ea9eba84e2249c52027"
+      "surface_sha256": "e34755466289782b1540044adb726b2aeff654636e2a8db18dae6f3122829216"
     },
     {
       "id": "engineering-openqasm",
@@ -456,7 +456,7 @@
       ],
       "proof_gates": ["S05-C1","S05-C2","S05-C3","S05-C4","S05-C5"],
       "cutover_gates": ["MIG-1","MIG-2","MIG-3","MIG-4","MIG-5"],
-      "surface_sha256": "1a080d1152b3bc736ae82af47da9d36f991659af2aecf89a9c8e55b9592e73c9"
+      "surface_sha256": "5fef22f8ca7243a7156263b055ab03c824eac2d24dac68bef72c4b24db36b4c2"
     },
     {
       "id": "finite-carrier",
@@ -507,7 +507,7 @@
       ],
       "proof_gates": ["S05-C1","S05-C2","S05-C3","S05-C4","S05-C5"],
       "cutover_gates": ["MIG-1","MIG-2","MIG-3","MIG-4","MIG-5"],
-      "surface_sha256": "633475ad63fb3cd1ad9b360ebc0c4cab0f79ef3446d0462d4895164b06cb4601"
+      "surface_sha256": "1acb6cd143f8ee9e38f5889ccc807723f8cf15a5a1a5dbd2e5105f05011b6479"
     },
     {
       "id": "runtime-result",
@@ -563,7 +563,7 @@
       "evidence": ["tests/analysis_prototypes.rs","tests/fixtures/authoring_sessions/analysis-v032/README.md","tests/analysis_cli.rs","tests/fixtures/authoring_sessions/analysis-v033/README.md","tests/check_scope_cli.rs","tests/check_scope_cli/work.rs","tests/fixtures/authoring_sessions/command-routes-v035/README.md","scripts/test_check_route_matrix.py"],
       "proof_gates": ["S05-C1","S05-C2","S05-C3","S05-C4","S05-C5"],
       "cutover_gates": ["MIG-1","MIG-2","MIG-3","MIG-4","MIG-5"],
-      "surface_sha256": "590400ec0a58633ce9d3da11b24cfa40a92b53f93f0cfb6c6df46dd44a768d0d"
+      "surface_sha256": "b4379c69539f939925b87003ebd8d656d629eb04ed151ce17ab37e367f023a99"
     },
     {"id":"qraii-local-exit","status":"untrusted-host","blocker":"Only a bounded experiment. General source preservation, ownership discharge, runtime correspondence and Soundness remain open.","evidence":["src/analysis/uncompute/tests.rs","tests/qraii.rs"],"proof_gates":["S05-C1","S05-C2","S05-C3","S05-C4","S05-C5"],"cutover_gates":["MIG-1","MIG-2","MIG-3","MIG-4","MIG-5"],"surface_sha256":"cc3084a327dc59f8e59ae7128cb491985ebede1142c4d220c26876264c3bc9eb"}
   ],
@@ -3056,7 +3056,7 @@
         {"path":"src/interchange/native_context.rs","markers":["argument.split_once('+')","base.supports_finite_selection()","fields[4] != mode.argument()","mode.selection == Some(FiniteChoice::IncludeR3) && scope == Scope::Inspection"]},
         {"path":"src/interchange/native.rs","markers":["VerificationMode::new(Mode::parse(mode)?, subject.finite_selection)?",".rechecking(context)?","decision.context.finite_paradigm()","pub fn check_r3_inclusion(","Some(FiniteChoice::IncludeR3)","(Scope::Caller, Scope::Caller, Some(origin)) => Some(origin)","caller: caller.cloned()"]},
         {"path":"src/interchange/native/binding.rs","markers":["caller: caller.map(|origin| origin.parts())",".bind_with_caller(native, caller.cloned())"]},
-        {"path":"src/bin/qleisli/interop.rs","markers":["kernel.with_coefficient_paradigm(paradigm.unwrap_or(DEFAULT_COEFFICIENT_PARADIGM))","project.compile_with_kernel(&kernel)?","load(format, root, &selected_kernel(edition)?)?","let coefficient = program.coefficient_paradigm()","with_coefficient_paradigm(result, coefficient)"]},
+        {"path":"src/bin/qleisli/interop.rs","markers":["kernel.with_coefficient_paradigm(paradigm.unwrap_or(DEFAULT_COEFFICIENT_PARADIGM))","let kernel = selected_kernel(project.edition())?",".compile_entry_with_related(&kernel)","load(format, root, &selected_kernel(edition)?)?","let coefficient = program.coefficient_paradigm()","with_coefficient_paradigm(result, coefficient)"]},
         {"path":"src/interchange/process.rs","markers":["sha256(&request)","strip_prefix(frame.as_bytes())"]},
         {"path":"lean-kernel/Cli/NativeContext.lean","markers":["| .ok bytes => replyFor bytes","let (success, reply) := streamReply replyFor bytes","let reply := replyFor bytes"]},
         {"path":"lean-kernel/Protocol/VerificationRequest.lean","markers":["let (result,left) := check request","let checked := (NativeContext.run request.obligation productVersion request.packet).run request.work"]},

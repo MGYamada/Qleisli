@@ -697,13 +697,13 @@ Rules:
   block results, selected `if static` arms, static fold initializers and
   iteration bodies, call arguments, Boolean operands, runtime conditions,
   tuple and record fields, and field receivers.
-- A recursive register builder can execute `put_bit` in a selected
-  `if static` arm. The original-body check required by a structural
-  `with_computed` scope cannot replay that register insertion in a
-  static arm. When the two occur in the same project root, the compiler
-  can identify the builder call and the computed scope before submitting
-  that root. Merely declaring the unused builder does not trigger this
-  diagnostic. For a fixed width, write the explicit sequence of insertions.
+- A structural `with_computed` scope requires the original body check.
+  Its queue follows recursive declarations called by the same project
+  root, even at a base case that emits no operations. The check cannot
+  replay those calls. The diagnostic identifies the call and the computed
+  scope. Declaring an unused recursive helper does not trigger it.
+  Replace a register layer with `qfor static` where possible. For a
+  fixed-width recursive `put_bit` builder, spell out the insertions.
 - Operation parameters can require separate materialization before that
   suspension. One supported project case is a unitary `Q<Bit> -> Q<Bit>`
   function with a decreasing `Nat` and one `Op<Bit>`. For example, it can
@@ -717,6 +717,12 @@ Rules:
   Meaning requirements and bodies requiring original selection or access
   evidence are outside that case. Separate materialization can reach the
   concrete depth limit of 64 or exhaust the work budget earlier.
+- When the original-body check is required, for example by `clean`,
+  a named by-value helper with a runtime `if` can fail if the caller
+  holds a separate live quantum owner. The branch merges every live
+  owner, but the named call is replayed on its arguments alone. When
+  independent, create the separate owner after the call. Another option
+  is to bind the arguments first and write the `if` directly in the caller.
 - Calls inside runtime branch bodies, marked access, transforms and other
   specialized forms retain their existing nesting checks. The depth-64
   expression counter can reject these forms. The independent depth

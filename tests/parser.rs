@@ -1464,12 +1464,85 @@ fn single_owner_applications_point_to_the_extra_comma() {
         let error = parse_module(&input).unwrap_err();
         assert_eq!(error.span.start, input.rfind(',').unwrap());
         assert!(
-            error.message.contains("one owner") && error.message.contains("join(a, b)"),
+            error.message.contains("one owner")
+                && error.message.contains("join(a, b)")
+                && error.message.contains("adjoint(U)((a, b))")
+                && error.message.contains("only for one product owner"),
             "{error:?}"
         );
+        parse_module(&input.replace("(a, b)", "((a, b))")).unwrap();
         parse_module(&input.replace("(a, b)", "(join(a, b))")).unwrap();
     }
     parse_module("fn f() -> Unit { controlled(u)(a, b) }").unwrap();
+}
+
+#[test]
+fn rust_habits_get_local_suggestions_without_changing_the_grammar() {
+    for (source, hint) in [
+        (
+            "fn f()->Unit { let q: Q<Bit> = init0(); () }",
+            "omit the type annotation",
+        ),
+        ("fn f<const N: Nat>() -> Bit { 0 }", "[const N: Nat]"),
+        ("fn f()->Bit { a || b }", "not (not a and not b)"),
+        (
+            "classical fn f(a:Bit,b:Bit)->Bit { a || b }",
+            "not (not a and not b)",
+        ),
+        ("fn f()->Bit { a && b }", "a and b"),
+        (
+            "fn f[const n:Nat]()->Bit where n >= 1 { 0 }",
+            "requires n >= 1",
+        ),
+        ("observe fn main() { () }", "-> Unit"),
+        ("fn f()->Bit { match t { _ => 0 } }", "every variant"),
+        (
+            "fn f()->Bit { for static i in 0..=2 carry b=0 { yield b } }",
+            "0..3",
+        ),
+        ("fn f()->Bit { pair.0 }", "let (a, b) = pair;"),
+        ("use std::gate::*;", "use std::gate::{x, z};"),
+        ("fn f()->S { S { a, b } }", "S { a: a, b: b }"),
+        ("fn f()->S { S { a: 0, ..s } }", "every field"),
+        ("fn f()->Bit { let S { a, b } = s; a }", "tuple pattern"),
+        ("struct S(Bit);", "named fields"),
+        ("struct S;", "named fields"),
+        ("impl S {}", "function that takes"),
+        ("type Pair = (Bit, Bit);", "underlying type"),
+        ("enum E { A(Bit), B }", "carry no data"),
+        (
+            "fn f()->Bit { match t { E::A | E::B => 0 } }",
+            "one arm per variant",
+        ),
+        ("fn f()->Bit { match b { 0 => 1, 1 => 0 } }", "use `if`"),
+        ("#[allow(unused_import)] fn f()->Bit { 1 }", "--lint-config"),
+        (
+            "#![allow(unused_import)] fn f()->Bit { 1 }",
+            "--lint-config",
+        ),
+    ] {
+        let err = parse_module(source).unwrap_err();
+        assert!(err.message.contains(hint), "{source}: {err}");
+    }
+    parse_module("fn f() -> Unit { let (a, b) = pair; () }").unwrap();
+    parse_module("fn f()->Unit { let c = || { () }; () }").unwrap();
+}
+
+#[test]
+fn only_a_nonfinal_conditional_needs_a_statement_terminator() {
+    for condition in ["if b", "if static n == 1"] {
+        let branch = format!("{condition} {{ () }} else {{ () }}");
+        let prefix = "fn f[const n:Nat](b:Bit)->Unit";
+        let source = format!("{prefix} {{ {branch} () }}");
+        let error = parse_module(&source).unwrap_err();
+        assert!(
+            error.message.contains("end this `if` statement with `;`"),
+            "{error}"
+        );
+        for body in [branch.clone(), format!("{branch}; ()")] {
+            parse_module(&format!("{prefix} {{ {body} }}")).unwrap();
+        }
+    }
 }
 
 #[test]

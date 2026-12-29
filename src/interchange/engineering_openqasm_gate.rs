@@ -2,7 +2,6 @@
 // Copyright 2026 Qleisli Project Contributors. SPDX-License-Identifier: Apache-2.0
 
 use std::path::{Path, PathBuf};
-use std::time::Duration;
 
 use super::codec::Codec;
 use super::engineering_openqasm::GateCounts;
@@ -393,36 +392,31 @@ pub fn compare_serialized_with_kernel(
         ));
     }
     let mode = Mode::EngineeringOpenQasmGate;
-    let (context, exact_work, wires, counts) = super::process::invoke(
-        &checker,
-        packet,
-        mode.argument(),
-        Duration::from_secs(60),
-        256,
-        |bytes| {
-            let (context, payload) = native_context::engineering_payload(bytes, edition, mode)?;
-            let [work, wires, gates, t_gates] = payload.as_slice() else {
-                return Err(Error::format("malformed engineering gate response"));
-            };
-            let count = native_context::engineering_count;
-            let exact_work = count(work, "work count", DEFAULT_EXACT_WORK)?;
-            let wires = count(wires, "wire count", 2)?;
-            let counts = GateCounts {
-                gates: count(gates, "gate count", MAX_GATES)?,
-                t_gates: count(t_gates, "T gate count", MAX_GATES)?,
-            };
-            if wires != target.wires
-                || counts != target.counts()
-                || counts.gates > request.limits.gates
-                || counts.t_gates > request.limits.t_gates
-            {
-                return Err(Error::format(
-                    "engineering gate counts disagree with the invocation",
-                ));
-            }
-            Ok((context, exact_work, wires, counts))
-        },
-    )?;
+    let (context, exact_work, wires, counts) = super::process::TransportLimits::FINITE
+        .invoke_decision(&checker, packet, mode.argument(), |bytes| {
+            native_context::engineering_decision(bytes, edition, mode, |context, payload| {
+                let [work, wires, gates, t_gates] = payload else {
+                    return Err(Error::format("malformed engineering gate response"));
+                };
+                let count = native_context::engineering_count;
+                let exact_work = count(work, "work count", DEFAULT_EXACT_WORK)?;
+                let wires = count(wires, "wire count", 2)?;
+                let counts = GateCounts {
+                    gates: count(gates, "gate count", MAX_GATES)?,
+                    t_gates: count(t_gates, "T gate count", MAX_GATES)?,
+                };
+                if wires != target.wires
+                    || counts != target.counts()
+                    || counts.gates > request.limits.gates
+                    || counts.t_gates > request.limits.t_gates
+                {
+                    return Err(Error::format(
+                        "engineering gate counts disagree with the invocation",
+                    ));
+                }
+                Ok((context, exact_work, wires, counts))
+            })
+        })?;
     crate::frontend::work::request(
         "native_exact",
         "work_units",

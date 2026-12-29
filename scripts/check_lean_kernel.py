@@ -10,6 +10,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import re
 import subprocess
 import sys
 import tempfile
@@ -173,10 +174,16 @@ def snapshot(root):
     return {p.relative_to(root).as_posix(): digest(p) for p in files}
 
 
+def lean_panicked(result):
+    # Lake can relay a child process's stderr as ordinary informational
+    # output. A zero exit status is insufficient on either stream.
+    return any(re.search(r"\bPANIC\b", stream) for stream in (result.stdout, result.stderr))
+
+
 def invoke(command, root, env, data=None):
     result = subprocess.run(command, cwd=root, env=env, input=None if data is None else json.dumps(data),
                             text=True, capture_output=True, timeout=600)
-    require(result.returncode == 0, (result.stdout + result.stderr).strip() or
+    require(result.returncode == 0 and not lean_panicked(result), (result.stdout + result.stderr).strip() or
             f"{command[0]} failed with exit {result.returncode}")
     return result.stdout.strip()
 

@@ -183,6 +183,10 @@ fn retained_raw(
 }
 
 impl Frame {
+    pub(in crate::frontend::compile::lower) fn has_parked_owners(&self, live: usize) -> bool {
+        self.inputs.len() < live
+    }
+
     /// A pending plain Raw specialization is also lowered in the caller.
     /// Submit that exact complete segment as its own fresh native root, before
     /// it can count as checked. Typed roots, aliased classical inputs and
@@ -1022,26 +1026,30 @@ pub(in crate::frontend::compile::lower) fn record_operation(
     record_operation_subject(lower, module, span, start, original)
 }
 
-/// A bare primitive inverse uses the original operation graph in the source
-/// reader, even when the compiler emits its inverse with shared circuit steps.
-pub(in crate::frontend::compile::lower) fn record_primitive_adjoint(
+/// Keep the original forward body and the entire emitted interval, including
+/// a zero-length power. The source reader resolves the operation independently.
+pub(in crate::frontend::compile::lower) fn record_named_transform(
     lower: &mut Lowerer<'_, '_>,
     module: &str,
     span: Span,
     start: usize,
-    primitive: &Ident,
+    name: &Ident,
     target: &Ty,
+    count: Option<u16>,
 ) -> Result<(), CompileError> {
     if lower.nominal_qmatch.is_none() {
         return Ok(());
     }
-    let mut subject = arms::builtin_named_origin(lower, module, primitive, target)?;
+    let mut subject = arms::builtin_named_origin(lower, module, name, target)?;
     let child = subject.description.root;
     subject.description.root = subject.description.nodes.len() as u32;
-    subject
-        .description
-        .nodes
-        .push(OperationNode::Inverse(child));
+    subject.description.nodes.push(match count {
+        Some(count) => OperationNode::Power {
+            child,
+            count: u32::from(count),
+        },
+        None => OperationNode::Inverse(child),
+    });
     record_operation_subject(lower, module, span, start, subject)
 }
 

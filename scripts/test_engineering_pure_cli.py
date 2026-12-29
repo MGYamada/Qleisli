@@ -13,6 +13,8 @@ import subprocess
 import tempfile
 
 from sparse_matrix_fixture import sparse_matrix
+from engineering_source_fixture import source_receipts
+from native_reply_fixture import damaged_reply
 
 ROOT = Path(__file__).resolve().parents[1]
 CAPTURE = ROOT / 'tests/fixtures/authoring_sessions/engineering-pure-native-v030/first-observations.json'
@@ -77,8 +79,9 @@ def live(cli, kernel):
         request_path = directory / 'request.json'
         artifact.write_bytes(actual)
 
-        def invoke(request, *, success, text=False, checker=kernel, extra=()):
+        def invoke(request, *, success, text=False, checker=kernel, extra=(), submitted=actual):
             nonlocal count
+            artifact.write_bytes(submitted)
             request_bytes = (json.dumps(request, separators=(',', ':'), sort_keys=True) + '\n').encode()
             request_path.write_bytes(request_bytes)
             args = [cli, 'engineering', 'compare-pure', '--edition=2026', str(artifact),
@@ -93,7 +96,7 @@ def live(cli, kernel):
                 output = result.stdout.decode()
                 assert 'engineering bound checked:' in output
                 assert 'source correspondence, instrument bound and target resource bound: not established' in output
-                assert hashlib.sha256(actual).hexdigest() in output
+                assert hashlib.sha256(submitted).hexdigest() in output
                 return output
             assert not result.stderr, result
             document = json.loads(result.stdout)
@@ -109,7 +112,7 @@ def live(cli, kernel):
             assert report['target_profile'] == 'qirf-r8-pure-v1'
             assert report['composition'] == 'single-component-v1'
             assert report['epsilon'] == request['epsilon']
-            assert report['actual_artifact_sha256'] == hashlib.sha256(actual).hexdigest()
+            assert report['actual_artifact_sha256'] == hashlib.sha256(submitted).hexdigest()
             assert report['ideal_artifact_sha256'] == hashlib.sha256(request['expected_artifact'].encode()).hexdigest()
             assert report['request_sha256'] == hashlib.sha256(request_bytes).hexdigest()
             assert report['checker_path'] == str(Path(checker).resolve())
@@ -126,6 +129,23 @@ def live(cli, kernel):
         assert invoke(historical, success=False)['diagnostics'][0]['code'] == 'format'
         invoke(original, success=True)
         invoke(original, success=True, text=True)
+        if os.name == 'posix':
+            checker = damaged_reply(directory, kernel, '--engineering-pure-check')
+            failed = invoke(original, success=False, checker=checker)
+            assert failed['diagnostics'][0]['code'] == 'project', failed
+        # Each graph fits alone. One extra byte per source takes the pair
+        # from exactly 20,000,000 to 20,000,080 units.
+        from test_engineering_pure_tensor_native import comparison, encoded
+        comparison_data = comparison('bit', 0, 0)
+        graph = json.loads(comparison_data.pop('actual_artifact'))
+        for size, fits in [(249_998, True), (249_999, False)]:
+            submitted = encoded(source_receipts(graph, 40, size))
+            paired = dict(original, **comparison_data)
+            paired['expected_artifact'] = submitted.decode()
+            check = invoke(paired, success=fits, submitted=submitted)
+            if not fits:
+                failure = check['diagnostics'][0]
+                assert failure['code'] == 'limit' and '20000080' in failure['message'], failure
         tight = copy.deepcopy(original)
         tight['epsilon'] = {'numerator': '1', 'denominator_bits': 1}
         assert invoke(tight, success=False)['diagnostics'][0]['code'] == 'contract'

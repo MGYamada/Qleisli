@@ -18,6 +18,7 @@ import tarfile
 import tempfile
 import tomllib
 
+import rust_notices
 from audit_linux_native import TARGET, audit, file_record, inventory, read_policy, sha256
 from audit_linux_runtime import RuntimeAudit, add_network_arguments, network_snapshot
 from check_distribution import DistributionError, File, clean_candidate, digest, extract_checked, read_archive, require
@@ -39,7 +40,7 @@ LICENSES = ("share/licenses/Lean/LICENSE", "share/licenses/GMP/COPYINGv2",
 
 def capture_payload(source, payload, cli_digest, kernel_digest):
     records, _ = inventory(payload)
-    required = {CLI, KERNEL, *LICENSES, "share/licenses/Qleisli/LICENSE", "share/licenses/Qleisli/NOTICE"}
+    required = {CLI, KERNEL, rust_notices.PAYLOAD, *LICENSES, "share/licenses/Qleisli/LICENSE", "share/licenses/Qleisli/NOTICE"}
     require(required <= records.keys(), f"missing paired payload files: {sorted(required - records.keys())}")
     require(records[CLI]["sha256"] == cli_digest and records[KERNEL]["sha256"] == kernel_digest,
             "executable bytes differ from the trusted build inputs")
@@ -50,6 +51,9 @@ def capture_payload(source, payload, cli_digest, kernel_digest):
                 f"payload changed during capture: {name}")
         files[name] = File(data, record["mode"])
     require(all(files[name].data for name in LICENSES), "empty Lean or GMP license text")
+    notices = files[rust_notices.PAYLOAD]
+    require(notices.mode == 0o644 and rust_notices.matches(source, notices.data),
+            "Rust dependency notices differ from the locked source or have an invalid mode")
     for name in ("LICENSE", "NOTICE"):
         require(files[f"share/licenses/Qleisli/{name}"].data == read_file(source, name),
                 f"Qleisli {name} differs from the recorded source")

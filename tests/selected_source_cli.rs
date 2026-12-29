@@ -43,6 +43,26 @@ fn selected(action: &str, path: &Path, entry: &str) -> Command {
     ignore = "native-kernel gate: requires QLEISLI_KERNEL"
 )]
 #[test]
+fn documented_std_qrate_command_checks_the_library_sources() {
+    let output = Command::new(env!("CARGO_BIN_EXE_qleisli"))
+        .args(["check", "stdlib", "--qrate"])
+        .env("QLEISLI_KERNEL", kernel())
+        .output()
+        .unwrap();
+    assert!(output.status.success(), "{output:?}");
+    let report = String::from_utf8(output.stdout).unwrap();
+    assert!(report.replace('\\', "/").contains("stdlib/src"), "{report}");
+    assert!(
+        report.contains("concrete scope: all project roots"),
+        "{report}"
+    );
+}
+
+#[cfg_attr(
+    not(qleisli_native_tests),
+    ignore = "native-kernel gate: requires QLEISLI_KERNEL"
+)]
+#[test]
 fn selected_word_limits_report_the_quantum_branch_and_retain_the_failed_site() {
     let eight = include_str!("fixtures/authoring_sessions/command-routes-v035/word8.qli");
     let nine = include_str!("fixtures/authoring_sessions/command-routes-v035/word9.qli");
@@ -744,6 +764,40 @@ fn selected_explicit_raw_checks_a_retained_zero_width_quantum_owner() {
             "{text}"
         );
         assert!(text.contains("\"request_checked\":false"), "{text}");
+    }
+}
+
+#[test]
+#[cfg_attr(
+    not(qleisli_native_tests),
+    ignore = "native-kernel gate: requires QLEISLI_KERNEL"
+)]
+fn selected_named_qif_samples_preserve_branch_order() {
+    let source = include_str!("fixtures/authoring_sessions/command-routes-v035/qif-named.qli");
+    let files = SourceRoot::new(source);
+    for profile in ["raw", "auto"] {
+        let output = selected("sample", &files.0.join("main.qli"), "main::main")
+            .args(["--shots=16", "--seed=37"])
+            .arg(format!("--ir-profile={profile}"))
+            .arg(format!("--lean-kernel={}", kernel().display()))
+            .output()
+            .unwrap();
+        let text = result(output, "sample", true);
+        for field in [
+            "\"scope\":\"finite-source-qmatch-context-v5\"",
+            "\"runtime_result_checked\":true",
+            "\"source_steps_checked\":true",
+            "\"source_meaning_verified\":false",
+        ] {
+            assert!(text.contains(field), "{text}");
+        }
+        assert_eq!(text.matches("\"bits\":[").count(), 16);
+        for row in text.split("\"bits\":[").skip(1) {
+            assert!(
+                row.starts_with("true,false]") || row.starts_with("false,true]"),
+                "{text}"
+            );
+        }
     }
 }
 

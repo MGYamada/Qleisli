@@ -18,7 +18,7 @@ QLT = "closed-probabilities-f64-v2"
 LIFETIMES = "raw-workspace-v1"
 FINITE = "finite-logical-v1"
 LOGICAL = "hierarchy-logical-v1"
-REQUIRED = {"basis", "with_computed", "runtime-if", "ctrl", "affine"}
+REQUIRED = {"basis", "with_computed", "runtime-if", "ctrl", "affine", "qif", "qmatch", "clean"}
 DOMAINS = {R3: "eighth-turn grid", WIDE: "exact dyadic coefficients"}
 LIMITS = {
     "project": {"file_bytes": 1 << 20, "project_bytes": 16 << 20, "producer_work": 1_000_000},
@@ -110,6 +110,8 @@ class Case:
 
 RAW = "native-validity"
 TYPED = "finite-ordinary-root-v2"
+COHERENT = "finite-source-qmatch-context-v5"
+WORKSPACE = "finite-source-basis-context-v5"
 INSTRUMENT = "producer-consistency"
 
 
@@ -135,6 +137,10 @@ CORPUS = (
     Case("wrapped", "with_computed", ("1",), TYPED,
          schedule(1, 3, scratch="xor_table"), schedule(1, 3, scratch="xor_table"), "main::wrapped"),
     Case("if", "runtime-if", ("00", "11"), TYPED, profile_entry=ENTRY),
+    Case("qif-named", "qif", ("01", "10"), COHERENT, profile_entry=ENTRY),
+    Case("qif-block", "qif", ("01", "10"), COHERENT, profile_entry=ENTRY),
+    Case("qmatch", "qmatch", ("01", "10"), COHERENT, profile_entry=ENTRY),
+    Case("clean", "clean", ("1",), WORKSPACE, profile_entry=ENTRY),
     *(correction(width) for width in (6, 7, 8, 9)),
     Case("ctrl", "ctrl", ("000", "111"), RAW,
          hierarchy(2, [hadamard(), phase(1, 1), hadamard(8)],

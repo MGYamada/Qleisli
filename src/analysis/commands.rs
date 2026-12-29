@@ -5,7 +5,7 @@ use super::{CheckedSubject, Error, SubjectIdentity, hierarchy, qcp, suite};
 use crate::frontend::{
     compile,
     diagnostic::{Diagnostic, SourceLocation},
-    project::{Project, ProjectEdition, QrateSource, SourcePolicy},
+    project::{Project, ProjectEdition, QrateSource, RootCommand, SourcePolicy},
 };
 use crate::interchange::{
     self,
@@ -71,6 +71,20 @@ impl Tool {
 pub(super) struct Failure(pub &'static str, pub String);
 
 impl Failure {
+    pub(super) fn locate_scalar(
+        self,
+        root: &Path,
+        site: impl FnOnce() -> Option<SourceLocation>,
+    ) -> Self {
+        if self.0 == "unsupported" && self.1 == qcp::SCALAR_ACTION {
+            if let Some(location) = site() {
+                return Self("unsupported", format!("global_phase_eighth: {}", self.1))
+                    .located(root, Some(&location));
+            }
+        }
+        self
+    }
+
     // Use validated source coordinates and keep checkout paths out of reports.
     pub(super) fn located(mut self, root: &Path, source: Option<&SourceLocation>) -> Self {
         if let Some(location) = source.filter(|loc| loc.line != 0 && loc.column != 0) {
@@ -102,6 +116,33 @@ impl Failure {
             failure.1 = format!("{}: {}", error.code(), failure.1);
         }
         failure.located(root, location.as_ref())
+    }
+
+    pub(super) fn selection(
+        error: compile::Error,
+        program: &compile::ParsedProgram,
+        project: &Project,
+        entry: &str,
+        claim: Option<&str>,
+    ) -> Self {
+        let hint = entry
+            .rsplit_once("::")
+            .filter(|(module, _)| error.code() == "module" && project.module(module).is_none())
+            .and_then(|(module, _)| {
+                project.qrate_directory_hint(module, RootCommand::Entry { entry, claim })
+            });
+        let mut failure = Self::source(error, program, &project.root);
+        if let Some(hint) = hint {
+            failure.1.push_str(&hint);
+        }
+        failure
+    }
+
+    pub(super) fn load(mut diagnostic: Diagnostic, root: &Path) -> Self {
+        let primary = diagnostic.primary.take();
+        // The loader records absolute paths, including for relative CLI roots.
+        let resolved = root.canonicalize().ok();
+        Self::from(diagnostic).located(resolved.as_deref().unwrap_or(root), primary.as_ref())
     }
 
     fn diagnostic(code: &str, message: String) -> Self {
@@ -277,10 +318,16 @@ fn execute(args: &[OsString], tool: Tool) -> Result<Report, Failure> {
         Tool::Debug => unreachable!(),
         Tool::Test if qrate => QrateSource::load_with_tests(&root),
         Tool::Test => Project::load_with_tests(&root),
-        Tool::Profile => {
-            Project::load_with_policy(&root, SourcePolicy::default()).map(|p| (p, BTreeMap::new()))
-        }
-    }?;
+        Tool::Profile => Project::load_detailed_with_policy(&root, SourcePolicy::default())
+            .map_err(|e| {
+                e.into_diagnostic_for(RootCommand::Entry {
+                    entry: entry.unwrap_or_default(),
+                    claim: None,
+                })
+            })
+            .map(|p| (p, BTreeMap::new())),
+    }
+    .map_err(|diagnostic| Failure::load(diagnostic, &root))?;
     let program = compile::ParsedProgram::from_project(&project)?.for_entry_checks();
     match tool {
         Tool::Debug => unreachable!(),
@@ -322,7 +369,7 @@ fn execute(args: &[OsString], tool: Tool) -> Result<Report, Failure> {
             };
             let diagnostic = |e| Failure::source(e, &program, &project.root);
             selection
-                .map_err(diagnostic)
+                .map_err(|e| Failure::selection(e, &program, &project, entry, None))
                 .and_then(|selection| {
                     if !runtime {
                         let source = selection
@@ -421,6 +468,15 @@ fn finite_profile(
             let primary = diagnostic.primary.take();
             Failure::from(diagnostic).located(root, primary.as_ref())
         })?;
+    if let Some((module, span)) = &compiled.schedule_sites.flattened_workspace {
+        let site = selection.program().source_location(module, *span);
+        return Err(Failure(
+            "unsupported",
+            "circuit extraction hides workspace steps in this operation. No schedule is available."
+                .into(),
+        )
+        .located(root, site.as_ref()));
+    }
     let checked = compiled.program();
     let subject = CheckedSubject {
         identity: super::identify(
@@ -432,7 +488,12 @@ fn finite_profile(
         )?,
         program: checked.clone(),
     };
-    workspace_report(&subject, lifetimes)
+    workspace_report(&subject, lifetimes).map_err(|failure| {
+        failure.locate_scalar(root, || {
+            let (module, span) = compiled.schedule_sites.scalar.as_ref()?;
+            selection.program().source_location(module, *span)
+        })
+    })
 }
 
 fn workspace_report(subject: &CheckedSubject, lifetimes: bool) -> Result<Report, Failure> {

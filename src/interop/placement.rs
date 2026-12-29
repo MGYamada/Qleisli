@@ -65,6 +65,7 @@ pub(super) fn checked_resources<'a>(
             let kind = match failure.error.code {
                 "limit" => InteropErrorKind::Limit,
                 "unsupported" => InteropErrorKind::Unsupported,
+                "io" | "kernel" => InteropErrorKind::Project,
                 _ => InteropErrorKind::InvalidIr,
             };
             let mut diagnostic = TerminalExportDiagnostic {

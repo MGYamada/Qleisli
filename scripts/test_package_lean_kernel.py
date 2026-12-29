@@ -93,6 +93,12 @@ class NativeBundleLanes(unittest.TestCase):
                         validate(Path("unused"), lane)
                     run.assert_not_called()
 
+    def test_zero_exit_compiler_panic_blocks_packaging(self):
+        for stdout, stderr in (("", "PANIC at compiler"), ("info: stderr: PANIC at compiler", "")):
+            result = subprocess.CompletedProcess([], 0, stdout, stderr)
+            with self.assertRaisesRegex(RuntimeError, "PANIC"):
+                self.run_validation("full", [result])
+
     def test_failed_build_audit_or_replay_never_produces_success(self):
         passed = subprocess.CompletedProcess([], 0, "checked", "")
         failed = subprocess.CompletedProcess([], 1, "", "deliberate rejection")

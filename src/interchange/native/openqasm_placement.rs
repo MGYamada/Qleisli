@@ -5,9 +5,9 @@ use crate::edition::Edition;
 use crate::interchange::execution_view::finite::qmatch_v5;
 use crate::interchange::native_context::{self, Mode, Reply};
 use crate::interchange::native_packet::{Scope, View};
+use crate::interchange::process::{self, Rejection, TransportLimits};
 use crate::interop::OpenQasmResources;
 use std::ops::Range;
-use std::time::Duration;
 
 #[derive(Debug)]
 pub(crate) struct PlacementFailure {
@@ -59,23 +59,29 @@ impl AcceptedProgram {
         )?;
         let packet = packet(&source, target, alignment)?;
         let mut workspace = None;
-        crate::interchange::process::invoke(
-            self.native.checker(),
-            packet,
-            Mode::OpenQasmPlacement.argument(),
-            Duration::from_secs(60),
-            256,
-            |bytes| {
-                if let Some((error, located)) =
-                    located_rejection(bytes, self.edition(), self.raw().operations.len())?
-                {
-                    workspace = Some(located);
-                    return Err(error);
-                }
-                response(bytes, self.edition())
-            },
-        )
-        .map_err(|error| PlacementFailure { error, workspace })
+        TransportLimits::FINITE
+            .invoke_decision(
+                self.native.checker(),
+                packet,
+                Mode::OpenQasmPlacement.argument(),
+                |bytes| {
+                    if let Some((error, located)) =
+                        located_rejection(bytes, self.edition(), self.raw().operations.len())?
+                    {
+                        workspace = Some(located);
+                        return Ok(Err(Rejection::unlocated(error)));
+                    }
+                    response(bytes, self.edition())
+                },
+            )
+            .map_err(|error| PlacementFailure {
+                workspace: if matches!(error.code, "io" | "kernel") {
+                    None
+                } else {
+                    workspace
+                },
+                error,
+            })
     }
 }
 
@@ -166,18 +172,18 @@ fn located_rejection(
     Ok(Error::workspace_restoration(code).map(|error| (error, location)))
 }
 
-fn response(bytes: &[u8], edition: Edition) -> Result<OpenQasmResources> {
+fn response(bytes: &[u8], edition: Edition) -> Result<process::Reply<OpenQasmResources>> {
     let payload =
         match native_context::parse(bytes, edition, Mode::OpenQasmPlacement, Scope::Execution)? {
             Reply::Checked { payload, .. } => payload,
             Reply::Rejected(code) => {
-                if let Some(error) = Error::workspace_restoration(code) {
-                    return Err(error);
-                }
-                return Err(Error::new(
-                    if code == "version" { "kernel" } else { code },
-                    "Lean OpenQASM placement checker rejected the source, target or alignment",
-                ));
+                let error = Error::workspace_restoration(code).unwrap_or_else(|| {
+                    Error::new(
+                        if code == "version" { "kernel" } else { code },
+                        "Lean OpenQASM placement checker rejected the source, target or alignment",
+                    )
+                });
+                return Ok(Err(Rejection::unlocated(error)));
             }
         };
     let [work, qubits, resets, gates, swaps, t_gates, measurements] = payload.as_slice() else {
@@ -185,7 +191,7 @@ fn response(bytes: &[u8], edition: Edition) -> Result<OpenQasmResources> {
     };
     let qubits = count(qubits, crate::interop::MAX_QUBITS)?;
     let gates = count(gates, crate::interop::MAX_GATES)?;
-    Ok(OpenQasmResources {
+    Ok(Ok(OpenQasmResources {
         exact_work: count(work, crate::contract::DEFAULT_EXACT_WORK)?,
         qubits,
         resets: count(resets, qubits)?,
@@ -193,7 +199,7 @@ fn response(bytes: &[u8], edition: Edition) -> Result<OpenQasmResources> {
         swaps: count(swaps, gates)?,
         t_gates: count(t_gates, gates)?,
         measurements: count(measurements, qubits)?,
-    })
+    }))
 }
 
 #[cfg(test)]

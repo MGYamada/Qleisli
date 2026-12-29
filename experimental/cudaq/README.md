@@ -10,6 +10,14 @@ This source-only experiment carries no compatibility promise. Its numerical
 results are outside the trusted boundary and cannot certify a program, target,
 resource claim or release. It consumes only files written by `qleisli emit-ir`.
 
+The CLI cannot emit a separate typed checking frame. This excludes
+programs that need one for a record or enum, a `clean` or `dirty` workspace
+or a `with_computed` oracle on a `Q<Bits<n>>` register, even if `run`
+returns a single bit. The same file restriction applies to `interop emit-llq`.
+The [export diagnostic](../../docs/src/reference/diagnostics.md#portable-artifact-verification)
+points to the responsible source and can suggest a direct OpenQASM export.
+This adapter cannot read that alternative format.
+
 ## Run from a checkout
 
 Use a matching Qleisli CLI and [native Lean checker](../../README.md) with

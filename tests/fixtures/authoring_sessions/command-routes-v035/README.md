@@ -28,6 +28,15 @@ The current comparison reads only the final sources and its fixed wrappers.
   only the corrected bit to distinguish temporary width from result width.
 - The unreachable-control pair adds only a helper to [the original](plain.qli).
   [The helper](unused.qli) acts on a register, and never runs on this input.
+- [Named arms](qif-named.qli) reproduce [#1479](https://github.com/MGYamada/Qleisli/issues/1479).
+  The original `run --entry=main::main --module=main=main.qli --ir-profile=auto`
+  refused at `main.qli:3:18` with `sized preparation profile: unsupported runtime expression`.
+  [One block](qif-block.qli) and [matching](qmatch.qli) gave the same two
+  equiprobable results as project execution, `01` and `10`. The zero arm
+  flips the target, while the one arm leaves its zero input unchanged.
+- [Clean scratch](clean.qli) cancels the two scratch toggles before
+  flipping the data bit. The recorded result is one. All four new inputs
+  compare the closed measuring entry, including the QCP unitary exclusion.
 
 See [the Book](../../../../docs/src/reference/command-support.md) for the
 tested profiles and [CI instructions](../../../../.github/ci/README.md#command-support)

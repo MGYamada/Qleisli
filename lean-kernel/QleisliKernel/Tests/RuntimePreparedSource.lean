@@ -37,6 +37,17 @@ private def sibling := " observe fn read(q:Q<Bit>)->Bit{measure_z(q)}"
 #guard reached "" sibling "other" = some ["other"]
 #guard reached "" sibling "main" false = some []
 
+-- A fully qualified sibling call has no import declaration. Its exact
+-- original source is still required, even with the prelude disabled.
+private def qualified := " unitary fn call(q:Q<Bit>)->Q<Bit>{other::keep(q)}"
+#guard reached "" qualified = some ["main","other"]
+#guard reached "#![no_implicit_prelude] " qualified = some ["main","other"]
+#guard reached "" (sibling ++ qualified) = some ["main","std::prelude","other"]
+#guard reached "" qualified "other" = some ["other"]
+#guard reached "" qualified "main" false = some []
+#guard reached "" " // other::keep" = some ["main"]
+#guard reached "" " unitary fn call(q:Q<Bit>)->Q<Bit>{other::missing(q)}" = none
+
 def source : String := "#![no_implicit_prelude]\nunitary fn sign(q: Q<Bit>) -> Q<Bit> { phase[1,1](q) }\nunitary fn keep(q: Q<Bit>) -> Q<Bit> { q }\nmeaning Sign: Bit = reference(sign);\npub unitary fn route(q: Q<Bit>) -> Q<Bit> { checked_op(sign, Sign)(q) }\nfn main() -> Unit { () }\n"
 
 private def falseSource := source.replace "reference(sign)" "reference(keep)"

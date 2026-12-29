@@ -1676,7 +1676,12 @@ Terminal export refusals identify the zero-based Raw operation when
 available. A classical branch points to the feed-forward step even when
 a literal bit supplies its condition. Portable QIRF has no source map.
 When exporting QLI directly to OpenQASM or QIR, the CLI can also report
-the original expression location from the compiled project.
+the original expression location from the compiled project. For a failed
+bundled operation it prefers the call in project source and names the
+bundled target. After the first measurement or discard, a zero-input,
+zero-output `LiftBasis` with table `[0]` and no axes can transfer its
+empty owner. This emits no physical action. The usual terminal restrictions
+continue to apply to nonempty lifts.
 
 The output is UTF-8 [LLQ 1 Lean source](https://github.com/llvqm/llvqm-project/blob/ff6697d79368da4124a6c801933013730a3b4b58/docs/Guide.md)
 with the header `llq 1`, a closed `circuit : Circuit (Vector Bool n)` for

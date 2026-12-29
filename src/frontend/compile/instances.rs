@@ -116,7 +116,7 @@ pub(super) struct Context {
     pub body_work: super::work::SourceWork,
     pub owner: Option<Key>,
     pub finite_transform: bool,
-    pub project_library_call: Option<(Arc<str>, Span)>,
+    pub project_library_call: Option<(Arc<str>, Span, Key)>,
     pub current: Option<Arc<ClosedInstance>>,
     pub naturals: BTreeMap<BinderKey, u32>,
     active: BTreeSet<usize>,
@@ -139,7 +139,7 @@ pub(super) enum Expansion {
 }
 pub(super) struct Frame {
     _observation: Option<crate::frontend::work::Frame>,
-    project_library_call: Option<(Arc<str>, Span)>,
+    project_library_call: Option<(Arc<str>, Span, Key)>,
     checking: Option<Key>,
     owner: Option<Key>,
     current: Option<Arc<ClosedInstance>>,
@@ -592,7 +592,7 @@ impl Compiler<'_> {
         };
         let library_call = if let Some(caller) = caller {
             self.charge(module, span, caller.len() + 1)?;
-            Some((Arc::<str>::from(caller), span))
+            Some((Arc::<str>::from(caller), span, instance.definition))
         } else {
             self.concrete_context.project_library_call.clone()
         };

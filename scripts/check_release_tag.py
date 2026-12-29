@@ -84,10 +84,35 @@ def read_tag(tag, commit):
     return oid, signatures
 
 
-def verify(tag, commit, ssh_key, openpgp_fingerprint, remote_object, criteria_commit):
+def verify_candidate(tag, commit, approval_commit):
+    """Pin the independently reviewed approval, never the tagged tree's copy.
+
+    Release readiness authenticates the owner's decision. The offline tag
+    check consumes the exact approval revision pinned by that review.
+    """
+    from check_ratification_packet import json_object
+    from stable_readiness import approval_reference, bound_release_requirements
+
+    if (not re.fullmatch(r"[a-f0-9]{40}(?:[a-f0-9]{24})?", approval_commit)
+            or approval_commit == commit or git("cat-file", "-t", approval_commit).stdout != b"commit\n"):
+        raise ValueError("expected a separate full release approval commit")
+    approval_path = f"release/{tag}-requirements-approval.json"
+    requirements_path = f"release/{tag}-requirements.json"
+    record = json_object(git("show", f"{approval_commit}:{approval_path}").stdout, approval_path)
+    _, raw, approval = bound_release_requirements(
+        Path.cwd(), record.get("requirements_base"), approval_commit,
+        product_version=tag[1:], requirements_path=requirements_path,
+        approval_path=approval_path, candidate=commit)
+    approval_reference(approval, tag[1:])
+    if json_object(raw, requirements_path).get("candidate") != commit:
+        raise ValueError("tag target differs from the approved release candidate")
+
+
+def verify(tag, commit, ssh_key, openpgp_fingerprint, remote_object, criteria_commit, approval_commit):
     oid, signatures = read_tag(tag, commit)
     verify_release_files(tag, commit)
     signer = authorized_signer(tag, commit, criteria_commit)
+    verify_candidate(tag, commit, approval_commit)
     if openpgp_fingerprint is None:
         if signatures != [b"SSH SIGNATURE"]:
             raise ValueError("expected a single SSH signature")
@@ -124,6 +149,8 @@ def main():
     parser.add_argument("commit", help="full reviewed release commit ID")
     parser.add_argument("--criteria-commit", required=True,
                         help="reviewed ancestor containing release/TAG-signer.txt")
+    parser.add_argument("--approval-commit", required=True,
+                        help="independent reviewed commit containing the requirements approval")
     signer = parser.add_mutually_exclusive_group()
     signer.add_argument("--ssh-key", type=Path, help="one authorized signing public key")
     signer.add_argument("--openpgp-fingerprint", help="authorized signing key or subkey fingerprint")

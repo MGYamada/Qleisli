@@ -9,6 +9,7 @@ import json
 import math
 from pathlib import Path
 import unittest
+from unittest.mock import patch
 
 from check_route_matrix import (
     book_with_table, matrix, mixed_matrix, mixed_target, ratchet, read_record, require_mixed, summarize,
@@ -90,6 +91,38 @@ class Comparison(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "inconsistent matrix ceiling"):
             read_record(json.dumps(stale))
         self.assertEqual(ratchet(self.base, head, head), [])
+
+    def test_lifted_carrier_limit_needs_passing_cells_and_original_oracles(self):
+        observed = self.observations()
+        with patch.dict(LIMITS["selected"], carrier_bits=8):
+            contract = scope(ROOT)
+            head, errors = matrix(contract, observed)
+            self.assertIn("word8/entry-check-R_3: required support refused", errors)
+            self.assertTrue(ratchet(self.base, head, head))
+            for p in profiles(CASES_BY_NAME["word8"]):
+                if p.route in ("entry", "qlt", "doc"):
+                    observed["word8"][p.key] = dict(status="accepted")
+            head, errors = matrix(contract, observed)
+            self.assertFalse(errors, errors)
+            self.assertEqual(ratchet(self.base, head, head), [])
+            self.assertTrue(ratchet(head, self.base, self.base))
+            for mutation in (
+                lambda c: c["fixtures"]["word8"].update(expectation={"00000000": 1}),
+                lambda c: c["limits"]["comparison"].update(absolute_tolerance=0.5),
+                lambda c: c["limits"]["selected"].update(typed_word_bits=12),
+                lambda c: c["limits"]["selected"].update(producer_work=200_000),
+            ):
+                altered = deepcopy(head)
+                mutation(altered["scope"])
+                self.assertTrue(ratchet(self.base, altered, altered))
+
+    def test_applicable_cell_cannot_be_excluded_even_if_still_passing(self):
+        head = deepcopy(self.base)
+        head["scope"]["fixtures"]["word6"]["applicable"]["entry-check-R_3"] = "new exclusion"
+        self.assertIn("removed or changed comparison scope for word6", ratchet(self.base, head, head))
+        head = deepcopy(self.base)
+        head["scope"]["limits"]["selected"]["carrier_bits"] = 8
+        self.assertIn("changed comparison scope for limits", ratchet(self.base, head, head))
 
     def test_old_inputs_and_profiles_cannot_be_weakened(self):
         for mutate in (

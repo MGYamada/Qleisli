@@ -688,3 +688,43 @@ fn expensive_expansion_is_scoped_even_near_the_project_ceiling() {
     assert!(reachable.contains("spare::") || reachable.contains("live::"));
     assert!(!reachable.contains("outside main::main's source dependencies"));
 }
+
+#[test]
+#[cfg_attr(
+    not(qleisli_native_tests),
+    ignore = "native-kernel gate: requires QLEISLI_KERNEL"
+)]
+fn contract_requests_and_work_refusals_belong_to_the_original_caller() {
+    let gates = (0..12)
+        .map(|i| format!("h(excl q[{}]); ", i % 6))
+        .collect::<String>();
+    let root = SourceRoot::new(&format!(
+        "unitary fn one(q: Q<Bits<6>>) -> Q<Bits<6>> {{ {gates}q }}
+unitary fn two(q: Q<Bits<6>>) -> Q<Bits<6>> {{ {gates}q }}
+pub unitary fn caller(q: Q<Bits<6>>) -> Q<Bits<6>> {{ apply_contract(one, two, q) }}
+fn main() -> Bit {{ 0 }}"
+    ));
+    for (result, refused) in [
+        (
+            report(selected(&root.0, "caller").arg("--ir-profile=raw"), 1),
+            "native_exact",
+        ),
+        (report(cli().arg("check").arg(&root.0), 1), "exact_work"),
+    ] {
+        let native = row(&result, "native_exact");
+        let total = field(native, "request_total");
+        let preceding = result.split_once(native).unwrap().0;
+        let contributors = preceding.rsplit_once(r#""contributors":["#).unwrap().1;
+        let mut sum = 0;
+        for record in contributors.split("},{") {
+            let used = field(record, "used");
+            sum += used;
+            if record.contains(r#""function":"main::caller""#) {
+                assert!(used > total / 2, "{record}");
+            }
+        }
+        assert!(contributors.contains(r#""function":"main::caller""#));
+        assert_eq!(sum, total);
+        assert!(row(&result, refused).contains(r#""requested_by":"main::caller at main:3:1""#));
+    }
+}

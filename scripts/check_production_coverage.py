@@ -2616,7 +2616,7 @@ PATHS['finite-coefficient-selection'] = path_rule(
             '.bind_with_caller(native, caller.cloned())']),
         ('src/bin/qleisli/interop.rs', [
             'kernel.with_coefficient_paradigm(paradigm.unwrap_or(DEFAULT_COEFFICIENT_PARADIGM))',
-            'project.compile_with_kernel(&kernel)?', 'load(format, root, &selected_kernel(edition)?)?',
+            'let kernel = selected_kernel(project.edition())?', '.compile_entry_with_related(&kernel)', 'load(format, root, &selected_kernel(edition)?)?',
             'let coefficient = program.coefficient_paradigm()', 'with_coefficient_paradigm(result, coefficient)']),
         ('src/interchange/process.rs', ['sha256(&request)', 'strip_prefix(frame.as_bytes())']),
     ], [('tests/cli_json.rs', 'project_and_raw_commands_report_the_lean_selected_coefficient_domain'),

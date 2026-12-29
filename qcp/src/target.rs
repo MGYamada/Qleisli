@@ -72,14 +72,12 @@ pub(super) fn attach(report: &mut Report, checked: &NativeChecked) -> Result<(),
     let bytes = json::encode(&artifact)?;
     let emitted = json::parse(&bytes)?;
     let ops = emitted.field("gates")?.array()?;
-    let t = ops
-        .iter()
-        .filter(|op| {
-            op.field("op")
-                .and_then(Value::text)
-                .is_ok_and(|k| k == Kind::T.name())
-        })
-        .count() as u64;
+    let mut t = 0u64;
+    for op in ops {
+        if [Kind::T.name(), Kind::Tdg.name()].contains(&op.field("op")?.text()?) {
+            t += 1;
+        }
+    }
     let depth = next.into_iter().max().unwrap_or(0);
     let digest = sha256(&bytes);
     let binding = sha256(&json::encode(&Value::object([

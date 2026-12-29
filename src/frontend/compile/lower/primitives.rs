@@ -154,6 +154,12 @@ impl Lowerer<'_, '_> {
             }
             PrimitiveId::GlobalPhaseEighth => {
                 let value = args.pop().expect("one argument");
+                if self.compiler.force_typed_root {
+                    self.compiler
+                        .schedule_sites
+                        .scalar
+                        .get_or_insert_with(|| (module.to_owned(), span));
+                }
                 let slot =
                     self.quantum_argument(module, span, &value, false, source_args.first())?;
                 self.raw.scalar_eighth(slot).map_err(|failure| {

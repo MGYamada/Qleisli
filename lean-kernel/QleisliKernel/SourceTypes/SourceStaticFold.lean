@@ -58,7 +58,7 @@ def read (sources : Sources) (caller : String) (naturals : PhaseApplication.Natu
         | none => pure none
         | some state => do
           guard (state.owner == caller) .request
-          let (environment,_) ← GenericLexicalNatural.underFold state.prepared state.environment scope index
+          let (environment,_) ← GenericLexicalNatural.underFold state.prepared state.environment scope written.parts.index
             written.start written.stop
           pure (some {state with environment})
       let rows ← NaturalRows.bindings sources caller naturals.helpers.val (start.bindings.val ++ stop.bindings.val)

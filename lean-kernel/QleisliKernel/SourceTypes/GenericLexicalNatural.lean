@@ -44,7 +44,7 @@ structure Environment {sources owner name tokens}
     WorkM (NaturalNormalize.Result names (NaturalHelpers.interpretation prepared.helpers bindings)
       meaning (fuel+1) (.name path))
   variables : Nat
-  foldIndices : List String
+  foldIndices : List LocatedToken
   aliases : List String
   guards : List Guard
   guardsHeld : ∀ values,meaning values → ∀ guard ∈ guards,guard.Holds values
@@ -196,7 +196,8 @@ def underPredicate {sources owner name tokens prepared environment scope predica
 outer context. The new coordinate never changes an enclosing name's value. -/
 def underFold {sources owner name tokens}
     (prepared : StaticNatural.Prepared sources owner name tokens) (environment : Environment prepared)
-    (scope : List String) (index : String) (start stop : Expr) : WorkM (Environment prepared × List (Path × NaturalCatalog.Key)) := do
+    (scope : List String) (binder : LocatedToken) (start stop : Expr) : WorkM (Environment prepared × List (Path × NaturalCatalog.Key)) := do
+  let index := binder.text
   guard (!scope.contains index) .request
   let first ← read prepared environment scope start
   let last ← read prepared environment scope stop
@@ -230,7 +231,7 @@ def underFold {sources owner name tokens}
             simp only [names,same,ite_false]
             exact computed
           · simpa only [widened,StaticFoldBounds.widen_evaluate] using meaning⟩),
-    variables+1,index :: environment.foldIndices,environment.aliases,environment.guards,
+    variables+1,binder :: environment.foldIndices,environment.aliases,environment.guards,
     fun values held => environment.guardsHeld values held.1⟩
   return (next,first.bindings ++ last.bindings)
 
@@ -239,6 +240,17 @@ structure SomeEnvironment (sources : Sources) where
   name : String
   prepared : StaticNatural.Prepared sources owner name ["0"]
   environment : Environment prepared
+
+/-- underFold appends one coefficient after the existing coordinates. The
+lexical stack stores the innermost index first. Use each original binder's
+byte offset above all mixed header ordinals, so sibling folds spelling the
+same name do not share a key. No concrete iteration is chosen here. -/
+def SomeEnvironment.frame {sources} (state : SomeEnvironment sources) : NaturalFrames.Frame :=
+  let header := StaticHeaders.frame state.prepared.original
+  let offset := state.prepared.original.header.formals.length
+  let indices := state.environment.foldIndices.reverse.map fun binder =>
+    (⟨⟨state.owner,state.name⟩,offset+binder.span.startByte,binder.text⟩ : NaturalFrames.Binder)
+  ⟨header.binders ++ indices⟩
 
 def validate {sources : Sources} (state : SomeEnvironment sources) (caller : String) (scope : List String) (expression : Expr) :
     WorkM Unit := do

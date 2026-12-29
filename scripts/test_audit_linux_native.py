@@ -16,6 +16,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
+import rust_notices
 from audit_linux_native import (
     EXECUTABLES, GMP_NAME, GMP_PATH, LOADER_NAME, RUNPATH, TARGET, audit,
     file_record, parse_elf, parse_startup, read_policy, run,
@@ -193,6 +194,7 @@ class LinuxPackageTests(unittest.TestCase):
             root = Path(temporary)
             staging = root / "stage"
             files = {name: b"license text" for name in LICENSES}
+            files[rust_notices.PAYLOAD] = rust_notice_fixture(root)
             files.update({EXECUTABLES[0]: b"compiler", EXECUTABLES[1]: b"checker"})
             for name in ("LICENSE", "NOTICE"):
                 (root / name).write_bytes(name.encode())
@@ -202,12 +204,21 @@ class LinuxPackageTests(unittest.TestCase):
                 path.parent.mkdir(parents=True, exist_ok=True)
                 path.write_bytes(data)
             cli_hash, kernel_hash = (digest(files[name]) for name in EXECUTABLES)
+            notice = staging / rust_notices.PAYLOAD
+            notice.chmod(0o644)
             captured = capture_payload(root, staging, cli_hash, kernel_hash)
             self.assertEqual({name: item.data for name, item in captured.items()}, files)
             with self.assertRaisesRegex(DistributionError, "executable bytes differ"):
                 capture_payload(root, staging, kernel_hash, cli_hash)
             (staging / "share/licenses/Qleisli/NOTICE").write_bytes(b"different")
             with self.assertRaisesRegex(DistributionError, "NOTICE differs"):
+                capture_payload(root, staging, cli_hash, kernel_hash)
+            (staging / "share/licenses/Qleisli/NOTICE").write_bytes(b"NOTICE")
+            notice.write_bytes(files[rust_notices.PAYLOAD].replace(b"rustix", b"absent"))
+            with self.assertRaisesRegex(DistributionError, "Rust dependency notices"):
+                capture_payload(root, staging, cli_hash, kernel_hash)
+            notice.unlink()
+            with self.assertRaisesRegex(DistributionError, "missing paired payload files"):
                 capture_payload(root, staging, cli_hash, kernel_hash)
 
     def test_archive_is_deterministic_and_retains_modes(self):
@@ -227,6 +238,14 @@ class LinuxPackageTests(unittest.TestCase):
             changed = dict(files, **{EXECUTABLES[1]: File(b"changed", 0o755)})
             with self.assertRaisesRegex(DistributionError, "tracked bytes changed"):
                 read_archive(left, prefix, expected=changed)
+
+
+def rust_notice_fixture(source):
+    for name in ("Cargo.lock", rust_notices.SOURCE):
+        path = source / name
+        path.parent.mkdir(exist_ok=True, parents=True)
+        path.write_bytes((rust_notices.ROOT / name).read_bytes())
+    return (source / rust_notices.SOURCE).read_bytes()
 
 
 class LinuxPublicArchiveTests(unittest.TestCase):
@@ -282,6 +301,7 @@ class LinuxPublicArchiveTests(unittest.TestCase):
         output.mkdir()
         files = dict(self.files)
         files.update({name: File(b"test license") for name in LICENSES})
+        files[rust_notices.PAYLOAD] = File(rust_notice_fixture(self.source))
         for name in ("LICENSE", "NOTICE"):
             (self.source / name).write_bytes(name.encode())
             files[f"share/licenses/Qleisli/{name}"] = File(name.encode())
@@ -553,6 +573,10 @@ class NativeStartupAuditTests(unittest.TestCase):
             path = self.payload / name
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_bytes(path.name.encode())
+        notice = self.payload / rust_notices.PAYLOAD
+        notice.parent.mkdir(parents=True, exist_ok=True)
+        notice.write_bytes(rust_notice_fixture(source))
+        notice.chmod(0o644)
         raw = json.dumps(self.policy).encode()
         cli_hash, kernel_hash = (file_record(self.payload / name)[0]["sha256"] for name in EXECUTABLES)
         with patch("rehearse_linux_package.clean_candidate", return_value={"commit": "a" * 40}):

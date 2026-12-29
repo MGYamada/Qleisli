@@ -454,8 +454,10 @@ mod tests {
                 span: Span::new(start, start + 1),
                 instance: None,
             },
+            library_call: None,
             circuit: None,
             recursive_put: None,
+            parked_call: None,
         };
         let sources = OperationSources::from([
             (vec![1], source(10)),

@@ -207,7 +207,7 @@ impl Prepared {
                 source_instrument_calls: Arc::from([]),
                 source_pure_equations: Arc::from([]),
                 source_computed_normalizations: Arc::from([]),
-                specialization_origins: Arc::default(),
+                origin: Arc::default(),
                 source_context: None,
                 retained_request: RetainedRequest::None,
             },
@@ -900,7 +900,7 @@ pub struct AcceptedProgram {
     // neither execution input nor a whole-source preservation certificate.
     source_computed_normalizations: Arc<[Arc<super::finite_leaf::SourceUnitaryEquation>]>,
     // Source-only diagnostics for top-level Raw operations and their circuit steps.
-    specialization_origins: Arc<SpecializationOrigins>,
+    origin: Arc<SourceOrigins>,
     // Actual source lowering coordinates stay with the same prepared Raw body.
     // They are untrusted proposals consumed only by the enclosing qmatch gate.
     source_context: Option<Arc<super::qmatch::ContextSubject>>,
@@ -923,14 +923,34 @@ type SpecializationOrigin = (String, crate::frontend::ast::Span, Arc<str>);
 pub(crate) struct SpecializationSource {
     pub(crate) operation: Option<SpecializationOrigin>,
     pub(crate) ordinary: Option<(String, crate::frontend::ast::Span)>,
+    pub(crate) library_call: Option<(Arc<str>, crate::frontend::ast::Span, Arc<str>)>,
     pub(crate) steps: std::collections::BTreeMap<usize, SpecializationOrigin>,
 }
 
-pub(crate) type SpecializationOrigins = std::collections::BTreeMap<usize, SpecializationSource>;
+#[derive(Default, Debug)]
+struct SourceOrigins {
+    operations: std::collections::BTreeMap<usize, SpecializationSource>,
+    typed_export: Option<SpecializationOrigin>,
+}
 
 impl AcceptedProgram {
-    pub(crate) fn retain_specialization_origins(mut self, origins: SpecializationOrigins) -> Self {
-        self.specialization_origins = Arc::new(origins);
+    /// Source-only context for an unsupported portable export. The fields
+    /// carry no acceptance evidence and never come from a foreign artifact.
+    #[doc(hidden)]
+    pub fn typed_export_origin(&self) -> Option<(&str, crate::frontend::ast::Span, &str)> {
+        let (module, span, construct) = self.origin.typed_export.as_ref()?;
+        Some((module, *span, construct))
+    }
+
+    pub(crate) fn retain_source_origins(
+        mut self,
+        operations: std::collections::BTreeMap<usize, SpecializationSource>,
+        typed_export: Option<SpecializationOrigin>,
+    ) -> Self {
+        self.origin = Arc::new(SourceOrigins {
+            operations,
+            typed_export,
+        });
         self
     }
 
@@ -942,11 +962,7 @@ impl AcceptedProgram {
         &self,
         operation: usize,
     ) -> Option<(&str, crate::frontend::ast::Span, &str)> {
-        let (module, span, label) = self
-            .specialization_origins
-            .get(&operation)?
-            .operation
-            .as_ref()?;
+        let (module, span, label) = self.origin.operations.get(&operation)?.operation.as_ref()?;
         Some((module.as_str(), *span, label.as_ref()))
     }
 
@@ -956,12 +972,21 @@ impl AcceptedProgram {
         &self,
         operation: usize,
     ) -> Option<(&str, crate::frontend::ast::Span, &str)> {
-        let (module, span) = self
-            .specialization_origins
-            .get(&operation)?
-            .ordinary
-            .as_ref()?;
+        let (module, span) = self.origin.operations.get(&operation)?.ordinary.as_ref()?;
         Some((module.as_str(), *span, "main::main"))
+    }
+
+    pub(crate) fn library_call_origin(
+        &self,
+        operation: usize,
+    ) -> Option<(&str, crate::frontend::ast::Span, &str)> {
+        let (module, span, target) = self
+            .origin
+            .operations
+            .get(&operation)?
+            .library_call
+            .as_ref()?;
+        Some((module, *span, target))
     }
 
     pub(crate) fn circuit_specialization_origin(
@@ -969,7 +994,7 @@ impl AcceptedProgram {
         operation: usize,
         steps: std::ops::Range<usize>,
     ) -> Option<(&str, crate::frontend::ast::Span, &str)> {
-        let origins = &self.specialization_origins.get(&operation)?.steps;
+        let origins = &self.origin.operations.get(&operation)?.steps;
         let origin = origins.get(&steps.start)?;
         if steps.is_empty()
             || !steps
@@ -991,7 +1016,7 @@ impl AcceptedProgram {
         if let Some(origin) = self.specialization_origin(operation) {
             return Some(origin);
         }
-        let origins = &self.specialization_origins.get(&operation)?.steps;
+        let origins = &self.origin.operations.get(&operation)?.steps;
         if step_count == 0 || origins.len() != step_count {
             return None;
         }

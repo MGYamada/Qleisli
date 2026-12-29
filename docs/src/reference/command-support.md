@@ -27,8 +27,9 @@ The first table uses `R_3` on project, named and QCP commands. QLT and the
 finite documentation runner use their own fixed profiles with the same
 eighth-turn restriction. The other tables use `R_infty`. QCP measures the
 pure operation called by `main`, normally `main::apply` and for `wrapped`
-the entry `main::wrapped`. Where there is no such operation, the probe
-submits `main::main` itself. Every input is closed, with no static arguments.
+the entry `main::wrapped`. For the measured control, coherent branch,
+`clean` and affine examples the probe submits `main::main` itself.
+Every input is closed, with no static arguments.
 
 <!-- route-matrix:start -->
 
@@ -42,6 +43,10 @@ CI counts **3 mismatches** across the following command profiles.
 | [computed](https://github.com/MGYamada/Qleisli/blob/main/tests/fixtures/authoring_sessions/command-routes-v035/computed.qli) | S | S | S | S | S | S | S | S | S |
 | [wrapped](https://github.com/MGYamada/Qleisli/blob/main/tests/fixtures/authoring_sessions/command-routes-v035/wrapped.qli) | S | S | S | S | S | S | S | S | S |
 | [if](https://github.com/MGYamada/Qleisli/blob/main/tests/fixtures/authoring_sessions/command-routes-v035/if.qli) | S | S | S | S | S | S | N | N | S |
+| [qif-named](https://github.com/MGYamada/Qleisli/blob/main/tests/fixtures/authoring_sessions/command-routes-v035/qif-named.qli) | S | S | S | S | S | S | N | N | S |
+| [qif-block](https://github.com/MGYamada/Qleisli/blob/main/tests/fixtures/authoring_sessions/command-routes-v035/qif-block.qli) | S | S | S | S | S | S | N | N | S |
+| [qmatch](https://github.com/MGYamada/Qleisli/blob/main/tests/fixtures/authoring_sessions/command-routes-v035/qmatch.qli) | S | S | S | S | S | S | N | N | S |
+| [clean](https://github.com/MGYamada/Qleisli/blob/main/tests/fixtures/authoring_sessions/command-routes-v035/clean.qli) | S | S | S | S | S | S | N | N | S |
 | [word6](https://github.com/MGYamada/Qleisli/blob/main/tests/fixtures/authoring_sessions/command-routes-v035/word6.qli) | S | S | S | C | C | C | N | N | C |
 | [narrow7](https://github.com/MGYamada/Qleisli/blob/main/tests/fixtures/authoring_sessions/command-routes-v035/narrow7.qli) | S | S | S | C | C | C | N | N | C |
 | [word8](https://github.com/MGYamada/Qleisli/blob/main/tests/fixtures/authoring_sessions/command-routes-v035/word8.qli) | S | S | S | N | N | N | N | N | N |
@@ -62,6 +67,10 @@ CI counts **3 mismatches** across the following command profiles.
 | [computed](https://github.com/MGYamada/Qleisli/blob/main/tests/fixtures/authoring_sessions/command-routes-v035/computed.qli) | S | S | S | S | S | S |
 | [wrapped](https://github.com/MGYamada/Qleisli/blob/main/tests/fixtures/authoring_sessions/command-routes-v035/wrapped.qli) | S | S | S | S | S | S |
 | [if](https://github.com/MGYamada/Qleisli/blob/main/tests/fixtures/authoring_sessions/command-routes-v035/if.qli) | S | S | S | S | S | N |
+| [qif-named](https://github.com/MGYamada/Qleisli/blob/main/tests/fixtures/authoring_sessions/command-routes-v035/qif-named.qli) | S | S | S | S | S | N |
+| [qif-block](https://github.com/MGYamada/Qleisli/blob/main/tests/fixtures/authoring_sessions/command-routes-v035/qif-block.qli) | S | S | S | S | S | N |
+| [qmatch](https://github.com/MGYamada/Qleisli/blob/main/tests/fixtures/authoring_sessions/command-routes-v035/qmatch.qli) | S | S | S | S | S | N |
+| [clean](https://github.com/MGYamada/Qleisli/blob/main/tests/fixtures/authoring_sessions/command-routes-v035/clean.qli) | S | S | S | S | S | N |
 | [word6](https://github.com/MGYamada/Qleisli/blob/main/tests/fixtures/authoring_sessions/command-routes-v035/word6.qli) | S | S | S | C | C | N |
 | [narrow7](https://github.com/MGYamada/Qleisli/blob/main/tests/fixtures/authoring_sessions/command-routes-v035/narrow7.qli) | S | S | S | C | C | N |
 | [word8](https://github.com/MGYamada/Qleisli/blob/main/tests/fixtures/authoring_sessions/command-routes-v035/word8.qli) | S | S | S | N | N | N |
@@ -123,6 +132,11 @@ whole example. The second counts the phase operation once.
 qleisli run --entry=main::main --module=main=main.qli --ir-profile=hierarchy --paradigm=R_infty --format=json
 qleisli profile . --entry=main::apply --paradigm=R_infty --format=json
 ```
+
+**Coherent control and scratch.** Both `qif` spellings and `qmatch` give
+`01` and `10` with equal probabilities. The zero arm flips the target.
+The `clean` example restores its scratch qubit and returns `1`.
+The QCP columns check rejection of the closed measuring entries.
 
 **Measured control.** The `if` example measures the flag and the selected
 qubit. Only `00` and `11` occur, each with probability one half. In the

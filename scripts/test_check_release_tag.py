@@ -6,6 +6,7 @@ Copyright 2026 Qleisli Project Contributors. SPDX-License-Identifier: Apache-2.0
 import base64
 from contextlib import chdir
 import hashlib
+import json
 import os
 from pathlib import Path
 import subprocess
@@ -49,6 +50,19 @@ class InstallationGuide(unittest.TestCase):
         self.assertIn("a" * 40, guide)
         self.assertNotIn("@VERSION@", guide)
 
+    def test_installer_signer_and_tag_key_have_distinct_checks(self):
+        root = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        for _, suffix in render_install.PACKAGES:
+            (root / f"qleisli-0.3.5-{suffix}").write_bytes(b"abc")
+        guide = render_install.render("0.3.5", "a" * 40, root)
+        self.assertIn(f"/blob/{'a' * 40}/release/v0.3.5-signer.txt", guide)
+        self.assertIn("[release notes](https://github.com/MGYamada/Qleisli/releases/tag/v0.3.5)", guide)
+        self.assertIn("This guide does not specify an approved Apple team", guide)
+        self.assertIn("pkgutil --check-signature", guide)
+        self.assertIn("spctl --assess", guide)
+        self.assertNotIn("Check the approved Developer ID", guide)
+        self.assertNotIn("approved signing-key fingerprint", guide)
+
 
 class ReleaseTag(unittest.TestCase):
     def setUp(self):
@@ -69,8 +83,26 @@ class ReleaseTag(unittest.TestCase):
         self.git("add", "Cargo.toml", "CHANGELOG.md")
         self.git("commit", "-qm", "Candidate")
         self.commit = self.git("rev-parse", "HEAD")
+        self.approval = self.approve(self.commit)
         self.git("config", "gpg.format", "ssh")
         self.git("config", "user.signingkey", str(self.root / "approved"))
+
+    def approve(self, candidate, *, digest=None):
+        raw = json.dumps(dict(candidate=candidate, product_version=TAG[1:], lineage="independent-review")).encode()
+        (self.root / f"release/{TAG}-requirements.json").write_bytes(raw)
+        self.git("add", "release")
+        self.git("commit", "-qm", "Review separate candidate requirements")
+        record = dict(format="qleisli.stable-requirements-approval", version=1, product_version=TAG[1:],
+                      requirements_base=self.git("rev-parse", "HEAD"),
+                      requirements_sha256=digest or hashlib.sha256(raw).hexdigest(),
+                      decision="approved-before-release", approver="MGYamada",
+                      record="https://github.com/MGYamada/Qleisli/pull/1#issuecomment-1")
+        (self.root / f"release/{TAG}-requirements-approval.json").write_text(json.dumps(record))
+        self.git("add", "release")
+        self.git("commit", "-qm", "Record fixture approval")
+        approval = self.git("rev-parse", "HEAD")
+        self.git("checkout", "-q", "--detach", self.commit)
+        return approval
 
     def git(self, *args):
         return subprocess.check_output(["git", *args], cwd=self.root, env=self.env, text=True).strip()
@@ -86,7 +118,8 @@ class ReleaseTag(unittest.TestCase):
 
     def check(self, *flags, tag=TAG, commit=None, key=None, error=None):
         result = subprocess.run(
-            [sys.executable, CHECK, tag, commit or self.commit, "--criteria-commit", self.criteria, "--ssh-key", key or self.key, *flags],
+            [sys.executable, CHECK, tag, commit or self.commit, "--criteria-commit", self.criteria,
+             "--approval-commit", self.approval, "--ssh-key", key or self.key, *flags],
             cwd=self.root, env=self.env, text=True, capture_output=True,
         )
         if error:
@@ -104,7 +137,8 @@ class ReleaseTag(unittest.TestCase):
         self.git("-c", f"gpg.ssh.allowedSignersFile={allowed}", "tag", "-v", TAG)
         self.assertEqual(self.check(), oid)
         self.assertEqual(subprocess.check_output(
-            [sys.executable, CHECK, TAG, self.commit, "--criteria-commit", self.criteria],
+            [sys.executable, CHECK, TAG, self.commit, "--criteria-commit", self.criteria,
+             "--approval-commit", self.approval],
             cwd=self.root, env=self.env, text=True).strip(), oid)
         self.git("clone", "-q", "--bare", "--local", ".", "remote")
         self.git("remote", "add", "origin", str(self.root / "remote"))
@@ -120,6 +154,25 @@ class ReleaseTag(unittest.TestCase):
                  "-c", "user.email=release@example.invalid", "tag", "-a", TAG, "-m", "Different")
         self.assertEqual(self.git("-C", "remote", "rev-parse", TAG + "^{}"), self.commit)
         self.check("--remote-object", oid, error="exact verified tag object")
+
+    def test_same_version_and_signer_still_require_the_exact_approved_candidate(self):
+        original = self.commit
+        self.git("commit", "--allow-empty", "-qm", "Same version, new candidate")
+        self.commit = self.git("rev-parse", "HEAD")
+        self.signed()
+        self.check(error="approved release candidate")
+        self.approval = self.approve(self.commit)
+        self.check()
+        self.approval = self.approve(original)
+        self.check(error="approved release candidate")
+
+    def test_approval_pin_is_separate_and_binds_the_reviewed_bytes(self):
+        self.signed()
+        self.approval = self.approve(self.commit, digest="0" * 64)
+        self.check(error="exact requirements base and digest")
+        for value in (self.commit, self.commit[:8], "", "HEAD"):
+            self.approval = value
+            self.check(error="separate full release approval commit")
 
     def test_unsigned_and_lightweight(self):
         self.git("tag", "-a", TAG, "-m", "Unsigned")

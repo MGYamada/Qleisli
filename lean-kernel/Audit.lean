@@ -228,6 +228,16 @@ def check : CoreM Unit := do
         throwError "{name}: project initializer"
       if info.isUnsafe then throwError "{name}: unsafe project declaration"
       if info.isPartial then throwError "{name}: partial project declaration"
+      if (Compiler.isUnsafeRecName? name).isSome then
+        throwError "{name}: reserved compiler implementation name"
+      let projectDefault := fun (e : Expr) => e.isAutoParam && match e.appArg!.getAppFn.constName? with
+        | none => true
+        | some tactic => match env.getModuleIdxFor? tactic with
+          | none => true
+          | some i => ownedModule env.header.moduleNames[i]!
+      if (info.type.find? projectDefault).isSome ||
+          (info.value? true).any (fun value => (value.find? projectDefault).isSome) then
+        throwError "{name}: project autoParam tactic"
       if isNoncomputable env name then
         throwError "{name}: noncomputable project declaration"
       if (Compiler.getImplementedBy? env name).isSome then

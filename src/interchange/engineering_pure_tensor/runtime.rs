@@ -1,6 +1,8 @@
 //! Strict engineering-only process response; exact acceptance is a different protocol.
 // Copyright 2026 Qleisli Project Contributors. SPDX-License-Identifier: Apache-2.0
+use crate::interchange::process::TransportLimits;
 use std::path::Path;
+#[cfg(test)]
 use std::time::Duration;
 
 use super::Result;
@@ -12,6 +14,7 @@ fn response(bytes: &[u8]) -> Result<usize> {
         crate::edition::Edition::E2026,
         crate::interchange::native_context::Mode::EngineeringPureTensor,
     )
+    .and_then(|reply| reply.map_err(|rejection| rejection.diagnostic))
     .map(|value| value.exact_work)
 }
 
@@ -20,30 +23,30 @@ pub(super) fn check(
     packet: Vec<u8>,
     edition: crate::edition::Edition,
 ) -> Result<crate::interchange::native_context::WorkDecision> {
-    invoke_bound(executable, packet, Duration::from_secs(60), edition)
+    invoke_bound(executable, packet, TransportLimits::FINITE, edition)
 }
 
 #[cfg(test)]
 fn invoke(executable: &Path, packet: Vec<u8>, timeout: Duration) -> Result<usize> {
-    invoke_bound(executable, packet, timeout, crate::edition::Edition::E2026)
-        .map(|value| value.exact_work)
+    invoke_bound(
+        executable,
+        packet,
+        TransportLimits::FINITE.with_timeout(timeout),
+        crate::edition::Edition::E2026,
+    )
+    .map(|value| value.exact_work)
 }
 
 fn invoke_bound(
     executable: &Path,
     packet: Vec<u8>,
-    timeout: Duration,
+    limits: TransportLimits,
     edition: crate::edition::Edition,
 ) -> Result<crate::interchange::native_context::WorkDecision> {
     let mode = crate::interchange::native_context::Mode::EngineeringPureTensor;
-    crate::interchange::process::invoke(
-        executable,
-        packet,
-        mode.argument(),
-        timeout,
-        256,
-        |bytes| crate::interchange::native_context::engineering_response(bytes, edition, mode),
-    )
+    limits.invoke_decision(executable, packet, mode.argument(), |bytes| {
+        crate::interchange::native_context::engineering_response(bytes, edition, mode)
+    })
 }
 
 #[cfg(test)]
@@ -126,12 +129,12 @@ execution
         let fixture = Path::new(env!("CARGO_MANIFEST_DIR"))
             .join("tests/fixtures/verification_v030/native-edition-context/request-failure.py");
         for (case, expected) in [
-            ("failed-acceptance", "format"),
+            ("failed-acceptance", "io"),
             ("contract", "contract"),
             ("large-output", "limit"),
             ("sleep", "limit"),
             ("inherited-pipe", "limit"),
-            ("empty", "format"),
+            ("empty", "io"),
         ] {
             let executable = directory.join(case);
             symlink(&fixture, &executable).unwrap();

@@ -191,26 +191,52 @@ def diff(before, after, label):
                                            label + " (current)", lineterm="", n=2))
 
 
+def retained_scope(previous, actual):
+    """Allow a prior exclusion to become a tested success, never the reverse."""
+    old, new = previous["scope"], actual["scope"]
+    errors, widths = [], set()
+    for key in ("fixtures", "profiles"):
+        for name, row in old[key].items():
+            proposed = new[key].get(name, {})
+            if key == "fixtures" and "applicable" in proposed:
+                # New profiles have no predecessor. Every old cell keeps
+                # its scope or must now have passed the live command oracle.
+                comparable = {}
+                for p, reason in row["applicable"].items():
+                    now = proposed["applicable"].get(p)
+                    status = actual["cells"].get(name, {}).get(p)
+                    if isinstance(reason, str) and now is True and status == "accepted":
+                        comparable[p] = reason
+                        if old["profiles"][p]["route"] in ("entry", "qlt", "doc"):
+                            widths.add(row["word"])
+                    else:
+                        comparable[p] = now
+                proposed = dict(proposed, applicable=comparable)
+            if diff(row, proposed, name):
+                errors.append(f"removed or changed comparison scope for {name}")
+
+    # Only these two bounds define width exclusions. Never loosen tolerances,
+    # change a work budget or pay for a different limit with a passing cell.
+    selected = old["limits"]["selected"].copy()
+    for field in ("carrier_bits", "typed_word_bits"):
+        after = new.get("limits", {}).get("selected", {}).get(field)
+        if type(after) is int and any(selected[field] < width <= after for width in widths):
+            selected[field] = after
+    for key, value in old.items():
+        if key == "limits":
+            value = dict(value, selected=selected)
+        if key not in ("fixtures", "profiles") and diff(value, new.get(key), key):
+            errors.append(f"changed comparison scope for {key}")
+    return errors
+
+
 def ratchet(previous, recorded, actual):
     """Compare against both the immutable base and the proposed checked-in record."""
     errors = []
     if previous is not None:
-        old, new = previous["scope"], actual["scope"]
         if "m3_target" in previous and previous["m3_target"] != actual.get("m3_target"):
             errors.append("removed or changed the M3 target, retain its predecessor")
-        # New cases and profiles may be added. A replacement must retain its
-        # predecessor, including all flags, oracles, limits and exclusions.
-        for key, value in old.items():
-            if key in ("fixtures", "profiles"):
-                for name, row in value.items():
-                    proposed = new[key].get(name, {})
-                    if key == "fixtures" and "applicable" in proposed:
-                        proposed = dict(proposed, applicable={
-                            p: proposed["applicable"].get(p) for p in row["applicable"]})
-                    if diff(row, proposed, name):
-                        errors.append(f"removed or changed comparison scope for {name}")
-            elif diff(value, new.get(key), key):
-                errors.append(f"changed comparison scope for {key}")
+        errors.extend(retained_scope(previous, actual))
         if actual["ceiling"] > previous["ceiling"]:
             errors.append("mismatch count increased")
         added = sorted(set(actual["mismatches"]) - set(previous["mismatches"]))

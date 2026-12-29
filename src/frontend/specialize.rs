@@ -641,7 +641,7 @@ impl ParsedProgram {
     }
 
     /// Select the original-source runtime emitter for nominal declarations,
-    /// runtime branches, word coordinates, qmatch, inline qif, computed scopes,
+    /// runtime branches, word coordinates, qmatch, qif, computed scopes,
     /// workspace, mixed or declared access in this entry's lexical closure.
     /// Unsupported syntax refuses at its checking boundary.
     pub fn requires_typed_runtime_transport(&self, entry: &str) -> Result<bool> {

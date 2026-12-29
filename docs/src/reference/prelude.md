@@ -178,6 +178,9 @@ Rules:
   source byte, module and work limits.
 - Two names with one canonical target are the same declaration. The source
   snapshots keep the implicit opening and the reexport chain all the same.
+- The version 5 body check follows root-qualified calls in the other
+  declarations of each retained module. An extra `use` of the same module
+  is unnecessary.
 - When the host selects a reexported `main::main`, the project source
   receipts include the export chain. This holds even without a reference in
   a function body.
