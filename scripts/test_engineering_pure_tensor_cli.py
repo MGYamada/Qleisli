@@ -12,6 +12,7 @@ from pathlib import Path
 import subprocess
 import tempfile
 
+from engineering_source_fixture import source_receipts
 from test_engineering_pure_tensor_native import (
     FIXED, dependency_ideal, dyadic, encoded, independent_discriminator,
     parent, request, retained)
@@ -96,6 +97,20 @@ def live(cli, kernel):
             a, data = request(**options)
             invoke(a, data, True)
         invoke(actual, dependency_ideal(base), True)
+        # Price the four child graphs and both parents. Exactly 80 references
+        # fit. Adding the 81st to either parent must reject the entire request.
+        setup = copy.deepcopy(base)
+        for side in ('left', 'right'):
+            for key in ('actual_artifact', 'expected_artifact'):
+                program = json.loads(setup[side][key])
+                setup[side][key] = encoded(source_receipts(program, 16, 249_998)).decode()
+        ideal = json.loads(setup['expected_artifact'])
+        for left, right in [(8, 8), (8, 9), (9, 8)]:
+            setup['expected_artifact'] = encoded(source_receipts(ideal, right, 249_998)).decode()
+            check = invoke(source_receipts(actual, left, 249_998), setup, left + right == 16)
+            if left + right > 16:
+                failure = check['diagnostics'][0]
+                assert failure['code'] == 'limit' and '20250000' in failure['message'], failure
         for field in base:
             data = copy.deepcopy(base)
             del data[field]

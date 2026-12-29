@@ -59,7 +59,12 @@ pub(in crate::frontend::specialize) fn check(
                     .resolution
                     .declaration(obligation.definition)
                     .module;
-                Some(((implementation, specification), obligation.span, module))
+                Some((
+                    (implementation, specification),
+                    obligation.span,
+                    module,
+                    obligation.definition,
+                ))
             } else {
                 None
             }
@@ -153,8 +158,8 @@ pub(in crate::frontend::specialize) fn check(
     for id in targets {
         collector.target(id, Span::default())?;
     }
-    for (key, span, module) in requests {
-        collector.pair(key, span, module).map_err(|e| {
+    for (key, span, module, caller) in requests {
+        collector.pair(key, span, module, caller).map_err(|e| {
             e.in_module(
                 collector
                     .source
@@ -262,7 +267,11 @@ impl Collector<'_> {
             .position(|d| d.original == original)
             .ok_or_else(|| invalid(span, "original closed contract function is absent"))
     }
-    fn pair(&mut self, key: Key, span: Span, owner: ModuleId) -> Result<()> {
+    fn pair(&mut self, key: Key, span: Span, owner: ModuleId, caller: DefId) -> Result<()> {
+        // A named entry discharges contract obligations outside the ordinary
+        // lowering stack. Attribute the request and debit to the original
+        // occurrence, restoring the outer caller after nested checks.
+        let _frame = self.source.instantiation().program.work_frame(caller);
         self.charge(3, span)?;
         let checked = &self.source.instantiation().program.checked;
         let context = EffectContext::Module(owner);
@@ -610,8 +619,14 @@ impl Collector<'_> {
         }
         let requests = selected
             .iter()
-            .flat_map(|id| self.source.definitions()[*id].steps())
-            .filter_map(|step| {
+            .flat_map(|id| {
+                let declaration = &self.source.definitions()[*id];
+                declaration
+                    .steps()
+                    .iter()
+                    .map(move |step| (declaration.original, step))
+            })
+            .filter_map(|(caller, step)| {
                 step.contract()
                     .or_else(|| step.instrument_contract())
                     .map(|key| {
@@ -623,12 +638,12 @@ impl Collector<'_> {
                             .resolution
                             .module(step.module())
                             .expect("retained contract caller module");
-                        (key, step.span(), owner)
+                        (key, step.span(), owner, caller)
                     })
             })
             .collect::<Vec<_>>();
-        for (key, at, owner) in requests {
-            self.pair(key, at, owner)?;
+        for (key, at, owner, caller) in requests {
+            self.pair(key, at, owner, caller)?;
         }
         let meanings = check_operation_meanings_selected(
             self.source,

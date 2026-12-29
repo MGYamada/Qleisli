@@ -123,6 +123,15 @@ the context note on the next line in the form
 
 ### Portable artifact verification
 
+`emit-ir` and `interop emit-ir --input=qli` cannot preserve a separate
+typed checking frame. A record or enum in a helper can require that frame
+even when `main` returns `Bit`. Other examples include `clean` and `dirty`
+workspaces and `with_computed` on a `Q<Bits<n>>` register. A computed
+operation on a product can use a different route. The refusal identifies
+a source use and suggests `interop emit-qasm` when the terminal OpenQASM
+export succeeds. The experimental CUDA-Q and `interop emit-llq` file
+routes require portable QIRF. See the [transport boundary](production-boundary.md#ordinary-inputresult-requests).
+
 For `verify-ir`, `format` identifies malformed UTF-8, JSON, or schema in a
 QIRF artifact or caller request. `invalid_ir` identifies a failed structural
 check after decoding, such as an out-of-range dependency or a dependency
@@ -138,6 +147,9 @@ between the reply and the process status. A replayed reply for a different
 stream request also fails the digest check. These failures give no decision
 about the input. A correctly framed refusal bound to the request keeps its
 usual code on each route.
+This distinction also applies to `interop emit-qasm --resources` and to
+engineering comparisons. The Rust placement adapter reports an unusable
+checker reply as `InteropErrorKind::Project`.
 
 These diagnostic codes describe the failure shown to the caller. The typed
 admission outcome identifies whether the checker issued a refusal for the

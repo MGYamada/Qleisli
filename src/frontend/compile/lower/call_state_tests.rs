@@ -152,6 +152,8 @@ fn check_body_budget_refusal(warm_signature: bool) {
             compiler: &mut compiler,
             raw: RawState::new(),
             operation_sources: BTreeMap::new(),
+            recursive_call: None,
+            typed_site: Default::default(),
             instrument_calls: Vec::new(),
             nominal_qmatch: None,
             source_context: None,

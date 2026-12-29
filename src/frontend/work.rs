@@ -555,6 +555,26 @@ impl Meter {
 }
 
 impl Report {
+    /// The local graph uses one ordinary project pass. Attribute complete and
+    /// interrupted roots to their own modules, with all nested calls included
+    /// once. Read the enclosing total directly from the enforcing counter.
+    pub(crate) fn project_expansion(
+        &self,
+        mut visit: impl FnMut(&str, usize),
+    ) -> Option<(usize, usize, Option<usize>)> {
+        let entry = self.entries.last()?;
+        let (key, meter) = entry
+            .budgets
+            .iter()
+            .find(|(key, _)| key.name == "source_expansion" && key.unit == "work_units")?;
+        for root in &entry.roots {
+            if let Some(source) = entry.contributors.get(&root.id) {
+                visit(&source.module, root.source);
+            }
+        }
+        Some((key.limit, meter.used, meter.next))
+    }
+
     fn render(&self, success: bool) -> (String, Value) {
         let mut text = String::from("Work report\n");
         let shared = self

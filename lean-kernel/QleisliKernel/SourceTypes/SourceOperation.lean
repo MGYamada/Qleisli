@@ -180,10 +180,13 @@ def primitiveKind {sources caller scope tokens}
   | .primitive _ _ _ _ _ _ .globalPhaseEighth _ => some .globalPhaseEighth
   | _ => none
 
-/-- Existing direct contextual targets and runtime adjoint/control accept sealed unary gates using
-the actual complete target type. Static provider arguments and nested static
-constructor leaves do not gain this contextual exception. -/
-private def runtimePrimitive (sources : Sources) (caller : String) (scope : List String)
+/-- A direct contextual primitive, its inverse, controlled use or a single
+power uses the complete runtime target. Static provider arguments and nested
+static constructor leaves retain their independent rules. -/
+private def runtimePrimitive {sources caller callerName original}
+    (instantiation : @StaticInstantiation.Checked sources caller callerName original)
+    (entries : List NaturalHelpers.Entry) (environment : LexicalNatural.Environment entries)
+    (scope : List String) (genericState : Option (GenericLexicalNatural.SomeEnvironment sources))
     (target : Semantics.FiniteCarrier.Basis) (tokens : List LocatedToken) :
     WorkM (Option (Description × List (String × String))) := do
   if (CallName.readName tokens).isOk then
@@ -198,6 +201,15 @@ private def runtimePrimitive (sources : Sources) (caller : String) (scope : List
     | .error _ => pure none
     | .ok call =>
       match call.call.callee.map (·.text),call.call.arguments with
+      | ["power"],[argument,amount] =>
+        if !(CallName.readName argument.tokens).isOk then return none
+        let candidate ← CallName.read sources caller scope argument.tokens
+        let some kind := primitiveKind candidate | return none
+        guard (kind == .globalPhaseEighth || target == [.bit]) .request
+        let copies ← readCount instantiation entries environment scope amount.tokens genericState
+        let child : Description := ⟨[.primitive kind target],0⟩
+        return some (child.unary (fun index => .power index copies.value),
+          CallName.sourceRows candidate ++ copies.rows)
       | [constructor],[argument] =>
         if constructor != "adjoint" && constructor != "controlled" then pure none else
           match CallName.readName argument.tokens with
@@ -220,7 +232,7 @@ def proposalWithInstantiation {sources caller callerName original}
     (target : Option Semantics.FiniteCarrier.Basis) (tokens : List LocatedToken) : WorkM Description := do
   let primitive ← match target with
     | none => pure none
-    | some basis => runtimePrimitive sources caller scope basis tokens
+    | some basis => runtimePrimitive instantiation entries environment scope genericState basis tokens
   match primitive with
   | some (description,_) => pure description
   | none => buildWithInstantiation instantiation entries environment scope genericState 65 tokens
@@ -304,7 +316,7 @@ def proposalProvenanceWithInstantiation {sources caller callerName original}
     WorkM (Provenance sources caller scope tokens) := do
   let primitive ← match target with
     | none => pure none
-    | some basis => runtimePrimitive sources caller scope basis tokens
+    | some basis => runtimePrimitive instantiation entries environment scope genericState basis tokens
   match primitive with
   | some (_,rows) => pure ⟨rows,[]⟩
   | none => readProvenanceWithInstantiation instantiation entries environment scope genericState 65 tokens

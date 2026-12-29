@@ -480,6 +480,12 @@ impl<'a> Collection<'a> {
         })
     }
 
+    pub(super) fn instance(&self, module: &str) -> Option<&str> {
+        self.originals
+            .get(module)
+            .map(|original| original.id.owner.as_str())
+    }
+
     pub(super) fn diagnostic(&self, d: Diagnostic) -> Failure {
         let Some(location) = d.primary else {
             return Failure::new(d.code, d.message);

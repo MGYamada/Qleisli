@@ -14,7 +14,7 @@ namespace QleisliKernel.SourceTypes.GenericOperationSubstitute
 open Finite GenericOperation Semantics.SymbolicBasis Semantics.SourceAffine
 
 def callerFrame {sources} (application : ApplicationSource sources) : NaturalFrames.Frame :=
-  StaticHeaders.frame application.state.prepared.original
+  application.state.frame
 
 def calleeFrame {sources} (application : ApplicationSource sources) : NaturalFrames.Frame :=
   StaticHeaders.frame application.target
@@ -79,36 +79,85 @@ def readContext {sources} (application : ApplicationSource sources) : WorkM (Con
     else throw .request
   else throw .request
 
-structure BasisStep {sources} (application : ApplicationSource sources) where
+/-- A duty first created inside a callee fold can have more coordinates
+than the callee header. Preserve those lexical coordinates after every
+caller variable. They are never replaced with a chosen iteration. -/
+def locals {sources} (application : ApplicationSource sources) (input : Subject sources) :=
+  input.description.frame.binders.drop (calleeFrame application).binders.length
+
+def resultFrame {sources} (application : ApplicationSource sources) (input : Subject sources) :
+    NaturalFrames.Frame :=
+  ⟨(callerFrame application).binders ++ locals application input⟩
+
+private def pad : Nat → Form → Form
+  | 0,form => form
+  | count+1,form => StaticFoldBounds.widen (pad count form)
+
+theorem pad_evaluate (count : Nat) (form : Form) (values : Valuation) :
+    (pad count form).evaluate values = form.evaluate values := by
+  induction count with
+  | zero => rfl
+  | succ count ih => rw [pad,StaticFoldBounds.widen_evaluate,ih]
+
+def replacements {sources} (application : ApplicationSource sources) (input : Subject sources) : List Form :=
+  let extra := (locals application input).length
+  let outer := (callerFrame application).binders.length
+  application.naturalActuals.map (pad extra) ++
+    (List.range extra).map (fun index => coordinate (outer+extra) (outer+index))
+
+theorem local_evaluate {sources} (application : ApplicationSource sources) (input : Subject sources)
+    (index : Nat) (bound : index < (locals application input).length) (values : Valuation) :
+    NaturalSubstitute.replacementValues (replacements application input) values
+      (application.naturalActuals.length+index) = values ((callerFrame application).binders.length+index) := by
+  simp only [NaturalSubstitute.replacementValues,replacements]
+  rw [List.getElem?_append_right (by simp)]
+  simp [bound,coordinate_evaluate]
+
+/-- Only original, source-bound iteration coordinates may extend the
+header. Mixed Basis/Op substitution with an extra coordinate requires a
+separate lifting rule. No supplied closure is widened implicitly. -/
+private def validFrames {sources} (application : ApplicationSource sources) (input : Subject sources) : Bool :=
+  let frame := input.description.frame.binders
+  let extra := locals application input
+  frame == (calleeFrame application).binders ++ extra &&
+    input.description.nodeFrames.all (fun node => node.binders == frame) &&
+    (extra.isEmpty || (application.operationActuals.isEmpty && application.basisActuals.isEmpty &&
+      (resultFrame application input).binders.length ≤ 32 &&
+      input.suppliers.any (fun supplier =>
+        let state := supplier.2.state
+        state.owner == application.owner && state.name == application.name &&
+          state.frame.binders == frame)))
+
+structure BasisStep {sources} (application : ApplicationSource sources) (input : Subject sources) where
   original : Code
-  checked : SymbolicTypes.Substituted application.basisActuals application.naturalActuals original
+  checked : SymbolicTypes.Substituted application.basisActuals (replacements application input) original
   computed : ∃ before after,
-    (SymbolicTypes.substitute (callerFrame application).binders.length
-      application.basisActuals application.naturalActuals original).run before = (.ok checked,after)
+    (SymbolicTypes.substitute (resultFrame application input).binders.length
+      application.basisActuals (replacements application input) original).run before = (.ok checked,after)
 
-structure NaturalStep {sources} (application : ApplicationSource sources) where
+structure NaturalStep {sources} (application : ApplicationSource sources) (input : Subject sources) where
   original : Form
-  checked : NaturalSubstitute.Result original application.naturalActuals
+  checked : NaturalSubstitute.Result original (replacements application input)
   computed : ∃ before after,
-    (NaturalSubstitute.substitute (callerFrame application).binders.length original
-      application.naturalActuals).run before = (.ok checked,after)
+    (NaturalSubstitute.substitute (resultFrame application input).binders.length original
+      (replacements application input)).run before = (.ok checked,after)
 
-def basis {sources} (application : ApplicationSource sources) (code : Code) :
-    WorkM (BasisStep application) := do
-  let checked ← NaturalAffine.witness (SymbolicTypes.substitute (callerFrame application).binders.length
-    application.basisActuals application.naturalActuals code)
+def basis {sources} (application : ApplicationSource sources) (input : Subject sources) (code : Code) :
+    WorkM (BasisStep application input) := do
+  let checked ← NaturalAffine.witness (SymbolicTypes.substitute (resultFrame application input).binders.length
+    application.basisActuals (replacements application input) code)
   return ⟨code,checked.val,by with_reducible exact checked.property⟩
 
-def natural {sources} (application : ApplicationSource sources) (form : Form) :
-    WorkM (NaturalStep application) := do
-  let checked ← NaturalAffine.witness (NaturalSubstitute.substitute (callerFrame application).binders.length
-    form application.naturalActuals)
+def natural {sources} (application : ApplicationSource sources) (input : Subject sources) (form : Form) :
+    WorkM (NaturalStep application input) := do
+  let checked ← NaturalAffine.witness (NaturalSubstitute.substitute (resultFrame application input).binders.length
+    form (replacements application input))
   return ⟨form,checked.val,by with_reducible exact checked.property⟩
 
-structure NodeResult {sources} (application : ApplicationSource sources) where
+structure NodeResult {sources} (application : ApplicationSource sources) (input : Subject sources) where
   subject : Subject sources
-  bases : List (BasisStep application)
-  naturals : List (NaturalStep application)
+  bases : List (BasisStep application input)
+  naturals : List (NaturalStep application input)
 
 def roots {sources} (original : Subject sources) (index root : Nat) : List (Nat × Origin sources) :=
   (original.suppliers.filter (·.1 == index)).map (fun (_,origin) => (root,origin))
@@ -122,7 +171,7 @@ private def reserve {sources} (subjects : List (Subject sources)) : WorkM Unit :
 private def unary {sources} (application : ApplicationSource sources) (original : Subject sources)
     (index : Nat) (child : Subject sources) (constructor : Nat → Node) : WorkM (Subject sources) := do
   reserve [child]
-  guard (child.description.frame.binders == (callerFrame application).binders) .request
+  guard (child.description.frame.binders == (resultFrame application original).binders) .request
   let description := child.description.unary constructor
   return ⟨description,child.suppliers ++ roots original index description.root⟩
 
@@ -135,12 +184,12 @@ private def binary {sources} (original : Subject sources) (index : Nat)
     (index+left.description.nodes.length,origin)) ++ roots original index description.root⟩
 
 def readNode {sources} (application : ApplicationSource sources) (original : Subject sources)
-    (previous : List (Subject sources)) (index : Nat) (node : Node) : WorkM (NodeResult application) := do
+    (previous : List (Subject sources)) (index : Nat) (node : Node) : WorkM (NodeResult application original) := do
   exactWork (Exact.charge (16*(Meter.node node+actualFields application+
     original.suppliers.length+previous.length+1)*
-      ((callerFrame application).binders.length+application.target.header.formals.length+1)))
+      ((resultFrame application original).binders.length+application.target.header.formals.length+1)))
   let child (index : Nat) := lift (readOption previous[index]?)
-  let frame := callerFrame application
+  let frame := resultFrame application original
   match node with
   | .formal key =>
     match application.operationActuals.find? (·.original == key) with
@@ -152,15 +201,15 @@ def readNode {sources} (application : ApplicationSource sources) (original : Sub
       let description := Description.singleton frame (.formal key)
       return ⟨⟨description,roots original index 0⟩,[],[]⟩
   | .primitive kind target =>
-    let replaced ← basis application target
+    let replaced ← basis application original target
     let description := Description.singleton frame (.primitive kind replaced.checked.code)
     return ⟨⟨description,roots original index 0⟩,[replaced],[]⟩
   | .provider owner name bases naturals operations premises =>
     let bases ← bases.mapM fun (name,code) => do
-      let replaced ← basis application code
+      let replaced ← basis application original code
       pure (name,replaced)
     let naturals ← naturals.mapM fun (name,form) => do
-      let replaced ← natural application form
+      let replaced ← natural application original form
       pure (name,replaced)
     let operations ← operations.mapM fun (name,index) => do
       let value ← child index
@@ -182,7 +231,7 @@ def readNode {sources} (application : ApplicationSource sources) (original : Sub
   | .requested index' owner name =>
     return ⟨← unary application original index (← child index') (fun child => .requested child owner name),[],[]⟩
   | .power index' count =>
-    let replaced ← natural application count.form
+    let replaced ← natural application original count.form
     let subject ← unary application original index (← child index')
       (fun child => .power child ⟨replaced.checked.form,count.powerTwo⟩)
     return ⟨subject,[],[replaced]⟩
@@ -198,7 +247,7 @@ structure Step {sources} (application : ApplicationSource sources) (original : S
   node : Node
   actual : original.description.nodes[index]? = some node
   previous : List (Subject sources)
-  result : NodeResult application
+  result : NodeResult application original
   computed : ∃ before after,(readNode application original previous index node).run before = (.ok result,after)
 
 /-- The actual executable formal branch either inserts the whole selected
@@ -208,7 +257,7 @@ theorem Step.formal_result {sources application original} (step : @Step sources 
     {key : Parameter} (formal : step.node = .formal key) :
     step.result = match application.operationActuals.find? (·.original == key) with
       | some actual => ⟨⟨actual.subject,actual.suppliers⟩,[],[]⟩
-      | none => ⟨⟨Description.singleton (callerFrame application) (.formal key),roots original step.index 0⟩,[],[]⟩ := by
+      | none => ⟨⟨Description.singleton (resultFrame application original) (.formal key),roots original step.index 0⟩,[],[]⟩ := by
   obtain ⟨before,after,ran⟩ := step.computed
   rw [formal] at ran
   unfold readNode at ran
@@ -272,12 +321,15 @@ structure Result {sources} (application : ApplicationSource sources) (original :
 
 private def run {sources} (application : ApplicationSource sources) (original : Subject sources) :
     WorkM (Result application original) := do
-  exactWork (Exact.charge (Meter.rebuildWork original.description))
+  let extra := (locals application original).length
+  let staging := if extra == 0 then 0 else
+    16*(Meter.payload original.description+1)*(extra+1)*
+      (actualFields application+Meter.frame (callerFrame application)+original.suppliers.length+1)
+  exactWork (Exact.charge (Meter.rebuildWork original.description + staging))
   guard (!original.description.nodes.isEmpty && original.description.nodes.length ≤ 4096 &&
     original.description.root+1 == original.description.nodes.length &&
     original.description.nodeFrames.length == original.description.nodes.length &&
-    original.description.nodeFrames.all (fun frame => frame.binders == (calleeFrame application).binders) &&
-    original.description.frame.binders == (calleeFrame application).binders &&
+    validFrames application original &&
     original.description.nodes.zipIdx.all (fun (node,index) => node.children.all (· < index))) .request
   let (_previous,steps) ← (List.range original.description.nodes.length).foldlM
     (fun (previous,steps) index => do
@@ -482,7 +534,7 @@ theorem Checked.binary_children {sources application original} (checked : @Check
       let left ← lift (readOption parent.previous[l]?)
       let right ← lift (readOption parent.previous[r]?)
       let subject ← binary original parent.index left right constructor
-      pure (⟨subject,[],[]⟩ : NodeResult application)) : WorkM _).run start = (.ok parent.result,after) := by
+      pure (⟨subject,[],[]⟩ : NodeResult application original)) : WorkM _).run start = (.ok parent.result,after) := by
     cases kind <;> exact body
   obtain ⟨leftValue,_,readLeft,readRemaining⟩ := bind_success _ _ _ _ _ program
   obtain ⟨rightValue,_,readRight,buildRemaining⟩ := bind_success _ _ _ _ _ readRemaining
@@ -539,7 +591,7 @@ theorem Checked.unary_child {sources application original} (checked : @Checked s
   have program : ((do
       let value ← lift (readOption parent.previous[index]?)
       let subject ← unary application original parent.index value constructor
-      pure (⟨subject,[],[]⟩ : NodeResult application)) : WorkM _).run start = (.ok parent.result,after) := by
+      pure (⟨subject,[],[]⟩ : NodeResult application original)) : WorkM _).run start = (.ok parent.result,after) := by
     cases kind <;> exact body
   obtain ⟨_,_,used,body⟩ := bind_success _ _ _ _ _ program
   obtain ⟨assembled,_,built,body⟩ := bind_success _ _ _ _ _ body
@@ -551,7 +603,7 @@ the exact retained Nat replacement and the original exponent mode. -/
 theorem Checked.power_child {sources application original} (checked : @Checked sources application original)
     {i index : Nat} {parent : Step application original} {count : Count}
     (parentAt : checked.result.steps[i]? = some parent) (source : parent.node = .power index count) :
-    ∃ (child : Step application original) (replacement : NaturalStep application), replacement.original = count.form ∧
+    ∃ (child : Step application original) (replacement : NaturalStep application original), replacement.original = count.form ∧
       parent.result.naturals = [replacement] ∧ UnaryChild checked parent index
         (fun j => .power j ⟨replacement.checked.form,count.powerTwo⟩) child := by
   obtain ⟨_,_,ran⟩ := parent.computed

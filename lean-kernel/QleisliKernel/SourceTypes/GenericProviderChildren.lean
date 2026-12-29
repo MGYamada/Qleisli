@@ -33,7 +33,7 @@ structure ProviderChildren {sources application original} (checked : @Checked so
     (parent : Step application original) (owner name : String)
     (bases : List (String × Code)) (naturals : List (String × Form))
     (operations : List (String × Nat)) (premises : List (String × OperationPaths.Paths))
-    (basisRows : List (String × BasisStep application)) (naturalRows : List (String × NaturalStep application))
+    (basisRows : List (String × BasisStep application original)) (naturalRows : List (String × NaturalStep application original))
     (supplied : List (String × Subject sources)) : Prop where
   basesRead : Exact.ListRel (fun a b => b.1 = a.1 ∧ b.2.original = a.2) bases basisRows
   naturalsRead : Exact.ListRel (fun a b => b.1 = a.1 ∧ b.2.original = a.2) naturals naturalRows
@@ -41,7 +41,7 @@ structure ProviderChildren {sources application original} (checked : @Checked so
     ∃ child, UsedChild checked parent a.2 child ∧ child.result.subject = b.2) operations supplied
   retainedBases : parent.result.bases = basisRows.map (·.2)
   retainedNaturals : parent.result.naturals = naturalRows.map (·.2)
-  description : parent.result.subject.description = GenericOperation.provider (callerFrame application) owner name
+  description : parent.result.subject.description = GenericOperation.provider (resultFrame application original) owner name
     (basisRows.map fun (key,row) => (key,row.checked.code)) (naturalRows.map fun (key,row) => (key,row.checked.form))
     (supplied.map fun (key,value) => (key,value.description)) premises
   suppliers : parent.result.subject.suppliers =
@@ -64,13 +64,13 @@ theorem Checked.provider_children {sources application original} (checked : @Che
   have output := (pure_success _ _ _ _ returned).1
   refine ⟨basisRows,naturalRows,supplied,?_,?_,?_,congrArg NodeResult.bases output,
     congrArg NodeResult.naturals output,congrArg (fun r => r.subject.description) output,by rw [output] <;> rfl⟩
-  · refine namedReads (basis application) (fun code row => row.original = code) ?_ _ _ mappedBases
+  · refine namedReads (basis application original) (fun code row => row.original = code) ?_ _ _ mappedBases
     intro code row _ _ read
     unfold basis at read
     obtain ⟨_,_,_,tail⟩ := bind_success _ _ _ _ _ read
     have same := (pure_success _ _ _ _ tail).1
     exact congrArg BasisStep.original same
-  · refine namedReads (natural application) (fun form row => row.original = form) ?_ _ _ mappedNaturals
+  · refine namedReads (natural application original) (fun form row => row.original = form) ?_ _ _ mappedNaturals
     intro form row _ _ read
     unfold natural at read
     obtain ⟨_,_,_,tail⟩ := bind_success _ _ _ _ _ read

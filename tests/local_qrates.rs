@@ -1,7 +1,9 @@
 //! The ordinary checker consumes each immutable module with its actual owner.
 // Copyright 2026 Qleisli Project Contributors. SPDX-License-Identifier: Apache-2.0.
 
-use qleisli::qrate_graph::{Edge, FrozenGraph, Instance, check_graph, linked_std_id};
+use qleisli::qrate_graph::{
+    Edge, FrozenGraph, Instance, check_graph, check_graph_with_work, linked_std_id,
+};
 use std::collections::BTreeMap;
 use std::path::Path;
 
@@ -198,7 +200,21 @@ fn captured_graph_reexports_keep_the_checked_origin() {
     };
     #[cfg(not(unix))]
     let selected = path.clone();
-    let report = check_graph(&request, Some(&selected)).unwrap();
+    let (result, observed) = check_graph_with_work(&request, Some(&selected));
+    let report = result.unwrap();
+    let work = observed.unwrap();
+    assert_eq!(work.limit, 1_000_000);
+    assert_eq!(work.next_requested, None);
+    assert!(work.used < work.limit);
+    assert_eq!(
+        work.by_instance.keys().collect::<Vec<_>>(),
+        request.instances.keys().collect::<Vec<_>>()
+    );
+    assert!(work.by_instance["app"] > 0 && work.by_instance["gates"] > 0);
+    assert_eq!(
+        work.used,
+        work.by_instance.values().sum::<usize>() + work.bundled + work.outside_bodies
+    );
     assert_eq!(&request.bind().unwrap(), report.binding());
     let checked = report.ordinary().unwrap();
     assert!(checked.native_decisions().complete());
@@ -642,4 +658,52 @@ fn graph_path_hints_respect_local_modules_and_public_items() {
             "{failure:?}"
         );
     }
+}
+
+#[cfg_attr(
+    not(qleisli_native_tests),
+    ignore = "native-kernel gate: requires QLEISLI_KERNEL"
+)]
+#[test]
+fn graph_expansion_reports_all_reachable_instances_even_for_a_partial_check() {
+    let path = std::fs::canonicalize(std::env::var_os("QLEISLI_KERNEL").unwrap()).unwrap();
+    let digest = digest::sha256(&std::fs::read(&path).unwrap());
+    let std_id = linked_std_id().unwrap();
+    let mut input = inputs();
+    let mut body = String::from("use std::transform::qft3;\n");
+    for i in 0..10 {
+        body.push_str(&format!("pub unitary fn f{i}(q: Q<((Bit, Bit), Bit)>) -> Q<((Bit, Bit), Bit)> {{ adjoint(qft3)(q) }}\n"));
+    }
+    for files in input.values_mut() {
+        files.retain(|key, _| key == "Qlirgo.toml");
+        files.insert("src/api.qli".into(), body.as_bytes().to_vec());
+    }
+    let request = graph(&input, &std_id, &digest);
+    let (result, observed) = check_graph_with_work(&request, Some(&path));
+    let failure = result.unwrap_err();
+    assert_eq!(failure.class, "limit", "{failure:?}");
+    let work = observed.unwrap();
+    assert_eq!(work.limit, 1_000_000);
+    assert!(work.next_requested.unwrap() > work.limit - work.used);
+    assert_eq!(
+        work.used,
+        work.by_instance.values().sum::<usize>() + work.bundled + work.outside_bodies
+    );
+    assert!(
+        work.by_instance
+            .values()
+            .filter(|&&units| units > 0)
+            .count()
+            >= 2
+    );
+    for name in ["algebra", "gates", "app"] {
+        assert!(
+            failure
+                .message
+                .contains(&format!("{name}={}", work.by_instance[name])),
+            "{failure:?}"
+        );
+    }
+    assert!(failure.message.contains("unreachable from the root"));
+    assert!(!failure.message.contains("__qg"), "{failure:?}");
 }

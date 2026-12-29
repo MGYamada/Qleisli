@@ -1079,7 +1079,7 @@ selects. The accepted program records the checked profile, which
 
 | Profile | Body that earns it |
 | --- | --- |
-| `finite-source-qmatch-context-v5` | A body with checked selections |
+| `finite-source-qmatch-context-v5` | A body with checked selections. Pending recursion must be outside the selected invocation and its callees. The checker requires all concrete Meaning demands to be discharged. |
 | `finite-source-meaning-context-v5` | A standalone Meaning application. The native traversal binds an actual application interval and discharges the original Meaning duties of the selected invocation. Other roots retain their pending positions for separate checks. |
 | `finite-source-basis-context-v5` | A body with no selection or Meaning context. The checked basis lift or computed interval must occur in the emitted body, a named call or a branch. A transform's separate forward program cannot earn this scope. The check discharges the selected invocation's original duties and keeps other invocations' pending positions. |
 | `finite-source-access-context-v5` | A standalone original access body. The native replay finds an access receipt in the actual checked steps of the selected invocation, its named calls or its branches. |
@@ -1094,6 +1094,11 @@ Rules:
   the original prelude module even when the selected function uses only
   local names. This includes a lookup that precedes primitive resolution.
   An enabled prelude alone does not justify adding it to the source table.
+- A root-qualified path in an original sibling can require a module
+  without an explicit import. The native runtime check follows actual
+  rows read by a checked body in an already reached module. It compares
+  both the module name and the original source bytes. A path in a comment
+  or a module outside this closure cannot authorize an extra row.
 - A nominal origin selects a unique module by name. The checker compares
   its original bytes and reads the declaration in that module. A missing
   or repeated module name fails the check.
@@ -1161,7 +1166,10 @@ Rules for inline arms and `qfor`:
   its source positions and its literal Raw body. Lean replays the original
   block in the isolated target frame. It compares the resulting exact action
   with the controlled implementation and with the Raw sector of the caller.
-  Mixed named and inline arms use that same sector check.
+  Mixed named and inline arms use that same sector check. A transform
+  inside an isolated arm checks the original suspended owners against the
+  issued and held sets. They cannot occupy local ports. All other owners
+  must cover the complete local entry and exit frames.
 - For a supported original `qfor` with closed bounds, Lean follows the written
   iteration order. It checks that the literal Raw intervals cover the loop
   body contiguously. It checks the carried register and the surviving owner
@@ -1760,7 +1768,10 @@ A nine-bit dense dimension returns `limit` before allocating matrix entries.
   declarations and required identities before acceptance. These costs use
   a separate project counter. Source-only differences can exhaust that
   counter while leaving the selected entry's exact work unchanged.
-  For a selected entry Rust separately bounds storage, transport and
+  A pure engineering comparison totals both original graphs. A tensor
+  comparison totals the four component graphs and both parent graphs.
+  Each receipt pays for each reference even when two graphs share a source.
+- For a selected entry Rust separately bounds storage, transport and
   comparison of source identities and serialized evidence. File, artifact and transport
   limits apply to all original bytes. Whole-project validation retains its aggregate Rust
   allowances.
@@ -2177,6 +2188,11 @@ Stdout and the command exit status keep their regular meaning. The trace
 is an observation for debugging and does not authorize execution.
 
 ## History
+
+The shared producer and artifact work in
+[#382](https://github.com/MGYamada/Qleisli/issues/382) and
+[#625](https://github.com/MGYamada/Qleisli/issues/625) provides context
+for the [typed export restriction](diagnostics.md#portable-artifact-verification).
 
 - The [0.3.0 stable cutover](https://github.com/MGYamada/Qleisli/issues/622)
   converged native dispatch. [Raw emitter convergence](https://github.com/MGYamada/Qleisli/issues/625)

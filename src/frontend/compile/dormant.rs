@@ -455,6 +455,7 @@ impl<'a> Compiler<'a> {
                 };
                 let (definition, span) = (obligation.definition, obligation.span);
                 self.checking = Some(definition);
+                let _frame = self.work_frame(definition);
                 let module = self
                     .source
                     .resolution

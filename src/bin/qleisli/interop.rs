@@ -50,6 +50,7 @@ fn adapter(error: interop::InteropError, source: Option<(&Path, &str)>) -> Failu
             InteropErrorKind::Unsupported => "unsupported",
             InteropErrorKind::Limit => "limit",
             InteropErrorKind::InvalidIr => "invalid_ir",
+            InteropErrorKind::Project => "project",
         },
         message: error.to_string(),
         primary,
@@ -254,9 +255,11 @@ fn execute(args: &[OsString], root: &mut PathBuf) -> Result<String, Failure> {
             ));
         }
         "emit-ir" => String::from_utf8(
-            loaded
-                .portable_artifact()
-                .map_err(Failure::Artifact)?
+            super::artifacts::portable(program, source_project.as_ref())
+                .map_err(|failure| match failure {
+                    super::artifacts::Failure::Source(error) => Failure::Diagnostic(error),
+                    super::artifacts::Failure::Artifact(error) => Failure::Artifact(error),
+                })?
                 .to_vec(),
         )
         .map_err(|_| failure("format", "export is not UTF-8"))?,

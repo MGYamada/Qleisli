@@ -13,6 +13,7 @@ import math
 import os
 from pathlib import Path
 from current_source_fixtures import current_source_fixture
+from native_reply_fixture import damaged_reply
 import subprocess
 import sys
 import tempfile
@@ -397,6 +398,15 @@ class PublicNative(unittest.TestCase):
                                  Client(BINARY, lean_kernel=KERNEL, edition="2026").from_qir(data).run())
                 with self.assertRaises(QleisliError):
                     Client(BINARY, lean_kernel=self.directory / "absent", edition="2026").from_qir(data)
+
+    @unittest.skipUnless(os.name == "posix", "requires an executable script")
+    def test_placement_transport_failure_has_no_source_decision(self):
+        source = FIXTURES / "typed-workspaces"
+        options = ["--resources", "--format=json"]
+        self.cli("emit-qasm", "qli", source, kernel=KERNEL, extra=options)
+        checker = damaged_reply(self.directory, KERNEL, "--openqasm-placement-check")
+        result = self.cli("emit-qasm", "qli", source, kernel=checker, extra=options, expected=1)
+        self.assertEqual(result["diagnostics"][0]["code"], "project", result)
 
     def test_python_cli_actions_preserve_failure_envelopes(self):
         inputs = list(self.inputs)

@@ -102,9 +102,21 @@ observed. These observations give no proof of a program's resource bound.
   shows the largest individual native request, or the failed request.
   `requests` counts measured replies and `request_total` sums their reported
   charges. The native contributors show each function's share of
-  `request_total`. The enclosing budget includes native charges where required.
+  `request_total`. On both the named and project routes the function
+  containing `apply_contract` owns the comparison request and its debit.
+  The provider owns its own checks. The enclosing budget includes
+  native charges where required.
   Keep these rows separate. A wide pure-leaf check can also hit a nested
   root ceiling whose subtotal is unavailable.
+
+  A record or enum constructed only inside a helper can select the typed
+  ordinary check for its caller, even if the helper returns a single `Bit`.
+  The exact check can grow exponentially with the number of live qubits,
+  including unrelated ones. For example, when a helper wraps one measured bit in a record,
+  each additional live qubit roughly quadruples the peak charge before
+  the request hits its limit. On that refusal the diagnostic names the
+  nominal type and counts live qubits at its first encountered source site.
+  This is a local count, independent of the peak reported for the request.
 - `source_judgment` and `retained_scope` cover the supplied source.
   The producer charges full comparisons of nominal origins to
   `source_snapshot` and `source_snapshot_with_evidence`. Cloning a selected
@@ -112,6 +124,9 @@ observed. These observations give no proof of a program's resource bound.
   `source_identity` covers original source storage, evidence serialization
   and byte comparisons on selected routes. Each applicable native request
   has a separate `native_source` ceiling of 20,000,000 work units.
+  One pure engineering comparison shares that ceiling across both graphs.
+  One tensor comparison shares it across all six graphs. Repeated references
+  to the same source count each time.
 - Serialized evidence can include a complete original file. The project
   rows include `contract_sources`, `contract_source_bytes`,
   `contract_artifacts`, `meaning_target`, `meaning_contract`, `meaning_providers`,

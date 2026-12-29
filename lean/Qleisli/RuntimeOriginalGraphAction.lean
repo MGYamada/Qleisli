@@ -330,12 +330,13 @@ theorem original_rectangular_history {sources caller dependencies program block 
 selected source owners in the order given by the original return. -/
 noncomputable def sourceTransformHistory {sources caller}
     (event : SourceTypes.SourceRuntimeContext.TransformEvent sources caller)
+    (suspended : List Owner)
     (ports : List Semantics.Raw.Port) (logical : Matrix) (source : SourceHistory) : Option (List SourceHistory) := do
   let incoming := source.owners.bindings
   let selected ← (RuntimeTransformOwners.inputs event).mapM (RuntimeOwnerMap.byOwner incoming)
   let returned := returnedBindings (RuntimeTransformOwners.outputs event) ports
   let spectators := RuntimeSelectionPartition.complement incoming selected
-  let roles := event.held ++ RuntimeTransformOwners.outputs event ++
+  let roles := RuntimeTransformOwners.visibleHeld event suspended ++ RuntimeTransformOwners.outputs event ++
     SourceTypes.SourceRuntimeValues.owners event.remaining
   let outgoing ← roles.mapM (RuntimeOwnerMap.byOwner (returned++spectators))
   let operator := applySourceBlock incoming outgoing selected returned spectators logical source.operator
@@ -361,7 +362,7 @@ theorem original_transform_history {dependencies program block artifact caller}
       ((block.operations.drop position.start).take position.count) =
         some (held.literal.interval.after.quantum.reference,events))
     (executed : Qleisli.Semantics.ObservingAction.run dependencies block.fuel events actual = some results) :
-    ∃ expected, sourceTransformHistory event held.literal.returned transform.original source = some expected ∧
+    ∃ expected, sourceTransformHistory event held.suspended held.literal.returned transform.original source = some expected ∧
       List.Forall₂ (SemanticHistoryAgreesWithInherited inherited inputs held.literal.interval.after held.after ordinary)
         expected results := by
   have originalAgreement := agrees
@@ -588,7 +589,7 @@ noncomputable def withGraph {dependencies program block}
   | .pure (.rectangularOperation (expected := expected) checked) =>
     sourceRectangularHistory checked.source.input checked.source.output checked.returned expected source
   | .pure (.transform (event := event) _ _ _ _ _ held transform _) =>
-    sourceTransformHistory event held.literal.returned transform.original source
+    sourceTransformHistory event held.suspended held.literal.returned transform.original source
   | .pure (.workspace _ _ _ _ map) => some (workspaceHistory map source)
   | _ => fallback prior step source
 

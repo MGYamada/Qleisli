@@ -182,7 +182,7 @@ impl Lowerer<'_, '_> {
             let caller = self.compiler.concrete_context.project_library_call.clone();
             let (module, span) = caller
                 .as_ref()
-                .map_or((module, span), |(caller, span)| (caller.as_ref(), *span));
+                .map_or((module, span), |(caller, span, _)| (caller.as_ref(), *span));
             let sites = self.compiler.phase_call_sites();
             let guidance = "For finer dyadic phases, use --entry=MODULE::FUNCTION --module=NAME=PATH --ir-profile=hierarchy --paradigm=R_infty.";
             self.compiler
@@ -452,6 +452,8 @@ mod tests {
             compiler,
             raw: RawState::new(),
             operation_sources: BTreeMap::new(),
+            recursive_call: None,
+            typed_site: Default::default(),
             instrument_calls: Vec::new(),
             nominal_qmatch: None,
             source_context: None,

@@ -352,23 +352,26 @@ pub(super) fn engineering_response(
     bytes: &[u8],
     edition: Edition,
     mode: Mode,
-) -> Result<WorkDecision> {
-    let (context, payload) = engineering_payload(bytes, edition, mode)?;
-    let [work] = payload.as_slice() else {
-        return Err(Error::format("malformed/trailing engineering response"));
-    };
-    let exact_work = engineering_count(work, "work count", crate::contract::DEFAULT_EXACT_WORK)?;
-    Ok(WorkDecision {
-        context,
-        exact_work,
+) -> Result<super::process::Reply<WorkDecision>> {
+    engineering_decision(bytes, edition, mode, |context, payload| {
+        let [work] = payload else {
+            return Err(Error::format("malformed/trailing engineering response"));
+        };
+        let exact_work =
+            engineering_count(work, "work count", crate::contract::DEFAULT_EXACT_WORK)?;
+        Ok(WorkDecision {
+            context,
+            exact_work,
+        })
     })
 }
 
-pub(super) fn engineering_payload(
+pub(super) fn engineering_decision<T>(
     bytes: &[u8],
     edition: Edition,
     mode: Mode,
-) -> Result<(CheckedContext, Vec<&str>)> {
+    decode: impl FnOnce(CheckedContext, &[&str]) -> Result<T>,
+) -> Result<super::process::Reply<T>> {
     if !matches!(
         mode,
         Mode::EngineeringPure
@@ -382,17 +385,17 @@ pub(super) fn engineering_payload(
         ));
     }
     match parse(bytes, edition, mode, Scope::Execution)? {
-        Reply::Checked { context, payload } => Ok((context, payload)),
+        Reply::Checked { context, payload } => decode(context, &payload).map(Ok),
         Reply::Rejected(code) => {
             let code = if code == "version" { "kernel" } else { code };
-            Err(Error::new(
+            Ok(Err(super::process::Rejection::unlocated(Error::new(
                 code,
                 if code == "kernel" {
                     "native checker product version differs from the Rust package"
                 } else {
                     "Lean engineering checker rejected the artifact/request; no fallback"
                 },
-            ))
+            ))))
         }
     }
 }

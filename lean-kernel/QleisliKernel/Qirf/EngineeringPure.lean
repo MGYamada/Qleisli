@@ -35,7 +35,13 @@ structure Checked where
   ideal : PureLeaf.Checked
   comparison : Engineering.Pure.Checked
 
+/-- Every reference in either original graph contributes to the same
+request ceiling, including repeated references to identical bytes. -/
+def Request.sourceCost (request : Request) : Nat :=
+  sourceWork request.actual.artifact + sourceWork request.ideal.artifact
+
 def check (request : Request) : WorkM Checked := do
+  guard (request.sourceCost ≤ exactWorkLimit) (.sourceWorkLimit 0 request.sourceCost)
   guard (width request.domain ≤ Engineering.maxBits && width request.codomain ≤ Engineering.maxBits) .limit
   let actual ← PureLeaf.check request.actual.artifact request.actual.order
     request.domain request.codomain request.actual.input request.actual.output
@@ -50,6 +56,7 @@ def check (request : Request) : WorkM Checked := do
 remaining work. The existing PureLeaf postconditions separately expose original
 root validation, body reconstruction, effects, ports, exact Gram and equations. -/
 structure Postcondition (request : Request) (checked : Checked) (work left : Nat) : Prop where
+  sourceBound : request.sourceCost ≤ exactWorkLimit
   execution : ∃ afterActual afterIdeal,
     (PureLeaf.check request.actual.artifact request.actual.order
       request.domain request.codomain request.actual.input request.actual.output
@@ -63,7 +70,11 @@ structure Postcondition (request : Request) (checked : Checked) (work left : Nat
 theorem check_postcondition (request : Request) (checked : Checked) (work left : Nat)
     (ok : (check request).run work = (.ok checked,left)) :
     Postcondition request checked work left := by
-  obtain ⟨_,_,hg,h⟩ := bind_success _ _ _ _ _ ok
+  obtain ⟨_,afterSource,hs,hStart⟩ := bind_success
+    (guard (request.sourceCost ≤ exactWorkLimit) (.sourceWorkLimit 0 request.sourceCost)) _ _ _ _ ok
+  obtain ⟨sourceBound,unchanged⟩ := guard_success _ _ _ _ hs
+  subst afterSource
+  obtain ⟨_,_,hg,h⟩ := bind_success _ _ _ _ _ hStart
   obtain ⟨_,rfl⟩ := guard_success _ _ _ _ hg
   obtain ⟨actual,a,ha,h⟩ := bind_success _ _ _ _ _ h
   obtain ⟨ideal,b,hi,h⟩ := bind_success _ _ _ _ _ h
@@ -72,6 +83,6 @@ theorem check_postcondition (request : Request) (checked : Checked) (work left :
   have remaining := (pure_success _ _ _ _ h).2
   subst checked
   subst left
-  exact ⟨⟨a,b,ha,hi,hc⟩⟩
+  exact ⟨of_decide_eq_true sourceBound,⟨a,b,ha,hi,hc⟩⟩
 
 end QleisliKernel.Qirf.EngineeringPure

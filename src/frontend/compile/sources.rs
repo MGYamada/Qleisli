@@ -277,21 +277,21 @@ struct Collector<'a, 'project> {
 }
 impl<'a> Collector<'a, '_> {
     // The v5 catalogue checks all original bodies in each retained module.
-    // A sibling can consult the prelude even if the selected body does not.
-    // A primitive needs the negative lookup, a reexport its original path.
-    fn catalogue_uses_prelude(
+    // A sibling can consult a qualified name or the prelude even if the
+    // selected body does not. A primitive needs the negative lookup, a
+    // reexport its original path. Finding the prelude cannot end this scan.
+    fn catalogue_body_sources(
         &mut self,
         caller: crate::frontend::resolve::ModuleId,
         ast: &Module,
-    ) -> Result<bool, CompileError> {
+        pending: &mut Vec<&'a str>,
+    ) -> Result<(), CompileError> {
         self.charge(self.modules.len() + 1)?;
-        if ast.no_implicit_prelude || self.modules.contains("std::prelude") {
-            return Ok(false);
-        }
+        let mut need_prelude = !ast.no_implicit_prelude && !self.modules.contains("std::prelude");
         let resolution = &self.compiler.source.resolution;
         for decl in &ast.decls {
             self.charge(decl.name.text.len().saturating_add(1))?;
-            if matches!(decl.kind, FnKind::Static | FnKind::Meaning) {
+            if matches!(decl.kind, FnKind::Meaning) {
                 continue;
             }
             self.charge(self.compiler.source.lexical.len() + 1)?;
@@ -311,12 +311,14 @@ impl<'a> Collector<'a, '_> {
                 };
                 self.charge(usage.name.len() + 1)?;
                 if usage.name.contains("::") {
+                    self.catalogue_path(caller, &usage.name, pending)?;
+                    need_prelude &= !self.modules.contains("std::prelude");
                     continue;
                 }
-                if matches!(target, Target::Primitive(_)) {
-                    return Ok(true);
+                if !need_prelude || decl.kind == FnKind::Static {
+                    continue;
                 }
-                let mut prelude = false;
+                let mut prelude = matches!(target, Target::Primitive(_));
                 resolution.visit_name_sources(caller, &usage.name, |owner| {
                     let name = resolution.module_name(owner);
                     self.charge(name.len() + 1)?;
@@ -324,11 +326,31 @@ impl<'a> Collector<'a, '_> {
                     Ok::<_, CompileError>(())
                 })?;
                 if prelude {
-                    return Ok(true);
+                    self.source("std::prelude", None)?;
+                    pending.push("std::prelude");
+                    need_prelude = false;
                 }
             }
         }
-        Ok(false)
+        Ok(())
+    }
+
+    fn catalogue_path(
+        &mut self,
+        caller: crate::frontend::resolve::ModuleId,
+        path: &str,
+        pending: &mut Vec<&'a str>,
+    ) -> Result<(), CompileError> {
+        let resolution = &self.compiler.source.resolution;
+        resolution.visit_name_sources(caller, path, |owner| {
+            let source = resolution.module_name(owner);
+            self.charge(source.len().saturating_mul(self.modules.len() + 1) + 1)?;
+            if !self.modules.contains(source) {
+                self.source(source, None)?;
+                pending.push(source);
+            }
+            Ok(())
+        })
     }
 
     fn catalogue_imports(&mut self) -> Result<(), CompileError> {
@@ -342,10 +364,7 @@ impl<'a> Collector<'a, '_> {
             let Some(caller) = resolution.module(name) else {
                 return self.refusal("catalogue imports lack their original resolution");
             };
-            if self.catalogue_uses_prelude(caller, original.ast)? {
-                self.source("std::prelude", None)?;
-                pending.push("std::prelude");
-            }
+            self.catalogue_body_sources(caller, original.ast, &mut pending)?;
             for import in &original.ast.uses {
                 self.charge(
                     import
@@ -361,15 +380,7 @@ impl<'a> Collector<'a, '_> {
                     .map(|part| part.text.as_str())
                     .collect::<Vec<_>>()
                     .join("::");
-                resolution.visit_name_sources(caller, &path, |owner| {
-                    let source = resolution.module_name(owner);
-                    self.charge(source.len().saturating_mul(self.modules.len() + 1) + 1)?;
-                    if !self.modules.contains(source) {
-                        self.source(source, None)?;
-                        pending.push(source);
-                    }
-                    Ok(())
-                })?;
+                self.catalogue_path(caller, &path, &mut pending)?;
             }
         }
         Ok(())

@@ -430,7 +430,15 @@ fn extract_inner(
             return Err(error);
         }
         let result = (|| {
+            // A checked 0 -> 0 basis map has the sole column +1. Retain the
+            // owner transition and the normal table check below. It emits
+            // neither a wire nor a gate after observation.
+            let empty_basis = matches!(op, RawOp::LiftBasis { input, output_wires, table, .. }
+                if matches!(lifts, BasisLifts::Standard)
+                    && owners.get(input).is_some_and(Vec::is_empty)
+                    && output_wires.is_empty() && table.as_slice() == [0]);
             if observed
+                && !empty_basis
                 && !matches!(
                     op,
                     RawOp::MeasureZ { .. }
@@ -448,7 +456,9 @@ fn extract_inner(
                     | RawOp::ClassicalAnd { .. } => {
                         "classical post-processing after terminal observation"
                     }
-                    _ => "quantum operation after terminal observation (measurement or discard)",
+                    _ => {
+                        "quantum operation after terminal observation (measurement or discard). Move this call before the first measurement or discard"
+                    }
                 }));
             }
             let computed = matches!(

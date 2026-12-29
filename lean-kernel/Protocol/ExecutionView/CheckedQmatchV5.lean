@@ -45,6 +45,38 @@ private def readRootCoverage {artifact owner name arguments context order runtim
     return ⟨root.val,by with_reducible exact root.property,List.all_eq_true.mp otherRoots⟩
   else throw .request
 
+private def recursionOutside {sources catalogue} (root : Nat) :
+    @GenericDutyQueue.Item sources catalogue → Bool
+  | .pendingRecursion invocation .. => invocation.id.root != root
+  | _ => true
+
+/-- Retain the global result when available. Otherwise identify the actual
+selected invocation and account for every unresolved recursive edge by
+its original root, including edges reached through helpers. -/
+inductive RecursionCoverage {artifact owner name arguments context}
+    (prepared : RuntimeBodyOperations.Prepared artifact owner name arguments context) where
+  | complete (all : prepared.source.pending.queue.complete = true)
+  | selected (root : RuntimeDutyInvocation.Identified prepared.source.pending.queue (.root prepared.source.body))
+      (rootRead : RuntimeInterval.Computed
+        (RuntimeDutyInvocation.identify prepared.source.pending.queue (.root prepared.source.body)) root)
+      (otherRoots : ∀ item ∈ prepared.source.pending.queue.items, recursionOutside root.record.val item = true)
+
+private def readRecursionCoverage {artifact owner name arguments context}
+    (prepared : RuntimeBodyOperations.Prepared artifact owner name arguments context) :
+    Finite.WorkM (RecursionCoverage prepared) := do
+  if complete : prepared.source.pending.queue.complete = true then return .complete complete
+  let root ← NaturalAffine.witness
+    (RuntimeDutyInvocation.identify prepared.source.pending.queue (.root prepared.source.body))
+  Finite.exactWork (Exact.charge (16*(prepared.source.pending.entries.length+
+    prepared.source.catalogue.records.length+1)))
+  let items := prepared.source.pending.queue.items
+  for item in items do
+    if let .pendingRecursion invocation .. := item then
+      Finite.exactWork (Exact.charge (16*(invocation.depth+1)^2))
+  if otherRoots : items.all (recursionOutside root.val.record.val) = true then
+    return .selected root.val (by with_reducible exact root.property) (List.all_eq_true.mp otherRoots)
+  else throw .request
+
 /-- Standalone basis, access and Meaning checks retain the full catalogue and queue.
 They cover the selected original invocation and its callees. Other roots
 retain their pending positions for separate checks. -/
@@ -52,7 +84,7 @@ inductive CheckedScope {artifact owner name arguments context order runtime}
     {prepared : RuntimeBodyOperations.Prepared artifact owner name arguments context}
     (checked : RuntimeBodyOperations.Checked prepared order runtime) where
   | selection (present : 0 < checked.selections.count)
-      (acyclic : prepared.source.pending.queue.complete = true) (complete : checked.coverage.residual = [])
+      (acyclic : RecursionCoverage prepared) (complete : checked.coverage.residual = [])
   | basis (noSelections : checked.selections.count = 0)
       (found : ∃ before after,(RuntimeSelectionSteps.readBasisResult checked.checked.result).run before = (.ok true,after))
       (coverage : RootCoverage checked)
@@ -114,11 +146,10 @@ private def readScope {artifact owner name arguments context order runtime}
   Finite.guard (selected == (0 < checked.selections.count)) .request
   if selection : 0 < checked.selections.count then
     Finite.guard (!standaloneAccess) .request
-    if acyclic : prepared.source.pending.queue.complete = true then
-      match unresolved : checked.coverage.residual with
-      | [] => return .ok (.selection selection acyclic unresolved)
-      | first :: _ => return .error first
-    else throw .request
+    let acyclic ← readRecursionCoverage prepared
+    match unresolved : checked.coverage.residual with
+    | [] => return .ok (.selection selection acyclic unresolved)
+    | first :: _ => return .error first
   else
     return .ok (← readStandaloneScope standaloneAccess checked (Nat.eq_zero_of_not_pos selection))
 
@@ -135,17 +166,16 @@ private theorem readScope_remaining {artifact owner name arguments context order
   obtain ⟨_,_,_,next⟩ := Finite.bind_success _ _ _ _ _ next
   split at next
   · obtain ⟨_,_,_,result⟩ := Finite.bind_success _ _ _ _ _ next
+    obtain ⟨_,_,_,result⟩ := Finite.bind_success _ _ _ _ _ result
     split at result
-    · split at result
-      · cases result
-      · rename_i remaining rest positions
-        cases result
-        have inResidual : first ∈ checked.coverage.residual := by simp [positions]
-        change first ∈ checked.coverage.result.residual at inResidual
-        rw [checked.coverage.result.exactResidual] at inResidual
-        have ⟨required, uncovered⟩ := Bool.and_eq_true_iff.mp (List.mem_filter.mp inResidual).2
-        exact ⟨by simp [positions], required, by simpa using uncovered⟩
     · cases result
+    · rename_i remaining rest positions
+      cases result
+      have inResidual : first ∈ checked.coverage.residual := by simp [positions]
+      change first ∈ checked.coverage.result.residual at inResidual
+      rw [checked.coverage.result.exactResidual] at inResidual
+      have ⟨required, uncovered⟩ := Bool.and_eq_true_iff.mp (List.mem_filter.mp inResidual).2
+      exact ⟨by simp [positions], required, by simpa using uncovered⟩
   · obtain ⟨_,_,_,finish⟩ := Finite.bind_success _ _ _ _ _ next
     cases finish
 

@@ -339,7 +339,7 @@ impl Compiler<'_> {
                 }
                 if wholly_unused {
                     details.push_str(
-                        "; move unused modules to a separate qrate to exclude their work",
+                        ". Moving unused modules to a separate qrate excludes their work only if the new qrate is unreachable from the root",
                     );
                 }
             }

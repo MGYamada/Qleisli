@@ -199,6 +199,7 @@ impl Drop for Invocation {
     }
 }
 
+#[cfg(test)]
 pub(super) fn invoke<T>(
     executable: &Path,
     packet: Vec<u8>,
@@ -360,7 +361,14 @@ fn work_refusal(body: &[u8], allowance: usize, mode: Mode) -> Result<Option<Reje
             false,
         ),
         Some("source_work")
-            if !mode.supports_finite_selection() && !matches!(mode, Mode::FiniteCoefficient(_)) =>
+            if !mode.supports_finite_selection()
+                && !matches!(
+                    mode,
+                    Mode::FiniteCoefficient(_)
+                        | Mode::EngineeringPure
+                        | Mode::EngineeringPureTensor
+                        | Mode::EngineeringInstrument
+                ) =>
         {
             return Err(invalid());
         }

@@ -945,6 +945,23 @@ by the caller must match the declared spelling or its normalized label.
 Selected and nested manifests share the ordinary nesting limit of 64.
 Grouped imports share one expansion allowance across the graph.
 
+A separate 1,000,000-unit source expansion allowance covers finite
+lowering for the entire graph. All reachable dependencies contribute,
+even when a function is never called by the application. A successful
+standalone check gives no reservation in the combined check. Moving
+unused modules into a different qrate saves their work only if that
+qrate becomes unreachable from the root.
+
+`qrate_graph::check_graph_with_work` returns the usual result and an
+optional `GraphWork` reading from that same run. The reading becomes
+available once finite lowering charges the counter. It includes the
+ceiling, charged units and any refused increment. The per-instance
+declaration body subtotals include nested calls in each root. Bundled
+roots and charges outside bodies are listed separately. The subtotals
+sum to the charged units even for an interrupted root. A zero subtotal
+can mean a root has not yet been visited. Source expansion refusals on
+either graph API include the same breakdown.
+
 The root may select a custom manifest filename. A dependency directory
 uses its conventional manifest. The request records the selection even
 when two files have identical contents. The following table

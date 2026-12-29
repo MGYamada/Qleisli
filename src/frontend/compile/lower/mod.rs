@@ -70,9 +70,14 @@ pub(super) type CircuitSources = BTreeMap<usize, OperationSite>;
 
 pub(super) struct OperationSource {
     pub(super) site: OperationSite,
+    // Preserve the project edge before a nested bundled call changes the site.
+    library_call: Option<(Arc<str>, Span, Key)>,
     pub(super) circuit: Option<Box<CircuitSources>>,
     // Original caller of a recursive builder with a selected static put_bit.
     recursive_put: Option<Box<OperationSite>>,
+    // The original unnamed spectator ports participate in a full Raw phi
+    // while a by-value named call is replayed with just its argument ports.
+    parked_call: Option<Box<(String, Span, Key)>>,
 }
 
 #[derive(Clone)]
@@ -210,6 +215,15 @@ struct ReturnCheck {
     previous_effect_source: Option<(String, Span)>,
 }
 
+// An original occurrence used only to explain the typed transport and work
+// profile. Never include these labels in an admission request or a work receipt.
+struct TypedSite {
+    module: String,
+    span: Span,
+    construct: String,
+    live_qubits: Option<usize>,
+}
+
 // The register store includes quantum values held by pending arguments and
 // suspended callers, not just bindings visible in the current lexical Env.
 // Branches snapshot registers/effects, but never rewind the fresh ID supply.
@@ -225,6 +239,10 @@ struct Lowerer<'c, 'p> {
     source_planned: bool,
     raw: RawState<u32>,
     operation_sources: OperationSources,
+    // The v5 duty queue follows original recursive declarations even
+    // when a selected base case emits no operation to carry a location.
+    recursive_call: Option<Box<OperationSite>>,
+    typed_site: std::rc::Rc<std::cell::RefCell<Option<TypedSite>>>,
     instrument_calls: Vec<crate::contract::instrument::InstrumentCall>,
     nominal_qmatch: Option<quantum_match::nominal::Frame>,
     source_context: Option<Arc<crate::interchange::qmatch::ContextSubject>>,
@@ -361,6 +379,31 @@ impl Lowerer<'_, '_> {
         let Kind::Nominal(nominal) = &ty.kind else {
             unreachable!("checked nominal constructor")
         };
+        if self
+            .typed_site
+            .borrow()
+            .as_ref()
+            .is_none_or(|site| site.live_qubits.is_none())
+        {
+            use crate::frontend::types::nominal::Body;
+            let kind = match &nominal.body {
+                Body::Record(_) => "record",
+                Body::Enum(_) => "enum",
+            };
+            let origin = &nominal.origin;
+            let live = self
+                .raw
+                .registers
+                .values()
+                .map(|register| register.wires.len())
+                .sum();
+            *self.typed_site.borrow_mut() = Some(TypedSite {
+                module: module.to_owned(),
+                span,
+                construct: format!("{kind} `{}::{}`", origin.module, origin.name),
+                live_qubits: Some(live),
+            });
+        }
         let modules = self.nominal_modules.borrow().len();
         self.compiler.charge(
             module,
@@ -626,8 +669,31 @@ impl Lowerer<'_, '_> {
         let caller = self.suspend_caller(self.depth + 1);
         let result = (|| {
             self.nominal_qmatch = quantum_match::nominal::Frame::start(self, *key, &args)?;
+            let start = self.raw.operations.len();
+            let parked = site.filter(|call| {
+                matches!(
+                    call.args,
+                    CallArguments::Runtime(RuntimeArguments::Values(_))
+                ) && self
+                    .nominal_qmatch
+                    .as_ref()
+                    .is_some_and(|frame| frame.has_parked_owners(self.raw.registers.len()))
+            });
             let value = self.call_user_inner(key, args, site)?;
             self.finish_source_context(&value)?;
+            if let Some(call) = parked {
+                if let Some((position, _, _)) = self
+                    .source_context
+                    .as_ref()
+                    .and_then(|body| body.branches.first())
+                {
+                    let index = start + position.start as usize;
+                    if let Some(source) = self.operation_sources.get_mut(&vec![index]) {
+                        source.parked_call =
+                            Some(Box::new((call.module.to_owned(), call.span, *key)));
+                    }
+                }
+            }
             Ok(value)
         })();
         self.restore_caller(caller);
@@ -675,21 +741,27 @@ impl Lowerer<'_, '_> {
             .0
             .clone();
         let result = match &decl.body {
-            FnBody::Quantum(body) if self.compiler.has_direct_recursion(*key) => self
-                .recursive_block(*key, &module, body, &mut env)
-                .map(|(value, insertion)| {
-                    if let (Some(site), Some(index)) = (site, insertion) {
-                        let instance = self.specialization_record();
-                        if let Some(origin) = self.operation_sources.get_mut(&vec![index]) {
-                            origin.recursive_put = Some(Box::new(OperationSite {
-                                module: site.module.to_owned(),
-                                span: site.span,
-                                instance,
-                            }));
+            FnBody::Quantum(body) if self.compiler.has_direct_recursion(*key) => {
+                let call = site.map(|site| {
+                    Box::new(OperationSite {
+                        module: site.module.to_owned(),
+                        span: site.span,
+                        instance: self.specialization_record(),
+                    })
+                });
+                if self.recursive_call.is_none() {
+                    self.recursive_call = call.clone();
+                }
+                self.recursive_block(*key, &module, body, &mut env)
+                    .map(|(value, insertion)| {
+                        if let Some(origin) =
+                            insertion.and_then(|index| self.operation_sources.get_mut(&vec![index]))
+                        {
+                            origin.recursive_put = call;
                         }
-                    }
-                    value
-                }),
+                        value
+                    })
+            }
             FnBody::Quantum(body) => self.block(&module, body, &mut env),
             FnBody::Basis(body) if decl.kind == FnKind::Classical => {
                 self.classical_expr(&module, body, &mut env)
@@ -1114,7 +1186,6 @@ impl Lowerer<'_, '_> {
         env: &mut Env,
     ) -> Result<Value, CompileError> {
         let value = self.expr(module, input, env)?;
-        let mut primitive_adjoint = false;
         if count.is_none() {
             let op = if let Some(op) = self.retained_bound_operation(module, function)? {
                 Some(op)
@@ -1134,11 +1205,7 @@ impl Lowerer<'_, '_> {
                             None
                         }
                     }
-                    Callee::Primitive(primitive) => {
-                        primitive_adjoint =
-                            matches!(primitive, PrimitiveId::H | PrimitiveId::GlobalPhaseEighth);
-                        None
-                    }
+                    Callee::Primitive(_) => None,
                 }
             };
             if let Some(op) = op {
@@ -1208,9 +1275,9 @@ impl Lowerer<'_, '_> {
         }
         let start = self.raw.operations.len();
         self.apply_circuit(slot, steps);
-        if primitive_adjoint {
-            quantum_match::nominal::record_primitive_adjoint(
-                self, module, span, start, function, &basis,
+        if !is_operation {
+            quantum_match::nominal::record_named_transform(
+                self, module, span, start, function, &basis, count,
             )?;
         }
         Ok(value)
@@ -1719,6 +1786,26 @@ impl Lowerer<'_, '_> {
         value: Value,
     ) -> Result<Value, CompileError> {
         self.record_operation_sources(module, expr.span, first_operation);
+        if self.typed_site.borrow().is_none() {
+            let construct = match &expr.kind {
+                ExprKind::Workspace(scope) if scope.dirty.is_some() => Some("dirty workspace"),
+                ExprKind::Workspace(_) => Some("clean workspace"),
+                ExprKind::WithComputed { .. } | ExprKind::CertifiedComputed { .. } => {
+                    Some("with_computed")
+                }
+                ExprKind::QuantumIf { .. } => Some("qif"),
+                ExprKind::QuantumMatch(_) => Some("qmatch"),
+                _ => None,
+            };
+            if let Some(construct) = construct {
+                *self.typed_site.borrow_mut() = Some(TypedSite {
+                    module: module.to_owned(),
+                    span: expr.span,
+                    construct: construct.to_owned(),
+                    live_qubits: None,
+                });
+            }
+        }
         // Values entering an environment are bounded before they can be reused.
         // Constructors combine only previously checked children, so even an
         // over-limit temporary adds at most one layer before being rejected.
@@ -1727,14 +1814,49 @@ impl Lowerer<'_, '_> {
         Ok(value)
     }
 
-    // RuntimeStaticPrimitive.readEventEligibility has no registerPrimitive
-    // continuation. Only diagnose live source-backed operations in this root.
+    // A regular named scope rechecks the literal operations on its argument
+    // ports. Unlike an exclusive access, it has no caller-port projection.
+    // Reject only a recorded by-value call with a real branch in a v5 body.
+    fn check_parked_branch_profile(&self, raw: &RawProgram) -> Result<(), CompileError> {
+        let Some((branch, (module, span, key))) =
+            raw.operations.iter().enumerate().find_map(|(index, op)| {
+                if !matches!(op, RawOp::ClassicalBranch { .. }) {
+                    return None;
+                }
+                let source = self.operation_sources.get(&vec![index])?;
+                Some((&source.site, source.parked_call.as_deref()?))
+            })
+        else {
+            return Ok(());
+        };
+        let site = self.typed_site.borrow();
+        let Some(site) = site.as_ref() else {
+            return Ok(());
+        };
+        let location = |owner: &str, span| {
+            let source = self
+                .compiler
+                .originals
+                .module(owner)
+                .expect("original expression");
+            let (line, column) = coordinates(source.source, span).expect("source span");
+            format!("{owner}:{line}:{column}")
+        };
+        let caller = self.compiler.source.resolution.path(*key);
+        Err(self.error(module, *span, ErrorCode::Unsupported, format!(
+            "call to {caller} with an unrelated live quantum owner. Its runtime branch (if or match) at {} merges caller ports that the original-body check for {} at {} cannot replay inside this call. When independent, create the unrelated owner after the call or bind the arguments and inline the branch",
+            location(&branch.module, branch.span), site.construct, location(&site.module, site.span)
+        )))
+    }
+
+    // The native source queue requires acyclic coverage from this root.
+    // Keep the more specific selected register insertion message when possible.
     fn check_recursive_compute_profile(&self, raw: &RawProgram) -> Result<(), CompileError> {
-        let Some(call) = self
+        let insertion = self
             .operation_sources
             .values()
-            .find_map(|s| s.recursive_put.as_deref())
-        else {
+            .find_map(|s| s.recursive_put.as_deref());
+        let Some(call) = insertion.or(self.recursive_call.as_deref()) else {
             return Ok(());
         };
         let Some(scope) = raw.operations.iter().enumerate().find_map(|(index, op)| {
@@ -1748,15 +1870,20 @@ impl Lowerer<'_, '_> {
         let label = call
             .instance
             .map(|record| self.compiler.specialization_label(record))
-            .unwrap_or_else(|| Arc::from("register builder"));
+            .unwrap_or_else(|| Arc::from("a generic function"));
         let original = self
             .compiler
             .originals
             .module(&scope.module)
             .expect("computed source");
         let (line, column) = coordinates(original.source, scope.span).expect("computed expression");
+        let reason = if insertion.is_some() {
+            " uses put_bit in an if static arm"
+        } else {
+            ""
+        };
         Err(self.error(&call.module, call.span, ErrorCode::Unsupported, format!(
-            "recursive call to {label} uses put_bit in an if static arm. The original-body check required by with_computed at {}:{line}:{column} does not support this register operation",
+            "recursive call to {label}{reason}. The original-body check required by with_computed at {}:{line}:{column} cannot replay a recursive declaration, even at its base case. For an iterative layer, use qfor static",
             scope.module
         )))
     }
@@ -1782,8 +1909,10 @@ impl Lowerer<'_, '_> {
                         span,
                         instance,
                     },
+                    library_call: self.compiler.concrete_context.project_library_call.clone(),
                     circuit: None,
                     recursive_put: None,
+                    parked_call: None,
                 });
         }
     }
@@ -2177,6 +2306,8 @@ impl Lowerer<'_, '_> {
             compiler: self.compiler,
             raw: RawState::new(),
             operation_sources: BTreeMap::new(),
+            recursive_call: None,
+            typed_site: self.typed_site.clone(),
             instrument_calls: Vec::new(),
             nominal_qmatch: None,
             source_context: None,
@@ -2345,6 +2476,14 @@ impl Lowerer<'_, '_> {
             .collect();
         if nominal {
             self.nominal_basis_used = Some(true);
+            self.typed_site
+                .borrow_mut()
+                .get_or_insert_with(|| TypedSite {
+                    module: module.to_owned(),
+                    span,
+                    construct: "nominal basis map".to_owned(),
+                    live_qubits: None,
+                });
         }
         let mut wires = reg.wires.clone();
         wires.extend((reg.wires.len()..bits).map(|_| self.wire()));
@@ -2738,6 +2877,8 @@ fn lower_function_in_context(
         compiler,
         raw: RawState::new(),
         operation_sources: BTreeMap::new(),
+        recursive_call: None,
+        typed_site: Default::default(),
         instrument_calls: Vec::new(),
         nominal_qmatch: None,
         source_context: None,
@@ -2911,6 +3052,7 @@ fn lower_function_in_context(
     }
     if qmatch.is_some() {
         lower.check_recursive_compute_profile(&raw)?;
+        lower.check_parked_branch_profile(&raw)?;
     }
     let accepted = if needs_typed_root {
         if let Some(inputs) = runtime_inputs.filter(|_| runtime_interface || qmatch.is_some()) {
@@ -2936,8 +3078,16 @@ fn lower_function_in_context(
             Ok(checked)
         })
     };
-    let program = accepted.map_err(|failure| {
+    let typed_site = lower.typed_site.take();
+    let program = accepted.map_err(|mut failure| {
         let limit = failure.code == "limit";
+        if limit && failure.message.contains("--ordinary-root-check") {
+            if let Some(TypedSite { construct, live_qubits: Some(live), .. }) = &typed_site {
+                failure.message.push_str(&format!(
+                    ". The typed root includes {construct} with {live} live qubits at its source site. Exact work can grow exponentially with live width"
+                ));
+            }
+        }
         verification_error(
             lower.compiler,
             &lower.operation_sources,
@@ -2967,6 +3117,7 @@ fn lower_function_in_context(
         )?;
     }
     let mut labels = BTreeMap::new();
+    let mut library_labels = BTreeMap::<Key, Arc<str>>::new();
     let mut resolve = |site: OperationSite| {
         let instance = site.instance?;
         let label = labels
@@ -2987,6 +3138,12 @@ fn lower_function_in_context(
                 } else {
                     (None, Some((source.site.module, source.site.span)))
                 };
+                let library_call = source.library_call.map(|(caller, span, target)| {
+                    let label = library_labels.entry(target).or_insert_with(|| {
+                        Arc::from(lower.compiler.source.resolution.path(target))
+                    });
+                    (caller, span, Arc::clone(label))
+                });
                 let steps: BTreeMap<_, _> = source.circuit.map_or_else(BTreeMap::new, |circuit| {
                     circuit
                         .into_iter()
@@ -2998,6 +3155,7 @@ fn lower_function_in_context(
                     crate::interchange::native::SpecializationSource {
                         operation,
                         ordinary,
+                        library_call,
                         steps,
                     },
                 ))
@@ -3007,7 +3165,10 @@ fn lower_function_in_context(
         BTreeMap::new()
     };
     Ok(program
-        .retain_specialization_origins(specialization_origins)
+        .retain_source_origins(
+            specialization_origins,
+            typed_site.map(|site| (site.module, site.span, Arc::from(site.construct))),
+        )
         .retain_source_context(lower.source_context)
         .retain_instrument_calls(lower.instrument_calls))
 }

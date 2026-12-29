@@ -925,7 +925,11 @@ the module with the code `contract`.
 > arm Raw and the positions of the events within the original block. The v5
 > source check follows those events in the arm Raw, checks the control
 > evidence of their operations, and checks the resulting sector against the
-> enclosing Raw interval. For an `if static`, the check covers the original
+> enclosing Raw interval. An arm can apply a supported adjoint or static
+> power such as `adjoint(t)(q)` or `power(h, 2)(q)`. A named arm such as
+> `std::gate::tdg` retains its original forward operation even beside a block.
+>
+> For an `if static`, the check covers the original
 > Raw interval of the selected branch and its local owner frame. For an `excl`
 > call, the checker binds the written selectors to the Raw extraction, checks
 > the original callee, and reinserts the returned owners in their written
