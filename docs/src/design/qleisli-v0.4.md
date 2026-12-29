@@ -1,6 +1,6 @@
 # Qleisli v0.4 specification
 
-**Design target for v0.4.0 · Edition 2026 · 24 December 2026**
+**Design target for v0.4.0 · Edition 2026 · 26 December 2026**
 
 Qleisli v0.4 lets an author write a size-dependent quantum algorithm once,
 state its expected behavior independently and check the resulting family
@@ -11,8 +11,9 @@ connects those uses to the independent verifier.
 **Classical values are affine by default. Quantum owners are linear.**
 On each path an affine binding permits at most one move. A program
 must account for every live quantum owner exactly once. Only the
-[eleven unrestricted primitives](#unrestricted-primitives) allow
-repeated by-value use. The [ownership rules](#classical-and-quantum-ownership)
+[eleven unrestricted primitives](#unrestricted-primitives) have runtime
+`Copy`. A [static callable](#callables) can supply several operands
+during elaboration. The [ownership rules](#classical-and-quantum-ownership)
 apply at every width.
 
 This chapter specifies the target for the breaking v0.4.0 transition.
@@ -145,6 +146,8 @@ localized replacement hint in v0.4.
 | Bracket parameter lists and specialization with `f[N]` | Declare `<const N: Nat>` and call `f::<N>(x)`. Supply all arguments in declaration order. |
 | `qfor const` | Write `qfor static`. Use `carry mut` for an exclusive update of the carry. |
 | Public `Op` and dedicated `Meaning` | Migrate to a checked callable, an independent reference and the actual access witnesses. Preserve every supported old obligation. |
+| `requires n >= 1, n - 1 <= 3` | Write `requires { n >= 1 }` then `requires { n - 1 <= 3 }`. Preserve the [order of premises](#function-contracts). |
+| `requires Controllable(U)` on an operation parameter | Pass the function as `f` and write [`requires { IsControllable(f) }`](#control-and-repetition). Check the selected implementation at specialization. |
 | Proposed `impl` and `qimpl` | Neither spelling, a compatibility alias nor an implicit implementation registry is admitted. |
 | Proposed `spec` declarations and bare preconditions | Define the independent reference with a pure `fn`. Put [`requires { P }` and `ensures { Q }`](#function-contracts) on the function being checked. Reject the old forms without aliases. |
 | Primitive `h(q)` | Call `qft1(q)` directly or add [`use std::gate::h;`](#keeping-h-calls) to keep calling `h(q)`. |
@@ -335,12 +338,24 @@ and `X ⊗ Z` against `Z ⊗ X` on ordered and entangled inputs. A
 tensor of operators performs neither a joint measurement nor time
 evolution. The library namespace and admission require review.
 
-Each occurrence of a declaration name can supply a fresh closed
-callable. For a named gate `x`, the two inner expressions in
-`tensor(tensor::<x, x>, tensor::<x, x>)` supply distinct values.
-Passing a local callable by value moves it. Reject `tensor(xx, xx)`
-after `let xx = tensor::<x, x>;`, even if specialization would share
-one implementation. Check this distinction before erasing callables.
+A **static callable** is a capture-free, transitively query-free function
+description whose provider resolves statically at each closed specialization.
+The checker must be able to erase it before first-order Core. A parameter,
+local binding or returned function that meets these conditions can supply
+any number of callable operands, including by value. Check eligibility
+and all source uses before erasure.
+
+```qli
+let xx = tensor::<x, x>;
+let xxxx = tensor(xx, xx);
+```
+
+Evaluate the producer of `xx` once. Applying `xxxx` applies `xx` once
+on each factor and accounts for four applications of
+`x`. Check access, ordered ports, phase, effects and resources at each
+use. Reuse gives no `Copy` permission to a runtime value, an enclosing
+aggregate or a witness. It cannot repeat a producer's effects, restore
+a moved argument or duplicate a quantum owner.
 
 Two restrictions apply even to statically known providers.
 [Returned references](#returned-references) require a direct named call.
@@ -360,6 +375,7 @@ attribute, derive, trait or implementation can grant `Copy`.
 | Value | Obligation on each execution path |
 | --- | --- |
 | [Unrestricted primitive](#unrestricted-primitives) | Zero or more uses. A by-value argument copies the primitive and leaves its binding available. |
+| [Static callable](#callables) | Reuse the description during elaboration. Each invocation accounts for its own inputs and outputs. |
 | `Unit`, `Bit<N>`, `I<N>`, `U<N>` and measurement results | At most one consuming use of the current binding. This includes `Bit<0>`, `Bit<1>` and `Bit<2048>`. |
 | Classical tuple, record, newtype, enum, vector or matrix | Affine even with only unrestricted fields, no fields or a single possible value. A pending cleanup duty follows the value through every move. |
 | Generic parameter | Check the body under its declared constraints. `A: Finite` grants no copying permission, even at a later `Bool` specialization. |
@@ -714,6 +730,9 @@ from disjointness.
 Static coordinates may occur in several bounds. Check transfers of
 owned inputs across all iterations before unrolling. A later iteration
 needs an available input, a returned owner or a fresh replacement.
+Each `qfor static` iteration may use the same enclosing static callable.
+For repeated application to one register, carry only the register owner.
+The loop cannot carry a function value.
 
 Inline applied operations on views, `let static`, nested range extensions
 and tuple carry for `qfor static` are proposals. The degree-three
@@ -1001,13 +1020,14 @@ requires { n - 1 <= 3 }
 Check that each premise is well formed using only earlier premises.
 Reversing these two clauses leaves the subtraction unguarded. Check
 the guarantees and body under the full set of well-formed premises.
-When migrating an old `Op` constraint, retain the corresponding
-callable and provider checks. Braces alone cannot supply access.
+For a caller-supplied operation, state the [control requirement](#control-and-repetition)
+separately from numeric bounds. Braces alone cannot supply access.
 
 | Clause | What the checker must establish in v0.4.0 |
 | --- | --- |
-| `requires { P }` | Check the instantiated premises at each call. A generic caller may use its own established premises. [Coherent lifts](#preconditions-for-a-coherent-lift) require the premises on the whole basis. |
-| `ensures { Q }` about `result` | Check the actual classical value at every normal return, including early returns. This is partial correctness and supplies no termination guarantee. |
+| `requires { P }` | Check the instantiated premises at each call. Use established premises and [classical branch facts](#using-facts-from-a-classical-branch). [Coherent lifts](#preconditions-for-a-coherent-lift) require the premises on the whole basis. |
+| `requires { IsControllable(f) }` | Resolve and check executable control access for the specialized provider of `f`. |
+| `ensures { Q }` about `result` | Check the actual classical value at every normal return, including early returns, for the [claimed instances or family](#checking-a-generic-guarantee). This is partial correctness and supplies no termination guarantee. |
 | `ensures { law == ... }` | Prove almost-sure termination of the declared experiment and [full distribution agreement](#the-distribution-contract), including failure outcomes. |
 
 #### Values in a contract
@@ -1049,16 +1069,27 @@ an owner, copies a referent, reads a live qubit or incurs an oracle query.
 
 #### Which propositions can be written
 
-v0.4.0 already allows a return predicate to depend on an input.
-The source fragment admits static `Nat` comparisons, equality and
-disequality (`==`, `!=`) between same-typed finite classical values
-with supported equality, and the dedicated distribution form above.
-Build finite terms from literals, the in-scope values above and the
-admitted total, pure operations on those types, such as bit negation.
-Repeated clauses express conjunction.
-Thus `result == x` and `x.new == !x.old` both fit. A program that always
-returns zero can meet a return constraint on its width while failing
-the uniform law at every positive width.
+In v0.4.0 a return predicate can depend on an input. Repeated clauses
+express conjunction. In addition to the dedicated control premise and
+distribution postcondition, use these rules for classical propositions.
+
+- Compare static `Nat` terms with `==`, `!=`, `<`, `<=`, `>` or `>=`.
+  Establish the domain of each operation, including subtraction.
+- Compare finite classical terms of the same type with `==` or `!=`
+  when the type supports equality. Use `<`, `<=`, `>` or `>=` only
+  where the type supplies that order. Finite size alone gives no order.
+- Build terms from literals, in-scope mathematical values and supported
+  pure, total `std` operations, including their operator spellings.
+  Use the [same arithmetic](#finite-types-and-notation) as the program,
+  including signedness, overflow and static divisor restrictions. Check
+  the operation's Lean interpretation. Reject partial calls, effects,
+  oracle queries and arbitrary user calls in these terms.
+
+For example, `result == x`, `x.new == !x.old` and `result < 4` for
+a `U32` result fit. The independent reference `fn` in a distribution
+clause follows its [own rules](#the-distribution-contract). A program
+that always returns zero can satisfy a range bound while failing the
+uniform law at every positive width.
 
 v0.5.0 extends this fragment with general dependent QDTS predicates,
 quantified statements in the supported logical contexts and named
@@ -1074,6 +1105,61 @@ guarantee only after discharging its premises. Report a missing premise
 at the call and a failed guarantee at its clause. Reject unsupported or
 circular evidence. Never silently strengthen a precondition, discard a
 postcondition or insert a runtime assertion.
+
+#### Using facts from a classical branch
+
+For a classical `if`, bind the checked condition to the values at the
+test. Use the condition in the true arm and its negation in the false
+arm to prove a callee's premises or a return predicate.
+
+```qli
+fn positive(x: U32) -> U32
+    requires { x > 0 }
+    ensures { result == x }
+{
+    x
+}
+
+fn keep(x: U32) -> U32
+    ensures { result == x }
+{
+    if x > 0 { positive(x) } else { 0 }
+}
+```
+
+The true arm supplies the premise of `positive`. In the false arm
+`x` is an unsigned integer at most zero, so returning zero meets the
+guarantee. An unconditional call to `positive(x)` needs its own proof.
+
+At a join retain only facts justified on every continuing path.
+After a write, a fact about the old value needs a proof relating it to
+the updated value. A fact never revives a moved binding. Coherent
+`qif` and `qmatch` arms supply no classical path facts. A branch about
+one input cannot narrow the [basis of a lift](#preconditions-for-a-coherent-lift).
+
+#### Checking a generic guarantee
+
+Check clause formation at the declaration. For each requested closed
+specialization, fix the indices, provider and dependencies before using
+its guarantee. Prove the clause under its declared premises for **all**
+admissible inputs of that specialization. A proof for `n = 2` covers
+neither `n = 3` nor an arbitrary `n`. Keep an unproved clause as an
+obligation and reject any use that needs it without evidence.
+
+Only a checked [family theorem](#nat-indexed-qirf) for the same
+generator, domain and property justifies a general guarantee. A caller
+can instantiate that theorem at a covered index. Check the link to the
+selected artifact independently. A finite set of successful instances
+cannot establish the theorem. Fixing the size of a distribution claim
+leaves its quantification over precision and inputs intact.
+
+The verifier may inspect the whole resolved Core and its transitive
+callees to check a proof. Within a qrate it may unfold a helper or use
+a checked guarantee after proving the premises. Across a [qrate boundary](#versioned-interfaces),
+the caller can rely only on checked exports. The verifier can inspect a
+private body to validate an export. An importer cannot use that body to
+infer a missing promise. Record the dependencies used and reject circular
+proofs, including a pending guarantee used through another function.
 
 ### What is being checked
 
@@ -1103,6 +1189,37 @@ kernels loses interference. Even equal channels for Z and −Z cannot
 justify exchanging them under control.
 
 #### Control and repetition
+
+When a public function needs control of a caller-supplied unitary `f`,
+declare `requires { IsControllable(f) }`. This is the only built-in
+capability premise in v0.4.0. Ordinary application needs no extra
+clause. Other access checks, including adjoint access, use the external
+evidence interface at specialization.
+
+```qli
+pub unitary fn phase_steps(
+    f: Unitary<Fn<QuBit<1>, QuBit<1>>>,
+    a: QuBit<1>, b: QuBit<1>, q: QuBit<1>,
+) -> (QuBit<1>, QuBit<1>, QuBit<1>)
+    requires { IsControllable(f) }
+{
+    let (a, q) = controlled(f)(a, q);
+    let (b, q) = controlled(power(f, 2))(b, q);
+    (a, b, q)
+}
+```
+
+These are the two controlled steps of two-bit phase estimation. Both
+use the same static description of `f`. The second step consumes the
+target returned by the first. Derive control of the square through the
+checked power rule. A declaration alone grants no access.
+
+At each specializing call, bind the executable controlled implementation
+to the selected provider of `f`. Check its action on the ordered ports
+against `|0⟩⟨0| ⊗ I + |1⟩⟨1| ⊗ F`, where `F` denotes that provider.
+Preserve the relative phase even on entangled inputs. Reject missing,
+ambiguous, stale or mismatched evidence at the call. A unitary modifier
+or an existence proof cannot select an implementation.
 
 For `controlled(f)` with an identity arm and `power` of `f`, require
 `f` to map the same ordered target interface to itself. Check the
@@ -1161,7 +1278,9 @@ returns `0` with probability one half and diverges otherwise satisfies
 Almost-sure termination alone implies neither success with probability
 one, termination on every path nor finite expected cost.
 
-Compare the full laws in total variation.
+Compare the full laws in total variation. For a closed size, check the
+inner statement at that size. The outer quantifier requires a family
+proof to claim the law at every admissible size.
 
 ```text
 dTV(P,Q) = (1/2) Σ_b |P(b) − Q(b)|
@@ -1913,6 +2032,9 @@ source-to-Core correspondence requires independent Lean validation.
 | --- | --- |
 | [One-qubit Fourier gate](#keeping-h-calls) | With and without the implicit prelude, check direct `qft1(q)`, imported `h(q)` and the missing-import diagnostic. Compare exact operators, wire order and gate counts, including permitted controlled and adjoint uses. Reject a second use of the input owner. |
 | Source | Check positive and negative cases independently of the implementation. Include classical and quantum higher-order calls, erasure, capture refusal, zero-width interfaces, wrong effects, conflicting loans and exhausted limits. |
+| [Static callables](#callables) | Accept `tensor(xx, xx)` and the migrated two- and three-bit phase estimation programs. Check controlled powers 1, 2 and 4, the surviving target and every use of the provider. Reject evidence for a different provider or the wrong relative phase. |
+| [Classical branches](#using-facts-from-a-classical-branch) | Check `keep` at zero and at the largest `U32`. Reject a call with the guard reversed, a stale fact after a write, an unsupported comparison and an effectful term. |
+| [Generic guarantees](#checking-a-generic-guarantee) | Prove a clause at width two and refute it at three. Reject generalization from samples, private facts across imports and cyclic evidence. Check a separate family proof and one covered instance. |
 | [Function contracts](#function-contracts) | Round-trip absent, individual, paired and repeated clauses. Reject missing braces, retired declarations, a false premise, a false conjunct and a stale imported guarantee. Compare Core obligations across commands. Test the zero-width call, the constant-zero counterexample and the [half-divergent experiment](#the-distribution-contract). |
 | Borrowing | Compare the [borrowed calls](#borrowing-mutation-and-release) with explicit pure functions. Check both inputs to [`set_one`](#returned-references) and [`flip`](#values-in-a-contract). Reject a bare exclusive parameter in a clause, a changed shared value, a false origin, an early loan end or a missing or duplicated write-back even when the ordinary result agrees. Exercise all three uses of `set_one`. |
 | Lens lowering | Check `(a, b) ↦ (1 − a, b)` on all four bit pairs in an internal test. Require one transfer of the pair and one reconstruction. Reject passing the original pair by value to both `get` and `put` even if the output bits agree. |
@@ -2031,10 +2153,13 @@ owner flow, phase and access on every arm.
 The shared Lean proof and classical computation DSL and the separate
 Lean interop program are scheduled across v0.4.1–v0.4.9. v0.5.0 extends
 the existing clauses to dependent predicates such as
-`ensures { R(x, result) }` and provider requirements such as
+`ensures { R(x, result) }` and further provider requirements such as
 `requires { IsAdjointable(f) }`. The latter needs the selected executable
-reverse operation and its checked laws. Keep the full distribution
-theorem whenever `law` is requested. Broader classical indices,
+reverse operation and its checked laws. The v0.4.0 control premise keeps
+its spelling and meaning. In v0.5.0 the selected `ControlProvider(f)`
+supplies executable data and its `ensures` clauses state the laws.
+Keep the full distribution theorem whenever `law` is requested.
+Broader classical indices,
 `!{...}`, broader inference, automatic quantum cleanup experiments
 and runtime `for` and `qfor` belong to later work. No
 v0.4.0 requirement depends on their completion or on delivering the

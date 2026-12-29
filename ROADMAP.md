@@ -182,6 +182,20 @@ implementation. The qrate's `Qlirgo.toml` names one hand-written public
 interface file versioned with that qrate ([#671](https://github.com/MGYamada/Qleisli/issues/671), [#672](https://github.com/MGYamada/Qleisli/issues/672)). Check declared
 effects and capabilities against the selected providers.
 
+Reuse a [static callable](docs/src/design/qleisli-v0.4.md#callables)
+by value when it resolves statically, captures nothing, makes no oracle
+queries even through callees and erases before first-order Core. Evaluate
+its producer once. Check ownership, access and resource costs at every
+use. Only the eleven unrestricted primitives have runtime `Copy`.
+
+Migrate the [phase estimation examples](examples/operation_algorithms/estimation.qli)
+by passing the same function to `controlled` and `power`. When a public
+function needs control of a supplied operation, write
+[`requires { IsControllable(f) }`](docs/src/design/qleisli-v0.4.md#control-and-repetition).
+This is the only v0.4.0 capability premise. At specialization check
+the selected executable control, ordered ports, identity arm and
+relative phase. Derive controlled powers only through checked rules.
+
 Use explicit const generics such as `<const N: Nat, const m: Nat>` in the
 proposed source notation ([#396](https://github.com/MGYamada/Qleisli/issues/396)). Each member of a Nat-indexed
 QIRF family is a typed program over the canonical first-order Core IR
@@ -225,10 +239,24 @@ each `ensures { Q }` under those premises. Retire the proposed `spec`
 declaration without an alias.
 
 v0.4.0 allows input-dependent assertions such as `ensures { result == x }`.
-Use static `Nat` comparisons, supported finite classical equalities and
-disequalities, repeated clauses for conjunction and the full distribution
-form below. A property of `result` holds on each normal return. By itself
-it gives no guarantee that the computation terminates.
+Use [static `Nat` comparisons and finite classical terms](docs/src/design/qleisli-v0.4.md#which-propositions-can-be-written).
+Admit equality and disequality where supported, ordering on ordered types
+and supported total, pure `std` operations with the program's arithmetic.
+Repeated clauses express conjunction. A property of `result` holds on each
+normal return. By itself it gives no guarantee that the computation terminates.
+
+Use [classical branch facts](docs/src/design/qleisli-v0.4.md#using-facts-from-a-classical-branch)
+to prove call premises and return predicates. Track the tested value on
+each arm. A write needs a proof about the updated value. At a join keep
+only facts justified on every continuing path. Coherent branches grant
+no classical assumption and both oracle lifts keep the full basis.
+
+Check [generic guarantees](docs/src/design/qleisli-v0.4.md#checking-a-generic-guarantee)
+at each requested closed specialization for all inputs satisfying the
+premises. Only a checked family theorem supports a universal guarantee.
+Check each artifact separately. The verifier may inspect the whole
+resolved Core, including callees. Importers rely only on checked public
+guarantees. Track proof dependencies and reject cyclic justifications.
 
 In [contracts on classical borrows](docs/src/design/qleisli-v0.4.md#values-in-a-contract),
 use `x` for a by-value input at entry and `x.now` for a shared referent.
@@ -378,14 +406,20 @@ To discharge `requires { IsAdjointable(f) }`, resolve the actual verified revers
 program and access path, then prove the adjoint laws for that pair.
 Retain the implementation for execution. An existence proof cannot choose
 the reverse program ([#1066](https://github.com/MGYamada/Qleisli/issues/1066)). The shared declaration design ([#1127](https://github.com/MGYamada/Qleisli/issues/1127), [#1132](https://github.com/MGYamada/Qleisli/issues/1132))
-separates predicates (`contract`, `qontract`), operations with proof
-fields (`capability`, `qapability`) and cost models (`cost`, `qost`).
+separates predicates (`contract`, `qontract`), executable data
+(`capability`, `qapability`) and cost models (`cost`, `qost`). State the
+laws of the selected data in trailing `ensures` clauses. Generalize the
+v0.4.0 control premise without changing its spelling or meaning.
+`IsControllable(f)` names the proposition and `ControlProvider(f)` the
+selected data ([#1129](https://github.com/MGYamada/Qleisli/issues/1129)).
 General source `Prop` syntax remains unscheduled.
 
 [#1060](https://github.com/MGYamada/Qleisli/issues/1060) generalizes the v0.4.0 fragment to dependent QDTS predicates
 such as `ensures { R(x, result) }`. It supports quantified properties
 in contract contexts, named classical and quantum laws and requirements
-on higher-order arguments.
+on higher-order arguments. Preserve the v0.4.0 rules for static reuse,
+branch facts, visibility across qrates and the scope of instance and
+family proofs as these obligations grow.
 For example, when factorization succeeds, the **actual decoded
 list** must contain only primes and multiply back to the input, including
 multiplicities. This relation leaves the algorithm and the probabilities
