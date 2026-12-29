@@ -29,16 +29,39 @@ development milestones from the scope of their evidence.
 - Check both approved v0.3.5 Mac inputs before a protected distribution
   request. Require separate encrypted copies for the owner and clean
   verification hosts. Keep signing rehearsals on their existing versions.
+
+- Specify how v0.4.0 reuses static functions and checks
+  `requires { IsControllable(f) }` in phase estimation. Define finite
+  contract expressions, classical branch facts, proof visibility across
+  qrates and the distinction between instance and family guarantees.
+  This changes the design target only.
+- Specify `requires { P }` and `ensures { Q }` together for v0.4.0.
+  Replace the proposed `spec` declaration with independent reference
+  functions and distinguish return predicates from full distribution
+  guarantees. Preserve each typed QDTS proposition and its subject
+  through specialization. Describe direct elaboration in v0.5.0 and
+  distinguish availability proofs from selected operations.
+  This changes the design target only.
 - Specify the eleven unrestricted classical primitives for v0.4.0 and
   explicit conversions to and from affine bits and integers. Document
   how to reuse one measurement and how to check ownership before lowering.
   This changes the design target only.
+- Specify phase budgets for v0.4.0 in place of fixed exponent cutoffs.
+  Require exact sixteenth-turn contracts in R∞ and preserve the R₃
+  domain restriction.
 - Specify `use std::gate::h;` for v0.4.0 clients that keep calling `h(q)`.
   The checked library wrapper calls the one-qubit primitive `qft1` once.
 - Track a register `basis` table and a sixteenth turn in the same program.
   Require the mixed case from v0.4.0, even when every command agrees on
   a refusal. Prioritize shared lowering before the ownership and naming
   migrations and plan the retirement of the public `--ir-profile` option.
+- Specify work and memory budgets for v0.4.0 checking and lowering.
+  Require a wider versioned port encoding and consistent full readouts
+  across commands. This changes the design target only.
+- Make construction, verification and execution costs the basis for
+  capacity decisions throughout the v0.4.0 design. A program's finite
+  size alone cannot justify refusal. Specify shared source checks,
+  compact repetition and accounting for actual QLT suite usage.
 
 ## 0.3.5 — 2026-12-23
 
