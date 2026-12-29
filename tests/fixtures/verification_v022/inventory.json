@@ -2042,7 +2042,7 @@
     {"path":"lean-kernel/QleisliKernel/SourceTypes/GenericLexicalNatural.lean","sha256":"c06bac265ee02d91a2c86f548a21a2ea4a43cc05e0fbebae687ec5e30dcf55d0","group":"qmatch-component","surface":null},
     {"path":"lean-kernel/QleisliKernel/SourceTypes/GenericOperation.lean","sha256":"482a4689df94ccdba45522eafca23ff1b18e569762cd6e17f32cb8bd69058caf","group":"qmatch-component","surface":null},
     {"path":"lean-kernel/QleisliKernel/SourceTypes/GenericOperationEmbedding.lean","sha256":"0e8e578ad15830dae666b7088149adb2faf2207fcde052b0f7b53c7ff7257588","group":"qmatch-component","surface":null},
-    {"path":"lean-kernel/QleisliKernel/SourceTypes/GenericOperationSubstitute.lean","sha256":"bbdc4a92cf222ebed32cc9ceae96e5312d7b85c4c3e9d1d293e845b1adf6714b","group":"qmatch-component","surface":null},
+    {"path":"lean-kernel/QleisliKernel/SourceTypes/GenericOperationSubstitute.lean","sha256":"8951317933ff0c2b1df1ba452b1154804b9ad38d16dcbd0c5420318b28e9163c","group":"qmatch-component","surface":null},
     {"path":"lean-kernel/QleisliKernel/SourceTypes/GenericProviderChildren.lean","sha256":"893921a13a16bb268f2f3b3eb0438fd81247bb42cd4e3f62eec61d69a44c238f","group":"qmatch-component","surface":null},
     {"path":"lean-kernel/QleisliKernel/SourceTypes/GenericProviderEmbedding.lean","sha256":"0122f47a9c83d555f2b2cf96c39b86d9f5b5cefe1ff1f2a114b0b3150061b276","group":"qmatch-component","surface":null},
     {"path":"lean-kernel/QleisliKernel/SourceTypes/GenericStepEmbedding.lean","sha256":"391f40c5c478626ad144e53ba47f927964c274b159b359ab11368b8ec389fb4d","group":"qmatch-component","surface":null},
