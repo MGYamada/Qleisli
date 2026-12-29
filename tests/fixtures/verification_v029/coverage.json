@@ -116,9 +116,9 @@
       ],
       "proof_gates": ["S05-C1","S05-C2","S05-C3","S05-C4","S05-C5"],
       "cutover_gates": ["MIG-1","MIG-2","MIG-3","MIG-4","MIG-5"],
-      "surface_sha256": "14c52050de14f601106018652a1e8fcf6eded21a0d7cfd96bd9234534dd68832"
+      "surface_sha256": "02e316996583b55291fb0aeea5a68583b66aa5b15ebfa88ddb3903a2cfa62271"
     },
-    {"id":"foreign","status":"mixed-boundary","blocker":"Full-profile Soundness, source/native/decoder/runtime correspondence and independent specification review remain open; release checks are separate from implementation authority.","evidence":["tests/interop.rs"],"proof_gates":["S05-C1","S05-C2","S05-C3","S05-C4","S05-C5"],"cutover_gates":["MIG-1","MIG-2","MIG-3","MIG-4","MIG-5"],"surface_sha256":"201db75653fd302d3ecd123ef69cd2220501e496dba80eb6eb3f804778dd0851"},
+    {"id":"foreign","status":"mixed-boundary","blocker":"Full-profile Soundness, source/native/decoder/runtime correspondence and independent specification review remain open; release checks are separate from implementation authority.","evidence":["tests/interop.rs"],"proof_gates":["S05-C1","S05-C2","S05-C3","S05-C4","S05-C5"],"cutover_gates":["MIG-1","MIG-2","MIG-3","MIG-4","MIG-5"],"surface_sha256":"bea31289cd6ee39c2d11458d71cffb16e8c82bcd2612742497f09a90b8686b00"},
     {"id":"hierarchy","status":"mixed-boundary","blocker":"Full-profile Soundness, source/native/decoder/runtime correspondence and independent specification review remain open; release checks are separate from implementation authority.","evidence":["tests/hierarchical_host.rs"],"proof_gates":["S05-C1","S05-C2","S05-C3","S05-C4","S05-C5"],"cutover_gates":["MIG-1","MIG-2","MIG-3","MIG-4","MIG-5"],"surface_sha256":"74458506524738a6b013559f34f9b338b389ed520d3ed16d9de87e9afd5ed29c"},
     {
       "id": "execution",
@@ -563,7 +563,7 @@
       "evidence": ["tests/analysis_prototypes.rs","tests/fixtures/authoring_sessions/analysis-v032/README.md","tests/analysis_cli.rs","tests/fixtures/authoring_sessions/analysis-v033/README.md","tests/check_scope_cli.rs","tests/check_scope_cli/work.rs","tests/fixtures/authoring_sessions/command-routes-v035/README.md","scripts/test_check_route_matrix.py"],
       "proof_gates": ["S05-C1","S05-C2","S05-C3","S05-C4","S05-C5"],
       "cutover_gates": ["MIG-1","MIG-2","MIG-3","MIG-4","MIG-5"],
-      "surface_sha256": "39151a659e55bc0df001e4a7c12b7d4c8abf85afc410962bcbcc7661bdb085e2"
+      "surface_sha256": "b4379c69539f939925b87003ebd8d656d629eb04ed151ce17ab37e367f023a99"
     },
     {"id":"qraii-local-exit","status":"untrusted-host","blocker":"Only a bounded experiment. General source preservation, ownership discharge, runtime correspondence and Soundness remain open.","evidence":["src/analysis/uncompute/tests.rs","tests/qraii.rs"],"proof_gates":["S05-C1","S05-C2","S05-C3","S05-C4","S05-C5"],"cutover_gates":["MIG-1","MIG-2","MIG-3","MIG-4","MIG-5"],"surface_sha256":"cc3084a327dc59f8e59ae7128cb491985ebede1142c4d220c26876264c3bc9eb"}
   ],
@@ -3056,7 +3056,7 @@
         {"path":"src/interchange/native_context.rs","markers":["argument.split_once('+')","base.supports_finite_selection()","fields[4] != mode.argument()","mode.selection == Some(FiniteChoice::IncludeR3) && scope == Scope::Inspection"]},
         {"path":"src/interchange/native.rs","markers":["VerificationMode::new(Mode::parse(mode)?, subject.finite_selection)?",".rechecking(context)?","decision.context.finite_paradigm()","pub fn check_r3_inclusion(","Some(FiniteChoice::IncludeR3)","(Scope::Caller, Scope::Caller, Some(origin)) => Some(origin)","caller: caller.cloned()"]},
         {"path":"src/interchange/native/binding.rs","markers":["caller: caller.map(|origin| origin.parts())",".bind_with_caller(native, caller.cloned())"]},
-        {"path":"src/bin/qleisli/interop.rs","markers":["kernel.with_coefficient_paradigm(paradigm.unwrap_or(DEFAULT_COEFFICIENT_PARADIGM))","project.compile_with_kernel(&kernel)?","load(format, root, &selected_kernel(edition)?)?","let coefficient = program.coefficient_paradigm()","with_coefficient_paradigm(result, coefficient)"]},
+        {"path":"src/bin/qleisli/interop.rs","markers":["kernel.with_coefficient_paradigm(paradigm.unwrap_or(DEFAULT_COEFFICIENT_PARADIGM))","let kernel = selected_kernel(project.edition())?",".compile_entry_with_related(&kernel)","load(format, root, &selected_kernel(edition)?)?","let coefficient = program.coefficient_paradigm()","with_coefficient_paradigm(result, coefficient)"]},
         {"path":"src/interchange/process.rs","markers":["sha256(&request)","strip_prefix(frame.as_bytes())"]},
         {"path":"lean-kernel/Cli/NativeContext.lean","markers":["| .ok bytes => replyFor bytes","let (success, reply) := streamReply replyFor bytes","let reply := replyFor bytes"]},
         {"path":"lean-kernel/Protocol/VerificationRequest.lean","markers":["let (result,left) := check request","let checked := (NativeContext.run request.obligation productVersion request.packet).run request.work"]},

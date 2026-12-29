@@ -303,6 +303,8 @@ fn scan(
                     format!("{message} (U+{:04X})", u32::from(scalar))
                 }
                 ErrorKind::Unexpected('?') => "`?` residual propagation is unsupported in the verified quantum core; use a final expression and explicit branches that preserve every quantum owner".into(),
+                ErrorKind::Unexpected('&') if source[error.span.start..].starts_with("&&") =>
+                    "write `a and b` for conjunction in place of `a && b`".into(),
                 ErrorKind::Unexpected('&') => format!(
                     "unexpected character `&`; {}",
                     super::diagnostic::UNSUPPORTED_REFERENCE_EXPLANATION

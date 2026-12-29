@@ -495,6 +495,12 @@ struct Binding {
     identity: usize,
     ty: Ty,
 }
+#[derive(Clone, Copy)]
+struct ClassicalMove {
+    span: Span,
+    field: bool,
+}
+
 struct Scope {
     helpers: StaticHelpers,
     nominals: NominalTypes,
@@ -506,7 +512,7 @@ struct Scope {
     // Quantum moves remove the live owner from values. Classical moves
     // retain the type and original move span through shadowing and joins.
     moved: BTreeSet<usize>,
-    classical_moves: BTreeMap<usize, Span>,
+    classical_moves: BTreeMap<usize, ClassicalMove>,
     next_binding: Rc<Cell<usize>>,
 }
 impl Scope {

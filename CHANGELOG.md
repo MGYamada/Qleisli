@@ -6,6 +6,20 @@ development milestones from the scope of their evidence.
 
 ## Unreleased
 
+- Point to a qrate's declared source root when it explains an unresolved
+  module. Explain whole-record moves from noncopyable fields and show a
+  tuple alternative.
+
+- Align `interop --input=qli` with the executable entry scope and retain
+  related source locations, including the first move of a classical binding.
+
+- Select concrete checks by entry in QDB, distinguish unsuitable QLT
+  cases from stale reruns and locate source syntax errors in analysis commands.
+
+- Explain owner groups in transformed calls, label construction limits,
+  missing `if` statement terminators and common Rust spellings. Point to
+  local, bundled and dependency paths when a module lookup fails.
+
 - Reserve compiler implementation names in kernel source, reject resolved
   elaborator references and project-defined tactic defaults, and fail
   checked builds and packaging on compiler panics.

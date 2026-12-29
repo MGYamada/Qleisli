@@ -20,14 +20,14 @@ impl Checker<'_, '_> {
         name: &Ident,
     ) -> Result<ClassicalPlace> {
         if let Some(&first) = scope.classical_moves.get(&binding.identity) {
-            let mut error = SourceError::new(
-                "ownership",
-                name.span,
-                format!("use of moved classical value `{}`", name.text),
-            );
+            let mut message = format!("use of moved classical value `{}`", name.text);
+            if first.field {
+                message.push_str(". Taking a noncopyable field consumed the entire record. To move several fields separately, store them in a tuple and destructure it once.");
+            }
+            let mut error = SourceError::new("ownership", name.span, message);
             error.related_declaration = Some(Box::new((
                 self.program.module(self.definition).to_owned(),
-                first,
+                first.span,
             )));
             return Err(error);
         }
@@ -45,10 +45,17 @@ impl Checker<'_, '_> {
         scope: &mut Scope,
         place: Option<ClassicalPlace>,
         result: Ty,
+        field: bool,
     ) -> Result<Ty> {
         if let Some(place) = place.filter(|_| !result.copyable()) {
             self.tick(place.span)?;
-            scope.classical_moves.insert(place.identity, place.span);
+            scope.classical_moves.insert(
+                place.identity,
+                ClassicalMove {
+                    span: place.span,
+                    field,
+                },
+            );
         }
         Ok(result)
     }
@@ -110,7 +117,7 @@ impl Checker<'_, '_> {
             if let Some(&site) = inner.classical_moves.get(&binding.identity) {
                 return Err(SourceError::new(
                     "ownership",
-                    site,
+                    site.span,
                     format!(
                         "static fold may move classical value `{}` more than once. Pass it through the carry",
                         key.name

@@ -97,7 +97,13 @@ Rules:
   range even for in-memory source. `Error::move_location()` also gives
   the path and coordinates when loaded from a source file. The compact
   error text used by analysis commands includes both module byte ranges.
+- For a source syntax error, `test`, `profile` and `debug` include the
+  original file, line and column in both the text and JSON message.
 - Other project-route source diagnostics have an empty `related` array.
+- `interop --input=qli` loads and checks the project's source, then checks
+  the concrete entry and its dependencies for every action, including
+  `interop check`. Use `qleisli check .` to check all concrete roots.
+  The interop JSON envelope includes the same related locations on source errors.
 - An artifact diagnostic, such as one from `verify-ir`, has `primary` equal to
   `null`. Its `related` array holds one note whose `message` is
   `json_pointer: ` followed by the pointer into the artifact, and whose
@@ -136,6 +142,15 @@ usual code on each route.
 These diagnostic codes describe the failure shown to the caller. The typed
 admission outcome identifies whether the checker issued a refusal for the
 exact request or whether setup or transport failed.
+
+## Choosing a source root
+
+When the chosen directory declares a nested source root, a missing
+module can exist under that root. The loader can suggest
+`qleisli run . --qrate` or `qleisli test . --qrate` using the captured
+manifest and modules. For a named entry use the source directory itself,
+for example `qleisli profile ./src --entry=util::g`. The hint does not
+retry the command or change the selected modules.
 
 ## Local qrate graph inputs
 

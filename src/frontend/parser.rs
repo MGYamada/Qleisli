@@ -237,8 +237,14 @@ impl Parser<'_> {
     fn module(&mut self, source_len: usize) -> Result<Module, ParseError> {
         let no_implicit_prelude = self.consume(&TokenKind::Hash).is_some();
         if no_implicit_prelude {
+            if self.at(&TokenKind::LBracket) {
+                return Err(self.attribute_hint());
+            }
             self.expect(&TokenKind::HeaderBang)?;
             self.expect(&TokenKind::LBracket)?;
+            if self.word("allow") || self.word("warn") || self.word("deny") {
+                return Err(self.attribute_hint());
+            }
             self.expect_word("no_implicit_prelude")?;
             self.expect(&TokenKind::RBracket)?;
         }
@@ -250,6 +256,12 @@ impl Parser<'_> {
                 return Err(self.error(
                     "`#![no_implicit_prelude]` may occur only once before imports and declarations",
                 ));
+            } else if self.word("impl") {
+                return Err(self.error("`impl` blocks are unsupported. Write a function that takes the record as an argument."));
+            } else if self.word("type") {
+                return Err(
+                    self.error("type aliases are unsupported. Write the underlying type directly.")
+                );
             } else if self.at(&TokenKind::Use)
                 || (self.at(&TokenKind::Pub)
                     && self
@@ -293,6 +305,10 @@ impl Parser<'_> {
         })
     }
 
+    fn attribute_hint(&self) -> ParseError {
+        self.error("Rust attributes are unsupported. Put lint levels in the `--lint-config` file. The only module header is `#![no_implicit_prelude]`.")
+    }
+
     fn type_decl(&mut self) -> Result<TypeDecl, ParseError> {
         let public = self.consume(&TokenKind::Pub);
         let start = public
@@ -303,6 +319,14 @@ impl Parser<'_> {
             self.expect(&TokenKind::Struct)?;
         }
         let name = self.ident()?;
+        if !enumeration
+            && matches!(
+                self.current().kind,
+                TokenKind::LParen | TokenKind::Semicolon
+            )
+        {
+            return Err(self.error("a struct needs named fields. Write `struct S { value: Bit }`."));
+        }
         let open = self.expect(&TokenKind::LBrace)?;
         let mut variants = Vec::new();
         let mut fields = Vec::new();
@@ -312,6 +336,11 @@ impl Parser<'_> {
             }
             if enumeration {
                 variants.push(self.ident()?);
+                if matches!(self.current().kind, TokenKind::LParen | TokenKind::LBrace) {
+                    return Err(
+                        self.error("enum variants carry no data. List the variant names only.")
+                    );
+                }
             } else {
                 let public = self.consume(&TokenKind::Pub);
                 let name = self.ident()?;
@@ -384,6 +413,9 @@ impl Parser<'_> {
         }
         let mut path = self.clone_import_prefix(prefix)?;
         loop {
+            if self.at(&TokenKind::Star) {
+                return Err(self.error("expected an identifier for the imported item. Name the items, as in `use std::gate::{x, z};`."));
+            }
             // Declaration keywords are admitted only in the std module position.
             let name = if path.len() == 1
                 && path[0].text == "std"
@@ -525,6 +557,10 @@ impl Parser<'_> {
         };
         self.expect(&TokenKind::Fn)?;
         let name = self.ident()?;
+        if self.at(&TokenKind::LAngle) {
+            return Err(self
+                .error("declare static parameters in brackets, as in `fn f[const N: Nat](...)`."));
+        }
         let mut static_params = Vec::new();
         if self.consume(&TokenKind::LBracket).is_some() {
             loop {
@@ -646,6 +682,11 @@ impl Parser<'_> {
             }
         }
         self.expect(&TokenKind::RParen)?;
+        if self.at(&TokenKind::LBrace) {
+            return Err(self.error(
+                "write the result type after `->`. For a function returning unit, write `-> Unit`.",
+            ));
+        }
         self.expect(&TokenKind::Arrow)?;
         let return_type = if kind == FnKind::Static {
             let name = self.ident()?;
@@ -661,6 +702,10 @@ impl Parser<'_> {
         } else {
             self.ty()?
         };
+        if self.word("where") {
+            return Err(self
+                .error("introduce static constraints with `requires`, as in `requires n >= 1`."));
+        }
         let mut requires = Vec::new();
         if let Some(requires_token) = self.consume(&TokenKind::Requires) {
             if kind == FnKind::Classical && static_params.is_empty() {
@@ -1360,6 +1405,12 @@ impl Parser<'_> {
                     ))
                 .then(|| self.bump().span);
                 let pattern = self.pattern()?;
+                if self.at(&TokenKind::Colon) {
+                    return Err(self.error("omit the type annotation on a `let` binding, for example `let q = init0();`."));
+                }
+                if self.at(&TokenKind::LBrace) {
+                    return Err(self.error("record patterns are unsupported. Read fields directly or use a tuple pattern."));
+                }
                 self.expect(&TokenKind::Equals)?;
                 let value = self.expr()?;
                 let end = self.expect(&TokenKind::Semicolon)?.span.end;
@@ -1437,6 +1488,13 @@ impl Parser<'_> {
                     if name.text == "yield" && name.span == expr.span)
             {
                 return Err(misplaced_yield(expr.span));
+            }
+            if !matches!(self.current().kind, TokenKind::RBrace | TokenKind::Eof)
+                && matches!(expr.kind, ExprKind::If { .. } | ExprKind::StaticIf { .. })
+            {
+                return Err(
+                    self.error("end this `if` statement with `;` before the following expression")
+                );
             }
             let close = self.expect(&TokenKind::RBrace)?;
             return Ok(Block {
@@ -1568,10 +1626,34 @@ impl Parser<'_> {
         result
     }
 
+    fn field_name(&mut self) -> Result<Ident, ParseError> {
+        if matches!(
+            self.current().kind,
+            TokenKind::Zero | TokenKind::One | TokenKind::Natural(_)
+        ) {
+            return Err(self.error(
+                "use a tuple pattern to read tuple elements, for example `let (a, b) = pair;`.",
+            ));
+        }
+        self.ident()
+    }
+
+    fn reject_double_pipe(&self) -> Result<(), ParseError> {
+        if self.at(&TokenKind::Pipe)
+            && self
+                .tokens
+                .get(self.pos + 1)
+                .is_some_and(|t| t.kind == TokenKind::Pipe)
+        {
+            return Err(self.error("write `not (not a and not b)` for `a || b` on bits"));
+        }
+        Ok(())
+    }
+
     fn expr_postfix(&mut self, mut value: Expr) -> Result<Expr, ParseError> {
         let mut depth = Self::expr_depth(&value)?;
         while self.consume(&TokenKind::Dot).is_some() {
-            let field = self.ident()?;
+            let field = self.field_name()?;
             self.reject_method_call()?;
             depth += 1;
             if depth > MAX_NESTING {
@@ -1624,6 +1706,7 @@ impl Parser<'_> {
                 };
             }
             values.push((value, depth));
+            self.reject_double_pipe()?;
             let priority = match self.current().kind {
                 TokenKind::And => 2,
                 TokenKind::Xor => 1,
@@ -2047,6 +2130,14 @@ impl Parser<'_> {
             if arms.len() >= MAX_TUPLE_FIELDS {
                 return Err(self.error("ordinary match exceeds 64 arms"));
             }
+            if self.word("_") {
+                return Err(self.error(
+                    "wildcard patterns are unsupported. List every variant in a separate arm.",
+                ));
+            }
+            if matches!(self.current().kind, TokenKind::Zero | TokenKind::One) {
+                return Err(self.error("`match` selects enum variants. For a `Bit` use `if` in an ordinary function or use an enum."));
+            }
             let name = self.reference_name()?;
             if !name.text.contains("::") {
                 return Err(ParseError {
@@ -2056,6 +2147,9 @@ impl Parser<'_> {
             }
             let start = name.span;
             let label = self.variant_value(name, self.pos);
+            if self.at(&TokenKind::Pipe) {
+                return Err(self.error("write one arm per variant, each with its own `=>`"));
+            }
             self.expect(&TokenKind::FatArrow)?;
             let (body, end) = read_body(self)?;
             arms.push(MatchArm {
@@ -2111,6 +2205,11 @@ impl Parser<'_> {
         self.expect_word("in")?;
         let start = self.natural()?;
         self.expect(&TokenKind::DotDot)?;
+        if self.at(&TokenKind::Equals) {
+            return Err(
+                self.error("the range end is exclusive. Write `0..3` for the indices 0, 1 and 2.")
+            );
+        }
         let end = self.natural()?;
         if self.at(&TokenKind::LBrace) {
             return Err(self.error(
@@ -2671,7 +2770,7 @@ impl Parser<'_> {
     fn single_owner_argument(&mut self) -> Result<Expr, ParseError> {
         let input = self.applied_operation_argument()?;
         if self.at(&TokenKind::Comma) {
-            return Err(self.error("`adjoint(U)(q)` and `power(U, n)(q)` take one owner. Use `join(a, b)` or give `U` one product owner."));
+            return Err(self.error("pass one owner group to `adjoint` or `power`. For separate owners use `adjoint(U)((a, b))` or `power(U, n)((a, b))`. Use `join(a, b)` only for one product owner of type `Q<(A, B)>`."));
         }
         Ok(input)
     }
@@ -2720,7 +2819,15 @@ impl Parser<'_> {
         self.expect(&TokenKind::LBrace)?;
         let mut fields = Vec::new();
         while !self.at(&TokenKind::RBrace) {
+            if self.at(&TokenKind::DotDot) {
+                return Err(
+                    self.error("record update syntax is unsupported. List every field explicitly.")
+                );
+            }
             let name = self.ident()?;
+            if matches!(self.current().kind, TokenKind::RBrace | TokenKind::Comma) {
+                return Err(self.error("give each record field a value, as in `S { a: a, b: b }`."));
+            }
             self.expect(&TokenKind::Colon)?;
             let (value, span) = read(self)?;
             fields.push(ValueField {
@@ -2745,6 +2852,7 @@ impl Parser<'_> {
         let previous = self.allow_record_literals;
         self.allow_record_literals = allow_records;
         let result = self.basis_xor().and_then(|expr| {
+            self.reject_double_pipe()?;
             Self::basis_depth(&expr)?;
             Ok(expr)
         });
@@ -2841,7 +2949,7 @@ impl Parser<'_> {
         let mut value = self.basis_atom()?;
         loop {
             value = if self.consume(&TokenKind::Dot).is_some() {
-                let field = self.ident()?;
+                let field = self.field_name()?;
                 self.reject_method_call()?;
                 BasisExpr {
                     span: value.span.cover(field.span),
@@ -2899,6 +3007,24 @@ impl Parser<'_> {
         if let TokenKind::Ident(_) = self.current().kind {
             let ident = self.reference_name()?;
             let name_end = self.pos;
+            // An identifier followed by one coordinate remains a valid
+            // variable read. Only diagnose the unsupported call shape.
+            if ident.text == "prepend_bit"
+                && self.at(&TokenKind::LBracket)
+                && self
+                    .tokens
+                    .get(self.pos + 2)
+                    .is_some_and(|t| t.kind == TokenKind::RBracket)
+                && self
+                    .tokens
+                    .get(self.pos + 3)
+                    .is_some_and(|t| t.kind == TokenKind::LParen)
+            {
+                return Err(ParseError {
+                    message: super::diagnostic::PREPEND_BIT_IN_LABEL.into(),
+                    span: ident.span,
+                });
+            }
             if self.allow_record_literals && self.at(&TokenKind::LBrace) {
                 let start = ident.span;
                 let record = self.record_value(ident, |parser| {

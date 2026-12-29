@@ -129,7 +129,7 @@ pub(super) fn boundary_json(boundary: Option<DiagnosticBoundary>) -> String {
     }
 }
 
-fn located_diagnostic_json(
+pub(super) fn located_diagnostic_json(
     root: &Path,
     diagnostic: &Diagnostic,
     severity: &str,

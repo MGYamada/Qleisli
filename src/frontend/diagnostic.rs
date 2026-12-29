@@ -5,6 +5,8 @@
 
 use std::path::{Path, PathBuf};
 
+pub(crate) const PREPEND_BIT_IN_LABEL: &str = "`prepend_bit` cannot construct a nonempty register in a `classical fn` or `basis` body. Use a tuple label such as `(Bit, Bit)`.";
+
 use super::ast::Span;
 use super::compile::CompileError;
 use super::types::{Stage, Type};

@@ -5,7 +5,12 @@ impl Checker<'_, '_> {
     pub(super) fn basis_expr(&mut self, expr: &BasisExpr, scope: &mut Scope) -> Result<Ty> {
         let mut place = None;
         let ty = self.projectable_basis_expr(expr, scope, &mut place)?;
-        self.by_value(scope, place, ty)
+        self.by_value(
+            scope,
+            place,
+            ty,
+            matches!(expr.kind, BasisExprKind::Field { .. }),
+        )
     }
     fn projectable_basis_expr(
         &mut self,
@@ -148,6 +153,13 @@ impl Checker<'_, '_> {
                             .budget
                             .charge(callee.span, id.spelling().len() + 1)?;
                         let primitive = id;
+                        if primitive == primitive::Primitive::PrependBit {
+                            return Err(SourceError::new(
+                                "type",
+                                callee.span,
+                                crate::frontend::diagnostic::PREPEND_BIT_IN_LABEL,
+                            ));
+                        }
                         // This existing total ordinary constructor introduces no
                         // quantum owner. Other sealed calls retain their normal
                         // quantum/static obligations outside the basis grammar.

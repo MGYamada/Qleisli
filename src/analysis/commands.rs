@@ -5,7 +5,7 @@ use super::{CheckedSubject, Error, SubjectIdentity, hierarchy, qcp, suite};
 use crate::frontend::{
     compile,
     diagnostic::{Diagnostic, SourceLocation},
-    project::{Project, ProjectEdition, QrateSource, SourcePolicy},
+    project::{Project, ProjectEdition, QrateSource, RootCommand, SourcePolicy},
 };
 use crate::interchange::{
     self,
@@ -116,6 +116,33 @@ impl Failure {
             failure.1 = format!("{}: {}", error.code(), failure.1);
         }
         failure.located(root, location.as_ref())
+    }
+
+    pub(super) fn selection(
+        error: compile::Error,
+        program: &compile::ParsedProgram,
+        project: &Project,
+        entry: &str,
+        claim: Option<&str>,
+    ) -> Self {
+        let hint = entry
+            .rsplit_once("::")
+            .filter(|(module, _)| error.code() == "module" && project.module(module).is_none())
+            .and_then(|(module, _)| {
+                project.qrate_directory_hint(module, RootCommand::Entry { entry, claim })
+            });
+        let mut failure = Self::source(error, program, &project.root);
+        if let Some(hint) = hint {
+            failure.1.push_str(&hint);
+        }
+        failure
+    }
+
+    pub(super) fn load(mut diagnostic: Diagnostic, root: &Path) -> Self {
+        let primary = diagnostic.primary.take();
+        // The loader records absolute paths, including for relative CLI roots.
+        let resolved = root.canonicalize().ok();
+        Self::from(diagnostic).located(resolved.as_deref().unwrap_or(root), primary.as_ref())
     }
 
     fn diagnostic(code: &str, message: String) -> Self {
@@ -291,10 +318,16 @@ fn execute(args: &[OsString], tool: Tool) -> Result<Report, Failure> {
         Tool::Debug => unreachable!(),
         Tool::Test if qrate => QrateSource::load_with_tests(&root),
         Tool::Test => Project::load_with_tests(&root),
-        Tool::Profile => {
-            Project::load_with_policy(&root, SourcePolicy::default()).map(|p| (p, BTreeMap::new()))
-        }
-    }?;
+        Tool::Profile => Project::load_detailed_with_policy(&root, SourcePolicy::default())
+            .map_err(|e| {
+                e.into_diagnostic_for(RootCommand::Entry {
+                    entry: entry.unwrap_or_default(),
+                    claim: None,
+                })
+            })
+            .map(|p| (p, BTreeMap::new())),
+    }
+    .map_err(|diagnostic| Failure::load(diagnostic, &root))?;
     let program = compile::ParsedProgram::from_project(&project)?.for_entry_checks();
     match tool {
         Tool::Debug => unreachable!(),
@@ -336,7 +369,7 @@ fn execute(args: &[OsString], tool: Tool) -> Result<Report, Failure> {
             };
             let diagnostic = |e| Failure::source(e, &program, &project.root);
             selection
-                .map_err(diagnostic)
+                .map_err(|e| Failure::selection(e, &program, &project, entry, None))
                 .and_then(|selection| {
                     if !runtime {
                         let source = selection

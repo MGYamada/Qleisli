@@ -1485,7 +1485,12 @@ fn process_loaded_project_recording(
             span: Span::default(),
             line: 1,
             column: 1,
-            message: "expected ordinary fn main() with a closed classical result".to_owned(),
+            message: format!(
+                "expected ordinary fn main() with a closed classical result{}",
+                project
+                    .qrate_directory_hint("main", super::project::RootCommand::Source)
+                    .unwrap_or_default()
+            ),
         });
     }
     // All original classical bodies have been checked. Only finite-table

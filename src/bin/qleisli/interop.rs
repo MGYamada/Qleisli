@@ -5,7 +5,7 @@ use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
 use qleisli::AcceptedProgram;
-use qleisli::frontend::diagnostic::{Diagnostic, SourceLocation};
+use qleisli::frontend::diagnostic::{Diagnostic, DiagnosticWithRelated, SourceLocation};
 use qleisli::frontend::project::{Project, SourcePolicy};
 use qleisli::interchange;
 use qleisli::interchange::native::Kernel;
@@ -13,24 +13,24 @@ use qleisli::interop::{self, InteropErrorKind};
 use qleisli::sim::{SimulationLimits, run_closed};
 
 use super::json::{
-    artifact_error_json, diagnostic_json, distribution_json, envelope, quoted, samples_json,
-    simulation_failure, with_coefficient_paradigm,
+    artifact_error_json, distribution_json, envelope, located_diagnostic_json, quoted,
+    samples_json, simulation_failure, with_coefficient_paradigm,
 };
 use super::options::{DEFAULT_COEFFICIENT_PARADIGM, coefficient_paradigm, natural};
 
 enum Failure {
-    Diagnostic(Diagnostic),
+    Diagnostic(DiagnosticWithRelated),
     Artifact(interchange::Error),
 }
 
 impl From<Diagnostic> for Failure {
     fn from(value: Diagnostic) -> Self {
-        Self::Diagnostic(value)
+        Self::Diagnostic(value.into())
     }
 }
 
 fn failure(code: &'static str, message: impl Into<String>) -> Failure {
-    Failure::Diagnostic(Diagnostic {
+    Failure::from(Diagnostic {
         counterexample: None,
         boundary: None,
         code,
@@ -42,7 +42,7 @@ fn failure(code: &'static str, message: impl Into<String>) -> Failure {
 fn adapter(error: interop::InteropError, source: Option<(&Path, &str)>) -> Failure {
     let primary =
         source.and_then(|(path, text)| SourceLocation::from_span(path, text, error.span?));
-    Failure::Diagnostic(Diagnostic {
+    Failure::from(Diagnostic {
         counterexample: None,
         boundary: None,
         code: match error.kind {
@@ -214,7 +214,9 @@ fn execute(args: &[OsString], root: &mut PathBuf) -> Result<String, Failure> {
             ));
         }
         let kernel = selected_kernel(project.edition())?;
-        let program = project.compile_with_kernel(&kernel)?;
+        let program = project
+            .compile_entry_with_related(&kernel)
+            .map_err(Failure::Diagnostic)?;
         source_project = Some(project);
         program
     } else if matches!(format, "qasm" | "qirf") {
@@ -234,14 +236,14 @@ fn execute(args: &[OsString], root: &mut PathBuf) -> Result<String, Failure> {
         "check" => {
             return super::check_report::ArtifactReport::new(program)
                 .json(None)
-                .map_err(Failure::Diagnostic);
+                .map_err(Failure::from);
         }
         "run" => {
             return distribution_json(
                 run_closed(program, SimulationLimits::default()).map_err(simulation_failure)?,
             )
             .map(|result| with_coefficient_paradigm(result, coefficient))
-            .map_err(Failure::Diagnostic);
+            .map_err(Failure::from);
         }
         "sample" => {
             let seed = seed.unwrap();
@@ -308,14 +310,22 @@ pub(super) fn run(args: &[OsString]) -> ExitCode {
         Err(error) => {
             let (diagnostic, status) = match error {
                 Failure::Artifact(error) => (artifact_error_json(&error), 1),
-                Failure::Diagnostic(error) => {
+                Failure::Diagnostic(DiagnosticWithRelated {
+                    diagnostic: error,
+                    declaration,
+                }) => {
                     let source_root = if error.primary.as_ref().is_some_and(|p| p.path == root) {
                         root.parent().unwrap_or(Path::new(""))
                     } else {
                         &root
                     };
                     (
-                        diagnostic_json(source_root, &error),
+                        located_diagnostic_json(
+                            source_root,
+                            &error,
+                            "error",
+                            declaration.as_deref(),
+                        ),
                         if error.code == "usage" { 2 } else { 1 },
                     )
                 }

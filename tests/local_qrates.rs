@@ -605,6 +605,22 @@ fn graph_path_hints_respect_local_modules_and_public_items() {
     let path = std::fs::canonicalize(std::env::var_os("QLEISLI_KERNEL").unwrap()).unwrap();
     let checker = digest::sha256(&std::fs::read(&path).unwrap());
     let std_id = linked_std_id().unwrap();
+    for (spelling, hint) in [
+        ("@app::gates::run", "only for dependencies"),
+        ("@std::gate::x", "bundled"),
+        ("@gates::api", "Import an item"),
+        ("crate::gates::run", "source root"),
+        ("self::gates::run", "source root"),
+        ("super::gates::run", "source root"),
+    ] {
+        let mut input = inputs();
+        input.get_mut("app").unwrap().insert(
+            "src/main.qli".into(),
+            format!("use {spelling}; fn main() -> Bit {{ 0 }}").into_bytes(),
+        );
+        let failure = check_graph(&graph(&input, &std_id, &checker), Some(&path)).unwrap_err();
+        assert!(failure.message.contains(hint), "{spelling}: {failure:?}");
+    }
     for (spelling, local, expect) in [
         ("gates::api::run", false, true),
         ("gates::api::run", true, false),

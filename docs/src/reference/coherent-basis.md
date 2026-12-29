@@ -69,6 +69,7 @@ has one of these forms:
 | `not e`, `e1 and e2`, `e1 xor e2` | Boolean operations on Bit labels |
 | `f(e1, ...)` | A call of a declared `classical fn` |
 | `empty_bits()` | The `Bits<0>` label |
+| `prepend_bit[n](b, word)` | Unavailable in `classical fn` and `basis` bodies. Use a tuple label such as `(Bit, Bit)` to build a nonempty result from individual bits. |
 | `word[k]` | Coordinate `k` of a `Bits<n>` label |
 | `Type::Variant`, `Type { field: e, ... }`, `e.field` | A nominal label, a record label and a field of one |
 | `match e { Type::Variant => e1, ... }` | Selection on a nominal label |

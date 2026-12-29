@@ -35,6 +35,11 @@ impl Symbols<'_> {
         alias: &str,
         path: &str,
     ) -> Option<String> {
+        if matches!(alias, "crate" | "self" | "super") && !node.direct.contains_key(alias) {
+            return path.split_once("::").map(|(_, suffix)| {
+                format!("Module paths start at the source root. Try `{suffix}`.")
+            });
+        }
         if !node.direct.contains_key(alias)
             || self.keys.contains_key(&Module {
                 owner: owner.into(),
@@ -67,6 +72,9 @@ impl Symbols<'_> {
             else {
                 continue;
             };
+            if id.name == item {
+                message.push_str(&format!(". `@{alias}::{item}` names a module. Import an item from it or use the full path at the call site."));
+            }
             if ast.decls.iter().any(|d| d.public && d.name.text == item)
                 || ast
                     .type_decls
@@ -159,11 +167,17 @@ impl Original<'_> {
             .get(alias)
             .map(|edge| &edge.target)
             .ok_or_else(|| {
-                self.failure(
-                    "undeclared_dependency",
-                    span,
-                    format!("No direct dependency @{alias} in {}", self.id.owner),
-                )
+                let mut message = format!("No direct dependency @{alias} in {}", self.id.owner);
+                if alias == "std" {
+                    message.push_str(
+                        ". The standard library is bundled. Write `std::gate::x` without `@`.",
+                    );
+                } else if alias == self.id.owner {
+                    message.push_str(
+                        ". Use `@` only for dependencies. Start a local path at the module name.",
+                    );
+                }
+                self.failure("undeclared_dependency", span, message)
             })
     }
 

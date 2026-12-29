@@ -119,6 +119,24 @@ classical fn inspect(t: Ticket) -> (Bit, Bit, Ticket) {
 }
 ```
 
+Taking a noncopyable field consumes the entire record. For example, if
+`Pair` holds two enum values, reading `p.a` prevents a subsequent read of
+`p.b`. Field access respects visibility. The language has no record
+destructuring pattern. When both values must move, use a tuple in the
+interface and bind both elements in one pattern.
+
+```qli
+enum Side { L, R }
+
+classical fn bit(s: Side) -> Bit {
+    match s { Side::L => 0, Side::R => 1 }
+}
+
+classical fn differ((a, b): (Side, Side)) -> Bit {
+    bit(a) xor bit(b)
+}
+```
+
 If the result must contain the ticket first, save the bit in a local
 before the move. A helper that needs the record can return it alongside
 its result. If two independent records are required, construct each

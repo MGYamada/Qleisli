@@ -53,6 +53,80 @@ fn refusal(source: &str, code: &str, span: Span, message: &str) {
     assert_eq!(failure.message, selected.message());
 }
 
+#[test]
+fn prepend_bit_diagnostics_distinguish_label_bodies_and_ordinary_calls() {
+    for source in [
+        "classical fn f(b: Bit) -> Bits<1> { prepend_bit[0](not b, empty_bits()) }",
+        "unitary fn g(q: Q<Bits<1>>) -> Q<Bits<1>> { basis q as r { prepend_bit[0](not r[0], empty_bits()) } }",
+    ] {
+        for (spelling, code) in [
+            ("prepend_bit[0]", "parse"),
+            ("prepend_bit", "type_mismatch"),
+        ] {
+            let input = source.replace("prepend_bit[0]", spelling);
+            let start = input.find("prepend_bit").unwrap();
+            refusal(
+                &input,
+                code,
+                Span::new(start, start + "prepend_bit".len()),
+                "tuple label",
+            );
+        }
+    }
+    for input in [
+        "fn f(b: Bit) -> Bits<1> { prepend_bit[0](not b, empty_bits()) }",
+        "classical fn f(prepend_bit: Bits<1>) -> Bit { prepend_bit[0] }",
+        "classical fn f((a,b): (Bit,Bit)) -> (Bit,Bit) { (not a, b xor a) }",
+    ] {
+        ParsedProgram::parse(
+            qleisli::edition::Edition::E2026,
+            BTreeMap::from([("main".into(), input.into())]),
+        )
+        .unwrap();
+    }
+}
+
+#[test]
+#[cfg_attr(
+    not(qleisli_native_tests),
+    ignore = "native-kernel gate: requires QLEISLI_KERNEL"
+)]
+fn corrected_owner_group_examples_run_with_their_actual_interfaces() {
+    let pair = "use std::gate::cnot;
+        use std::state::init0;
+        unitary fn pair(a: Q<Bit>, b: Q<Bit>) -> (Q<Bit>, Q<Bit>) { cnot(h(a), b) }
+        observe fn main() -> (Bit, Bit) {
+            let (a, b) = pair(init0(), init0());
+            let (a, b) = adjoint(pair)((a, b));
+            (measure_z(a), measure_z(b))
+        }";
+    let product = "unitary fn product(q: Q<(Bit, Bit)>) -> Q<(Bit, Bit)> { q }
+        observe fn main() -> (Bit, Bit) {
+            let a = init0();
+            let b = init0();
+            let (a, b) = split(adjoint(product)(join(a, b)));
+            (measure_z(a), measure_z(b))
+        }";
+    for source in [pair, product] {
+        for operation in ["adjoint", "power"] {
+            let corrected = if operation == "power" {
+                source
+                    .replace("adjoint(pair)", "power(pair, 1)")
+                    .replace("adjoint(product)", "power(product, 1)")
+            } else {
+                source.to_owned()
+            };
+            let root = SourceRoot::new(&corrected);
+            let output = Command::new(env!("CARGO_BIN_EXE_qleisli"))
+                .arg("run")
+                .arg(&root.0)
+                .output()
+                .unwrap();
+            assert!(output.status.success(), "{output:?}");
+        }
+    }
+}
+
 fn check_refusal(root: &SourceRoot, json: bool) -> String {
     let mut command = Command::new(env!("CARGO_BIN_EXE_qleisli"));
     command.arg("check").arg(&root.0);

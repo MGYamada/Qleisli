@@ -92,6 +92,91 @@ fn qrate_suite(root: &Path, expected: i32) -> String {
     not(qleisli_native_tests),
     ignore = "native-kernel gate: requires QLEISLI_KERNEL"
 )]
+fn unselected_qrate_root_suggests_a_working_command_before_suite_loading() {
+    let root = project("use util::g; pub observe fn main()->Bit{measure_z(g(init0()))}");
+    fs::create_dir(root.0.join("src")).unwrap();
+    fs::rename(root.0.join("main.qli"), root.0.join("src/main.qli")).unwrap();
+    fs::rename(root.0.join("Qargo.toml"), root.0.join("Qlirgo.toml")).unwrap();
+    root.write(
+        "Qlirgo.toml",
+        "schema-version=2\n[qrate]\nedition='2026'\n[source]\nroot='src'\n[tests]\nroot='tests'\n",
+    );
+    root.write(
+        "src/util.qli",
+        "pub unitary fn g(q:Q<Bit>)->Q<Bit>{h(h(q))}",
+    );
+    root.write("tests/test.qlt", "use qli::util::g; use qlt::math::permutation; #[test] fn ok(){ assert_eq!(denote(g),permutation([0,1])); }");
+    let run = |args: &str, success: bool| {
+        let out = Command::new(env!("CARGO_BIN_EXE_qleisli"))
+            .current_dir(&root.0)
+            .args(args.split_whitespace())
+            .output()
+            .unwrap();
+        let text = format!(
+            "{}{}",
+            String::from_utf8(out.stdout).unwrap(),
+            String::from_utf8(out.stderr).unwrap()
+        );
+        assert_eq!(
+            out.status.code(),
+            Some(if success { 0 } else { 1 }),
+            "{args}: {text}"
+        );
+        text
+    };
+    for (bad, good) in [
+        ("run .", "run . --qrate"),
+        (
+            "sample . --shots=1 --seed=0",
+            "sample . --qrate --shots=1 --seed=0",
+        ),
+        ("test .", "test . --qrate"),
+        ("check .", "check . --qrate"),
+        ("profile . --entry=util::g", "profile ./src --entry=util::g"),
+        (
+            "debug . --entry=util::g --claim=I",
+            "debug ./src --entry=util::g --claim=I",
+        ),
+    ] {
+        let error = run(bad, false);
+        assert!(
+            error.contains("missing module `util`")
+                && error.contains("declares source root")
+                && error.contains(&format!("qleisli {good}")),
+            "{bad}: {error}"
+        );
+        run(good, true);
+    }
+    root.write(
+        "src/main.qli",
+        "use nonexistent::g; pub observe fn main()->Bit{measure_z(g(init0()))}",
+    );
+    assert!(!run("run .", false).contains("--qrate"));
+    root.write(
+        "src/main.qli",
+        "pub observe fn main()->Bit{measure_z(init0())}",
+    );
+    let error = run("run .", false);
+    for args in [
+        "profile . --entry=util::g",
+        "debug . --entry=util::g --claim=Z",
+    ] {
+        let correction = args.replace(" . ", " ./src ");
+        let report = run(args, false);
+        assert!(report.contains(&correction), "{report}");
+        run(&correction, true);
+    }
+    assert!(
+        error.contains("invalid_entry") && error.contains("qleisli run . --qrate"),
+        "{error}"
+    );
+}
+
+#[test]
+#[cfg_attr(
+    not(qleisli_native_tests),
+    ignore = "native-kernel gate: requires QLEISLI_KERNEL"
+)]
 fn standard_library_qlt_suite() {
     let report = qrate_suite(Path::new("stdlib"), 0);
     for module in ["gate", "prelude", "structure", "transform"] {
@@ -1659,6 +1744,127 @@ fn debug_binds_the_actual_matrix_order_without_implicit_search() {
             2,
         );
         assert!(err.contains(r#""code":"usage""#));
+    }
+}
+
+#[test]
+#[cfg_attr(
+    not(qleisli_native_tests),
+    ignore = "native-kernel gate: requires QLEISLI_KERNEL"
+)]
+fn analysis_syntax_errors_keep_the_original_module_location() {
+    let root = project("fn main() -> Bit { 0 }");
+    root.write(
+        "other.qli",
+        "// source\npub unitary fn a(q: Q<Bit>) -> Q<Bit> { h(q }",
+    );
+    for (command, options) in [
+        ("profile", &["--entry=other::a"][..]),
+        ("test", &[]),
+        ("debug", &["--entry=other::a", "--claim=I"]),
+    ] {
+        for json in [false, true] {
+            let mut cmd = Command::new(env!("CARGO_BIN_EXE_qleisli"));
+            cmd.arg(command).arg(&root.0).args(options);
+            if json {
+                cmd.arg("--format=json");
+            }
+            let result = cmd.output().unwrap();
+            assert_eq!(result.status.code(), Some(1), "{result:?}");
+            let message = String::from_utf8([result.stdout, result.stderr].concat()).unwrap();
+            assert!(
+                message.contains("other.qli:2:45: parse:") && message.contains("source_error"),
+                "{message}"
+            );
+            assert!(!message.contains(root.0.to_str().unwrap()));
+        }
+    }
+}
+
+#[test]
+#[cfg_attr(
+    not(qleisli_native_tests),
+    ignore = "native-kernel gate: requires QLEISLI_KERNEL"
+)]
+fn qdb_checks_concrete_obligations_of_the_selected_entry() {
+    let root = project(
+        "use std::gate::cnot;
+use std::state::init0;
+pub unitary fn hh(q: Q<Bit>) -> Q<Bit> { h(h(q)) }
+pub unitary fn cx_reg(q: Q<Bits<2>>) -> Q<Bits<2>> { cnot(ctrl q[0], excl q[1]); q }
+pub observe fn main() -> Bit { measure_z(hh(init0())) }",
+    );
+    let report = run_cli_report(
+        Command::new(env!("CARGO_BIN_EXE_qleisli"))
+            .arg("debug")
+            .arg(&root.0)
+            .args(["--entry=main::hh", "--claim=I", "--format=json"]),
+        0,
+    );
+    assert!(report.contains("qdb.hierarchy.v1"), "{report}");
+}
+
+#[test]
+#[cfg_attr(
+    not(qleisli_native_tests),
+    ignore = "native-kernel gate: requires QLEISLI_KERNEL"
+)]
+fn qdb_classifies_cases_before_replaying_a_numerical_mismatch() {
+    let root = project(
+        "use std::gate::x;
+use std::state::init0;
+pub unitary fn flip(q: Q<Bit>) -> Q<Bit> { x(q) }
+pub observe fn coin() -> Bit { measure_z(h(init0())) }
+fn main() -> Bit { 0 }",
+    );
+    root.write(
+        "tests/a.qlt",
+        "use qli::main::coin;
+use qli::main::flip;
+use qlt::sim::distribution;
+use qlt::math::permutation;
+#[test]
+fn a() {
+    assert_close!(probabilities(coin), distribution([1, 0], 1));
+    assert_eq!(denote(flip), permutation([0, 1]));
+    assert_eq!(denote(flip), permutation([1, 0]));
+}",
+    );
+    let original = suite(&root.0, 1);
+    root.write("report.json", &original);
+    let ids: Vec<_> = original
+        .split(r#""case_id":""#)
+        .skip(1)
+        .map(|s| s.split('"').next().unwrap())
+        .collect();
+    assert_eq!(ids.len(), 3, "{original}");
+    for (id, expected, code) in [
+        (ids[0], "reproduced_numerical_mismatch", 0),
+        (ids[1], "exact mismatch has no numerical replay", 1),
+        (ids[2], "not a mismatch", 1),
+        ("deadbeef", "not in this QLT report", 1),
+    ] {
+        let report = run_cli_report(
+            Command::new(env!("CARGO_BIN_EXE_qleisli"))
+                .arg("debug")
+                .arg(&root.0)
+                .args([
+                    &format!("--case={id}"),
+                    &format!("--qlt-report={}", root.0.join("report.json").display()),
+                    "--format=json",
+                ]),
+            code,
+        );
+        assert!(
+            report.contains(expected) && !report.contains("stale_subject"),
+            "{report}"
+        );
+        if id == ids[1] {
+            assert!(
+                report.contains("--entry") && report.contains("--claim"),
+                "{report}"
+            );
+        }
     }
 }
 
