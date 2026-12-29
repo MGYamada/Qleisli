@@ -31,6 +31,7 @@ URLS = {RELEASE, downloads.API + "latest", *(DOWNLOAD + name for name in NAMES)}
 
 # Reviewed signer record in the approved requirements, independent of dispatch and release metadata.
 CRITERIA = "866bd469a15c85c73baa00ea4e709e52beaf81bd"
+APPROVAL = "4df0fe89c50d033015449d357bbac186e4e14be1"
 SIGNER = "870babfe207a9e9db7d6f2e515329e5001d3bb8133aea66d98aa2afb757f738f"
 # SHA-256 of encode({name: {bytes, sha256}}) for all seven D12 files, excluding GitHub IDs.
 INVENTORY = "c6542c06d75f39f7edfbb541de38b56a6fce9130e8606bdf6dcb1c9ec9d1f1a0"
@@ -97,7 +98,8 @@ def tag(release, source, *, remote):
     expected = release["tag_object"]
     with chdir(CONTROLLER):
         actual = tags.verify(TAG, source, ssh_key=None, openpgp_fingerprint=None,
-                             remote_object=expected if remote else None, criteria_commit=CRITERIA)
+                             remote_object=expected if remote else None, criteria_commit=CRITERIA,
+                             approval_commit=APPROVAL)
     require(actual == expected, "wrong signed tag object")
 
 

@@ -180,6 +180,28 @@ on GitHub Releases. Each package holds the CLI together with its matching
 checker. Cargo does not install these packages, and `cargo install qleisli`
 cannot select a release after v0.3.1.
 
+### Verifying v0.3.5
+
+The published `SHA256SUMS` lets you check the downloaded bytes. A
+checksum from the same page cannot authenticate the publisher. The
+macOS packages also carry Developer ID Installer signatures. These
+signatures cover neither the Ubuntu archive nor an installed-file
+inventory. The downloads include no independently authenticated package
+record or installed-file inventory. If your installation requires that
+evidence, obtain it from a source you already trust before proceeding.
+
+The [release notes](https://github.com/MGYamada/Qleisli/releases/tag/v0.3.5)
+give the Git tag key fingerprint and link to the
+[signer record](https://github.com/MGYamada/Qleisli/blob/4312c24f295ab824b2bade6ecd78b0407a4e13ac/release/v0.3.5-signer.txt).
+Verify it against a trusted source. Git tag verification covers the source
+revision. The macOS installer uses Apple Developer ID. The attached
+`INSTALL.md` refers to an approved installer identity and team without
+naming either. Run its `pkgutil --check-signature` and `spctl --assess`
+commands. Require a trusted installer signature, a trusted timestamp and
+Gatekeeper acceptance from Notarized Developer ID. If your policy requires
+a specific team, obtain that approval independently before installation.
+Stop if a required check fails.
+
 ### Verifying v0.3.4
 
 [Qleisli v0.3.4](https://github.com/MGYamada/Qleisli/releases/tag/v0.3.4)

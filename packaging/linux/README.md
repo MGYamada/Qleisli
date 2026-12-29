@@ -47,7 +47,12 @@ native kernel under `bin/`. Measure both executable digests from the trusted
 build record. Include Qleisli `LICENSE` and `NOTICE` under
 `share/licenses/Qleisli/`, Lean's runtime `LICENSE` under `share/licenses/Lean/`,
 and GMP `COPYINGv2`, `COPYINGv3` and `COPYING.LESSERv3` under
-`share/licenses/GMP/`. Include any additional notices required by the build.
+`share/licenses/GMP/`. Run `cargo fetch --locked` and
+`python3 scripts/rust_notices.py` in the source checkout before staging
+`release/RUST-NOTICES.txt` as `share/licenses/Rust/THIRD-PARTY.txt`
+with mode 0644. The offline payload check compares both the complete notice
+file and its registry inventory with the locked source. Include any other
+notices required by the build.
 Keep the full clean source checkout used by the build and the approved host
 policy available. Run in a fresh Linux network namespace with only loopback
 and without inheriting connected sockets or using host proxies. Use a trusted
