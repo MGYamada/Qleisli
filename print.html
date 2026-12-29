@@ -39,7 +39,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-06f38cb1.js";
+            window.path_to_searchindex_js = "searchindex-45fa66e7.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-6addd5e9.js"></script>
@@ -19047,7 +19047,7 @@ and <a href="https://github.com/llvqm/llvqm/blob/ee2701d0ae54494348401df8d46aa34
 </ul>
 <div style="break-before: page; page-break-before: always;"></div>
 <h1 id="qleisli-v04-specification"><a class="header" href="#qleisli-v04-specification">Qleisli v0.4 specification</a></h1>
-<p><strong>Design target for v0.4.0 · Edition 2026 · 24 December 2026</strong></p>
+<p><strong>Design target for v0.4.0 · Edition 2026 · 26 December 2026</strong></p>
 <p>Qleisli v0.4 lets an author write a size-dependent quantum algorithm once,
 state its expected behavior independently and check the resulting family
 or a particular instance. A single language serves ordinary computation,
@@ -19056,9 +19056,16 @@ connects those uses to the independent verifier.</p>
 <p><strong>Classical values are affine by default. Quantum owners are linear.</strong>
 On each path an affine binding permits at most one move. A program
 must account for every live quantum owner exactly once. Only the
-<a href="#unrestricted-primitives">eleven unrestricted primitives</a> allow
-repeated by-value use. The <a href="#classical-and-quantum-ownership">ownership rules</a>
+<a href="#unrestricted-primitives">eleven unrestricted primitives</a> have runtime
+<code>Copy</code>. A <a href="#callables">static callable</a> can supply several operands
+during elaboration. The <a href="#classical-and-quantum-ownership">ownership rules</a>
 apply at every width.</p>
+<p><strong>A program’s finite size alone cannot justify refusal.</strong> At each
+stage, assess the work and memory needed to construct, verify or
+execute the requested result. Apply the
+<a href="#work-and-memory-budgets">budget for that stage</a>.
+For example, a compiler can check a compact repetition even when
+executing every iteration would exceed the simulator’s budget.</p>
 <p>This chapter specifies the target for the breaking v0.4.0 transition.
 It consolidates the <a href="https://github.com/MGYamada/Qleisli/issues?q=is%3Aissue%20label%3A%220.4.0%20TODO">0.4.0 TODO issues</a>
 and the maintainer’s decisions on the surface choices identified below.
@@ -19190,7 +19197,10 @@ localized replacement hint in v0.4.</p>
 <tr><td>Bracket parameter lists and specialization with <code>f[N]</code></td><td>Declare <code>&lt;const N: Nat&gt;</code> and call <code>f::&lt;N&gt;(x)</code>. Supply all arguments in declaration order.</td></tr>
 <tr><td><code>qfor const</code></td><td>Write <code>qfor static</code>. Use <code>carry mut</code> for an exclusive update of the carry.</td></tr>
 <tr><td>Public <code>Op</code> and dedicated <code>Meaning</code></td><td>Migrate to a checked callable, an independent reference and the actual access witnesses. Preserve every supported old obligation.</td></tr>
+<tr><td><code>requires n &gt;= 1, n - 1 &lt;= 3</code></td><td>Write <code>requires { n &gt;= 1 }</code> then <code>requires { n - 1 &lt;= 3 }</code>. Preserve the <a href="#function-contracts-2">order of premises</a>.</td></tr>
+<tr><td><code>requires Controllable(U)</code> on an operation parameter</td><td>Pass the function as <code>f</code> and write <a href="#control-and-repetition"><code>requires { IsControllable(f) }</code></a>. Check the selected implementation at specialization.</td></tr>
 <tr><td>Proposed <code>impl</code> and <code>qimpl</code></td><td>Neither spelling, a compatibility alias nor an implicit implementation registry is admitted.</td></tr>
+<tr><td>Proposed <code>spec</code> declarations and bare preconditions</td><td>Define the independent reference with a pure <code>fn</code>. Put <a href="#function-contracts-2"><code>requires { P }</code> and <code>ensures { Q }</code></a> on the function being checked. Reject the old forms without aliases.</td></tr>
 <tr><td>Primitive <code>h(q)</code></td><td>Call <code>qft1(q)</code> directly or add <a href="#keeping-h-calls"><code>use std::gate::h;</code></a> to keep calling <code>h(q)</code>.</td></tr>
 <tr><td><code>toffoli</code>, <code>hadamard2</code>, <code>measure_z2</code></td><td>Use <code>ccnot</code>, <code>qht::&lt;2&gt;</code> and <code>measure_z::&lt;2&gt;</code> with explicit tuple/register adapters as needed.</td></tr>
 </tbody>
@@ -19286,19 +19296,64 @@ for ranges, signed representation, overflow and Euclidean division by a
 positive static divisor. Word results keep the primitive type. A checked
 operation returning <code>Option&lt;U32&gt;</code> produces an affine enum.</p>
 <h3 id="exact-phase-literals"><a class="header" href="#exact-phase-literals">Exact phase literals</a></h3>
-<p><code>phase::&lt;j,d&gt;(q)</code> uses checked static arguments with <code>j &lt; 2^d</code>.
-<code>phase::&lt;0x1p-3&gt;(q)</code> uses one closed literal in turns. Both denote
+<p>Evaluate the two static expressions in <code>phase::&lt;j,d&gt;(q)</code> as natural
+numbers. Require <code>j &lt; 2^d</code> before reduction. Equivalently, the bit
+length of <code>j</code> must be at most <code>d</code>, counting zero as having length zero.
+This comparison avoids constructing <code>2^d</code>.</p>
+<p><code>phase::&lt;0x1p-3&gt;(q)</code> uses one closed literal in turns. Both denote
 <code>diag(1, exp(2πit))</code>, with <code>t = j/2^d</code> or <code>t = s·2^e</code>. The literal
 grammar is <code>-?0x[0-9A-Fa-f]+p[+-]?[0-9]+</code> with hexadecimal integer
 significand and decimal exponent. It applies only to the resolved
 primitive. Preserve shadowing, the original bytes and their span.</p>
-<p>Reduce generated literals modulo one. Print zero as <code>0x0p0</code> and other
-residues as <code>0xnp-k</code> for odd lowercase hexadecimal <code>n</code> and decimal <code>k</code>.
-Reparse generated output canonically, including numerators wider than
-128 bits. <code>0x8p-6</code>, <code>0x1p-3</code> and the pair <code>1,3</code> denote the same eighth
-turn. In R₃ the reduced denominator must divide eight. A sixteenth turn
-fails with <code>coefficient_domain</code> there and is eligible in R∞ subject to
-limits. Lean reconstructs the exact phase independently from the source.</p>
+<p>Use arbitrary-precision integers for literal operands and phase
+numerators. Reduce the one-literal form modulo one for generated source.
+Print zero as <code>0x0p0</code> and other residues as <code>0xnp-k</code> for odd lowercase
+hexadecimal <code>n</code> and decimal <code>k</code>. Reparse generated output canonically,
+including numerators wider than 128 bits. Lean independently reconstructs
+the exact turn from the original source and checks the artifact and
+selected coefficient domain.</p>
+<h4 id="phase-precision-and-budgets"><a class="header" href="#phase-precision-and-budgets">Phase precision and budgets</a></h4>
+<p>Remove the finite and legacy <code>k &lt;= 8</code> cutoff and replace the hierarchy’s
+<code>k &lt;= 1000000</code> ceiling with finite work and memory budgets. Neither
+the written nor the reduced denominator exponent has a fixed cutoff.
+For both phase forms, charge for input bytes, integer storage,
+normalization, sparse arithmetic and transport. Rust and Lean independently
+check the same costs before expensive work or allocation. Preserve
+earlier wire formats under their original versions. A typed capacity
+refusal reports the stage, counter, limit, requested amount and source span.</p>
+<p>Decide domain membership for each gate after reducing its turn and
+before combining rotations. In R₃ the reduced denominator must divide
+eight. Thus <code>phase::&lt;64,9&gt;</code> gives one eighth even though the written
+exponent is nine. Increasing a budget cannot admit a sixteenth turn there.
+The following cases assume sufficient budgets.</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Phase arguments</th><th>R₃</th><th>R∞</th></tr>
+</thead>
+<tbody>
+<tr><td><code>0x8p-6</code>, <code>0x1p-3</code>, <code>1,3</code> or <code>64,9</code></td><td>Accept one eighth</td><td>Accept one eighth</td></tr>
+<tr><td><code>0x1p-4</code> or <code>1,4</code></td><td>Report <code>coefficient_domain</code> at the phase</td><td>Accept one sixteenth</td></tr>
+<tr><td><code>1,9</code> or <code>0x1p-1000001</code></td><td>Report <code>coefficient_domain</code> at the phase</td><td>Accept the exact written turn</td></tr>
+<tr><td><code>512,9</code></td><td>Reject the out-of-range numerator</td><td>Reject the out-of-range numerator</td></tr>
+</tbody>
+</table>
+</div>
+<h4 id="exact-phases-in-function-contracts"><a class="header" href="#exact-phases-in-function-contracts">Exact phases in function contracts</a></h4>
+<p>The eighth-root coefficients of the finite matrix checker cannot
+represent a primitive sixteenth root of unity. In R∞ use sparse exact
+coefficients for matrix entries and arithmetic throughout contract
+checking. Preserve the exact embedding of the earlier coefficients.
+Lean must check the operator equation on the original implementation
+and reference, including phase. Rounding, sampling and equality up to
+global phase cannot establish this equation.</p>
+<p>Exercise the pure <code>apply_contract(implementation, reference, q)</code> on
+one qubit. The implementation applies <code>phase::&lt;0x1p-4&gt;</code> once. The
+reference applies <code>phase::&lt;1,5&gt;</code> twice on the same wire. In R∞ require
+acceptance of the common operator <code>diag(1, exp(2πi/16))</code>. Replace the
+reference with one <code>phase::&lt;1,3&gt;</code> and require an equation failure.
+In R₃ test the sixteenth turn separately and retain the eighth-turn
+positive control.</p>
 <h3 id="ordinary-expressions-and-modules"><a class="header" href="#ordinary-expressions-and-modules">Ordinary expressions and modules</a></h3>
 <p>Use Rust conventions when they preserve Qleisli’s existing checks.
 Each form below elaborates through the common operation rules.</p>
@@ -19370,12 +19425,21 @@ require explicit nesting. Test <code>XZ</code> against <code>ZX</code> including
 and <code>X ⊗ Z</code> against <code>Z ⊗ X</code> on ordered and entangled inputs. A
 tensor of operators performs neither a joint measurement nor time
 evolution. The library namespace and admission require review.</p>
-<p>Each occurrence of a declaration name can supply a fresh closed
-callable. For a named gate <code>x</code>, the two inner expressions in
-<code>tensor(tensor::&lt;x, x&gt;, tensor::&lt;x, x&gt;)</code> supply distinct values.
-Passing a local callable by value moves it. Reject <code>tensor(xx, xx)</code>
-after <code>let xx = tensor::&lt;x, x&gt;;</code>, even if specialization would share
-one implementation. Check this distinction before erasing callables.</p>
+<p>A <strong>static callable</strong> is a capture-free, transitively query-free function
+description whose provider resolves statically at each closed specialization.
+The checker must be able to erase it before first-order Core. A parameter,
+local binding or returned function that meets these conditions can supply
+any number of callable operands, including by value. Check eligibility
+and all source uses before erasure.</p>
+<pre><code class="language-qli">let xx = tensor::&lt;x, x&gt;;
+let xxxx = tensor(xx, xx);
+</code></pre>
+<p>Evaluate the producer of <code>xx</code> once. Applying <code>xxxx</code> applies <code>xx</code> once
+on each factor and accounts for four applications of
+<code>x</code>. Check access, ordered ports, phase, effects and resources at each
+use. Reuse gives no <code>Copy</code> permission to a runtime value, an enclosing
+aggregate or a witness. It cannot repeat a producer’s effects, restore
+a moved argument or duplicate a quantum owner.</p>
 <p>Two restrictions apply even to statically known providers.
 <a href="#returned-references">Returned references</a> require a direct named call.
 Control with an identity arm and repeated application by <code>power</code> require
@@ -19394,6 +19458,7 @@ attribute, derive, trait or implementation can grant <code>Copy</code>.</p>
 </thead>
 <tbody>
 <tr><td><a href="#unrestricted-primitives">Unrestricted primitive</a></td><td>Zero or more uses. A by-value argument copies the primitive and leaves its binding available.</td></tr>
+<tr><td><a href="#callables">Static callable</a></td><td>Reuse the description during elaboration. Each invocation accounts for its own inputs and outputs.</td></tr>
 <tr><td><code>Unit</code>, <code>Bit&lt;N&gt;</code>, <code>I&lt;N&gt;</code>, <code>U&lt;N&gt;</code> and measurement results</td><td>At most one consuming use of the current binding. This includes <code>Bit&lt;0&gt;</code>, <code>Bit&lt;1&gt;</code> and <code>Bit&lt;2048&gt;</code>.</td></tr>
 <tr><td>Classical tuple, record, newtype, enum, vector or matrix</td><td>Affine even with only unrestricted fields, no fields or a single possible value. A pending cleanup duty follows the value through every move.</td></tr>
 <tr><td>Generic parameter</td><td>Check the body under its declared constraints. <code>A: Finite</code> grants no copying permission, even at a later <code>Bool</code> specialization.</td></tr>
@@ -19517,7 +19582,9 @@ borrow it explicitly.
 In guard position <code>*r</code> tests the bit through a live <code>&amp;Bit&lt;1&gt;</code> or a
 shared reborrow of <code>&amp;mut Bit&lt;1&gt;</code>. Evaluate the place once and leave
 the referent in place. This permission applies only to the test.</p>
-<pre><code class="language-qli">fn pending(r: &amp;Bit&lt;1&gt;) -&gt; Bit&lt;1&gt; {
+<pre><code class="language-qli">fn pending(r: &amp;Bit&lt;1&gt;) -&gt; Bit&lt;1&gt;
+    ensures { result == !r.now }
+{
     if *r { 0 } else { 1 }
 }
 </code></pre>
@@ -19576,7 +19643,8 @@ s1 = rebuild(rest, updated)
 remainder in <code>rest</code> without retaining a second owner of <code>part</code>. At last
 use, rebuild once from <code>rest</code> and <code>updated</code>. For <code>slot</code> the remainder
 is empty. Equivalent lowerings must preserve the same ownership and
-cleanup obligations. This translation grants no partial moves in source.</p>
+cleanup obligations. This translation grants no partial moves in source.
+This final write-back determines <a href="#values-in-a-contract"><code>x.new</code> in a contract</a>.</p>
 <h4 id="mutation-and-release"><a class="header" href="#mutation-and-release">Mutation and release</a></h4>
 <p>Allow initialized classical <code>let mut</code> locals, whole-local assignment
 and writes through eligible exclusive references. In <code>x = step(x)</code>,
@@ -19703,7 +19771,10 @@ empty and out-of-range cases. No automatic parallelization follows
 from disjointness.</p>
 <p>Static coordinates may occur in several bounds. Check transfers of
 owned inputs across all iterations before unrolling. A later iteration
-needs an available input, a returned owner or a fresh replacement.</p>
+needs an available input, a returned owner or a fresh replacement.
+Each <code>qfor static</code> iteration may use the same enclosing static callable.
+For repeated application to one register, carry only the register owner.
+The loop cannot carry a function value.</p>
 <p>Inline applied operations on views, <code>let static</code>, nested range extensions
 and tuple carry for <code>qfor static</code> are proposals. The degree-three
 QSVT and two-dimensional Hamiltonian examples exercise design choices
@@ -19781,7 +19852,8 @@ termination alone gives no finite worst-case cost.</p>
 <p><code>oracle fn</code> marks a visible, checked classical definition. Reserve
 <code>oracle</code> in every identifier position, including module and qrate names.
 A named first-order function declares its per-oracle counts after the
-result type. An omitted clause declares zero.</p>
+result type and any <a href="#function-contracts-2">contract clauses</a>. An omitted
+<code>queries(...)</code> clause declares zero.</p>
 <pre><code class="language-qli">oracle fn marked(x: Bit&lt;1&gt;) -&gt; Bit&lt;1&gt; {
     x
 }
@@ -19810,6 +19882,28 @@ specialization.</p>
 return <code>Bit::&lt;1&gt;::from(flag)</code> with result type <code>Bit&lt;1&gt;</code>. Two calls to
 an oracle on the same <code>U32</code> input count as two queries. Copying the
 primitive result of one call leaves its count at one.</p>
+<h3 id="preconditions-for-a-coherent-lift"><a class="header" href="#preconditions-for-a-coherent-lift">Preconditions for a coherent lift</a></h3>
+<p>Fix the static arguments and discharge the static premises. Let <code>A</code>
+be the whole ordered input basis of the specialized oracle, including
+the initial values of borrowed inputs. Let <code>P</code> be the conjunction of
+the specialized value preconditions. A direct classical call on <code>a</code> needs
+<code>P(a)</code>. Both <code>bit_oracle</code> and <code>phase_oracle</code> require a checked proof of
+<strong><code>∀ a : A, P(a)</code></strong> before lifting. Never filter the declared basis
+by the precondition. The lift must act on arbitrary
+superpositions, including inputs entangled with a reference.</p>
+<pre><code class="language-qli">oracle fn only_one(x: Bit&lt;1&gt;) -&gt; Bit&lt;1&gt;
+    requires { x == 1 }
+{
+    x
+}
+</code></pre>
+<p>Accept the classical call <code>only_one(1)</code>. Reject <code>only_one(0)</code> and both
+standard lifts of <code>only_one</code>. The basis input <code>0</code> violates the premise
+even if a particular caller prepares only <code>1</code>. A proof about the support
+of one state cannot discharge the full-domain obligation. v0.4.0 has
+no implicit restriction to a promise subspace or default action outside
+it. A proved size guard such as <code>n &gt;= 1</code> at <code>n = 2</code> is compatible with
+either lift, subject to the usual synthesis and output checks.</p>
 <h3 id="ordered-result-of-a-lift"><a class="header" href="#ordered-result-of-a-lift">Ordered result of a lift</a></h3>
 <p>Take the input data in parameter order. A shared argument contributes
 only to the input. For each exclusive argument include its final value,
@@ -19901,6 +19995,237 @@ queries cannot justify moving one classical input into both calls.
 The input register preserved by a coherent lift follows the checked
 linear map.</p>
 <h2 id="specifications-and-evidence"><a class="header" href="#specifications-and-evidence">Specifications and evidence</a></h2>
+<h3 id="function-contracts-2"><a class="header" href="#function-contracts-2">Function contracts</a></h3>
+<p>v0.4.0 introduces <strong><code>requires { P }</code> and <code>ensures { Q }</code> together</strong>.
+Each verified caller must establish <code>P</code> for its arguments. The function
+may assume <code>P</code> and must establish <code>Q</code> for its implementation. This follows
+<a href="https://github.com/anthropics/rattle/blob/main/rattle/docs/GUIDE.md#contracts">Rattle’s contract syntax</a>.
+Both clauses state <a href="#clauses-as-qdts-propositions">typed propositions in QDTS</a>.
+The expressions use Qleisli names and have a checked interpretation in Lean.</p>
+<pre><code class="language-qli">fn identity(x: Bit&lt;1&gt;) -&gt; Bit&lt;1&gt;
+    ensures { result == x }
+{
+    x
+}
+
+pub channel fn sample_nonempty&lt;const n: Nat&gt;() -&gt; Bit&lt;n&gt;
+    requires { n &gt;= 1 }
+    ensures { law == uniform_bits::&lt;n, precision&gt;() }
+{
+    sample_uniform::&lt;n&gt;()
+}
+</code></pre>
+<p>The first function moves <code>x</code> once. Its guarantee compares the returned bit
+with the value of <code>x</code> on entry. The second wraps the <a href="#a-register-program">register program</a>
+and uses a separate pure function <code>uniform_bits</code> that gives every string
+weight <code>2^(-n)</code>. The wrapper excludes zero width. A call to
+<code>sample_nonempty::&lt;0&gt;()</code> fails at the call site even though
+<code>sample_uniform::&lt;0&gt;()</code> is valid.</p>
+<p>Put clauses after the signature, before any <code>queries(...)</code> and the
+function body. Each clause has mandatory braces enclosing one proposition.
+Accept either order and any number of clauses, including none. Conjoin
+all premises and all guarantees separately. Format the premises first.
+Preserve the order within each kind and the original source spans.</p>
+<p>Migrate a v0.3.x list of numeric premises to one clause per entry.
+For example, <code>requires n &gt;= 1, n - 1 &lt;= 3</code> becomes</p>
+<pre><code class="language-qli">requires { n &gt;= 1 }
+requires { n - 1 &lt;= 3 }
+</code></pre>
+<p>Check that each premise is well formed using only earlier premises.
+Reversing these two clauses leaves the subtraction unguarded. Check
+the guarantees and body under the full set of well-formed premises.
+For a caller-supplied operation, state the <a href="#control-and-repetition">control requirement</a>
+separately from numeric bounds. Braces alone cannot supply access.</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Clause</th><th>What the checker must establish in v0.4.0</th></tr>
+</thead>
+<tbody>
+<tr><td><code>requires { P }</code></td><td>Check the instantiated premises at each call. Use established premises and <a href="#using-facts-from-a-classical-branch">classical branch facts</a>. <a href="#preconditions-for-a-coherent-lift">Coherent lifts</a> require the premises on the whole basis.</td></tr>
+<tr><td><code>requires { IsControllable(f) }</code></td><td>Resolve and check executable control access for the specialized provider of <code>f</code>.</td></tr>
+<tr><td><code>ensures { Q }</code> about <code>result</code></td><td>Check the actual classical value at every normal return, including early returns, for the <a href="#checking-a-generic-guarantee">claimed instances or family</a>. This is partial correctness and supplies no termination guarantee.</td></tr>
+<tr><td><code>ensures { law == ... }</code></td><td>Prove almost-sure termination of the declared experiment and <a href="#the-distribution-contract">full distribution agreement</a>, including failure outcomes.</td></tr>
+</tbody>
+</table>
+</div>
+<h4 id="values-in-a-contract"><a class="header" href="#values-in-a-contract">Values in a contract</a></h4>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Classical parameter</th><th>In <code>requires</code></th><th>In <code>ensures</code></th></tr>
+</thead>
+<tbody>
+<tr><td><code>x: T</code></td><td><code>x</code> at entry</td><td>The same entry value, even after a move</td></tr>
+<tr><td><code>x: &amp;T</code></td><td><code>x.now</code></td><td>The shared referent <code>x.now</code>, unchanged throughout the loan</td></tr>
+<tr><td><code>x: &amp;mut T</code></td><td><code>x.old</code> at entry</td><td><code>x.old</code> at entry and <code>x.new</code> at the end of this loan</td></tr>
+</tbody>
+</table>
+</div>
+<p>Use these selectors only for the corresponding borrow mode.
+Reject bare <code>x</code> for an <code>&amp;mut</code> parameter in either clause and reject
+<code>x.new</code> in a precondition. Bind <code>result</code> and <code>law</code> only in postconditions. The static
+<code>Nat</code> index <code>precision</code> is local to the independent reference expression
+of a distribution postcondition. Resolve these names locally and reject
+ambiguous bindings. Give the reference only entry data
+and static parameters, never the observed result or an updated value.</p>
+<pre><code class="language-qli">fn flip(x: &amp;mut Bit&lt;1&gt;)
+    ensures { x.new == !x.old }
+{
+    if *x { *x = 0; } else { *x = 1; }
+}
+</code></pre>
+<p>In <code>flip</code>, the pure update takes <code>x.old</code> to <code>x.new</code>. There is one
+write-back and the ordinary result is <code>Unit</code>. A <a href="#returned-references">returned reference</a>
+can keep the loan live past the return. For <code>slot</code>, a caller can write
+<code>1</code> through the result after passing in <code>0</code>. Reject a guarantee of
+<code>x.new == x.old</code> on <code>slot</code>. A guarantee about <code>x.new</code> must hold for
+every legal use of the returned loan. The caller may use that fact
+about the final value only when the loan ends, after nested reborrows
+have written back to their enclosing loan.</p>
+<p>These names denote mathematical values. Equality in a clause creates
+a proof obligation. Reading a value in a clause never runs code, moves
+an owner, copies a referent, reads a live qubit or incurs an oracle query.</p>
+<h4 id="which-propositions-can-be-written"><a class="header" href="#which-propositions-can-be-written">Which propositions can be written</a></h4>
+<p>In v0.4.0 a return predicate can depend on an input. Repeated clauses
+express conjunction. In addition to the dedicated control premise and
+distribution postcondition, use these rules for classical propositions.</p>
+<ul>
+<li>Compare static <code>Nat</code> terms with <code>==</code>, <code>!=</code>, <code>&lt;</code>, <code>&lt;=</code>, <code>&gt;</code> or <code>&gt;=</code>.
+Establish the domain of each operation, including subtraction.</li>
+<li>Compare finite classical terms of the same type with <code>==</code> or <code>!=</code>
+when the type supports equality. Use <code>&lt;</code>, <code>&lt;=</code>, <code>&gt;</code> or <code>&gt;=</code> only
+where the type supplies that order. Finite size alone gives no order.</li>
+<li>Build terms from literals, in-scope mathematical values and supported
+pure, total <code>std</code> operations, including their operator spellings.
+Use the <a href="#finite-types-and-notation">same arithmetic</a> as the program,
+including signedness, overflow and static divisor restrictions. Check
+the operation’s Lean interpretation. Reject partial calls, effects,
+oracle queries and arbitrary user calls in these terms.</li>
+</ul>
+<p>For example, <code>result == x</code>, <code>x.new == !x.old</code> and <code>result &lt; 4</code> for
+a <code>U32</code> result fit. The independent reference <code>fn</code> in a distribution
+clause follows its <a href="#the-distribution-contract">own rules</a>. A program
+that always returns zero can satisfy a range bound while failing the
+uniform law at every positive width.</p>
+<p>A quantifier in a generated Lean goal, such as the full-basis condition
+for a lift, needs no source quantifier in v0.4.0.</p>
+<h4 id="clauses-as-qdts-propositions"><a class="header" href="#clauses-as-qdts-propositions">Clauses as QDTS propositions</a></h4>
+<p>Elaborate each clause in the restricted proposition fragment of the
+Qleisli Dependent Type System (QDTS). The clause determines <strong>what
+must hold</strong>. A finite decision procedure and a symbolic proof can
+establish the same claim. In both cases Lean must independently check
+the evidence for the original subject. Retain the statement and the
+subject even when the checker can decide the claim immediately.</p>
+<p>For example, in <a href="#function-contracts-2"><code>identity</code></a>, let <code>a</code> denote the
+argument on entry. For each normal return of value <code>r</code> from that call,
+the obligation is <code>r == a</code>. If a caller imports <code>identity</code> and also
+has a local named <code>x</code>, substitute the actual argument for the parameter.
+A change of local spelling cannot change the obligation. Replacing
+the clause with a cached <code>true</code> would lose the relation between
+input and result.</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Step</th><th>Information to preserve</th></tr>
+</thead>
+<tbody>
+<tr><td>Form the statement</td><td>Typed binders, scope, clause kind, premise order, source spans and the return, loan or observation being described.</td></tr>
+<tr><td>Specialize</td><td>The actual arguments, declaration and provider identities, static substitution, effects and reference dependencies.</td></tr>
+<tr><td>Check the evidence</td><td>Reconstruct the statement independently for that subject. Check each conjunct and its dependencies.</td></tr>
+<tr><td>Lower the program</td><td>Carry the checked interface with the same Core subject. Retain executable operations and access. Erase proof data only after checking that execution is independent of the proof.</td></tr>
+</tbody>
+</table>
+</div>
+<p>Substitution before forming an obligation and substitution into the
+formed obligation must agree up to renaming bound variables and checked
+conversion. A change of representation needs a checked correspondence.
+For a <a href="#the-distribution-contract">distribution clause</a>, preserve the
+entire experiment, terminal mass, effective reference and quantifier
+order. A predicate on individual returns cannot replace that theorem.</p>
+<p>Keep the instantiated premises and guarantees in the checked interface
+through imports, higher-order specialization and lowering to the same
+first-order Core. Bind evidence to the resolved body, substitutions,
+reference dependencies and experiment. A caller may use a checked
+guarantee only after discharging its premises. Report a missing premise
+at the call and a failed guarantee at its clause. Reject unsupported or
+circular evidence. Never silently strengthen a precondition, discard a
+postcondition or insert a runtime assertion.</p>
+<h4 id="using-facts-from-a-classical-branch"><a class="header" href="#using-facts-from-a-classical-branch">Using facts from a classical branch</a></h4>
+<p>For a classical <code>if</code>, bind the checked condition to the values at the
+test. Use the condition in the true arm and its negation in the false
+arm to prove a callee’s premises or a return predicate.</p>
+<pre><code class="language-qli">fn positive(x: U32) -&gt; U32
+    requires { x &gt; 0 }
+    ensures { result == x }
+{
+    x
+}
+
+fn keep(x: U32) -&gt; U32
+    ensures { result == x }
+{
+    if x &gt; 0 { positive(x) } else { 0 }
+}
+</code></pre>
+<p>The true arm supplies the premise of <code>positive</code>. In the false arm
+<code>x</code> is an unsigned integer at most zero, so returning zero meets the
+guarantee. An unconditional call to <code>positive(x)</code> needs its own proof.</p>
+<p>At a join retain only facts justified on every continuing path.
+After a write, a fact about the old value needs a proof relating it to
+the updated value. A fact never revives a moved binding. Coherent
+<code>qif</code> and <code>qmatch</code> arms supply no classical path facts. A branch about
+one input cannot narrow the <a href="#preconditions-for-a-coherent-lift">basis of a lift</a>.</p>
+<h4 id="checking-a-generic-guarantee"><a class="header" href="#checking-a-generic-guarantee">Checking a generic guarantee</a></h4>
+<p>Check clause formation at the declaration. For each requested closed
+specialization, fix the indices, provider and dependencies before using
+its guarantee. Prove the clause under its declared premises for <strong>all</strong>
+admissible inputs of that specialization. A proof for <code>n = 2</code> covers
+neither <code>n = 3</code> nor an arbitrary <code>n</code>. Keep an unproved clause as an
+obligation and reject any use that needs it without evidence.</p>
+<p>Only a checked <a href="#nat-indexed-qirf">family theorem</a> for the same
+generator, domain and property justifies a general guarantee. A caller
+can instantiate that theorem at a covered index. Check the link to the
+selected artifact independently. A finite set of successful instances
+cannot establish the theorem. Fixing the size of a distribution claim
+leaves its quantification over precision and inputs intact.</p>
+<p>The verifier may inspect the whole resolved Core and its transitive
+callees to check a proof. Within a qrate it may unfold a helper or use
+a checked guarantee after proving the premises. Across a <a href="#versioned-interfaces">qrate boundary</a>,
+the caller can rely only on checked exports. The verifier can inspect a
+private body to validate an export. An importer cannot use that body to
+infer a missing promise. Record the dependencies used and reject circular
+proofs, including a pending guarantee used through another function.</p>
+<h4 id="extending-the-clauses-in-v050"><a class="header" href="#extending-the-clauses-in-v050">Extending the clauses in v0.5.0</a></h4>
+<p>Elaborate unchanged v0.4.x clauses directly in the extended QDTS
+context. Preserve their assumptions, conclusions and executable
+behavior. Add dependent predicates and quantification in supported
+logical contexts. The following declaration forms belong to v0.5.0.</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Declaration</th><th>Meaning</th><th>What a proof can establish</th></tr>
+</thead>
+<tbody>
+<tr><td><code>contract</code></td><td>A proposition family on classical data.</td><td>A relation on the actual input and result.</td></tr>
+<tr><td><code>qontract</code></td><td>A proposition family on a quantum process, possibly with a specified observation.</td><td>An exact equation for the selected process or a law for the stated experiment.</td></tr>
+<tr><td><code>capability</code></td><td>A record of classical operations, types or values with trailing <code>ensures</code> clauses.</td><td>The laws of the selected fields and the availability of a checked construction.</td></tr>
+<tr><td><code>qapability</code></td><td>A record carrying a selected quantum implementation and its required access.</td><td>The laws of that implementation and the availability of a checked construction.</td></tr>
+</tbody>
+</table>
+</div>
+<p>Use the same rules for forming and applying propositions in all four
+cases. In Lean, let <code>K i</code> denote the record of data at index <code>i</code>
+refined by proofs of its guarantees. Its availability is the proposition
+<code>Nonempty (K i)</code>. A proof of availability supplies no executable field.
+The source record contains only data. Check its laws at construction.</p>
+<p>For example, Boolean disjunction with identity <code>false</code> and conjunction
+with identity <code>true</code> both satisfy the monoid laws. They give different
+answers on <code>(true, false)</code>. A consumer that calls the operation by
+field projection needs the selected record. Likewise, for
+<code>requires { IsAdjointable(f) }</code>, resolve the reverse implementation
+and access path first, then prove the laws for that pair. Changing
+only an admissible proof must leave the selected program unchanged.</p>
 <h3 id="what-is-being-checked"><a class="header" href="#what-is-being-checked">What is being checked</a></h3>
 <div class="table-wrapper">
 <table>
@@ -19910,13 +20235,13 @@ linear map.</p>
 <tbody>
 <tr><td><code>contract</code></td><td>An ordinary software condition, such as a range, shape or classical result constraint.</td></tr>
 <tr><td><code>qontract</code></td><td>An exact quantum condition, such as an operator equation, an instrument or a restoration law.</td></tr>
-<tr><td><code>spec</code></td><td>A classical probability law for the full observable output of a fixed experiment.</td></tr>
+<tr><td><code>ensures { law == ... }</code></td><td>A classical probability law for the full observable output of a fixed experiment.</td></tr>
 <tr><td>Access to a provider</td><td>An actual executable witness and its laws for the selected implementation, specialization and use.</td></tr>
 </tbody>
 </table>
 </div>
 <p>Keep these judgments separate.
-Check ownership in the program and the executable <code>spec</code> body before
+Check ownership in the program and the independent reference <code>fn</code> before
 evaluating either. A mathematical statement may refer to a denotation
 repeatedly. Even a correct equality cannot excuse an invalid source move.</p>
 <p><code>Applicable</code>, <code>Adjointable</code> and <code>Controllable</code> describe checked
@@ -19931,6 +20256,32 @@ Replacing two coherent <code>qft1</code> applications by two independent stochas
 kernels loses interference. Even equal channels for Z and −Z cannot
 justify exchanging them under control.</p>
 <h4 id="control-and-repetition"><a class="header" href="#control-and-repetition">Control and repetition</a></h4>
+<p>When a public function needs control of a caller-supplied unitary <code>f</code>,
+declare <code>requires { IsControllable(f) }</code>. This is the only built-in
+capability premise in v0.4.0. Ordinary application needs no extra
+clause. Other access checks, including adjoint access, use the external
+evidence interface at specialization.</p>
+<pre><code class="language-qli">pub unitary fn phase_steps(
+    f: Unitary&lt;Fn&lt;QuBit&lt;1&gt;, QuBit&lt;1&gt;&gt;&gt;,
+    a: QuBit&lt;1&gt;, b: QuBit&lt;1&gt;, q: QuBit&lt;1&gt;,
+) -&gt; (QuBit&lt;1&gt;, QuBit&lt;1&gt;, QuBit&lt;1&gt;)
+    requires { IsControllable(f) }
+{
+    let (a, q) = controlled(f)(a, q);
+    let (b, q) = controlled(power(f, 2))(b, q);
+    (a, b, q)
+}
+</code></pre>
+<p>These are the two controlled steps of two-bit phase estimation. Both
+use the same static description of <code>f</code>. The second step consumes the
+target returned by the first. Derive control of the square through the
+checked power rule. A declaration alone grants no access.</p>
+<p>At each specializing call, bind the executable controlled implementation
+to the selected provider of <code>f</code>. Check its action on the ordered ports
+against <code>|0⟩⟨0| ⊗ I + |1⟩⟨1| ⊗ F</code>, where <code>F</code> denotes that provider.
+Preserve the relative phase even on entangled inputs. Reject missing,
+ambiguous, stale or mismatched evidence at the call. A unitary modifier
+or an existence proof cannot select an implementation.</p>
 <p>For <code>controlled(f)</code> with an identity arm and <code>power</code> of <code>f</code>, require
 <code>f</code> to map the same ordered target interface to itself. Check the
 normalized type tree, port order and ownership modes before expansion,
@@ -19942,11 +20293,20 @@ constructor, even though both ports have zero wires. Composing with
 its checked inverse restores the interface. Test controlled +1 and
 −1 endomorphisms on each type with the corresponding evidence.</p>
 <h3 id="the-distribution-contract"><a class="header" href="#the-distribution-contract">The distribution contract</a></h3>
-<p>Use <code>spec name&lt;const m: Nat&gt;(...) -&gt; Distribution&lt;m, B&gt;</code> for a fixed
-finite interface. A size-dependent declaration also binds the static
-size, for example <code>spec reference&lt;const N: Nat, const m: Nat&gt;(x: Input&lt;N&gt;) -&gt; Distribution&lt;m, Output&lt;N&gt;&gt;</code>.
-The body supplies an independent classical reference. The output type
-fixes the entire outcome space, including declared failures.</p>
+<p>Write the reference as an ordinary pure classical function. For a fixed
+interface use <code>fn reference&lt;const m: Nat&gt;(x: A) -&gt; Distribution&lt;m, B&gt;</code>.
+For a family, the reference and the provider’s postcondition have the
+following forms, shown without their bodies.</p>
+<pre><code class="language-text">fn reference&lt;const N: Nat, const m: Nat&gt;(x: Input&lt;N&gt;) -&gt; Distribution&lt;m, Output&lt;N&gt;&gt;
+
+channel fn run&lt;const N: Nat&gt;(x: Input&lt;N&gt;) -&gt; Output&lt;N&gt;
+    ensures { law == reference::&lt;N, precision&gt;(x) }
+</code></pre>
+<p>The output type fixes the entire outcome space, including declared
+failures. Check the reference independently of any provider. Multiple
+implementations can use it. In the clause, <code>precision</code> ranges over the
+index <code>m</code> in the theorem below. The equality states exact agreement with
+the certified limit. It selects no particular precision at runtime.</p>
 <p>For each admissible size <code>N</code>, precision <code>m</code> and input <code>a</code>, the total,
 uniformly computable generator <code>S(N,m)(a)</code> gives a finite distribution.
 Every weight must be real and nonnegative in R∞ and the exact sum
@@ -19956,7 +20316,22 @@ certify a Cauchy limit <code>L</code> with a computable convergence modulus unif
 in the effective parameters. This is required even if no consumer
 selects a precision at runtime.</p>
 <p>Fix the actual provider <code>f_N</code>, the classical experiment, input encoding,
-output ordering and decoder. Compare full laws in total variation.</p>
+output ordering, decoder and failure policy. Reject an ambiguous
+observation. For every admitted size let <code>A_N</code> contain exactly the
+inputs satisfying the declared premises. This restriction applies to
+the experiment. It cannot narrow the input basis of a standard oracle
+lift inside it.</p>
+<p>For each such input, sum the original probabilities of <strong>all terminal
+outcomes</strong> before any conditioning. The sum must be one. Declared
+failures count toward this sum. Missing mass denotes nontermination
+and must never be renormalized away. For example, an experiment that
+returns <code>0</code> with probability one half and diverges otherwise satisfies
+<code>ensures { result == 0 }</code> but violates a point-mass law at zero.
+Almost-sure termination alone implies neither success with probability
+one, termination on every path nor finite expected cost.</p>
+<p>Compare the full laws in total variation. For a closed size, check the
+inner statement at that size. The outer quantifier requires a family
+proof to claim the law at every admissible size.</p>
 <pre><code class="language-text">dTV(P,Q) = (1/2) Σ_b |P(b) − Q(b)|
 
 ∀ N, ∃ M(N), ∀ m ≥ M(N), ∀ a ∈ A_N,
@@ -20015,7 +20390,7 @@ success mass by trial <code>k</code>. Total exit mass is <code>1 − 4^(−k)</c
 limits are 1/3 and 1 respectively.</p>
 <h2 id="families-and-compilation"><a class="header" href="#families-and-compilation">Families and compilation</a></h2>
 <h3 id="nat-indexed-qirf"><a class="header" href="#nat-indexed-qirf">Nat-indexed QIRF</a></h3>
-<p>The v0.4 fragment of the Qleisli Dependent Type System (QDTS) represents
+<p>The v0.4 fragment of QDTS represents
 a family before choosing a concrete size. Write <code>QIRF&lt;const N: Nat&gt;</code>
 for a finite description of a typed family. For each admissible <code>n</code>,
 the context <code>Γ(n)</code> fixes the ordered input and output types, premises,
@@ -20098,13 +20473,84 @@ Record the environment, proof size and capacity that stopped each run.
 Share analysis by distinct checked declaration. Charge occurrences and
 materialization separately. A structural build must avoid dense matrices,
 exhaustive inputs and eager global scalar expansion.</p>
-<p>The v0.3.0 baseline distinguishes four sources of refusal. The project
-and selected-entry 12-bit and 8-bit ceilings concern logical width.
-Repeated checks on recursive preparation and readout and the two-register
-fold limit concern structural work. A six-bit dense contract concerns
-exact checking, while serial power expansion consumes structural work.
-Simulation has a separate state budget. Neither simulation nor dense
-evaluation limits may refuse a structural-only request.</p>
+<h3 id="work-and-memory-budgets"><a class="header" href="#work-and-memory-budgets">Work and memory budgets</a></h3>
+<p>Moving a <code>Bit&lt;2048&gt;</code> once requires checking one transfer. It never
+requires enumerating its possible values. Keep moves, ownership checks
+and wire permutations structural at every width, including zero.
+Charge for the structure each operation uses. A finite width alone
+cannot disqualify a well-formed program.</p>
+<p>Give each stage finite work and memory budgets. Publish each counter’s
+scope, unit, cost formula and inclusive limit in one versioned table.
+Widths, arities, depths and counts can affect cost. Each stage must
+justify a capacity refusal by the charge that would exceed its budget.</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Stage</th><th>What the stage charges</th></tr>
+</thead>
+<tbody>
+<tr><td>Construction</td><td>Reading and parsing the supplied sources, resolving declarations, building types, specializing calls and producing the requested representation.</td></tr>
+<tr><td>Verification</td><td>Checking the actual subject and its evidence, including exact arithmetic, coverage and proof work required for the claim.</td></tr>
+<tr><td>Execution</td><td>Steps performed, state and workspace held, and output produced by the requested run.</td></tr>
+</tbody>
+</table>
+</div>
+<p>Check a known charge before allocating storage or doing the work.
+When the total depends on intermediate results, check each next
+charge against the available balance. Track cumulative work separately
+from peak live storage. Use checked arithmetic for sums, products and
+powers. Stop a cost calculation once it proves the excess. Overflow
+cannot authorize work. No partial result supplies acceptance. A
+checker’s own cost cannot certify a resource bound for the program.</p>
+<p><strong>Exact checking.</strong> Charge for dense evaluation only when the request
+needs it. A structural build never needs to reserve the space for a
+simulated state.</p>
+<p>For example, a dense operator on <code>n</code> bits has <code>2^n</code> rows and columns.
+The standard algorithm for multiplying two such matrices performs
+<code>2^(3n)</code> scalar multiplications. One more bit multiplies the entry count
+by four and this work by eight. Large exact claims may need structural
+proofs or <a href="#nat-indexed-qirf">induction</a>. Sampling and approximation
+cannot discharge an exact claim.</p>
+<p>The Rust producer and Lean checker use the same cost formulas.
+Lean validates the shape and recomputes each charge independently. Replace
+capacity hypotheses such as <code>bits ≤ maxDenseBits</code> with bounds on the
+work and memory of the checked operation. Prove those bounds sufficient
+for the operation. Raising a width constant leaves this obligation open.</p>
+<p><strong>Transport.</strong> Version the Raw encoding and widen its one-byte port
+width field to represent at least 2048 bits. Round-trip widths 0, 1,
+255, 256 and 2048 between Rust and Lean. Preserve zero-width owners,
+port order and the meaning of legacy bytes under their original version.
+Reject a width the selected format cannot encode with a transport
+diagnostic. Never truncate a width or reinterpret an earlier encoding.</p>
+<p><strong>Execution.</strong> The execution environment sets the simulator’s budget.
+Report the memory required for the requested state and workspace before
+allocation. Changing that setting must leave <code>qleisli check</code> unchanged.
+Keep unsupported operations, membership in the selected coefficient
+domain and the physical qubit count of a target separate from checker
+budgets.</p>
+<h4 id="source-structure-and-specialization"><a class="header" href="#source-structure-and-specialization">Source structure and specialization</a></h4>
+<p>For the same source snapshot and request, apply the same loading
+and checking rules in projects, named entries, QLT and executable
+documentation. Account for the bytes and entries actually loaded,
+including bundled modules. Count tokens, comment processing, retained
+scopes and live parser frames. Bound traversal before it can exhaust
+the host stack. Preserve source identity and check every supplied
+declaration. Account for whole-project work separately from the
+selected entry.</p>
+<p>Remove fixed cutoffs on module count, tuple and record fields, enum
+variants, call arguments and arms of <code>match</code> and <code>qmatch</code>. Charge for
+the nodes visited, storage retained and coverage checks performed.
+Preserve arity, ordered types, disjointness, exhaustiveness, ownership
+on every arm and the required evidence for coherent control.</p>
+<p>Use a shared expansion policy for decreasing static recursion, closed
+specializations and static folds. Charge for each distinct instance
+built, each use and any copies made. Keep the descent check. A wrapper
+can add work but cannot impose a different depth rule on its callee.</p>
+<p>Keep <a href="#control-and-repetition">repetitions</a> as a checked body and a
+count. Check nested counts and their product without overflow. Charge
+for explicit copies only where a stage makes them. Preserve the exact
+operator, controls, phase, axis order and execution multiplicity. At
+count zero, check the operand fully and execute the body zero times.</p>
 <h3 id="one-core-and-a-distinct-circuit-ir"><a class="header" href="#one-core-and-a-distinct-circuit-ir">One Core and a distinct Circuit IR</a></h3>
 <p>The <a href="#compiler-architecture">compiler</a> proposes artifacts. The
 <a href="#verifier-architecture">native verifier</a> independently checks the
@@ -20411,7 +20857,8 @@ outputs and sampling limits unchanged.</p>
 <p><strong>QLT</strong> parses tests separately from program source. Check finite exact
 <code>denote</code> comparisons against independent Fourier and permutation
 references, including QFT2, QFT3 and an arithmetic client. A standalone
-<code>spec</code> test supplies an input, precision and independent exact weights.
+test of a reference <code>fn</code> supplies an input, precision and independent
+exact weights. This finite check cannot prove a provider’s full law.
 It needs no invented provider, simulator or target. A different but
 normalized law must fail the assertion. Use the shared execution bridge
 for closed protocols and QCP’s structural metrics for <code>cost</code>.
@@ -20448,9 +20895,10 @@ invalid subject and an undecided obligation. Replay at least one
 exact witness independently in Lean. Include phase, axis, restoration
 and instrument counterexamples.</p>
 <p><strong>QDB-5 is a release gate.</strong> Start only from an independently established
-specification, quantum-law or access failure. Freeze the requirements,
-their dependency closure, assumptions, precision, providers required
-by the claim, imports and verification settings. Generate a bounded
+specification, quantum-law or access failure. Freeze both clause sets,
+the independent reference functions, their dependency closure,
+assumptions, precision, providers required by the claim, imports and
+verification settings. Generate a bounded
 implementation-only diff and recheck every original obligation on the
 candidate. Keep the requirement identity fixed while recording distinct
 implementation identities. Present a checked proposal only after all
@@ -20477,6 +20925,10 @@ and scheduling model. Distinguish logical gates, bookkeeping, expanded
 controls, target decompositions and unknown costs. Demonstrate one
 versioned reference target adapter with compatibility checks, unmet
 capabilities, cost attribution and reproducible machine output.</p>
+<p>Both logical and lifetime profiling consume the same checked Core
+for a fixed entry and coefficient domain. Check metric support after
+common lowering. An unavailable schedule cannot trigger a change of
+domain or a second source translation.</p>
 <p><strong>Experimental uncomputation</strong> is separate from QDB-5. Only explicit
 <code>qleisli think uncompute</code> may request a model-generated cleanup edit
 in this experiment. Require configured limits, isolated requests,
@@ -20485,6 +20937,21 @@ restoration and the action on retained outputs and references. Present
 a reviewable source edit with replayable evidence. If proof is missing,
 report the unresolved owner. Ordinary compilation never inserts this
 cleanup, calls the model or emits a modified artifact.</p>
+<h4 id="qlt-suite-accounting"><a class="header" href="#qlt-suite-accounting">QLT suite accounting</a></h4>
+<p>Charge each assertion for the work it performs. Bound collection,
+evaluation and report storage under explicit budgets. Remove the
+fixed assertion count. Track exact comparisons and simulation
+separately. Each simulator call can spend at most the smaller of its
+own allowance and the suite balance. Release unused reservations on
+every exit. Work already performed counts even on failure or
+cancellation. If usage cannot be established, stop the suite and
+mark the missing measurement.</p>
+<p>For example, eleven <code>probabilities</code> assertions that take six simulator
+steps each consume 66 steps. A per-call allowance of one million
+steps leaves that total unchanged. Splitting the assertions across files
+in one invocation cannot reset the balance. Preserve assertion order,
+comparison tolerances and the distinction between an exhausted budget
+and a mathematical failure.</p>
 <h3 id="diagnostics-3"><a class="header" href="#diagnostics-3">Diagnostics</a></h3>
 <ul>
 <li>Report independent source errors in deterministic source order up
@@ -20496,6 +20963,12 @@ and show each relevant earlier move on continuing paths as a related
 location in text and JSON. Preserve the original spans through
 specialization. Distinguish measuring a register twice from moving
 its result twice. An unused ordinary value needs no repair.</li>
+<li>A <a href="#work-and-memory-budgets">budget refusal</a> identifies the stage,
+scope, counter, limit, usage, next charge with units and original
+source span. Identify the assertion for a suite failure.
+An exact expression such as <code>2^n</code> with the value of <code>n</code> can describe
+a charge too large to materialize. Report the exhausted budget
+separately from invalid source and unsupported operations.</li>
 <li>Report each independent quantum leak and outstanding cleanup duty.
 Name conflicting owners at branch joins and identify both arms.
 For leaked scratch suggest checked cleanup in a unitary or returning
@@ -20639,14 +21112,61 @@ meaning with all evidence. A skipped test, a common refusal or an
 incorrect result fails even at zero mismatches. Compare each profiler
 metric at its declared stage. Record genuine downstream capability
 refusals separately after checking common lowering.</li>
-<li>Use one versioned capacity table. Compare per-entry charges and
-decisions below, at and above shared limits, including with unused
-imports and unreachable declarations. Keep project, suite and tool
-budgets separate. Require the same failure class, code and original
-source span in text and JSON wherever supported.</li>
+<li>For each <a href="#work-and-memory-budgets">work and memory counter</a>, compare
+Rust and Lean charges and decisions one unit below, at and one unit
+above the limit. Hold the other counters within budget. Only the
+last case exceeds the limit. Include unused imports and unreachable
+declarations. Separate per-entry charges from project, suite and tool
+budgets. Require the same failure class, code and original source span
+in text and JSON wherever supported.</li>
+<li>In the v0.4 matrix, add a seven-bit full readout and update <code>word8</code>
+and <code>word9</code>. Keep <code>narrow7</code> as a distinct one-bit result. Compare
+project commands, named <code>--entry</code> commands, QLT and executable
+documentation under equal budgets at the same stage. Require the
+same decision on each full readout. Count a capacity refusal against
+a successful peer as a mismatch, even if the v0.3.5
+<a href="#command-support-by-example">command table</a> marked it <code>N</code>.
+Preserve every previously accepted case under the budget migration,
+including its meaning, exact phase and axis order.</li>
+<li>Have CI scan for width constants and other capacity thresholds.
+Require a classification and a boundary test for each addition.
+Reject fixed cutoffs based on width, arity, depth or count alone.
+Distinguish semantic rules, encoding constraints and target capabilities
+from budget checks. Cover the loader, importer, ordinary carriers,
+contract evaluation, basis tables, instrument checks, lowering, QLT
+and QCP in the scan.</li>
 </ol>
 <p>Agreement across routes supplies regression evidence. Each claimed
 source-to-Core correspondence requires independent Lean validation.</p>
+<h4 id="capacity-regressions"><a class="header" href="#capacity-regressions">Capacity regressions</a></h4>
+<p>Use adequate budgets for the following positive cases. Retain each
+v0.3.x observation under its original version. For each applicable
+stage, also test a smaller but more expensive request that exhausts
+the predicted counter. Exercise costs below, at and above each limit.
+Preserve negative controls for invalid programs.</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Case</th><th>Required comparison</th></tr>
+</thead>
+<tbody>
+<tr><td><a href="#source-structure-and-specialization">Input structure</a></td><td>Load 56, 57 and 58 small local modules with the same bundled sources. Check 63, 64 and 65 fields, variants, arguments and exhaustive arms. Reject a missing or repeated label.</td></tr>
+<tr><td>Recursion</td><td>Apply a bit flip recursively 2, 3, 9, 10 and 100 times. Compare the exact permutation with parity and the measurement of a zero input with the same expected bit. Compare the common helper before charging for preparation and readout.</td></tr>
+<tr><td>Expansion</td><td>Cross 16 and 64 frames, 256 distinct specializations and 1,024 calls or static fold iterations. Include a fold that passes its owner through unchanged. Reject an unproved recursive decrease.</td></tr>
+<tr><td>Repetition</td><td>Test 0, 1, 255, 256, 257, 4,095, 4,096 and 4,097. Compare nested counts of 2 and 256 with both <code>2^9</code> and 512. Check small powers independently by expansion.</td></tr>
+<tr><td><a href="#qlt-suite-accounting">QLT suite</a></td><td>Run eleven cheap coin assertions in one file and across files. Exercise 255, 256 and 257 assertions. Include a final call whose allowance exceeds the balance but whose actual work fits. Check failures, cancellation and missing usage reports.</td></tr>
+</tbody>
+</table>
+</div>
+<p><strong>Recursive preparation and cleanup.</strong> Build two qubits recursively
+using <code>put_bit</code> in the selected <code>if static</code> arm. Prepare each in
+<code>|+⟩</code>. Repeat with explicit insertions. In both cases use
+<code>with_computed</code> to compute parity, apply a half turn to the flag and
+uncompute it. Require <code>11</code> with probability one after applying
+<code>qft1</code> to each data qubit and measuring both. Independently check
+the sign on every odd-parity input, the unchanged even-parity inputs,
+linear extension to arbitrary references and clean return of the flag.
+Detect a changed phase and reject dirty or correlated scratch at release.</p>
 <h3 id="required-checks"><a class="header" href="#required-checks">Required checks</a></h3>
 <div class="table-wrapper">
 <table>
@@ -20655,11 +21175,17 @@ source-to-Core correspondence requires independent Lean validation.</p>
 </thead>
 <tbody>
 <tr><td><a href="#keeping-h-calls">One-qubit Fourier gate</a></td><td>With and without the implicit prelude, check direct <code>qft1(q)</code>, imported <code>h(q)</code> and the missing-import diagnostic. Compare exact operators, wire order and gate counts, including permitted controlled and adjoint uses. Reject a second use of the input owner.</td></tr>
+<tr><td><a href="#phase-precision-and-budgets">Phase precision</a></td><td>Compare Rust and Lean one unit below, at and above each budget. Only the last case exceeds the limit. Check both domains and the <a href="#exact-phases-in-function-contracts">exact contract</a> with its altered reference.</td></tr>
 <tr><td>Source</td><td>Check positive and negative cases independently of the implementation. Include classical and quantum higher-order calls, erasure, capture refusal, zero-width interfaces, wrong effects, conflicting loans and exhausted limits.</td></tr>
-<tr><td>Borrowing</td><td>Compare the <a href="#borrowing-mutation-and-release">borrowed calls</a> with explicit pure functions. Check both inputs to <a href="#returned-references"><code>set_one</code></a> in all three uses. Reject a changed shared value, a false origin, an early loan end or a missing or duplicated write-back even when the ordinary result agrees.</td></tr>
+<tr><td><a href="#callables">Static callables</a></td><td>Accept <code>tensor(xx, xx)</code> and the migrated two- and three-bit phase estimation programs. Check controlled powers 1, 2 and 4, the surviving target and every use of the provider. Reject evidence for a different provider or the wrong relative phase.</td></tr>
+<tr><td><a href="#using-facts-from-a-classical-branch">Classical branches</a></td><td>Check <code>keep</code> at zero and at the largest <code>U32</code>. Reject a call with the guard reversed, a stale fact after a write, an unsupported comparison and an effectful term.</td></tr>
+<tr><td><a href="#checking-a-generic-guarantee">Generic guarantees</a></td><td>Prove a clause at width two and refute it at three. Reject generalization from samples, private facts across imports and cyclic evidence. Check a separate family proof and one covered instance.</td></tr>
+<tr><td><a href="#function-contracts-2">Function contracts</a></td><td>Round-trip absent, individual, paired and repeated clauses. Reject missing braces, retired declarations, a false premise, a false conjunct and a stale imported guarantee. Compare Core obligations across commands. Test the zero-width call, the constant-zero counterexample and the <a href="#the-distribution-contract">half-divergent experiment</a>.</td></tr>
+<tr><td><a href="#clauses-as-qdts-propositions">QDTS clauses</a></td><td>Compare local, imported and specialized calls. Rename a binder, then change its binding. Preserve the first goal and reject stale evidence for the second. Reverse the guarded subtraction premises. Reject an omitted conjunct, a changed experiment and a proof for another provider.</td></tr>
+<tr><td>Borrowing</td><td>Compare the <a href="#borrowing-mutation-and-release">borrowed calls</a> with explicit pure functions. Check both inputs to <a href="#returned-references"><code>set_one</code></a> and <a href="#values-in-a-contract"><code>flip</code></a>. Reject a bare exclusive parameter in a clause, a changed shared value, a false origin, an early loan end or a missing or duplicated write-back even when the ordinary result agrees. Exercise all three uses of <code>set_one</code>.</td></tr>
 <tr><td>Lens lowering</td><td>Check <code>(a, b) ↦ (1 − a, b)</code> on all four bit pairs in an internal test. Require one transfer of the pair and one reconstruction. Reject passing the original pair by value to both <code>get</code> and <code>put</code> even if the output bits agree.</td></tr>
 <tr><td>Guards and references</td><td>Test <a href="#reading-a-guard"><code>pending</code></a> on both bits. Check an initial and a later false guard. Reject a consumed carry flag and a reference returned through a local callable before erasure.</td></tr>
-<tr><td>Oracles</td><td>Compare the <a href="#ordered-result-of-a-lift">ordered result</a> across a qrate boundary. Reject swapped updates and an omitted zero-width field. Check <a href="#counts-on-returns-and-prefixes">prefix bounds</a> before and after a query, a normal return and an unequal early return.</td></tr>
+<tr><td>Oracles</td><td>Compare the <a href="#ordered-result-of-a-lift">ordered result</a> across a qrate boundary. Exercise the <a href="#preconditions-for-a-coherent-lift">direct call and both lift refusals</a>. Reject swapped updates and an omitted zero-width field. Check <a href="#counts-on-returns-and-prefixes">prefix bounds</a> before and after a query, a normal return and an unequal early return.</td></tr>
 <tr><td>Control and repetition</td><td>Test <a href="#control-and-repetition">same-interface checks</a> at zero width. Reject unequal ports even at power zero and refuse missing control evidence on matching ports.</td></tr>
 <tr><td>Quantum views</td><td>Compare <a href="#exclusive-targets">exclusive targets</a> and <a href="#coherent-controls">coherent controls</a> with explicit owner flow in Lean. Check ordered axes, exact phase, entangled references and both CNOT examples. Reject an in-range misrouting, an altered branch sign, overlapping views, missing control evidence and a lost or duplicated root.</td></tr>
 <tr><td>Generation</td><td>Compare one pure helper across all three uses. For <code>qfor static</code>, check explicit and implicit <code>yield</code> with <code>carry mut</code> and reject a plain exclusive carry. Exercise both quantum runtime loops with tuple and single-owner cases.</td></tr>
@@ -20681,7 +21207,7 @@ the following cases on every applicable v0.4 route.</p>
 <tbody>
 <tr><td>Classical transfer</td><td>An unused ordinary binding, a chain of moves and two shared reads followed by a move</td><td>A second move of <code>Unit</code>, an indexed integer, a tuple, a nominal value, an affine field or a measured bit. Moving out of a loan also fails.</td></tr>
 <tr><td>Unrestricted values</td><td>Check <code>divrem</code> and <code>reuse</code> in all three classical uses. Test repeated field reads and both round trips for all eleven pairs. Include both bits, integer extrema, wraparound and signed Euclidean division.</td><td>Implicit conversions, wrong widths, signedness changes, reuse of the moved input or copying a tuple of primitives</td></tr>
-<tr><td>Generic register</td><td>One transfer of <code>Bit&lt;N&gt;</code> for symbolic <code>N</code> and at 0, 1 and 2048. Use structural checks at 2048.</td><td>Two by-value identity calls on the same input, even if the calls disappear during specialization</td></tr>
+<tr><td>Generic register</td><td>One structural transfer of <code>Bit&lt;N&gt;</code> for symbolic <code>N</code> and at 0, 1, 255, 256 and 2048. Check that no step allocates space exponential in <code>N</code>.</td><td>Two by-value identity calls on the same input, even if the calls disappear during specialization</td></tr>
 <tr><td>Paths and cleanup</td><td>One move per mutually exclusive arm, a replaced carry and one release of a moved resource</td><td>Use after a conditional move, a stale value on a back edge or a lost release duty</td></tr>
 <tr><td>Mixed product</td><td>Leave a bit unused and return the accompanying <code>Q&lt;Unit&gt;</code></td><td>Lose the zero-width quantum owner or transfer it twice</td></tr>
 <tr><td>Explicit fanout</td><td>Check both inputs in all three uses. Both <code>fanout</code> and <code>reuse</code> on one fair measurement yield <code>00</code> and <code>11</code> with probability 1/2 each and zero mass elsewhere.</td><td>Reject a double move at the source. Check the single measurement in the history and detect independent resampling in the joint law.</td></tr>
@@ -20776,10 +21302,22 @@ sign, power, reference action and output order. Coherent patterns must
 partition the finite input exhaustively and disjointly, with compatible
 owner flow, phase and access on every arm.</p>
 <p>The shared Lean proof and classical computation DSL and the separate
-Lean interop program are scheduled across v0.4.1–v0.4.9. Broader
-classical indices, general dependent result specifications, public
-<code>requires</code>, <code>!{...}</code>, broader inference, automatic quantum cleanup
-experiments and runtime <code>for</code> and <code>qfor</code> belong to later work. No
+Lean interop program are scheduled across v0.4.1–v0.4.9. Preserve
+the clause sources, typed statements, checked subjects and executable
+projections for <a href="#extending-the-clauses-in-v050">the v0.5.0 extension</a>.
+At that transition replay the same sources with the extended elaborator
+and compare the reconstructed goals. Include <code>ensures { result == x }</code>,
+a final write-back and a full distribution law. Check a named dependent
+relation such as <code>ensures { R(x, result) }</code> separately.</p>
+<p>The v0.4.0 premise <code>requires { IsControllable(f) }</code> keeps its spelling
+and meaning. In v0.5.0 the selected <code>ControlProvider(f)</code> supplies
+executable data and its <code>ensures</code> clauses state the laws. A further
+requirement such as <code>requires { IsAdjointable(f) }</code> needs the selected
+executable reverse operation and its checked laws. Keep the full
+distribution theorem whenever <code>law</code> is requested.</p>
+<p>Broader classical indices,
+<code>!{...}</code>, broader inference, automatic quantum cleanup experiments
+and runtime <code>for</code> and <code>qfor</code> belong to later work. No
 v0.4.0 requirement depends on their completion or on delivering the
 <a href="#v1-algorithm-goals">six v1 algorithm families</a>.</p>
 <h2 id="history-16"><a class="header" href="#history-16">History</a></h2>
@@ -20790,8 +21328,8 @@ and implicit <code>yield</code> open for <code>qloop</code> and classically guar
 The decision to support tuple carry in these loops is independent of
 the <code>carry mut</code> rule for <code>qfor static</code>.</p>
 <h3 id="issue-coverage-by-stage"><a class="header" href="#issue-coverage-by-stage">Issue coverage by stage</a></h3>
-<p>As of 24 December 2026, 132 issues carry the <code>0.4.0 TODO</code> label.
-Of the 125 open issues, 122 have stage markers in their titles.
+<p>As of 24 December 2026, 135 issues carry the <code>0.4.0 TODO</code> label.
+Of the 128 open issues, 125 have stage markers in their titles.
 The tables group these by the stage at which the work should reach
 its stated scope. Three open issues have no stage marker.
 The review includes <a href="#closed-design-records">seven closed records</a>.
@@ -20809,7 +21347,7 @@ For example, QDB development runs alongside QLT, while the mandatory
 offline repair qualification belongs to release.</li>
 </ul>
 <p>The maintainer settled the named-call view forms, the two oracle lift
-spellings, the <code>spec</code> signature, ordinary surface extensions and binary
+spellings, ordinary surface extensions and binary
 callable combinators in the 18 December review. Both classical loops return
 <code>Unit</code>. Division and remainder take only a static positive divisor and
 round Euclidean, and runtime divisors move to v0.5.0
@@ -20817,6 +21355,18 @@ round Euclidean, and runtime divisors move to v0.5.0
 and displays the ASCII banner before the first prompt. It keeps counts text-only and uses
 <code>qlirgo check-interface</code> for the online check. These decisions take
 precedence over conflicting examples in the linked discussions.</p>
+<p>The 24 December <a href="#function-contracts-2">function contract decision</a>
+in <a href="https://github.com/MGYamada/Qleisli/issues/744">#744</a> supersedes
+the 18 December reference declaration syntax. <a href="https://github.com/MGYamada/Qleisli/issues/332">#332</a>
+checks both clauses in v0.4.0. <a href="https://github.com/MGYamada/Qleisli/issues/1060">#1060</a>
+and <a href="https://github.com/MGYamada/Qleisli/issues/1113">#1113</a> extend their
+interpretation in v0.5.0.</p>
+<p>The 25 December <a href="#clauses-as-qdts-propositions">QDTS clause design</a>
+connects the frontend in <a href="https://github.com/MGYamada/Qleisli/issues/61">#61</a>
+to the <a href="https://github.com/MGYamada/Qleisli/issues/1103">v0.4.9 handoff</a>.
+The <a href="https://github.com/MGYamada/Qleisli/issues/1127">shared elaborator</a>
+and <a href="https://github.com/MGYamada/Qleisli/issues/1129">provider checks</a>
+extend the same rules in v0.5.0.</p>
 <p>The 21 December <a href="#classical-and-quantum-ownership">ownership decision</a>
 in <a href="https://github.com/MGYamada/Qleisli/issues/1374">#1374</a> ends the
 temporary copy exceptions in <a href="https://github.com/MGYamada/Qleisli/issues/1373">#1373</a>.
@@ -20829,6 +21379,10 @@ The <a href="#source-to-core-convergence">source-to-Core checks</a> in
 <a href="https://github.com/MGYamada/Qleisli/issues/382">#382</a> M3 and
 <a href="https://github.com/MGYamada/Qleisli/issues/625">#625</a> extend the
 v0.3.5 matrix from <a href="https://github.com/MGYamada/Qleisli/issues/1366">#1366</a>.</p>
+<p>The <a href="#capacity-regressions">capacity regressions</a> connect the accounting
+rules in <a href="https://github.com/MGYamada/Qleisli/issues/94">#94</a> to
+structured powers in <a href="https://github.com/MGYamada/Qleisli/issues/749">#749</a>
+and checked cleanup in <a href="https://github.com/MGYamada/Qleisli/issues/358">#358</a>.</p>
 <p>The <a href="#scoped-views-and-finite-iteration">quantum access rules</a> carry
 the exclusive and coherent roles from
 <a href="https://github.com/MGYamada/Qleisli/issues/29">#29</a> and
@@ -20852,10 +21406,12 @@ This proposal carries no release gate.</p>
 <div class="table-wrapper">
 <table>
 <thead>
-<tr><th>58 issues · language and verification foundations</th><th>Design records</th></tr>
+<tr><th>60 issues · language and verification foundations</th><th>Design records</th></tr>
 </thead>
 <tbody>
 <tr><td><a href="#one-program-across-commands">Shared lowering and the source CLI</a></td><td><a href="https://github.com/MGYamada/Qleisli/issues/1435">#1435</a></td></tr>
+<tr><td><a href="#work-and-memory-budgets">Work and memory budgets</a></td><td><a href="https://github.com/MGYamada/Qleisli/issues/1439">#1439</a></td></tr>
+<tr><td><a href="#source-structure-and-specialization">Source structure and specialization</a></td><td><a href="https://github.com/MGYamada/Qleisli/issues/1442">#1442</a></td></tr>
 <tr><td><a href="#classical-and-quantum-ownership">Classical and quantum ownership</a></td><td><a href="https://github.com/MGYamada/Qleisli/issues/1374">#1374</a></td></tr>
 <tr><td><a href="#unrestricted-primitives">Unrestricted primitives</a></td><td><a href="https://github.com/MGYamada/Qleisli/issues/1431">#1431</a></td></tr>
 <tr><td><a href="#one-definition-three-uses">Static generation and the shared frontend</a></td><td><a href="https://github.com/MGYamada/Qleisli/issues/60">#60</a>, <a href="https://github.com/MGYamada/Qleisli/issues/61">#61</a>, <a href="https://github.com/MGYamada/Qleisli/issues/66">#66</a>, <a href="https://github.com/MGYamada/Qleisli/issues/669">#669</a>, <a href="https://github.com/MGYamada/Qleisli/issues/671">#671</a>, <a href="https://github.com/MGYamada/Qleisli/issues/1125">#1125</a></td></tr>
@@ -20868,7 +21424,7 @@ This proposal carries no release gate.</p>
 <tr><td><a href="#scoped-views-and-finite-iteration">View syntax, exclusive access and static iteration</a></td><td><a href="https://github.com/MGYamada/Qleisli/issues/36">#36</a>, <a href="https://github.com/MGYamada/Qleisli/issues/863">#863</a>, <a href="https://github.com/MGYamada/Qleisli/issues/870">#870</a></td></tr>
 <tr><td><a href="#runtime-loops">Partial channels, runtime loops and ordered exits</a></td><td><a href="https://github.com/MGYamada/Qleisli/issues/344">#344</a>, <a href="https://github.com/MGYamada/Qleisli/issues/885">#885</a>, <a href="https://github.com/MGYamada/Qleisli/issues/980">#980</a></td></tr>
 <tr><td><a href="#oracle-calls-and-exact-query-counts">First-order oracle accounting</a></td><td><a href="https://github.com/MGYamada/Qleisli/issues/1208">#1208</a></td></tr>
-<tr><td><a href="#what-is-being-checked">Classical laws, quantum obligations and actual providers</a></td><td><a href="https://github.com/MGYamada/Qleisli/issues/332">#332</a>, <a href="https://github.com/MGYamada/Qleisli/issues/341">#341</a>, <a href="https://github.com/MGYamada/Qleisli/issues/744">#744</a>, <a href="https://github.com/MGYamada/Qleisli/issues/838">#838</a></td></tr>
+<tr><td><a href="#function-contracts-2">Function contracts</a>, <a href="#what-is-being-checked">quantum obligations and actual providers</a></td><td><a href="https://github.com/MGYamada/Qleisli/issues/332">#332</a>, <a href="https://github.com/MGYamada/Qleisli/issues/341">#341</a>, <a href="https://github.com/MGYamada/Qleisli/issues/744">#744</a>, <a href="https://github.com/MGYamada/Qleisli/issues/838">#838</a></td></tr>
 <tr><td><a href="#proof-checking-and-the-analytic-boundary">Proof environment, analytic completion and proof-only choice</a></td><td><a href="https://github.com/MGYamada/Qleisli/issues/677">#677</a>, <a href="https://github.com/MGYamada/Qleisli/issues/886">#886</a>, <a href="https://github.com/MGYamada/Qleisli/issues/1000">#1000</a></td></tr>
 <tr><td><a href="#nat-indexed-qirf">Indexed representation and structural induction</a></td><td><a href="https://github.com/MGYamada/Qleisli/issues/884">#884</a></td></tr>
 <tr><td><a href="#one-core-and-a-distinct-circuit-ir">Canonical IR, generic contracts and rewrite authority</a></td><td><a href="https://github.com/MGYamada/Qleisli/issues/153">#153</a>, <a href="https://github.com/MGYamada/Qleisli/issues/273">#273</a>, <a href="https://github.com/MGYamada/Qleisli/issues/382">#382</a>, <a href="https://github.com/MGYamada/Qleisli/issues/625">#625</a></td></tr>
@@ -20882,7 +21438,7 @@ This proposal carries no release gate.</p>
 <div class="table-wrapper">
 <table>
 <thead>
-<tr><th>41 issues · integrated features and experiments</th><th>Design records</th></tr>
+<tr><th>42 issues · integrated features and experiments</th><th>Design records</th></tr>
 </thead>
 <tbody>
 <tr><td><a href="#borrowing-mutation-and-release">Classical loans, result origins and automatic release</a></td><td><a href="https://github.com/MGYamada/Qleisli/issues/336">#336</a></td></tr>
@@ -20900,6 +21456,7 @@ This proposal carries no release gate.</p>
 <tr><td><a href="#repl-startup">REPL startup</a></td><td><a href="https://github.com/MGYamada/Qleisli/issues/436">#436</a></td></tr>
 <tr><td><a href="#interactive-evaluation-and-sampling">Interactive evaluation and sampling</a></td><td><a href="https://github.com/MGYamada/Qleisli/issues/220">#220</a>, <a href="https://github.com/MGYamada/Qleisli/issues/442">#442</a></td></tr>
 <tr><td><a href="#qlt-qdb-and-qcp">Mathematical testing and resource profiling</a></td><td><a href="https://github.com/MGYamada/Qleisli/issues/50">#50</a>, <a href="https://github.com/MGYamada/Qleisli/issues/103">#103</a></td></tr>
+<tr><td><a href="#qlt-suite-accounting">QLT suite accounting</a></td><td><a href="https://github.com/MGYamada/Qleisli/issues/1443">#1443</a></td></tr>
 <tr><td><a href="#diagnostics-3">Source diagnostics, call frames and check scope</a></td><td><a href="https://github.com/MGYamada/Qleisli/issues/216">#216</a>, <a href="https://github.com/MGYamada/Qleisli/issues/217">#217</a>, <a href="https://github.com/MGYamada/Qleisli/issues/218">#218</a>, <a href="https://github.com/MGYamada/Qleisli/issues/219">#219</a>, <a href="https://github.com/MGYamada/Qleisli/issues/702">#702</a>, <a href="https://github.com/MGYamada/Qleisli/issues/712">#712</a></td></tr>
 <tr><td><a href="#qlt-qdb-and-qcp">Cleanup studies and experimental suggestions</a></td><td><a href="https://github.com/MGYamada/Qleisli/issues/496">#496</a>, <a href="https://github.com/MGYamada/Qleisli/issues/746">#746</a></td></tr>
 <tr><td><a href="#required-checks">Distillation study</a></td><td><a href="https://github.com/MGYamada/Qleisli/issues/887">#887</a></td></tr>
