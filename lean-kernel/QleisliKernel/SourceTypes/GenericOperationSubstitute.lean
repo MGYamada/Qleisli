@@ -96,15 +96,16 @@ def resultFrame {sources} (application : ApplicationSource sources) (input : Sub
     NaturalFrames.Frame :=
   ⟨(callerFrame application).binders ++ locals application input⟩
 
-private def pad : Nat → Form → Form
-  | 0,form => form
-  | count+1,form => StaticFoldBounds.widen (pad count form)
+private def pad (count : Nat) (form : Form) : Form :=
+  Nat.rec (motive := fun _ => Form) form (fun _ prior => StaticFoldBounds.widen prior) count
 
 theorem pad_evaluate (count : Nat) (form : Form) (values : Valuation) :
     (pad count form).evaluate values = form.evaluate values := by
   induction count with
   | zero => rfl
-  | succ count ih => rw [pad,StaticFoldBounds.widen_evaluate,ih]
+  | succ count ih =>
+    change (StaticFoldBounds.widen (pad count form)).evaluate values = _
+    rw [StaticFoldBounds.widen_evaluate,ih]
 
 def replacements {sources} (application : ApplicationSource sources) (input : Subject sources) : List Form :=
   let extra := (locals application input).length
