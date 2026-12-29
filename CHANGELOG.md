@@ -29,6 +29,12 @@ development milestones from the scope of their evidence.
 - Check both approved v0.3.5 Mac inputs before a protected distribution
   request. Require separate encrypted copies for the owner and clean
   verification hosts. Keep signing rehearsals on their existing versions.
+
+- Specify `requires { P }` and `ensures { Q }` together for v0.4.0.
+  Replace the proposed `spec` declaration with independent reference
+  functions and distinguish return predicates from full distribution
+  guarantees. v0.5.0 extends both clauses with dependent predicates.
+  This changes the design target only.
 - Specify the eleven unrestricted classical primitives for v0.4.0 and
   explicit conversions to and from affine bits and integers. Document
   how to reuse one measurement and how to check ownership before lowering.
