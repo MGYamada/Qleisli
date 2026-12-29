@@ -122,6 +122,14 @@ fn checked_selections_keep_unused_imports_and_static_fold_calls_outside_the_sele
             "unitary fn g[const n: Nat](q: Q<Bit>) -> Q<Bit> { h(q) }
 unitary fn folded(q: Q<Bit>) -> Q<Bit> { qfor static i in 0..2 carry r = q { yield g[1](r); } }"
         ),
+        format!(
+            "use std::gate::t;\n{ARMS}\n{}",
+            "unitary fn g[const n: Nat](q: Q<Bit>) -> Q<Bit> { power(t, n)(q) }
+unitary fn folded[const n: Nat](q: Q<Bit>) -> Q<Bit> {
+    qfor static i in 0..n carry r = q { yield g[i](r); }
+}
+unitary fn outer(q: Q<Bit>) -> Q<Bit> { folded[2](q) }"
+        ),
     ] {
         distribution(&SourceRoot::new(&text));
     }
