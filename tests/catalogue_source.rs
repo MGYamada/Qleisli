@@ -250,15 +250,30 @@ observe fn main() -> Bit { let (c,q) = v(h(init0()), x(init0())); discard(q); me
     ignore = "native-kernel gate: requires QLEISLI_KERNEL"
 )]
 #[test]
-fn inverse_gate_replays_beside_clean_and_register_compute() {
+fn transforms_replay_beside_workspace_scopes_and_nominal_basis_maps() {
     for source in [
         "use std::gate::tdg;
 observe fn main() -> Bit { measure_z(clean(tdg(init0()), h) { |d, w| (h(d), w) }) }"
             .to_owned(),
+        "use std::gate::t;
+observe fn main() -> Bit {
+    let (a, b) = dirty(adjoint(t)(init0()), init0(), h) { |d, w| (h(d), w) };
+    discard(b);
+    measure_z(a)
+}"
+        .to_owned(),
+        "enum Toggle { Off, On }
+observe fn main() -> Bit {
+    let witness = basis unit(()) as _ { Toggle::On };
+    discard(witness);
+    measure_z(h(power(h, 2)(init0())))
+}"
+        .to_owned(),
         CALL.replace("::z;", "::{z, tdg};")
             .replace("measure_z(h(b))", "measure_z(tdg(b))"),
     ] {
         let report = cli(&SourceRoot::new(&source), "run", true);
+        assert!(report.contains("0: 5.000000000000e-1"), "{report}");
         assert!(report.contains("1: 5.000000000000e-1"), "{report}");
     }
 }
