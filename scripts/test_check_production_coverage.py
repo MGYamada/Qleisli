@@ -63,6 +63,8 @@ class ProductionCoverage(unittest.TestCase):
                           'src/analysis/straight.rs', 'qcp/src/logical.rs', 'qcp/src/target.rs',
                           'qdb/src/debug.rs', 'qdb/macos-arm64.json', 'qdb/environment.py',
                           'qdb/search.py', 'qdb/proof.py', 'qdb/provider.py', 'qdb/worker.py',
+                          'qcp/src/measurement.rs', 'qdb/ordered.py', 'qdb/src/obligation.rs',
+                          'qdb/src/witness.rs', 'qlt/src/language.rs', 'qlt/src/documentation.rs',
                           'qlt/src/permutation.rs'})
         row = next(row for row in self.data['groups'] if row['id'] == group)
         self.assertEqual(row['status'], 'untrusted-host')

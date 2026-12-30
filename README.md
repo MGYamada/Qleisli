@@ -97,8 +97,12 @@ cargo run --locked --bin qleisli -- test "$cases/simulation"
 cargo run --locked --bin qleisli -- profile "$cases/first-source" --entry=main::shared
 ```
 
+Try the [shared cost and proof examples](tests/fixtures/authoring_sessions/analysis-v036/README.md)
+to run a documentation test, compare the cost of routing on a line and
+locate an exact phase mismatch.
+
 The [standalone commands](qdb/PLAN.md#development-cargo-environments)
-`qlt` and `qcp` run the same [bounded profiles](docs/src/reference/packages-and-artifacts.md#development-commands).
+`qlt`, `qcp` and `qdb` run the same [bounded profiles](docs/src/reference/packages-and-artifacts.md#development-commands).
 The [command support matrix](docs/src/reference/command-support.md) compares
 the same programs across project, named, test, profiling and documentation commands.
 QPTL provides [exact Lean circuit equations](qptl/README.md#ordered-finite-circuit-equations).

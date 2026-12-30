@@ -153,6 +153,12 @@ the separately checked obligations in [#356](https://github.com/MGYamada/Qleisli
 theorem can be replayed in its own Lean model. Connecting it to a source
 `const N` family requires a checked mapping of instances and premises.
 
+The [v0.3.6 development examples](../tests/fixtures/authoring_sessions/analysis-v036/README.md)
+exercise [ordered replay](EXPERIMENT.md#ordered-replay) with `--exact`.
+The two broken cases have Lean-checked entry inequalities. The corresponding
+corrected cases have proofs of the requested QPTL equations. The same host
+can inspect either case without a provisioned proof environment.
+
 ### Optional Thinking replay
 
 Only explicit `qleisli debug --thinking` can call a configured model API.

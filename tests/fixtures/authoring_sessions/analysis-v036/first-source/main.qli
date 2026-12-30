@@ -1,0 +1,26 @@
+// Copyright 2026 Qleisli Project Contributors. SPDX-License-Identifier: Apache-2.0
+use std::gate::{cnot, t, x, z};
+
+/// An echo preserves the signed amplitudes on both input columns.
+///
+/// ```qlt
+/// use qli::main::echo;
+/// use qlt::math::identity;
+///
+/// #[test]
+/// fn both_columns() {
+///     assert_eq!(denote(echo), identity(2));
+/// }
+/// ```
+pub unitary fn echo(q: Q<Bit>) -> Q<Bit> { h(h(q)) }
+pub unitary fn shared(q: Q<Bit>) -> Q<Bit> { echo(echo(q)) }
+pub unitary fn repeat_x[const n: Nat](q: Q<Bit>) -> Q<Bit> { power(x, n)(q) }
+pub unitary fn negate(q: Q<Bit>) -> Q<Bit> { z(x(z(x(q)))) }
+
+pub unitary fn crossed(a: Q<Bit>, b: Q<Bit>) -> (Q<Bit>, Q<Bit>) { (b, a) }
+pub unitary fn ordered(a: Q<Bit>, b: Q<Bit>) -> (Q<Bit>, Q<Bit>) { (a, b) }
+
+pub unitary fn distant(a: Q<Bit>, b: Q<Bit>, c: Q<Bit>) -> (Q<Bit>, Q<Bit>, Q<Bit>) {
+    let (a, c) = cnot(h(a), c);
+    (a, h(b), t(c))
+}

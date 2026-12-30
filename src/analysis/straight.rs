@@ -85,6 +85,13 @@ fn axes(side: &Value) -> Result<Vec<u64>> {
     }
     Ok(a)
 }
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(super) enum Profile {
+    Target,
+    FixedOutputs,
+    OrderedOutputs,
+}
+
 impl Circuit {
     fn new(n: usize) -> Self {
         Self {
@@ -150,7 +157,7 @@ impl Circuit {
             g.control = g.control.map(|i| self.layout[i]);
         }
     }
-    pub(super) fn decode(checked: &NativeChecked, proof: bool) -> Result<Self> {
+    pub(super) fn decode(checked: &NativeChecked, profile: Profile) -> Result<Self> {
         let graph = json::parse(checked.payload())?;
         let defs = graph.field("definitions")?.array()?;
         crate::frontend::work::charge("target_definitions", "definitions", LIMIT, 0, defs.len());
@@ -316,7 +323,7 @@ impl Circuit {
             table.push(c);
         }
         let result = table.get(root).ok_or_else(bad)?;
-        if proof {
+        if profile != Profile::Target {
             let intf = defs[root].field("interface")?;
             // Do not identify distinct basis trees by dimension.
             for side in ["inputs", "outputs"] {
@@ -331,7 +338,9 @@ impl Circuit {
                     }
                 }
             }
-            if !result.layout.iter().copied().eq(0..result.layout.len()) {
+            if profile == Profile::FixedOutputs
+                && !result.layout.iter().copied().eq(0..result.layout.len())
+            {
                 return Err(unsupported("nonidentity output wire permutation"));
             }
         }

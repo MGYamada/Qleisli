@@ -1,0 +1,90 @@
+{
+  "base": "4e041ac46989bc852bf1c089b964490ac677ab0b",
+  "cli_sha256": "43eba1b10f104e7d649f2e0ef33c7dce66789e2e304e4e57d1c65ffbba463187",
+  "checker_sha256": "98a646d76c4f48612ccec4fadbf1f6d95b5aa95e17deaa94386c8499751d36ad",
+  "sources": {
+    "first-source/Qlirgo.toml": "b5732cb03cdc91b5b726cba4b6d62293475cae7e0347bd8b22bf3959ff8ae683",
+    "first-source/main.qli": "177cced8b9fe1b2fd73e0697e2c647e36a67af26b01ebbd103858712c27da6aa",
+    "first-source/tests/cost.qlt": "8192d637bdeae86cf5824d0efd455b66c52dd3ad7dd0940e93a35d7d39da11e7"
+  },
+  "records": [
+    {
+      "argv": [
+        "check",
+        "tests/fixtures/authoring_sessions/analysis-v036/first-source",
+        "--format=json"
+      ],
+      "exit": 0,
+      "stdout": "{\"format\":\"qleisli.result\",\"version\":1,\"command\":\"check\",\"outcome\":\"ok\",\"diagnostics\":[],\"result\":{\"checker_paths\":[\"<checker>\"],\"checker_identity\":\"unpinned\",\"native_decisions\":{\"count\":74,\"requests_checked\":2,\"complete\":true},\"entry\":{\"present\":false,\"request_checked\":null,\"ordinary_result_checked\":false,\"runtime_result_checked\":false},\"concrete_ir_roots\":{\"local\":6,\"bundled\":32},\"source_preservation_verified\":false,\"coefficient_paradigm\":\"R_infty\",\"source_scope\":\"project\",\"concrete_scope\":\"project\"}}\n",
+      "stderr": ""
+    },
+    {
+      "argv": [
+        "test",
+        "tests/fixtures/authoring_sessions/analysis-v036/first-source",
+        "--format=json"
+      ],
+      "exit": 1,
+      "stdout": "{\"draft_version\":1,\"outcome\":\"error\",\"result\":{\"code\":\"malformed_test\",\"message\":\"tests/cost.qlt:6:1: expected function and reference imports\"},\"tool\":\"qlt\"}\n\n",
+      "stderr": ""
+    },
+    {
+      "argv": [
+        "test",
+        "tests/fixtures/authoring_sessions/analysis-v036/first-source",
+        "--doc",
+        "--format=json"
+      ],
+      "exit": 2,
+      "stdout": "{\"draft_version\":1,\"outcome\":\"error\",\"result\":{\"code\":\"usage\",\"message\":\"Usage: qlt <source-root> [--qrate] [--format=json] [--work] [--lean-kernel=PATH]\\u000a       qleisli test <source-root> [options]\\u000aRun exact DFT, permutation and numerical probability assertions under tests/**/*.qlt.\\u000aWith --qrate, pass the directory declaring [source].root and [tests].root.\"},\"tool\":\"qlt\"}\n\n",
+      "stderr": ""
+    },
+    {
+      "argv": [
+        "profile",
+        "tests/fixtures/authoring_sessions/analysis-v036/first-source",
+        "--entry=main::distant",
+        "--target=clifford-t-line",
+        "--format=json"
+      ],
+      "exit": 2,
+      "stdout": "{\"draft_version\":1,\"outcome\":\"error\",\"result\":{\"code\":\"usage\",\"message\":\"Usage: qcp <source-root> --entry=MODULE::FUNCTION [--nat=NAME=N]... [--paradigm=R_3|R_infty] [--lifetimes | --target=clifford-t] [--format=json] [--work] [--lean-kernel=PATH]\\u000a       qleisli profile <source-root> --entry=MODULE::FUNCTION [options]\\u000aCount logical operations in a checked hierarchy or finite Raw implementation. The default coefficient domain is R_3. Use --lifetimes for bounded Raw workspace scheduling.\"},\"tool\":\"qcp\"}\n\n",
+      "stderr": ""
+    },
+    {
+      "argv": [
+        "profile",
+        "tests/fixtures/authoring_sessions/analysis-v036/first-source",
+        "--entry=main::distant",
+        "--format=json"
+      ],
+      "exit": 0,
+      "stdout": "{\"draft_version\":1,\"outcome\":\"ok\",\"result\":{\"assurance\":\"structural_measurement\",\"compact_definitions\":45,\"controls\":1,\"definition_calls\":44,\"entry_source_call_sites\":2,\"iterations\":0,\"logical_width\":3,\"primitive_operations\":6,\"profile\":\"hierarchy-logical-v1\",\"repetitions\":0,\"stored_definition_counts\":{\"control\":1,\"dyadic_phase\":2,\"leaf\":4,\"rewire\":21,\"sequence\":13,\"tensor\":4},\"stored_primitive_operations\":6,\"stored_primitives\":[{\"definition\":0,\"gate\":\"h\",\"operation\":0},{\"definition\":1,\"gate\":\"h\",\"operation\":0},{\"definition\":2,\"gate\":\"dyadic_phase\",\"j\":1,\"k\":1},{\"definition\":9,\"gate\":\"h\",\"operation\":0},{\"definition\":24,\"gate\":\"h\",\"operation\":0},{\"definition\":25,\"gate\":\"dyadic_phase\",\"j\":1,\"k\":3}],\"subject\":{\"artifact_sha256\":\"75941743f694b1d696d81fae1d225911e62074b0245a1f3f787743942a4390cb\",\"coefficient_paradigm\":\"R_3\",\"compiler_release\":\"0.3.5\",\"edition\":\"2026\",\"entry\":\"main::distant\",\"instance_sha256\":\"96cc2cff71bfdf9d9ff6916d2322579b502cde842a133b40ee6d79c025481ea9\",\"native_request_sha256\":\"cba8edc0598e57fcf094c3ccdb5e8e780fb7af239455b5106d28b29c1a68a94f\",\"source_sha256\":\"37071f461ffdec14c083aa8e3f6da28831edf03bbdaf736d2c7f2c375a56ea70\",\"stdlib_sha256\":\"e98c1df68747f838f12fc8bde289503f9d7dfa5b63a41dcbff333f65a2e050e0\"},\"target_t_count\":null,\"target_t_count_reason\":\"no target decomposition\",\"work_limit\":8192,\"work_used\":103},\"tool\":\"qcp\"}\n\n",
+      "stderr": ""
+    },
+    {
+      "argv": [
+        "debug",
+        "tests/fixtures/authoring_sessions/analysis-v036/first-source",
+        "--entry=main::negate",
+        "--claim=I",
+        "--format=json"
+      ],
+      "exit": 0,
+      "stdout": "{\"draft_version\":1,\"outcome\":\"ok\",\"result\":{\"obligation\":{\"assumptions\":[],\"axis_order\":\"low_first\",\"binding\":\"qdb.hierarchy.v1\",\"claim\":\"I\",\"matrix_product\":[\"Z\",\"X\",\"Z\",\"X\"],\"nodes\":8,\"phase\":\"exact\",\"subject\":{\"artifact_sha256\":\"17e03e25ccdac54de9d2e69dc3576019b1528ae3ed0adfb5dc454623d40a75c3\",\"coefficient_paradigm\":\"R_3\",\"compiler_release\":\"0.3.5\",\"edition\":\"2026\",\"entry\":\"main::negate\",\"instance_sha256\":\"37c4985b42e1f1399d4250f166cd13e2120554ee202baad10db87265eb9d1bfe\",\"native_request_sha256\":\"6a87318680f683bf606744a8afb1020d08ca04b5bf7be53def956217a171fce5\",\"source_sha256\":\"37071f461ffdec14c083aa8e3f6da28831edf03bbdaf736d2c7f2c375a56ea70\",\"stdlib_sha256\":\"e98c1df68747f838f12fc8bde289503f9d7dfa5b63a41dcbff333f65a2e050e0\"},\"width\":1},\"obligation_sha256\":\"320eaf79dc1a47e8c296b90e4ccc9b42d67189a7efd8b537651d513802a9c3cd\",\"status\":\"inconclusive\"},\"tool\":\"qdb\"}\n\n",
+      "stderr": ""
+    },
+    {
+      "argv": [
+        "debug",
+        "tests/fixtures/authoring_sessions/analysis-v036/first-source",
+        "--entry=main::crossed",
+        "--claim=I",
+        "--format=json"
+      ],
+      "exit": 1,
+      "stdout": "{\"draft_version\":1,\"outcome\":\"error\",\"result\":{\"code\":\"unsupported\",\"message\":\"nonidentity output wire permutation\"},\"tool\":\"qdb\"}\n\n",
+      "stderr": ""
+    }
+  ]
+}

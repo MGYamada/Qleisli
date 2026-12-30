@@ -1,0 +1,6 @@
+schema-version = 2
+
+[qrate]
+name = "observations"
+version = "0.1.0"
+edition = "2026"
