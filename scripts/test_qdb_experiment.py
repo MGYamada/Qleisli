@@ -3,6 +3,7 @@
 Copyright 2026 Qleisli Project Contributors. SPDX-License-Identifier: Apache-2.0
 """
 import ast
+from collections import Counter
 from contextlib import redirect_stdout
 from copy import deepcopy
 from hashlib import sha256
@@ -393,6 +394,124 @@ class CandidateStudy(unittest.TestCase):
         with patch.object(subprocess, "run", return_value=subprocess.CompletedProcess([], 0, forged)):
             with self.assertRaisesRegex(ValueError, "axiom audit"):
                 fresh.audit(checked, Path("/pin/bin/lean"), "/oleans")
+
+
+class Retained036(unittest.TestCase):
+    """Read the reviewed experiment as data. Never launch a prover, provider or archived program."""
+
+    def setUp(self):
+        self.root = ROOT / "tests/fixtures/authoring_sessions/qdb-live-v036"
+        self.inputs = self.root / "input"
+        self.reports = self.root / "reports"
+        index = self.root / "checksums.json"
+        self.assertEqual(worker.checksum(index), "4092237d0c85c2fa97750c4de1be1d6cefde076dead064fb88b0a0d757f503ac")
+        contents = {str(p.relative_to(self.root)): worker.checksum(p) for p in self.root.rglob("*")
+                    if p.is_file() and p not in (index, self.root/"README.md")}
+        self.assertEqual(contents, records.read(index))
+        self.assertEqual(contents["reports/controls.json"],
+                         "a4b626ea72070f6a39881724e05833a3617c88abfbca0b30eb13f1e315522f49")
+        self.build = records.read(self.reports/"controls.json")["build"]
+        self.assertEqual(self.build["release"], "0.3.6")
+        self.assertEqual(self.build["worker_sha256"], records.WORKER_SHA)
+        # Only the data reader sees this independently pinned historical inventory.
+        # The active CLI and candidate selection retain their own release checks.
+        self.enterContext(patch.object(records, "RELEASE", "0.3.6"))
+        self.enterContext(patch.object(records, "PIN", self.build["environment"]))
+        self.enterContext(patch.object(subprocess, "Popen", side_effect=AssertionError("external execution")))
+
+    def test_retained_inputs_and_candidate_history(self):
+        import hashlib
+        history = records.read(self.root/"sources.json")
+        parent = history["base"]
+        self.assertEqual(parent, "849f8465c5366b77d05d57f786c589ebe3eb45fa")
+        self.assertEqual(len(history["stages"]), 3)
+        self.assertEqual(history["stages"][0]["commit"], self.build["environment"]["qptl_commit"])
+        for stage in history["stages"]:
+            raw = stage["raw"].encode()
+            self.assertEqual(stage["raw"].splitlines()[1], "parent " + parent)
+            oid = hashlib.sha1(f"commit {len(raw)}\0".encode() + raw, usedforsecurity=False).hexdigest()
+            self.assertEqual(stage["commit"], oid)
+            parent = oid
+        self.assertEqual(parent, self.build["commit"])
+        self.assertEqual(history["stages"][-1]["raw"].splitlines()[0], "tree " + self.build["tree"])
+        self.assertEqual(self.build["inputs"], {
+            f"{case}.{ext}": worker.checksum(self.inputs/f"{case}.{ext}")
+            for case in ("four", "positive", "negative") for ext in ("layers", "ir", "request")})
+
+    def check_audit(self, audit, trials, modes):
+        self.assertEqual(audit["build"], self.build)
+        source, scripts = fresh.combined(fresh.collect(trials, self.inputs))
+        self.assertEqual(audit["fresh"]["scripts"], scripts)
+        self.assertEqual(audit["fresh"]["source_sha256"], worker.digest(source))
+        self.assertEqual(audit["fresh"]["fresh_module"], "QDBChecked")
+        self.assertEqual(audit["outcomes"], {
+            mode: dict(Counter(r["status"] for case, _, r in trials
+                               if r["mode"] == mode and case in compare.ALL_CASES)) for mode in modes})
+        return len(scripts), sum(len(g["trials"]) for g in scripts.values())
+
+    def test_controls_live_proposals_and_independent_replay(self):
+        args = SimpleNamespace(inputs=self.inputs, reports=self.reports)
+        baseline = candidate.load_preparation(args, self.build)
+        trials = candidate.control_trials(self.reports)
+        offline = records.read(self.root/"offline.json")
+        self.assertEqual(self.check_audit(offline, trials, ("direct", "enumerate")), (24, 31))
+        live = records.read(self.reports/"live.json")
+        summary = records.read(self.reports/"summary.json")
+        self.assertIs(live["finished"], True)
+        self.assertIs(summary["complete"], True)
+        self.assertEqual(summary["unreplayed"], [])
+        self.assertEqual(live["build"], self.build)
+        for audit in (offline, live):
+            self.assertEqual(audit["controls_sha256"], worker.checksum(self.reports/"controls.json"))
+        self.assertEqual(summary["live_sha256"], worker.checksum(self.reports/"live.json"))
+        self.assertEqual((self.reports/"launch-plan.json").read_text(),
+                         worker.canonical(dict(trials=candidate.PLAN, retries=0, threshold_nanousd=150_000_000)))
+        for arm, audit in (("live", live), ("replay", summary)):
+            self.assertEqual(set(audit["timings"]), {f"{c}-{arm}-{i}.json" for c, i in candidate.PLAN})
+            candidate.check_files(self.reports, audit["timings"])
+        usage = candidate.usage(self.reports)
+        self.assertEqual(live["usage"], usage)
+        self.assertEqual(summary["usage"], usage)
+        self.assertEqual(usage, dict(confirmed_launches=30, request_count=None, not_launched=[],
+                                    unknown_usage=[], unattempted=[], confirmed_estimate_nanousd=54_137_400,
+                                    confirmed_tokens=dict(input_tokens=257629, cached_input_tokens=0,
+                                                          output_tokens=56749)))
+        attempts = {}
+        for case, index in candidate.PLAN:
+            original = None
+            for mode in ("live", "replay"):
+                name = f"{case}-{mode}-{index}.json"
+                result = records.report(self.reports/name, mode)
+                records.same(baseline[case], result, records.BINDING)
+                if mode == "live":
+                    attempts[case, index] = original = result
+                else:
+                    records.same(original, result, records.OUTCOME)
+                trials.append((case, name, result))
+        self.assertEqual(self.check_audit(summary, trials, ("direct", "enumerate", "live", "replay")),
+                         (30, 63))
+        self.assertEqual([sum(records.cost(attempts[c, i]["api"]) for c in group for i in range(1, n+1))
+                          for group, n in compare.SUITE], [2_747_600, 24_328_600, 27_061_200])
+        self.assertEqual([key for key, r in attempts.items() if r["status"] == "inconclusive"], [("signs", 1)])
+        # Trial three leaves the outer pair for the final unitary_equiv call.
+        for case, i, count, distinct, prefix, suffix in (
+                ("four", 1, 4, 3, 0, 2), ("positive", 1, 768, 9, 0, 2),
+                ("positive", 2, 768, 9, 0, 2), ("positive", 3, 767, 9, 1, 3)):
+            r = attempts[case, i]
+            self.assertEqual(r["status"], "proved")
+            self.assertEqual([r["evidence"]["selection"][k] for k in ("prefix", "suffix")], [prefix, suffix])
+            self.assertEqual([r["stats"][k] for k in ("applications", "lemmas", "reuse")],
+                             [count, distinct, count - distinct])
+
+    def test_reconstructed_live_trial_refuses_changes(self):
+        result = records.report(self.reports/"positive-live-1.json", "live")
+        for section, field, value in (("api", "estimated_nanousd", 0), ("api", "prompt_sha256", "0"*64),
+                                      ("evidence", "lean_sha256", "0"*64), ("evidence", "proposal", {}),
+                                      ("stats", "applications", 767), ("obligation", "phase", "projective")):
+            altered = deepcopy(result)
+            altered[section][field] = value
+            with self.subTest(field=field), self.assertRaises(ValueError):
+                records.reconstruct("positive", altered, self.inputs)
 
 
 class Experiment(unittest.TestCase):

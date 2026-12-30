@@ -300,3 +300,13 @@ tests/fixtures/authoring_sessions/ordinary-primitive-remaining-tests-v030/attemp
 # Preserve the original CRLF inputs for the selected-entry diagnostics.
 tests/fixtures/authoring_sessions/selected-diagnostic-locations-v030/attempt-01/name/main.qli -text whitespace=cr-at-eol
 tests/fixtures/authoring_sessions/selected-diagnostic-locations-v030/attempt-01/parse/main.qli -text whitespace=cr-at-eol
+
+# The QDB CLI emitted two final LF bytes. Preserve the hashed stdout captures.
+tests/fixtures/authoring_sessions/qdb-live-v036/reports/*-bound.json -text whitespace=-blank-at-eof
+tests/fixtures/authoring_sessions/qdb-live-v036/reports/*-direct.json -text whitespace=-blank-at-eof
+tests/fixtures/authoring_sessions/qdb-live-v036/reports/*-enumerate.json -text whitespace=-blank-at-eof
+tests/fixtures/authoring_sessions/qdb-live-v036/reports/*-live-[123].json -text whitespace=-blank-at-eof
+tests/fixtures/authoring_sessions/qdb-live-v036/reports/*-replay-[123].json -text whitespace=-blank-at-eof
+tests/fixtures/authoring_sessions/qdb-live-v036/reports/flip-[24].json -text whitespace=-blank-at-eof
+tests/fixtures/authoring_sessions/qdb-live-v036/reports/reject-*.json -text whitespace=-blank-at-eof
+tests/fixtures/authoring_sessions/qdb-live-v036/reports/mismatch.json -text whitespace=-blank-at-eof

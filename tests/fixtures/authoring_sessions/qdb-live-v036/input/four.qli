@@ -1,0 +1,19 @@
+use std::gate::{x, z, id};
+unitary fn gHZ(a: Q<Bit>, b: Q<Bit>) -> (Q<Bit>, Q<Bit>) {
+    (h(a), z(b))
+}
+unitary fn gXX(a: Q<Bit>, b: Q<Bit>) -> (Q<Bit>, Q<Bit>) {
+    (x(a), x(b))
+}
+unitary fn gXZ(a: Q<Bit>, b: Q<Bit>) -> (Q<Bit>, Q<Bit>) {
+    (x(a), z(b))
+}
+unitary fn gZZ(a: Q<Bit>, b: Q<Bit>) -> (Q<Bit>, Q<Bit>) {
+    (z(a), z(b))
+}
+pub unitary fn alphabet(a: Q<Bit>, b: Q<Bit>) -> (Q<Bit>, Q<Bit>) {
+    let (a, b) = gHZ(a, b);
+    let (a, b) = gXX(a, b);
+    let (a, b) = gXZ(a, b);
+    gZZ(a, b)
+}

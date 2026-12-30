@@ -317,8 +317,18 @@ describes the shared preparation and the new version-specific selection.
 
 ## Candidate study for v0.3.6
 
+The [completed development study](../tests/fixtures/authoring_sessions/qdb-live-v036/README.md)
+includes all 30 live trials and their offline replays. Across 26 distinct
+inputs, direct proof and live search each proved 14, with different misses.
+Enumeration proved 15. All three methods identified the same 11 exact
+counterexamples. Live search proved the 768-layer positive example three
+times. Enumeration also proved it and took less time in this study.
+Use the [data checks](../tests/fixtures/authoring_sessions/qdb-live-v036/README.md#inspect-without-a-provider)
+to inspect the existing results without a model call.
+
 The [candidate harness](experiments/candidate.py) runs outside the default
-build, CI and installation paths. Its unit tests use synthetic responses.
+build, CI and installation paths. The tests use synthetic responses and
+the retained reports as data.
 A clean candidate run uses a reviewed source commit, the matching
 `QLEISLI_KERNEL` and a CLI built with the reviewed inventory.
 

@@ -6,6 +6,11 @@ development milestones from the scope of their evidence.
 
 ## Unreleased
 
+- Retain [the live Thinking comparison](tests/fixtures/authoring_sessions/qdb-live-v036/README.md)
+  with deterministic controls, per-input work, estimated cost, separate
+  replay and an independent Lean check. The 30 proposals can be inspected
+  without a provider.
+
 - Derive [v0.3.6 follow-up jobs](release/v0.3.6-pair-review.md#preparing-a-follow-up-decision)
   from the original dispatches, decisions and receipts. Keep the earliest
   expiry and exclude runners used by interrupted downloads.
