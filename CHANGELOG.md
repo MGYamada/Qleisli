@@ -6,6 +6,11 @@ development milestones from the scope of their evidence.
 
 ## Unreleased
 
+- Check the exact [operation and Meaning evidence](docs/src/reference/source-evidence.md#exact-meaning-and-operation-contracts)
+  for bounded native programs, including controlled and zero-width phase,
+  named references and the actual selected steps. The internal checker
+  preserves the existing public syntax and acceptance boundary.
+
 - Add a [pre-signing pair review](release/v0.3.6-pair-review.md) for all
   three verification phases. Check the 24-hour validity bound, the exact
   remaining jobs and the ordinary public download paths.

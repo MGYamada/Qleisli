@@ -37,4 +37,11 @@ def movedPacket := include_str "../../../tests/fixtures/authoring_sessions/sourc
 def affineOriginal := include_str "../../../tests/fixtures/authoring_sessions/source-usage-v035/affine.qirf"
 end Usage
 
+namespace Contracts
+def entry := include_str "../../../tests/fixtures/authoring_sessions/source-meaning-v036/attempt-01/main.qli"
+def manifest := include_str "../../../tests/fixtures/authoring_sessions/source-meaning-v036/attempt-01/Qlirgo.toml"
+def caller := include_str "../../../tests/fixtures/authoring_sessions/source-meaning-v036/caller.qlv3.hex"
+def original := include_str "../../../tests/fixtures/authoring_sessions/source-meaning-v036/project.qirf"
+end Contracts
+
 end QleisliKernel.Tests.SourceJudgment.Fixture

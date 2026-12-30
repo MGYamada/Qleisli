@@ -212,7 +212,7 @@ def application (rows : List Judgment.Row) (decl : DefId) (tokens : List Located
     | .adjoint,[target] => return target
     | _,_ => throw .unsupported
   let [name] := tokens.map (·.text) | throw .unsupported
-  if (← signature rows decl).formals.any (fun f => f.name == name && f.kind == .operation ["Bit"]) then
+  if (← signature rows decl).formals.any (fun f => f.name == name && Judgment.bitOperation f.kind) then
     return quantumBit
   match name,arguments with
   | "unit",[_] => return quantumUnit

@@ -1,0 +1,35 @@
+{
+  "format": 1,
+  "kind": "informed_first_attempt",
+  "task": "Check a named operation Meaning against a separately declared implementation under control (#633).",
+  "author": "Codex (GPT-6)",
+  "project_version": "0.3.5",
+  "baseline_commit": "9e7b9bd6db51cd1495089b1141c311071ef2d177",
+  "context": "README.md",
+  "cli_sha256": "634413fc6a2fb9174ce83b82b35fd1836fed4c286f919ded12998fd549c60b98",
+  "kernel_sha256": "8bb585365979d027a0a34e2d3027ff43f2982655dd22299cbddc5aca0e96c566",
+  "attempts": [
+    {
+      "id": "attempt-01",
+      "reason": "Make the eighth turn observable in the phase of one control branch.",
+      "sha256": {
+        "main.qli": "c54789f346e4b91edea56d4a857ecdff5091931b1c881c008255c46eb7ed47bf"
+      },
+      "manifest_sha256": {
+        "attempt-01/Qlirgo.toml": "680bb4c9356ba638c4fe2dbeba1bd53c0dff644a3b7a5a985fc4cb89eec63b37"
+      },
+      "observations": [
+        "run-01.json"
+      ]
+    }
+  ],
+  "frames": {
+    "attempt-01": {
+      "packet": "caller.qlv3.hex",
+      "artifact": "project.qirf",
+      "mode": "--qirf-native+R_infty",
+      "scope": "execution",
+      "request_sha256": "20df348331eca24a9722b59932b06a80a78eae706578d5d77a15e3e3ed5de624"
+    }
+  }
+}

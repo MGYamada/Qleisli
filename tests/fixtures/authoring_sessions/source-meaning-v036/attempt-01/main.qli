@@ -1,0 +1,19 @@
+//! Copyright 2026 Qleisli Project Contributors. SPDX-License-Identifier: Apache-2.0
+#![no_implicit_prelude]
+
+unitary fn expected(q: Q<Bit>) -> Q<Bit> { global_phase_eighth(q) }
+meaning Turn: Bit = reference(expected);
+unitary fn actual(q: Q<Bit>) -> Q<Bit> { global_phase_eighth(q) }
+
+unitary fn guarded[const U: Op<Bit, Turn>](c: Q<Bit>, q: Q<Bit>) -> (Q<Bit>, Q<Bit>)
+requires Controllable(U) {
+    controlled(U)(c, q)
+}
+
+pub observe fn main() -> Bit {
+    let c = h(basis unit(()) as _ { 0 });
+    let q = basis unit(()) as _ { 0 };
+    let (c, q) = guarded[actual](c, q);
+    discard(q);
+    measure_z(h(c))
+}

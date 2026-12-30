@@ -33,6 +33,7 @@ _JUDGMENTS = "tests/fixtures/authoring_sessions/source-judgments-v033"
 _LOWERING = "tests/fixtures/authoring_sessions/structural-lowering-v034"
 _USAGE = "tests/fixtures/authoring_sessions/source-usage-v035"
 _AFFINE = "tests/fixtures/authoring_sessions/affine-ownership-v035"
+_CONTRACTS = "tests/fixtures/authoring_sessions/source-meaning-v036"
 CHECKER_FIXTURES = (
     "tests/fixtures/interop/clean-reuse.qasm",
     f"{_JUDGMENTS}/attempt-05/leaf.qli",
@@ -48,6 +49,10 @@ CHECKER_FIXTURES = (
     f"{_LOWERING}/project.qirf",
     f"{_LOWERING}/branches.qlv3.hex",
     f"{_LOWERING}/branches.qirf",
+    f"{_CONTRACTS}/attempt-01/main.qli",
+    f"{_CONTRACTS}/attempt-01/Qlirgo.toml",
+    f"{_CONTRACTS}/caller.qlv3.hex",
+    f"{_CONTRACTS}/project.qirf",
     f"{_USAGE}/attempt-03/main.qli",
     f"{_USAGE}/attempt-03/Qlirgo.toml",
     f"{_USAGE}/attempt-05/main.qli",
