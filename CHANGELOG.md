@@ -6,6 +6,10 @@ development milestones from the scope of their evidence.
 
 ## Unreleased
 
+- Derive [v0.3.6 follow-up jobs](release/v0.3.6-pair-review.md#preparing-a-follow-up-decision)
+  from the original dispatches, decisions and receipts. Keep the earliest
+  expiry and exclude runners used by interrupted downloads.
+
 - [Compare both driver orders](.github/ci/README.md#measuring-the-hosted-shadow-workflow)
   on one optional runner with separate targets. Recheck traces, manifests,
   source observations and registry inputs. Routine CI keeps its defaults.
