@@ -1,6 +1,12 @@
 # Three-source QLI input corpus
 
-The [six new kernels](authoring/finite-controls/README.md) exercise
+The [phase and workspace study](authoring/phase-and-workspace/README.md)
+adds twelve kernels. Try the [weighted block encoding](pennylane_demos/weighted_lcu4/README.md)
+to see an error that preserves the selected block and every basis
+probability, or the [label loader](quantum_katas/four_labels4/README.md)
+to see when the selector returns to zero.
+
+The [six finite control kernels](authoring/finite-controls/README.md) exercise
 state preparation, phase oracles, comparison flags and controlled rotations.
 Try the [double excitation](pennylane_demos/vqe_half_excitation4/README.md).
 Reversing its angle preserves every basis measurement probability while
@@ -157,7 +163,7 @@ The metadata-only command checks the closed source list, permission records,
 attribution, hashes and authoring snapshots without network access. The last
 command runs the representative checks used by the local Rust, full and
 release profiles. These cover all shipped entries, X/Y probes for 20
-deterministic representative entries, nine semantic faults and all rejection
+deterministic representative entries, twelve semantic faults and all rejection
 cases. Its report identifies selected entries and omitted faults; it does not
 claim full matrix or instrument coverage. Exhaustive corpus execution is no
 longer a CI or release requirement. The standalone `--exhaustive` option remains
@@ -165,7 +171,8 @@ available for focused historical replay. Without either flag, execution uses
 all computational inputs plus selected interference entries. The selection
 includes the first, last and diagonal rows. For a column with at most two
 amplitudes above the comparison tolerance it also covers those amplitudes.
-A single case can be selected with `--case qualtran/add2`.
+Use `--case qualtran/add2` to select one case. Repeat `--case` to execute
+a batch with its paired faults. All four rejection tests still run.
 
 Language migrations retain the original authoring sessions and observations.
 The ordered `source_migrations` entries in [manifest.json](manifest.json)
@@ -307,10 +314,12 @@ not passed checks or proved theorems.
 
 | Finite examples | Unitary examples | Observing examples | Semantic faults |
 | --- | --- | --- | --- |
-| 115 | 108 | 7 | 90 |
+| 127 | 120 | 7 | 102 |
 
 <!-- corpus-inventory:end -->
 
+The [phase and workspace report](authoring/phase-and-workspace/validation.json)
+covers twelve translations, 3,392 probes and twelve paired faults.
 The [finite control report](authoring/finite-controls/validation.json)
 covers six translations and their paired faults.
 The [register output report](authoring/returned-wires/validation.json) covers

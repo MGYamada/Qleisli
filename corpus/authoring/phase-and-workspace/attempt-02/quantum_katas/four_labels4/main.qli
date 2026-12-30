@@ -1,0 +1,16 @@
+// Copyright (c) Microsoft Corporation. All rights reserved.
+// QLI translation/modifications: Copyright 2026 Qleisli Project Contributors
+// SPDX-License-Identifier: MIT
+// Modified from https://github.com/microsoft/QuantumKatas/blob/1a4740ff70ceffebde73d1434b2dedbe27643300/Superposition/ReferenceImplementation.qs
+// Selected symbol(s): FourBitstringSuperposition_Reference
+
+use kernel::kernel;
+use std::state::init0;
+
+observe fn main() -> (((Bit, Bit), Bit), Bit) {
+    let q = kernel(join(join(join(init0(), init0()), init0()), init0()));
+    let (abc, d) = split(q);
+    let (ab, c) = split(abc);
+    let (a, b) = split(ab);
+    (((measure_z(a), measure_z(b)), measure_z(c)), measure_z(d))
+}

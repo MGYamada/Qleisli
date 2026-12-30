@@ -1,0 +1,22 @@
+// Upstream authors (repository usernames): ixfoduap, KetPuntoG. See upstream metadata.
+// QLI translation/modifications: Copyright 2026 Qleisli Project Contributors
+// SPDX-License-Identifier: Apache-2.0
+// Modified from https://github.com/PennyLaneAI/demos/blob/3a04df83a16af3a2f0fd9398c0b5cc2c060ebedd/demonstrations_v2/tutorial_qpe/demo.py
+// Selected symbol(s): U and circuit_qpe
+// Deliberate semantic fault: Exchange the powers on the two estimate bits without
+// changing the Fourier readout.
+
+use std::gate::{s, t};
+use std::transform::qft2;
+
+unitary fn shift(q: Q<Bit>) -> Q<Bit> { s(t(q)) }
+
+pub unitary fn kernel(q: Q<((Bit, Bit), Bit)>) -> Q<((Bit, Bit), Bit)> {
+    let (estimate, target) = split(q);
+    let (a, b) = split(estimate);
+    let low = h(a);
+    let high = h(b);
+    let (low, target) = controlled(power(shift, 2))(low, target);
+    let (high, target) = controlled(shift)(high, target);
+    join(adjoint(qft2)(join(low, high)), target)
+}

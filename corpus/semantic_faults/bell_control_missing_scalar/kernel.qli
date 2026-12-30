@@ -1,0 +1,32 @@
+// Copyright 2023 Google LLC
+// QLI translation/modifications: Copyright 2026 Qleisli Project Contributors
+// SPDX-License-Identifier: Apache-2.0
+// Modified from https://github.com/quantumlib/Qualtran/blob/8db02b8b3fb39d69d2900dcc7b52d9d6a36834c3/qualtran/bloqs/reflections/reflection_using_prepare.py
+// Selected symbol(s): ReflectionUsingPrepare
+// Deliberate semantic fault: Drop the factor i from the active branch. Every basis
+// probability remains the same.
+
+use std::gate::{cnot, s, x, z};
+
+unitary fn prepare(q: Q<(Bit, Bit)>) -> Q<(Bit, Bit)> {
+    let (a, b) = split(q);
+    let (a, b) = cnot(h(a), b);
+    join(a, b)
+}
+
+unitary fn reflect(q: Q<(Bit, Bit)>) -> Q<(Bit, Bit)> {
+    let (a, b) = split(adjoint(prepare)(q));
+    let (a, b) = controlled(z)(x(a), x(b));
+    prepare(join(x(a), x(b)))
+}
+
+unitary fn keep(q: Q<(Bit, Bit)>) -> Q<(Bit, Bit)> { q }
+
+pub unitary fn kernel(q: Q<((Bit, Bit), Bit)>) -> Q<((Bit, Bit), Bit)> {
+    let (pair, b) = split(q);
+    let (enable, a) = split(pair);
+    let (enable, data) = qif(enable, join(a, b)) { 0 => reflect, 1 => keep };
+    let (a, b) = split(data);
+    // A scalar on the active branch is a relative phase on the control.
+    join(join(enable, a), b)
+}

@@ -1,0 +1,76 @@
+{
+  "format": 1,
+  "kind": "informed_first_attempt",
+  "task": "Twelve finite kernels with explicit workspace, relative phases and coherent controls",
+  "baseline_commit": "cb4702131da475ff8f7a4e595ed1e902e86f7a1e",
+  "created_utc": "2026-12-30T00:38:11.904237+00:00",
+  "context": "Informed study using reviewed source files, current examples and the finite corpus harness. No upstream framework execution or controlled benchmark. Replace the checkout prefix in CLI diagnostics with <checkout>.",
+  "attempts": [
+    {
+      "id": "attempt-01",
+      "reason": "Initial kernels and drivers preserved before running the native checker.",
+      "sha256": {
+        "pennylane_demos/classifier_pipeline2/kernel.qli": "1479c4eba55c5968b6809ee1eb0e31c5b43e31c260471049b57db2f0a0574be6",
+        "pennylane_demos/classifier_pipeline2/main.qli": "a6e4aa1d333320968535036601ca58eabc059634bbb29d20fa43d9f1a927ebdc",
+        "pennylane_demos/maxcut_cycle_cost4/kernel.qli": "13a1c1ff929b614dd9995dc7c87111cfc18e33b2315138ad3e85eb9b2ad8301e",
+        "pennylane_demos/maxcut_cycle_cost4/main.qli": "0e55687afa2ff0c3622cc517c719b7956a48de2aa8bb4ef85237814f3b1a7df8",
+        "pennylane_demos/off_grid_qpe3/kernel.qli": "bb0501d59a2198f0742baaa8a70b12bfdc3296811b651ff29185b7112bb57937",
+        "pennylane_demos/off_grid_qpe3/main.qli": "7f374a8b6dd099c3e144be8bc3153416c67ce2c47462a9b7d15cb3d77a8e8c51",
+        "pennylane_demos/weighted_lcu4/kernel.qli": "9ab9799596f748103da1aa80b137c8e4ae36c49ec6ec10bdcbf86e73d14d2912",
+        "pennylane_demos/weighted_lcu4/main.qli": "7f6730998f3aeee691e2cc1670cf11998857c487e39c3754bd76bac13a8f6322",
+        "qualtran/bell_phase_control3/kernel.qli": "49090242bd2eb2c30f684535db47b2f6d39783f913e59b0ef9dd4309d8b553ca",
+        "qualtran/bell_phase_control3/main.qli": "ac5d6bab0cc396bd3bc33993080ed6f93d9603b0a43de5c6a2482fc961fb643d",
+        "qualtran/controlled_inverse_qft3/kernel.qli": "561f76a62e0fe3601bdc9d8590836a91a08bd09dd18004f18be7c4d104a2d174",
+        "qualtran/controlled_inverse_qft3/main.qli": "d3d9ec98f897ff7f5123e64a2a6f2b7fb27a370bad3437520ddadae1e38f93a5",
+        "qualtran/controlled_qrom4/kernel.qli": "15aace531b45cfae12a959614c3bddd31bedcc3f16b445d4ebc5c192cc188caf",
+        "qualtran/controlled_qrom4/main.qli": "c3472db51bbeac76154bc19135143925cde8a395f7f9bb2f5ab5b3ad1e9790a4",
+        "qualtran/multiand_quarter3/kernel.qli": "5ef1431f6bb3c6d7c39bb0948e2bf4c1ce9a048b7a4273e4c82193fb120f3b05",
+        "qualtran/multiand_quarter3/main.qli": "c9c88fd9612b714ed1617abeaf611c5b222a4a222eaafdc4564ca4ef6e68e106",
+        "quantum_katas/alternate_decoder2/kernel.qli": "c2c747ace11c58eee2a468650d4663689483aba2c76eb85a2d57c1e06019aae1",
+        "quantum_katas/alternate_decoder2/main.qli": "61b43517277590890f73bdf8437d7a2570a7364846e3506f7131747303bae24b",
+        "quantum_katas/four_labels4/kernel.qli": "2a3854b2ed6a120a209c9e04bc95cb68fb1e146e809bb0d51fb6f60ccb6e8111",
+        "quantum_katas/four_labels4/main.qli": "f8eb248d80235ba1a95cbcfaa725340ea0d3bff6633f5d9def99deb96145850d",
+        "quantum_katas/kickback_workspace3/kernel.qli": "03bd5da20005d5897cbe16543a1fdd69a6587b56ed19bc9f02467d0e1c668b39",
+        "quantum_katas/kickback_workspace3/main.qli": "19dce57f95dfc3860838d31db0f1f34cff7074ffbc2804703e88b33f711aa126",
+        "quantum_katas/three_party_correction4/kernel.qli": "94a8d2cd1f78eb2c040cbd3c502f8ef43a4352fb10c67ba5b4d93a0778f06709",
+        "quantum_katas/three_party_correction4/main.qli": "4947309a8ca5f15141501e91969e83ae604379dfee69fd021b0e368f304c2a8d"
+      },
+      "observations": [
+        "check-attempt-01.json"
+      ]
+    },
+    {
+      "id": "attempt-02",
+      "reason": "Apply the inverse scalar twice directly. The first static power requested a provider for a primitive operation.",
+      "sha256": {
+        "pennylane_demos/classifier_pipeline2/kernel.qli": "1479c4eba55c5968b6809ee1eb0e31c5b43e31c260471049b57db2f0a0574be6",
+        "pennylane_demos/classifier_pipeline2/main.qli": "a6e4aa1d333320968535036601ca58eabc059634bbb29d20fa43d9f1a927ebdc",
+        "pennylane_demos/maxcut_cycle_cost4/kernel.qli": "37480358f88bc76860c7890a52e7b5badc0bdede8a2f3b8b1794a553a2114ab3",
+        "pennylane_demos/maxcut_cycle_cost4/main.qli": "0e55687afa2ff0c3622cc517c719b7956a48de2aa8bb4ef85237814f3b1a7df8",
+        "pennylane_demos/off_grid_qpe3/kernel.qli": "bb0501d59a2198f0742baaa8a70b12bfdc3296811b651ff29185b7112bb57937",
+        "pennylane_demos/off_grid_qpe3/main.qli": "7f374a8b6dd099c3e144be8bc3153416c67ce2c47462a9b7d15cb3d77a8e8c51",
+        "pennylane_demos/weighted_lcu4/kernel.qli": "9ab9799596f748103da1aa80b137c8e4ae36c49ec6ec10bdcbf86e73d14d2912",
+        "pennylane_demos/weighted_lcu4/main.qli": "7f6730998f3aeee691e2cc1670cf11998857c487e39c3754bd76bac13a8f6322",
+        "qualtran/bell_phase_control3/kernel.qli": "49090242bd2eb2c30f684535db47b2f6d39783f913e59b0ef9dd4309d8b553ca",
+        "qualtran/bell_phase_control3/main.qli": "ac5d6bab0cc396bd3bc33993080ed6f93d9603b0a43de5c6a2482fc961fb643d",
+        "qualtran/controlled_inverse_qft3/kernel.qli": "561f76a62e0fe3601bdc9d8590836a91a08bd09dd18004f18be7c4d104a2d174",
+        "qualtran/controlled_inverse_qft3/main.qli": "d3d9ec98f897ff7f5123e64a2a6f2b7fb27a370bad3437520ddadae1e38f93a5",
+        "qualtran/controlled_qrom4/kernel.qli": "15aace531b45cfae12a959614c3bddd31bedcc3f16b445d4ebc5c192cc188caf",
+        "qualtran/controlled_qrom4/main.qli": "c3472db51bbeac76154bc19135143925cde8a395f7f9bb2f5ab5b3ad1e9790a4",
+        "qualtran/multiand_quarter3/kernel.qli": "5ef1431f6bb3c6d7c39bb0948e2bf4c1ce9a048b7a4273e4c82193fb120f3b05",
+        "qualtran/multiand_quarter3/main.qli": "c9c88fd9612b714ed1617abeaf611c5b222a4a222eaafdc4564ca4ef6e68e106",
+        "quantum_katas/alternate_decoder2/kernel.qli": "c2c747ace11c58eee2a468650d4663689483aba2c76eb85a2d57c1e06019aae1",
+        "quantum_katas/alternate_decoder2/main.qli": "61b43517277590890f73bdf8437d7a2570a7364846e3506f7131747303bae24b",
+        "quantum_katas/four_labels4/kernel.qli": "2a3854b2ed6a120a209c9e04bc95cb68fb1e146e809bb0d51fb6f60ccb6e8111",
+        "quantum_katas/four_labels4/main.qli": "f8eb248d80235ba1a95cbcfaa725340ea0d3bff6633f5d9def99deb96145850d",
+        "quantum_katas/kickback_workspace3/kernel.qli": "03bd5da20005d5897cbe16543a1fdd69a6587b56ed19bc9f02467d0e1c668b39",
+        "quantum_katas/kickback_workspace3/main.qli": "19dce57f95dfc3860838d31db0f1f34cff7074ffbc2804703e88b33f711aa126",
+        "quantum_katas/three_party_correction4/kernel.qli": "94a8d2cd1f78eb2c040cbd3c502f8ef43a4352fb10c67ba5b4d93a0778f06709",
+        "quantum_katas/three_party_correction4/main.qli": "4947309a8ca5f15141501e91969e83ae604379dfee69fd021b0e368f304c2a8d"
+      },
+      "observations": [
+        "check-attempt-02.json"
+      ]
+    }
+  ]
+}

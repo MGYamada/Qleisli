@@ -6,6 +6,12 @@ algorithm contract. They are curated semantic tests, not external translations,
 failed first attempts or a fourth input source. Upstream-derived source retains
 its original license and attribution; the QuantumKatas variants are MIT.
 
+The [phase and workspace study](../authoring/phase-and-workspace/README.md)
+adds twelve faults. The representative run includes an
+[incomplete selector erase](labels_incomplete_erase/kernel.qli), a
+[missing conditional phase](bell_control_missing_scalar/kernel.qli) and a
+[misplaced term](lcu_shifted_address/kernel.qli) in a block encoding.
+
 The [finite control study](../authoring/finite-controls/README.md) adds six
 faults. Two change classical flags. Four preserve every Z distribution on
 basis inputs. One of those, [reversing the excitation angle](excitation_reversed_angle/kernel.qli),

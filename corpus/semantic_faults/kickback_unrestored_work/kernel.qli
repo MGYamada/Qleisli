@@ -1,0 +1,16 @@
+// Copyright (c) Microsoft Corporation. All rights reserved.
+// QLI translation/modifications: Copyright 2026 Qleisli Project Contributors
+// SPDX-License-Identifier: MIT
+// Modified from https://github.com/microsoft/QuantumKatas/blob/1a4740ff70ceffebde73d1434b2dedbe27643300/GroversAlgorithm/ReferenceImplementation.qs
+// Selected symbol(s): OracleConverterImpl_Reference and Oracle_ArbitraryPattern_Reference
+// Deliberate semantic fault: Omit the last bit flip when restoring the workspace,
+// leaving the answer wire inverted.
+
+use std::gate::{toffoli, x};
+
+pub unitary fn kernel(q: Q<((Bit, Bit), Bit)>) -> Q<((Bit, Bit), Bit)> {
+    let (query, work) = split(q);
+    let (a, b) = split(query);
+    let ((a, b), work) = toffoli(a, x(b), h(x(work)));
+    join(join(a, x(b)), h(work))
+}

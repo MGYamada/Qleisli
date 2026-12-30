@@ -2140,6 +2140,213 @@
         0,
         0
       ]
+    },
+    {
+      "id": "quantum_katas/kickback_workspace3",
+      "source": "quantum_katas",
+      "upstream_path": "GroversAlgorithm/ReferenceImplementation.qs",
+      "symbol": "OracleConverterImpl_Reference and Oracle_ArbitraryPattern_Reference",
+      "license": "MIT",
+      "qubits": 3,
+      "kind": "unitary",
+      "contract": "For the pattern (1, 0), multiply the input by −1 exactly when a = 1, b = 0 and work = 0. Preserve every bit. The two initial workspace values prepare opposite X eigenstates, so only one acquires a sign.",
+      "limitations": "The upstream converter allocates a clean target. Returning it exposes whether it was restored. The work = 1 sector specifies this particular reversible extension. The surrounding search is excluded.",
+      "project": "quantum_katas/kickback_workspace3",
+      "default_input": [
+        1,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "quantum_katas/alternate_decoder2",
+      "source": "quantum_katas",
+      "upstream_path": "Measurements/ReferenceImplementation.qs",
+      "symbol": "TwoQubitStatePartTwo_Alternate",
+      "license": "MIT",
+      "qubits": 2,
+      "kind": "unitary",
+      "contract": "Exchange the input axes, then apply D (H ⊗ H) D with D = diag(−1, 1, 1, 1). Every basis input has uniform output probabilities. Both diagonal signs survive interference.",
+      "limitations": "This is the coherent part of the alternate measurement solution. The driver measures the two wires directly and omits the host integer conversion.",
+      "project": "quantum_katas/alternate_decoder2",
+      "default_input": [
+        1,
+        0
+      ]
+    },
+    {
+      "id": "quantum_katas/four_labels4",
+      "source": "quantum_katas",
+      "upstream_path": "Superposition/ReferenceImplementation.qs",
+      "symbol": "FourBitstringSuperposition_Reference",
+      "license": "MIT",
+      "qubits": 4,
+      "kind": "unitary",
+      "contract": "Prepare a Walsh superposition of addresses r, XOR the label P(r) into the data and XOR the inverse label P⁻¹(data) into the address. The table in integer order is [1, 3, 0, 2]. Clean data leave both selector bits zero for every initial selector.",
+      "limitations": "Expose both selector wires instead of releasing them. Two data bits make the map affine, so the two table lookups reduce to controlled bit flips. With nonzero incoming data the selector can retain a residue.",
+      "project": "quantum_katas/four_labels4",
+      "default_input": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "quantum_katas/three_party_correction4",
+      "source": "quantum_katas",
+      "upstream_path": "Teleportation/ReferenceImplementation.qs",
+      "symbol": "ReconstructMessageWhenThreeEntangledQubits_Reference",
+      "license": "MIT",
+      "qubits": 4,
+      "kind": "unitary",
+      "contract": "Apply Z controlled by the phase outcome followed by two X corrections. Flip the data by first XOR second and multiply by −1 when phase and the original data bit are set. All three controls survive.",
+      "limitations": "Lift the three classical branch bits to coherent controls to expose the branch phases. The source uses classical feedback. Preparation, transmission and measurement of those controls are excluded.",
+      "project": "quantum_katas/three_party_correction4",
+      "default_input": [
+        1,
+        1,
+        0,
+        1
+      ]
+    },
+    {
+      "id": "qualtran/multiand_quarter3",
+      "source": "qualtran",
+      "upstream_path": "qualtran/bloqs/mcmt/and_bloq.py",
+      "symbol": "MultiAnd.on_classical_vals",
+      "license": "Apache-2.0",
+      "qubits": 3,
+      "kind": "unitary",
+      "contract": "Compute the conjunction of (a, NOT b, c), apply S to its flag and uncompute. Multiply only column 5 by i. All three controls and their correlations are retained.",
+      "limitations": "This phase client uses the three control values [1, 0, 1]. The scoped computation restores its flag. It specifies the action after cleanup and excludes the upstream decomposition, intermediate junk register layout and cost.",
+      "project": "qualtran/multiand_quarter3",
+      "default_input": [
+        1,
+        0,
+        1
+      ]
+    },
+    {
+      "id": "qualtran/controlled_qrom4",
+      "source": "qualtran",
+      "upstream_path": "qualtran/bloqs/data_loading/qrom.py",
+      "symbol": "QROM",
+      "license": "Apache-2.0",
+      "qubits": 4,
+      "kind": "unitary",
+      "contract": "On enable = 1, XOR the one-bit datasets [1, 0] and [0, 1] into low and high respectively. On enable = 0, apply the identity. Every nonzero target value is part of the contract.",
+      "limitations": "Use one selection bit, one positive control and two one-bit targets. The two Toffoli gates implement the data action directly. The unary iteration schedule and resource estimates are excluded.",
+      "project": "qualtran/controlled_qrom4",
+      "default_input": [
+        1,
+        1,
+        0,
+        1
+      ]
+    },
+    {
+      "id": "qualtran/bell_phase_control3",
+      "source": "qualtran",
+      "upstream_path": "qualtran/bloqs/reflections/reflection_using_prepare.py",
+      "symbol": "ReflectionUsingPrepare",
+      "license": "Apache-2.0",
+      "qubits": 3,
+      "kind": "unitary",
+      "contract": "For enable = 0 apply i(I − 2|Φ+⟩⟨Φ+|) with Φ+ = (|00⟩ + |11⟩)/√2. This exchanges 00 and 11 with coefficient −i and fixes 01 and 10 with coefficient i. For enable = 1 apply identity.",
+      "limitations": "The fixed preparation creates a Bell pair. The outer control is active on zero and the coefficient is exactly i. The inverse and a template for arbitrary preparation circuits are excluded.",
+      "project": "qualtran/bell_phase_control3",
+      "default_input": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "qualtran/controlled_inverse_qft3",
+      "source": "qualtran",
+      "upstream_path": "qualtran/bloqs/qft/qft_text_book.py",
+      "symbol": "QFTTextBook",
+      "license": "Apache-2.0",
+      "qubits": 3,
+      "kind": "unitary",
+      "contract": "Preserve the enable bit. For enable = 1 the two-bit transform has entry exp(−2πi xy/4)/2 at row y, column x. For enable = 0 leave the two-bit word unchanged.",
+      "limitations": "A controlled adjoint client of the two-bit textbook transform with final reversal. The low wire has weight one inside the data word. The caller may supply any input state. Larger transforms and approximations are excluded.",
+      "project": "qualtran/controlled_inverse_qft3",
+      "default_input": [
+        1,
+        1,
+        0
+      ]
+    },
+    {
+      "id": "pennylane_demos/weighted_lcu4",
+      "source": "pennylane_demos",
+      "upstream_path": "demonstrations_v2/tutorial_lcu_blockencoding/demo.py",
+      "symbol": "lcu_circuit (first block encoding)",
+      "license": "Apache-2.0",
+      "qubits": 4,
+      "kind": "unitary",
+      "contract": "The zero-selector block is (Z on b + 3 X on both data wires)/4. For every incoming selector the equal-selector block has the same value. Each off-diagonal selector block is (Z on b − X on both)/4.",
+      "limitations": "The demo uses weights 0.25 and 0.75. Two uniform address bits select one sign operation and three identical flips. This changes the selector completion while retaining the specified block. Map the demo’s rightmost tensor factor to b. No numerical state initializer is needed.",
+      "project": "pennylane_demos/weighted_lcu4",
+      "default_input": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "pennylane_demos/off_grid_qpe3",
+      "source": "pennylane_demos",
+      "upstream_path": "demonstrations_v2/tutorial_qpe/demo.py",
+      "symbol": "U and circuit_qpe",
+      "license": "Apache-2.0",
+      "qubits": 3,
+      "kind": "unitary",
+      "contract": "Use a two-bit estimate and PhaseShift(3π/4). For target one the phase 3/8 falls halfway between bins 1 and 2. The target survives. A zero estimate input yields equal peaks (2 + √2)/8 and equal tails (2 − √2)/8.",
+      "limitations": "Replace the demo’s fifth root by an exactly expressible eighth root. The two-bit precision deliberately leaves the phase off the grid. The unitary includes all initial estimation bits and both eigenvectors. The driver measures all three outputs.",
+      "project": "pennylane_demos/off_grid_qpe3",
+      "default_input": [
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "id": "pennylane_demos/classifier_pipeline2",
+      "source": "pennylane_demos",
+      "upstream_path": "demonstrations_v2/tutorial_variational_classifier/demo.py",
+      "symbol": "state_preparation and layer (two-wire versions)",
+      "license": "Apache-2.0",
+      "qubits": 2,
+      "kind": "unitary",
+      "contract": "Rotate the feature about Y by π/2. Apply RY(π) to the target for feature zero, RY(π/2) for feature one. Follow with RZ(π/2) on the feature and a CNOT from feature to target. The zero-input output probabilities on labels 0, 1, 2, 3 are 0, 1/4, 1/2, 1/4.",
+      "limitations": "Fix the loader angles to (π/2, −π/4, π/4, −π/2, π/2). Combine each pair of controlled rotations into its branch action. The layer uses a single nonzero Euler angle. Data loading from a file, fitting and the classical bias are excluded.",
+      "project": "pennylane_demos/classifier_pipeline2",
+      "default_input": [
+        0,
+        0
+      ]
+    },
+    {
+      "id": "pennylane_demos/maxcut_cycle_cost4",
+      "source": "pennylane_demos",
+      "upstream_path": "demonstrations_v2/tutorial_qaoa_maxcut/demo.py",
+      "symbol": "U_C",
+      "license": "Apache-2.0",
+      "qubits": 4,
+      "kind": "unitary",
+      "contract": "At γ = π/4 apply exp(−iπ Σ ZⱼZₖ/8) on the four cycle edges. A cut of size 0, 2 or 4 gives coefficient −i, +1 or +i. Every computational label is fixed.",
+      "limitations": "Use the four original edges (0,1), (0,3), (1,2), (2,3). Each parity phase is T with a scalar exp(−iπ/8). Combining the four scalars gives −i. This cost operator excludes the mixer, sampling and classical optimization.",
+      "project": "pennylane_demos/maxcut_cycle_cost4",
+      "default_input": [
+        1,
+        0,
+        1,
+        0
+      ]
     }
   ],
   "authoring_sessions": [
@@ -2157,7 +2364,8 @@
     "authoring/qmatch-qrom/session.json",
     "authoring/coherent-kernels/session.json",
     "authoring/returned-wires/session.json",
-    "authoring/finite-controls/session.json"
+    "authoring/finite-controls/session.json",
+    "authoring/phase-and-workspace/session.json"
   ],
   "sized_experiments": [
     {
@@ -2586,6 +2794,78 @@
       "reference": "pennylane_demos/vqe_half_excitation4",
       "project": "semantic_faults/excitation_reversed_angle",
       "reason": "Reverse the rotation angle while keeping the Z probabilities."
+    },
+    {
+      "id": "kickback_unrestored_work",
+      "reference": "quantum_katas/kickback_workspace3",
+      "project": "semantic_faults/kickback_unrestored_work",
+      "reason": "Omit the last bit flip when restoring the workspace, leaving the answer wire inverted."
+    },
+    {
+      "id": "decoder_missing_output_sign",
+      "reference": "quantum_katas/alternate_decoder2",
+      "project": "semantic_faults/decoder_missing_output_sign",
+      "reason": "Remove only the final sign at row zero, preserving all computational-basis probabilities."
+    },
+    {
+      "id": "labels_incomplete_erase",
+      "reference": "quantum_katas/four_labels4",
+      "project": "semantic_faults/labels_incomplete_erase",
+      "reason": "Leave the high selector bit untouched during the inverse lookup."
+    },
+    {
+      "id": "correction_reversed_order",
+      "reference": "quantum_katas/three_party_correction4",
+      "project": "semantic_faults/correction_reversed_order",
+      "reason": "Move Z after the two X corrections. The final data label agrees but the sign can change."
+    },
+    {
+      "id": "multiand_wrong_polarity",
+      "reference": "qualtran/multiand_quarter3",
+      "project": "semantic_faults/multiand_wrong_polarity",
+      "reason": "Treat the middle control as positive. A different column acquires the quarter turn."
+    },
+    {
+      "id": "qrom_partial_enable",
+      "reference": "qualtran/controlled_qrom4",
+      "project": "semantic_faults/qrom_partial_enable",
+      "reason": "Update the high output even when the lookup is disabled."
+    },
+    {
+      "id": "bell_control_missing_scalar",
+      "reference": "qualtran/bell_phase_control3",
+      "project": "semantic_faults/bell_control_missing_scalar",
+      "reason": "Drop the factor i from the active branch. Every basis probability remains the same."
+    },
+    {
+      "id": "fourier_wrong_direction",
+      "reference": "qualtran/controlled_inverse_qft3",
+      "project": "semantic_faults/fourier_wrong_direction",
+      "reason": "Use the forward Fourier transform on the active sector. Only phase-sensitive probes distinguish the directions."
+    },
+    {
+      "id": "lcu_shifted_address",
+      "reference": "pennylane_demos/weighted_lcu4",
+      "project": "semantic_faults/lcu_shifted_address",
+      "reason": "Assign the sign operation to address 1. The zero block agrees, while off-diagonal selector phases change."
+    },
+    {
+      "id": "qpe_swapped_exponents",
+      "reference": "pennylane_demos/off_grid_qpe3",
+      "project": "semantic_faults/qpe_swapped_exponents",
+      "reason": "Exchange the powers on the two estimate bits without changing the Fourier readout."
+    },
+    {
+      "id": "classifier_missing_scalar",
+      "reference": "pennylane_demos/classifier_pipeline2",
+      "project": "semantic_faults/classifier_missing_scalar",
+      "reason": "Replace the physical Z rotation by S alone. All probabilities agree but its scalar is lost."
+    },
+    {
+      "id": "cycle_skipped_edge",
+      "reference": "pennylane_demos/maxcut_cycle_cost4",
+      "project": "semantic_faults/cycle_skipped_edge",
+      "reason": "Omit the edge between the first and last wires. The cut phase changes while every basis label remains fixed."
     }
   ]
 }

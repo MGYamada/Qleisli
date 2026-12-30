@@ -6,6 +6,10 @@ development milestones from the scope of their evidence.
 
 ## Unreleased
 
+- Add [twelve finite corpus examples](corpus/authoring/phase-and-workspace/README.md)
+  with independent references and twelve type-correct faults. Repeat
+  `--case` in the corpus runner to check several examples together.
+
 - Include the notices for all locked third-party Rust crates in new Linux
   and macOS packages. Check the inventory against the original crate
   archives and require the same bytes in the payload.

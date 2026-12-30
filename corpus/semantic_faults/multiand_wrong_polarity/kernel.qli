@@ -1,0 +1,17 @@
+// Copyright 2023 Google LLC
+// QLI translation/modifications: Copyright 2026 Qleisli Project Contributors
+// SPDX-License-Identifier: Apache-2.0
+// Modified from https://github.com/quantumlib/Qualtran/blob/8db02b8b3fb39d69d2900dcc7b52d9d6a36834c3/qualtran/bloqs/mcmt/and_bloq.py
+// Selected symbol(s): MultiAnd.on_classical_vals
+// Deliberate semantic fault: Treat the middle control as positive. A different
+// column acquires the quarter turn.
+
+use std::gate::s;
+
+classical fn selected(((a, b), c): ((Bit, Bit), Bit)) -> Bit {
+    a and b and c
+}
+
+pub unitary fn kernel(q: Q<((Bit, Bit), Bit)>) -> Q<((Bit, Bit), Bit)> {
+    with_computed(q, selected) { |flag| s(flag) }
+}
