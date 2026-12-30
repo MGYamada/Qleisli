@@ -90,3 +90,76 @@ independent Rust clients and their dependency checks. The earlier
 [hosted observations](https://github.com/MGYamada/Qleisli/issues/223)
 used 6,724 comparisons. Do not pool the different workloads. These local
 runs provide no repeatable case for switching the hosted default.
+
+## Hosted comparisons on 2026-12-22
+
+### Two arms on one runner
+
+The [source change](https://github.com/MGYamada/Qleisli/compare/7ea82e98d6ce371028228fb52bb992b29c09714a...6c2d75a07b7d4353fad6c57f6dbfeb7eb95932f8)
+and the [changelog change](https://github.com/MGYamada/Qleisli/compare/6c2d75a07b7d4353fad6c57f6dbfeb7eb95932f8...0ff8667f92acbccfbe0e7b35b6a0730a6178e701)
+used the historical 0.3.4 inputs and four workers. All ten attempt-one
+driver archives matched their GitHub digests. The
+[cancelled run](https://github.com/MGYamada/Qleisli/actions/runs/51090227198)
+retained only a host record. The table lists the other nine runs in order.
+
+Driver times include setup. Support times cover the separate maintained
+source check with release defaults or `opt-level=0`. The registry column
+describes the support build. Cold started empty. Primed had the same
+47 files in each arm. Times are in seconds.
+
+| Run | Change | Registry | First driver | CPU model | Standalone | Shared | Support default | Support opt0 |
+| --- | --- | --- | --- | --- | ---: | ---: | ---: | ---: |
+| [51064671505](https://github.com/MGYamada/Qleisli/actions/runs/51064671505) | source-proof | cold | standalone | 6975P-C | 133.44 | 102.30 | 213.48 | 82.07 |
+| [51068668938](https://github.com/MGYamada/Qleisli/actions/runs/51068668938) | source-proof | cold | shared | 7763 | 189.76 | 139.78 | 270.74 | 120.30 |
+| [51074209693](https://github.com/MGYamada/Qleisli/actions/runs/51074209693) | source-proof | primed | standalone | 6973P-C | 131.17 | 99.95 | 204.10 | 82.00 |
+| [51078121070](https://github.com/MGYamada/Qleisli/actions/runs/51078121070) | source-proof | primed | shared | 7763 | 191.66 | 141.09 | 275.43 | 121.31 |
+| [51084137460](https://github.com/MGYamada/Qleisli/actions/runs/51084137460) | source-proof | cold | shared | 7763 | 191.84 | 141.71 | 274.51 | 122.41 |
+| [51128624910](https://github.com/MGYamada/Qleisli/actions/runs/51128624910) | source-proof | cold | standalone | 9V45 | 144.82 | 100.34 | 207.49 | 87.34 |
+| [51145199131](https://github.com/MGYamada/Qleisli/actions/runs/51145199131) | descriptive | cold | standalone | 7763 | 187.04 | 137.92 | 267.11 | 118.21 |
+| [51154119243](https://github.com/MGYamada/Qleisli/actions/runs/51154119243) | descriptive | cold | shared | 9V74 | 191.01 | 143.50 | 279.28 | 140.76 |
+| [51160864985](https://github.com/MGYamada/Qleisli/actions/runs/51160864985) | descriptive | primed | shared | 8573C | 174.76 | 133.89 | 274.29 | 105.90 |
+
+Rechecking the archived traces with the [original driver reader](https://github.com/MGYamada/Qleisli/blob/6c2d75a07b7d4353fad6c57f6dbfeb7eb95932f8/scripts/shadow_native_drivers.py)
+gave 11 matching selectors and 6,731 primary oracle comparisons per arm
+on every completed run. The original generated sources, process streams,
+exit codes and oracle observations matched. Both support observations
+matched after checking the original workspace locks, reconstructing
+the linked manifests and checking metadata and build logs. The archives
+do not supply the executables for a new replay.
+
+On these runs, the shared driver took 23.3–30.7% less time within each
+pair, with a median reduction of 26.1%. None of the opposite-order
+runs matched on commit, case, registry and complete runner identity
+together. No manual-kernel result is available in this sample.
+The [current exact driver](../../scripts/test_lean_exact.py) uses a
+different work-limit constructor. Equal counts do not establish equal
+source, workload or performance.
+
+### Whole smoke workflow
+
+Four additional runs on `6c2d75a07b7d4353fad6c57f6dbfeb7eb95932f8`
+kept the same smoke checks. Each run's preflight, experiment and native
+runtime archives matched the published digests. The native report
+bound the same kernel bytes. The support package and the checked
+observations agreed after accounting for each run's identity and tool
+paths. This comparison supplies no installed qualification.
+
+Times are in seconds. CPU describes the `check-qleisli` job. Initial
+queue and the macOS job's own queue are separate. Qleisli end and
+feedback are measured from workflow creation. Runner time is summed.
+The preflight records do not establish matching dependency cache states.
+
+| Run | Profile | CPU model | Initial queue | Support | Qleisli end | macOS queue | Feedback | Runner |
+| --- | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| [51132823122](https://github.com/MGYamada/Qleisli/actions/runs/51132823122) | baseline | 9V45 | 5 | 197 | 801 | 131 | 801 | 2418 |
+| [51135924133](https://github.com/MGYamada/Qleisli/actions/runs/51135924133) | opt0 | 9V45 | 5 | 82 | 654 | 691 | 887 | 2145 |
+| [51139318568](https://github.com/MGYamada/Qleisli/actions/runs/51139318568) | opt0 | 6975P-C | 4 | 83 | 665 | 5 | 665 | 2061 |
+| [51141806455](https://github.com/MGYamada/Qleisli/actions/runs/51141806455) | baseline | 9V74 | 4 | 224 | 915 | 626 | 915 | 2413 |
+
+Only the first two `check-qleisli` jobs had the same recorded CPU,
+architecture, memory limit, image and logical CPU count. Support time
+fell from 197 to 82 seconds and the job finished 147 seconds earlier.
+The second run waited 691 seconds for `macos-source`, which finished
+last. Workflow feedback took 86 seconds longer. The reverse order used
+different hosts. Keep both optional settings out of the routine defaults
+pending repeatable results on matched hosts and coverage of the other cases.
