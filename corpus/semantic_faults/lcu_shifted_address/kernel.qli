@@ -1,0 +1,38 @@
+// Upstream authors (repository usernames): ixfoduap, Diego, Jay. See upstream metadata.
+// QLI translation/modifications: Copyright 2026 Qleisli Project Contributors
+// SPDX-License-Identifier: Apache-2.0
+// Modified from https://github.com/PennyLaneAI/demos/blob/3a04df83a16af3a2f0fd9398c0b5cc2c060ebedd/demonstrations_v2/tutorial_lcu_blockencoding/demo.py
+// Selected symbol(s): lcu_circuit (first block encoding)
+// Deliberate semantic fault: Assign the sign operation to address 1. The zero block
+// agrees, while off-diagonal selector phases change.
+
+use std::gate::{x, z};
+use std::structure::{consume_empty, empty};
+
+unitary fn sign(q: Q<(Bit, Bit)>) -> Q<(Bit, Bit)> {
+    let (a, b) = split(q);
+    join(a, z(b))
+}
+
+unitary fn flip(q: Q<(Bit, Bit)>) -> Q<(Bit, Bit)> {
+    let (a, b) = split(q);
+    join(x(a), x(b))
+}
+
+pub unitary fn kernel(q: Q<(((Bit, Bit), Bit), Bit)>) -> Q<(((Bit, Bit), Bit), Bit)> {
+    let (part, b) = split(q);
+    let (pair, a) = split(part);
+    let (s0, s1) = split(pair);
+    let selector = put_bit[2, 0](h(s0), put_bit[1, 0](h(s1), empty()));
+    let (selector, data) = qmatch(selector, join(a, b)) {
+        0 => flip,
+        1 => sign,
+        2 => flip,
+        3 => flip
+    };
+    let (s0, rest) = take_bit[2, 0](selector);
+    let (s1, tail) = take_bit[1, 0](rest);
+    consume_empty(tail);
+    let (a, b) = split(data);
+    join(join(join(h(s0), h(s1)), a), b)
+}

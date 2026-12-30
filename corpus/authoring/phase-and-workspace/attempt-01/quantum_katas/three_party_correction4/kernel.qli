@@ -1,0 +1,17 @@
+// Copyright (c) Microsoft Corporation. All rights reserved.
+// QLI translation/modifications: Copyright 2026 Qleisli Project Contributors
+// SPDX-License-Identifier: MIT
+// Modified from https://github.com/microsoft/QuantumKatas/blob/1a4740ff70ceffebde73d1434b2dedbe27643300/Teleportation/ReferenceImplementation.qs
+// Selected symbol(s): ReconstructMessageWhenThreeEntangledQubits_Reference
+
+use std::gate::{cnot, z};
+
+pub unitary fn kernel(q: Q<(((Bit, Bit), Bit), Bit)>) -> Q<(((Bit, Bit), Bit), Bit)> {
+    let (controls, data) = split(q);
+    let (pair, second) = split(controls);
+    let (phase, first) = split(pair);
+    let (phase, data) = controlled(z)(phase, data);
+    let (first, data) = cnot(first, data);
+    let (second, data) = cnot(second, data);
+    join(join(join(phase, first), second), data)
+}

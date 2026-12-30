@@ -1,0 +1,25 @@
+// Upstream authors (repository usernames): alowe, Jay. See upstream metadata.
+// QLI translation/modifications: Copyright 2026 Qleisli Project Contributors
+// SPDX-License-Identifier: Apache-2.0
+// Modified from https://github.com/PennyLaneAI/demos/blob/3a04df83a16af3a2f0fd9398c0b5cc2c060ebedd/demonstrations_v2/tutorial_qaoa_maxcut/demo.py
+// Selected symbol(s): U_C
+
+use std::gate::{cnot, t};
+
+unitary fn edge(a: Q<Bit>, b: Q<Bit>) -> (Q<Bit>, Q<Bit>) {
+    let (a, parity) = cnot(a, b);
+    cnot(a, t(parity))
+}
+
+pub unitary fn kernel(q: Q<(((Bit, Bit), Bit), Bit)>) -> Q<(((Bit, Bit), Bit), Bit)> {
+    let (part, d) = split(q);
+    let (pair, c) = split(part);
+    let (a, b) = split(pair);
+    let (a, b) = edge(a, b);
+    let (a, d) = edge(a, d);
+    let (b, c) = edge(b, c);
+    let (c, d) = edge(c, d);
+    // Combine the four edge scalars exp(-iπ/8) into one factor of -i.
+    let a = adjoint(global_phase_eighth)(adjoint(global_phase_eighth)(a));
+    join(join(join(a, b), c), d)
+}

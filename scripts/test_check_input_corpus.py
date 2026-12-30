@@ -27,7 +27,7 @@ class IntakeTests(unittest.TestCase):
         path.write_text(json.dumps(manifest))
 
     def test_current_intake_passes(self):
-        self.assertEqual(len(corpus.check_manifest(self.root)["cases"]), 115)
+        self.assertEqual(len(corpus.check_manifest(self.root)["cases"]), 127)
 
     def test_qmatch_qrom_faults_are_discovered_without_rewriting_historical_manifest(self):
         before = (self.root / "semantic_faults/manifest.json").read_bytes()
@@ -1044,6 +1044,64 @@ class OracleTests(unittest.TestCase):
         self.assertEqual(corpus.semantic_probe_count(excitation, False), 112)
         self.assertEqual(corpus.sampled_rows([0.5] * 4, 1), [0, 1, 3])
 
+    def test_phase_kickback_and_decoder_keep_the_other_columns(self):
+        work = {"id": "quantum_katas/kickback_workspace3", "qubits": 3}
+        for x in range(8):
+            self.assertEqual(corpus.reference_column(work, x)[x], -1 if x == 1 else 1)
+        decoder = {"id": "quantum_katas/alternate_decoder2", "qubits": 2}
+        self.assertEqual(corpus.reference_column(decoder, 1), [-0.5, 0.5, -0.5, -0.5])
+        self.assertEqual(corpus.reference_column(decoder, 0), [0.5, -0.5, -0.5, -0.5])
+
+    def test_label_erase_depends_on_initial_data_and_corrections_keep_order(self):
+        labels = {"id": "quantum_katas/four_labels4", "qubits": 4}
+        for selector in range(4):
+            for data, residual in enumerate([0, 2, 1, 3]):
+                col = corpus.reference_column(labels, 4 * data + selector)
+                self.assertEqual([y for y, a in enumerate(col) if a], list(range(residual, 16, 4)))
+        self.assertEqual(corpus.reference_column(labels, 1)[::4], [0.5, 0.5, -0.5, -0.5])
+        correction = {"id": "quantum_katas/three_party_correction4", "qubits": 4}
+        for x, y, sign in [(9, 9, -1), (11, 3, -1), (3, 11, 1), (15, 15, -1)]:
+            self.assertEqual(corpus.reference_column(correction, x)[y], sign)
+
+    def test_mixed_polarity_controls_and_dirty_targets(self):
+        phase = {"id": "qualtran/multiand_quarter3", "qubits": 3}
+        self.assertEqual([corpus.reference_column(phase, x)[x] for x in range(8)],
+                         [1, 1, 1, 1, 1, 1j, 1, 1])
+        qrom = {"id": "qualtran/controlled_qrom4", "qubits": 4}
+        for x in range(16):
+            target = x // 4
+            if x & 1:
+                target ^= 2 if x & 2 else 1
+            self.assertEqual(corpus.reference_column(qrom, x)[4 * target + x % 4], 1)
+
+    def test_controlled_scalar_and_inverse_fourier_direction(self):
+        bell = {"id": "qualtran/bell_phase_control3", "qubits": 3}
+        for x, y, phase in [(0, 6, -1j), (6, 0, -1j), (2, 2, 1j), (1, 1, 1)]:
+            self.assertEqual(corpus.reference_column(bell, x)[y], phase)
+        fourier = {"id": "qualtran/controlled_inverse_qft3", "qubits": 3}
+        self.assertEqual(corpus.reference_column(fourier, 2)[2], 1)
+        self.assertEqual(corpus.reference_column(fourier, 3)[1::2], [0.5, -0.5j, -0.5, 0.5j])
+
+    def test_weighted_lcu_includes_off_block_selector_phases(self):
+        lcu = {"id": "pennylane_demos/weighted_lcu4", "qubits": 4}
+        col = corpus.reference_column(lcu, 0)
+        self.assertEqual(col[:4], [0.25] * 4)
+        self.assertEqual(col[12:], [0.75, -0.25, -0.25, -0.25])
+        self.assertEqual(sum(abs(a) ** 2 for a in col[::4]), 10 / 16)
+        self.assertEqual(corpus.reference_column(lcu, 9)[8:12], [-0.25] * 4)
+
+    def test_off_grid_peaks_loader_phase_and_cut_classes(self):
+        qpe = {"id": "pennylane_demos/off_grid_qpe3", "qubits": 3}
+        self.assertEqual(corpus.reference_column(qpe, 0)[0], 1)
+        for a, sign in zip(corpus.reference_column(qpe, 4)[4:], [-1, 1, 1, -1]):
+            self.assertAlmostEqual(abs(a) ** 2, (2 + sign * math.sqrt(2)) / 8)
+        loader = {"id": "pennylane_demos/classifier_pipeline2", "qubits": 2}
+        self.assertAlmostEqual(corpus.reference_column(loader, 0)[2], (1 - 1j) / 2)
+        self.assertAlmostEqual(corpus.reference_column(loader, 2)[0], (-1 + 1j) / 2)
+        cycle = {"id": "pennylane_demos/maxcut_cycle_cost4", "qubits": 4}
+        for x, phase in [(0, -1j), (3, 1), (5, 1j), (15, -1j)]:
+            self.assertAlmostEqual(corpus.reference_column(cycle, x)[x], phase)
+
     def test_oracle_columns_are_unitary(self):
         # This guards transcription of the independent mathematical reference,
         # not the QLI implementation. Measurement cases have separate oracles.
@@ -1058,6 +1116,21 @@ class OracleTests(unittest.TestCase):
 
 
 class ReportTests(unittest.TestCase):
+    def test_focused_batch_keeps_manifest_order_and_only_its_paired_faults(self):
+        first = "quantum_katas/four_labels4"
+        last = "pennylane_demos/weighted_lcu4"
+        with tempfile.TemporaryDirectory() as directory, patch.object(corpus, "run_checks") as run:
+            path = Path(directory) / "report.json"
+            args = [__file__, "--report", str(path), "--case", last, "--case", first]
+            self.assertEqual(corpus.main(args + ["--case", last]), 0)
+            expected = json.loads(path.read_text())["expected_ids"]
+            self.assertEqual(expected["cases"], [first, last])
+            self.assertEqual(expected["semantic_faults"], ["labels_incomplete_erase", "lcu_shifted_address"])
+            self.assertEqual(len(expected["negative_cases"]), 4)
+            self.assertEqual(corpus.main(args + ["--case", "unknown/id"]), 1)
+            self.assertIn("unknown/id", str(json.loads(path.read_text())["failures"]))
+            run.assert_called_once()
+
     def test_quick_selection_covers_sources_and_widths_without_expanding_maximum_cases(self):
         cases = json.loads((corpus.CORPUS / "manifest.json").read_text())["cases"]
         selected = corpus.representative_entries(cases)
@@ -1070,7 +1143,7 @@ class ReportTests(unittest.TestCase):
             if case["id"] in selected:
                 self.assertTrue(all(0 <= index < 1 << case["qubits"] for index in selected[case["id"]]))
         full = sum(corpus.semantic_probe_count(case, True) for case in cases if case["kind"] == "unitary")
-        self.assertEqual(full, 20736)
+        self.assertEqual(full, 24128)
         self.assertLess((len(cases) + 2 * len(selected)) / full, 0.01)
 
     def test_quick_case_checks_shipped_output_and_both_complex_axes(self):
@@ -1099,11 +1172,11 @@ class ReportTests(unittest.TestCase):
             with patch.object(corpus, "check_case", side_effect=check), patch.object(corpus, "check_semantic_fault", side_effect=lambda f, *a: dict(id=f["id"])) as faults, patch.object(corpus, "check_negative", side_effect=lambda c, b: dict(id=c["id"])):
                 self.assertEqual(corpus.main([__file__, "--quick", "--report", str(path)]), 0)
             report = json.loads(path.read_text())
-            self.assertEqual(len(report["cases"]), 115)
+            self.assertEqual(len(report["cases"]), 127)
             self.assertEqual(sum(row["semantic_probes"] for row in report["cases"]), 40)
-            self.assertEqual(faults.call_count, 9)
+            self.assertEqual(faults.call_count, 12)
             self.assertEqual(set(report["expected_ids"]["semantic_faults"]), corpus.QUICK_FAULT_IDS)
-            self.assertEqual(len(report["omitted_semantic_fault_ids"]), 81)
+            self.assertEqual(len(report["omitted_semantic_fault_ids"]), 90)
             self.assertEqual(len(report["negative_cases"]), 4)
             self.assertEqual(report["validation_mode"], "quick-representative-v1")
             self.assertFalse(report["exhaustive_unitary_entries"])

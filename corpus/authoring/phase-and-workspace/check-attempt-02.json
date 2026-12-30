@@ -1,0 +1,174 @@
+{
+  "cli_sha256": "43eba1b10f104e7d649f2e0ef33c7dce66789e2e304e4e57d1c65ffbba463187",
+  "checker_sha256": "be0ee7ac9f5c2631a363eb3713edc5900068df6becfd575be2bcaf2f9163f98f",
+  "results": [
+    {
+      "project": "quantum_katas/kickback_workspace3",
+      "action": "check",
+      "argv": [
+        "target/release/qleisli",
+        "check",
+        "corpus/quantum_katas/kickback_workspace3",
+        "--format=json"
+      ],
+      "started_utc": "2026-12-30T00:38:36.704066+00:00",
+      "stdout": "{\"format\":\"qleisli.result\",\"version\":1,\"command\":\"check\",\"outcome\":\"ok\",\"diagnostics\":[],\"result\":{\"checker_paths\":[\"<checkout>/lean-kernel/.lake/build/bin/qleisli-kernel\"],\"checker_identity\":\"unpinned\",\"native_decisions\":{\"count\":71,\"requests_checked\":2,\"complete\":true},\"entry\":{\"present\":true,\"request_checked\":false,\"ordinary_result_checked\":false,\"runtime_result_checked\":false},\"concrete_ir_roots\":{\"local\":2,\"bundled\":32},\"source_preservation_verified\":false,\"coefficient_paradigm\":\"R_infty\",\"source_scope\":\"project\",\"concrete_scope\":\"project\"}}\n",
+      "stderr": "",
+      "exit_code": 0
+    },
+    {
+      "project": "quantum_katas/alternate_decoder2",
+      "action": "check",
+      "argv": [
+        "target/release/qleisli",
+        "check",
+        "corpus/quantum_katas/alternate_decoder2",
+        "--format=json"
+      ],
+      "started_utc": "2026-12-30T00:38:37.007898+00:00",
+      "stdout": "{\"format\":\"qleisli.result\",\"version\":1,\"command\":\"check\",\"outcome\":\"ok\",\"diagnostics\":[],\"result\":{\"checker_paths\":[\"<checkout>/lean-kernel/.lake/build/bin/qleisli-kernel\"],\"checker_identity\":\"unpinned\",\"native_decisions\":{\"count\":79,\"requests_checked\":2,\"complete\":true},\"entry\":{\"present\":true,\"request_checked\":false,\"ordinary_result_checked\":false,\"runtime_result_checked\":false},\"concrete_ir_roots\":{\"local\":3,\"bundled\":32},\"source_preservation_verified\":false,\"coefficient_paradigm\":\"R_infty\",\"source_scope\":\"project\",\"concrete_scope\":\"project\"}}\n",
+      "stderr": "",
+      "exit_code": 0
+    },
+    {
+      "project": "quantum_katas/four_labels4",
+      "action": "check",
+      "argv": [
+        "target/release/qleisli",
+        "check",
+        "corpus/quantum_katas/four_labels4",
+        "--format=json"
+      ],
+      "started_utc": "2026-12-30T00:38:37.269820+00:00",
+      "stdout": "{\"format\":\"qleisli.result\",\"version\":1,\"command\":\"check\",\"outcome\":\"ok\",\"diagnostics\":[],\"result\":{\"checker_paths\":[\"<checkout>/lean-kernel/.lake/build/bin/qleisli-kernel\"],\"checker_identity\":\"unpinned\",\"native_decisions\":{\"count\":83,\"requests_checked\":2,\"complete\":true},\"entry\":{\"present\":true,\"request_checked\":false,\"ordinary_result_checked\":false,\"runtime_result_checked\":false},\"concrete_ir_roots\":{\"local\":2,\"bundled\":32},\"source_preservation_verified\":false,\"coefficient_paradigm\":\"R_infty\",\"source_scope\":\"project\",\"concrete_scope\":\"project\"}}\n",
+      "stderr": "",
+      "exit_code": 0
+    },
+    {
+      "project": "quantum_katas/three_party_correction4",
+      "action": "check",
+      "argv": [
+        "target/release/qleisli",
+        "check",
+        "corpus/quantum_katas/three_party_correction4",
+        "--format=json"
+      ],
+      "started_utc": "2026-12-30T00:38:37.513601+00:00",
+      "stdout": "{\"format\":\"qleisli.result\",\"version\":1,\"command\":\"check\",\"outcome\":\"ok\",\"diagnostics\":[],\"result\":{\"checker_paths\":[\"<checkout>/lean-kernel/.lake/build/bin/qleisli-kernel\"],\"checker_identity\":\"unpinned\",\"native_decisions\":{\"count\":80,\"requests_checked\":2,\"complete\":true},\"entry\":{\"present\":true,\"request_checked\":false,\"ordinary_result_checked\":false,\"runtime_result_checked\":false},\"concrete_ir_roots\":{\"local\":2,\"bundled\":32},\"source_preservation_verified\":false,\"coefficient_paradigm\":\"R_infty\",\"source_scope\":\"project\",\"concrete_scope\":\"project\"}}\n",
+      "stderr": "",
+      "exit_code": 0
+    },
+    {
+      "project": "qualtran/multiand_quarter3",
+      "action": "check",
+      "argv": [
+        "target/release/qleisli",
+        "check",
+        "corpus/qualtran/multiand_quarter3",
+        "--format=json"
+      ],
+      "started_utc": "2026-12-30T00:38:37.753494+00:00",
+      "stdout": "{\"format\":\"qleisli.result\",\"version\":1,\"command\":\"check\",\"outcome\":\"ok\",\"diagnostics\":[],\"result\":{\"checker_paths\":[\"<checkout>/lean-kernel/.lake/build/bin/qleisli-kernel\"],\"checker_identity\":\"unpinned\",\"native_decisions\":{\"count\":73,\"requests_checked\":6,\"complete\":true},\"entry\":{\"present\":true,\"request_checked\":false,\"ordinary_result_checked\":false,\"runtime_result_checked\":false},\"concrete_ir_roots\":{\"local\":2,\"bundled\":32},\"source_preservation_verified\":false,\"coefficient_paradigm\":\"R_infty\",\"source_scope\":\"project\",\"concrete_scope\":\"project\"}}\n",
+      "stderr": "",
+      "exit_code": 0
+    },
+    {
+      "project": "qualtran/controlled_qrom4",
+      "action": "check",
+      "argv": [
+        "target/release/qleisli",
+        "check",
+        "corpus/qualtran/controlled_qrom4",
+        "--format=json"
+      ],
+      "started_utc": "2026-12-30T00:38:37.983063+00:00",
+      "stdout": "{\"format\":\"qleisli.result\",\"version\":1,\"command\":\"check\",\"outcome\":\"ok\",\"diagnostics\":[],\"result\":{\"checker_paths\":[\"<checkout>/lean-kernel/.lake/build/bin/qleisli-kernel\"],\"checker_identity\":\"unpinned\",\"native_decisions\":{\"count\":75,\"requests_checked\":2,\"complete\":true},\"entry\":{\"present\":true,\"request_checked\":false,\"ordinary_result_checked\":false,\"runtime_result_checked\":false},\"concrete_ir_roots\":{\"local\":2,\"bundled\":32},\"source_preservation_verified\":false,\"coefficient_paradigm\":\"R_infty\",\"source_scope\":\"project\",\"concrete_scope\":\"project\"}}\n",
+      "stderr": "",
+      "exit_code": 0
+    },
+    {
+      "project": "qualtran/bell_phase_control3",
+      "action": "check",
+      "argv": [
+        "target/release/qleisli",
+        "check",
+        "corpus/qualtran/bell_phase_control3",
+        "--format=json"
+      ],
+      "started_utc": "2026-12-30T00:38:38.255059+00:00",
+      "stdout": "{\"format\":\"qleisli.result\",\"version\":1,\"command\":\"check\",\"outcome\":\"ok\",\"diagnostics\":[],\"result\":{\"checker_paths\":[\"<checkout>/lean-kernel/.lake/build/bin/qleisli-kernel\"],\"checker_identity\":\"unpinned\",\"native_decisions\":{\"count\":101,\"requests_checked\":2,\"complete\":true},\"entry\":{\"present\":true,\"request_checked\":false,\"ordinary_result_checked\":false,\"runtime_result_checked\":false},\"concrete_ir_roots\":{\"local\":5,\"bundled\":32},\"source_preservation_verified\":false,\"coefficient_paradigm\":\"R_infty\",\"source_scope\":\"project\",\"concrete_scope\":\"project\"}}\n",
+      "stderr": "",
+      "exit_code": 0
+    },
+    {
+      "project": "qualtran/controlled_inverse_qft3",
+      "action": "check",
+      "argv": [
+        "target/release/qleisli",
+        "check",
+        "corpus/qualtran/controlled_inverse_qft3",
+        "--format=json"
+      ],
+      "started_utc": "2026-12-30T00:38:38.566433+00:00",
+      "stdout": "{\"format\":\"qleisli.result\",\"version\":1,\"command\":\"check\",\"outcome\":\"ok\",\"diagnostics\":[],\"result\":{\"checker_paths\":[\"<checkout>/lean-kernel/.lake/build/bin/qleisli-kernel\"],\"checker_identity\":\"unpinned\",\"native_decisions\":{\"count\":73,\"requests_checked\":2,\"complete\":true},\"entry\":{\"present\":true,\"request_checked\":false,\"ordinary_result_checked\":false,\"runtime_result_checked\":false},\"concrete_ir_roots\":{\"local\":2,\"bundled\":32},\"source_preservation_verified\":false,\"coefficient_paradigm\":\"R_infty\",\"source_scope\":\"project\",\"concrete_scope\":\"project\"}}\n",
+      "stderr": "",
+      "exit_code": 0
+    },
+    {
+      "project": "pennylane_demos/weighted_lcu4",
+      "action": "check",
+      "argv": [
+        "target/release/qleisli",
+        "check",
+        "corpus/pennylane_demos/weighted_lcu4",
+        "--format=json"
+      ],
+      "started_utc": "2026-12-30T00:38:38.854939+00:00",
+      "stdout": "{\"format\":\"qleisli.result\",\"version\":1,\"command\":\"check\",\"outcome\":\"ok\",\"diagnostics\":[],\"result\":{\"checker_paths\":[\"<checkout>/lean-kernel/.lake/build/bin/qleisli-kernel\"],\"checker_identity\":\"unpinned\",\"native_decisions\":{\"count\":79,\"requests_checked\":4,\"complete\":true},\"entry\":{\"present\":true,\"request_checked\":false,\"ordinary_result_checked\":false,\"runtime_result_checked\":false},\"concrete_ir_roots\":{\"local\":4,\"bundled\":32},\"source_preservation_verified\":false,\"coefficient_paradigm\":\"R_infty\",\"source_scope\":\"project\",\"concrete_scope\":\"project\"}}\n",
+      "stderr": "",
+      "exit_code": 0
+    },
+    {
+      "project": "pennylane_demos/off_grid_qpe3",
+      "action": "check",
+      "argv": [
+        "target/release/qleisli",
+        "check",
+        "corpus/pennylane_demos/off_grid_qpe3",
+        "--format=json"
+      ],
+      "started_utc": "2026-12-30T00:38:39.205383+00:00",
+      "stdout": "{\"format\":\"qleisli.result\",\"version\":1,\"command\":\"check\",\"outcome\":\"ok\",\"diagnostics\":[],\"result\":{\"checker_paths\":[\"<checkout>/lean-kernel/.lake/build/bin/qleisli-kernel\"],\"checker_identity\":\"unpinned\",\"native_decisions\":{\"count\":82,\"requests_checked\":2,\"complete\":true},\"entry\":{\"present\":true,\"request_checked\":false,\"ordinary_result_checked\":false,\"runtime_result_checked\":false},\"concrete_ir_roots\":{\"local\":3,\"bundled\":32},\"source_preservation_verified\":false,\"coefficient_paradigm\":\"R_infty\",\"source_scope\":\"project\",\"concrete_scope\":\"project\"}}\n",
+      "stderr": "",
+      "exit_code": 0
+    },
+    {
+      "project": "pennylane_demos/classifier_pipeline2",
+      "action": "check",
+      "argv": [
+        "target/release/qleisli",
+        "check",
+        "corpus/pennylane_demos/classifier_pipeline2",
+        "--format=json"
+      ],
+      "started_utc": "2026-12-30T00:38:39.496567+00:00",
+      "stdout": "{\"format\":\"qleisli.result\",\"version\":1,\"command\":\"check\",\"outcome\":\"ok\",\"diagnostics\":[],\"result\":{\"checker_paths\":[\"<checkout>/lean-kernel/.lake/build/bin/qleisli-kernel\"],\"checker_identity\":\"unpinned\",\"native_decisions\":{\"count\":79,\"requests_checked\":2,\"complete\":true},\"entry\":{\"present\":true,\"request_checked\":false,\"ordinary_result_checked\":false,\"runtime_result_checked\":false},\"concrete_ir_roots\":{\"local\":4,\"bundled\":32},\"source_preservation_verified\":false,\"coefficient_paradigm\":\"R_infty\",\"source_scope\":\"project\",\"concrete_scope\":\"project\"}}\n",
+      "stderr": "",
+      "exit_code": 0
+    },
+    {
+      "project": "pennylane_demos/maxcut_cycle_cost4",
+      "action": "check",
+      "argv": [
+        "target/release/qleisli",
+        "check",
+        "corpus/pennylane_demos/maxcut_cycle_cost4",
+        "--format=json"
+      ],
+      "started_utc": "2026-12-30T00:38:39.736848+00:00",
+      "stdout": "{\"format\":\"qleisli.result\",\"version\":1,\"command\":\"check\",\"outcome\":\"ok\",\"diagnostics\":[],\"result\":{\"checker_paths\":[\"<checkout>/lean-kernel/.lake/build/bin/qleisli-kernel\"],\"checker_identity\":\"unpinned\",\"native_decisions\":{\"count\":108,\"requests_checked\":2,\"complete\":true},\"entry\":{\"present\":true,\"request_checked\":false,\"ordinary_result_checked\":false,\"runtime_result_checked\":false},\"concrete_ir_roots\":{\"local\":3,\"bundled\":32},\"source_preservation_verified\":false,\"coefficient_paradigm\":\"R_infty\",\"source_scope\":\"project\",\"concrete_scope\":\"project\"}}\n",
+      "stderr": "",
+      "exit_code": 0
+    }
+  ]
+}

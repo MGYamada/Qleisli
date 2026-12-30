@@ -410,6 +410,76 @@ def reference_column(case, column):
     n = case["qubits"]
     dim = 1 << n
     state = [complex(i == column) for i in range(dim)]
+    if name == "kickback_workspace3":
+        # The clean workspace selects the negative X eigenstate.
+        return [-a if column == 1 else a for a in state]
+    if name == "alternate_decoder2":
+        swapped = (column % 2) * 2 + column // 2
+        return [(-1) ** ((swapped & y).bit_count() + (column == 0) + (y == 0)) / 2
+                for y in range(dim)]
+    if name == "four_labels4":
+        table = [1, 3, 0, 2]
+        selector, data = column % 4, column // 4
+        result = [0j] * dim
+        for address, label in enumerate(table):
+            word = data ^ label
+            remaining = address ^ table.index(word)
+            result[4 * word + remaining] = (-1) ** ((selector & address).bit_count()) / 2
+        return result
+    if name == "three_party_correction4":
+        flip = ((column >> 1) ^ (column >> 2)) & 1
+        row = column ^ (flip << 3)
+        sign = -1 if (column & 0b1001) == 0b1001 else 1
+        return [sign * (i == row) for i in range(dim)]
+    if name == "multiand_quarter3":
+        return [a * (1j if column == 5 else 1) for a in state]
+    if name == "controlled_qrom4":
+        offset = [0, 4, 0, 8][column & 3]
+        return [complex(y == (column ^ offset)) for y in range(dim)]
+    if name == "bell_phase_control3":
+        if column & 1:
+            return state
+        # Subtract twice the projection onto the Bell vector, then multiply by i.
+        bell = [1 if i in (0, 6) else 0 for i in range(dim)]
+        return [1j * (state[y] - bell[y] * bell[column]) for y in range(dim)]
+    if name == "controlled_inverse_qft3":
+        if (column & 1) == 0:
+            return state
+        return [(-1j) ** ((column // 2) * (y // 2)) / 2 if y & 1 else 0j for y in range(dim)]
+    if name == "weighted_lcu4":
+        # Sum the three equal SELECT terms analytically by Walsh orthogonality.
+        selector, data = column % 4, column // 4
+        sign = -1 if data >= 2 else 1
+        result = [0j] * dim
+        for address in range(4):
+            result[4 * data + address] = sign / 4
+            result[4 * (3 - data) + address] = 0.75 if address == selector else -0.25
+        return result
+    if name == "off_grid_qpe3":
+        estimate, target = column % 4, column // 4
+        result = [0j] * dim
+        for outcome in range(4):
+            delta = 3 * target / 8 - outcome / 4
+            result[4 * target + outcome] = sum(
+                (-1) ** (estimate & k).bit_count() * cmath.exp(2j * math.pi * k * delta)
+                for k in range(4)) / 4
+        return result
+    if name == "classifier_pipeline2":
+        feature, data = column % 2, column // 2
+        result = []
+        for y in range(dim):
+            branch = y & 1
+            loaded = (y >> 1) ^ branch
+            angle = math.pi / 4 if branch else math.pi / 2
+            amplitude = (math.cos(angle) if loaded == data else (-1) ** data * math.sin(angle))
+            phase = cmath.exp(1j * (2 * branch - 1) * math.pi / 4)
+            result.append(RY[branch][feature] * phase * amplitude)
+        return result
+    if name == "maxcut_cycle_cost4":
+        # Each differing edge contributes -1 to the Ising sum, each equal edge +1.
+        rotated = (column >> 1) | ((column & 1) << 3)
+        cuts = (column ^ rotated).bit_count()
+        return [a * cmath.exp(-1j * math.pi * (4 - 2 * cuts) / 8) for a in state]
     if name == "dj_preparation3":
         # Walsh column after complementing the answer coordinate.
         return [(-1) ** ((column ^ 4) & row).bit_count() / math.sqrt(8) for row in range(8)]
@@ -894,6 +964,10 @@ def host_observables(case, values):
         results["kernel_overlap"] = values.get((False, False), 0)
     if name in {"lcu_projector", "lcu_pauli_pair3", "lcu_y_projector2"}:
         results["zero_selector_probability"] = sum(p for b, p in values.items() if not b[0])
+    if name == "weighted_lcu4":
+        results["zero_selector_probability"] = sum(p for b, p in values.items() if not any(b[:2]))
+    if name == "off_grid_qpe3":
+        results["nearest_bins_probability"] = sum(p for b, p in values.items() if b[0] != b[1])
     if name == "maxcut_two_rounds2":
         results["expected_cut_edges"] = sum(p for b, p in values.items() if b[0] != b[1])
     if name == "qaoa_maxcut":
@@ -1307,7 +1381,8 @@ def semantic_probe_count(case, exhaustive):
 
 QUICK_FAULT_IDS = {"rx_missing_scalar", "swapped_bell_labels", "missing_add_two", "incomplete_swap",
                    "qrom2_qmatch_wrong_arm", "qrom2_qmatch_arm_phase",
-                   "teleport_reversed_corrections", "qft_reversed_readout", "overlap_missing_adjoint"}
+                   "teleport_reversed_corrections", "qft_reversed_readout", "overlap_missing_adjoint",
+                   "labels_incomplete_erase", "bell_control_missing_scalar", "lcu_shifted_address"}
 
 
 def representative_entries(cases):
@@ -1333,7 +1408,7 @@ def representative_entries(cases):
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("binary", nargs="?", type=Path)
-    parser.add_argument("--case", help="single source/case ID")
+    parser.add_argument("--case", action="append", help="restrict execution to a source/case ID; repeat for a batch")
     modes = parser.add_mutually_exclusive_group()
     modes.add_argument("--exhaustive", action="store_true", help="check every complex matrix entry via X/Y interference")
     modes.add_argument("--quick", action="store_true", help="all shipped entries, 20 representative X/Y entry pairs and selected semantic faults")
@@ -1348,14 +1423,16 @@ def main(argv=None):
     try:
         report["manifest_sha256"] = sha256(CORPUS / "manifest.json")
         manifest = check_manifest()
+        requested = set(args.case or [])
+        cases = [c for c in manifest["cases"] if not requested or c["id"] in requested]
+        ids = {case["id"] for case in cases}
+        unknown = requested - ids
+        require(not unknown, "unknown corpus case: " + ", ".join(sorted(unknown)))
         if not args.binary:
             report.update(status="passed", scope="provenance only", case_count=len(manifest["cases"]))
             print(f"Corpus policy, provenance, notices and authoring snapshots: passed ({len(manifest['cases'])} cases / 3 sources)")
             return 0
         binary = args.binary.resolve()
-        cases = [c for c in manifest["cases"] if not args.case or c["id"] == args.case]
-        require(bool(cases), "unknown corpus case")
-        ids = {case["id"] for case in cases}
         faults = [f for f in semantic_fault_cases() if f["reference"] in ids]
         negatives = current_negatives()
         quick_probes = None
@@ -1377,7 +1454,7 @@ def main(argv=None):
         require(binding == input_binding(cases, faults, negatives, binary), "validation inputs changed during the run")
         report["status"] = "failed" if report["failures"] else "passed"
     except (Exception, KeyboardInterrupt) as error:
-        record_failure(report, "run", args.case, error)
+        record_failure(report, "run", ", ".join(args.case) if args.case else None, error)
         report["status"] = "failed"
     finally:
         save_report(args.report, report)

@@ -1,0 +1,17 @@
+// Copyright 2023 Google LLC
+// QLI translation/modifications: Copyright 2026 Qleisli Project Contributors
+// SPDX-License-Identifier: Apache-2.0
+// Modified from https://github.com/quantumlib/Qualtran/blob/8db02b8b3fb39d69d2900dcc7b52d9d6a36834c3/qualtran/bloqs/qft/qft_text_book.py
+// Selected symbol(s): QFTTextBook
+// Deliberate semantic fault: Use the forward Fourier transform on the active sector.
+// Only phase-sensitive probes distinguish the directions.
+
+use std::transform::qft2;
+
+pub unitary fn kernel(q: Q<((Bit, Bit), Bit)>) -> Q<((Bit, Bit), Bit)> {
+    let (pair, high) = split(q);
+    let (enable, low) = split(pair);
+    let (enable, word) = controlled(qft2)(enable, join(low, high));
+    let (low, high) = split(word);
+    join(join(enable, low), high)
+}

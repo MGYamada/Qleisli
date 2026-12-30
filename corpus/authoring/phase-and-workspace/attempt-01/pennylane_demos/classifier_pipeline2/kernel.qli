@@ -1,0 +1,18 @@
+// Upstream authors (repository usernames): mariaschuld. See upstream metadata.
+// QLI translation/modifications: Copyright 2026 Qleisli Project Contributors
+// SPDX-License-Identifier: Apache-2.0
+// Modified from https://github.com/PennyLaneAI/demos/blob/3a04df83a16af3a2f0fd9398c0b5cc2c060ebedd/demonstrations_v2/tutorial_variational_classifier/demo.py
+// Selected symbol(s): state_preparation and layer (two-wire versions)
+
+use std::gate::{cnot, s, x, z};
+
+unitary fn quarter(q: Q<Bit>) -> Q<Bit> { h(z(q)) }
+unitary fn half(q: Q<Bit>) -> Q<Bit> { x(z(q)) }
+
+pub unitary fn kernel(q: Q<(Bit, Bit)>) -> Q<(Bit, Bit)> {
+    let (feature, target) = split(q);
+    let (feature, target) = qif(quarter(feature), target) { 0 => half, 1 => quarter };
+    let feature = adjoint(global_phase_eighth)(s(feature));
+    let (feature, target) = cnot(feature, target);
+    join(feature, target)
+}

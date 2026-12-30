@@ -1,0 +1,24 @@
+// Copyright (c) Microsoft Corporation. All rights reserved.
+// QLI translation/modifications: Copyright 2026 Qleisli Project Contributors
+// SPDX-License-Identifier: MIT
+// Modified from https://github.com/microsoft/QuantumKatas/blob/1a4740ff70ceffebde73d1434b2dedbe27643300/Superposition/ReferenceImplementation.qs
+// Selected symbol(s): FourBitstringSuperposition_Reference
+// Deliberate semantic fault: Leave the high selector bit untouched during the
+// inverse lookup.
+
+use std::gate::{cnot, x};
+
+pub unitary fn kernel(q: Q<(((Bit, Bit), Bit), Bit)>) -> Q<(((Bit, Bit), Bit), Bit)> {
+    let (part, d1) = split(q);
+    let (address, d0) = split(part);
+    let (s0, s1) = split(address);
+
+    // P(r) has low bit not r1 and high bit r0.
+    let (s1, d0) = cnot(h(s1), x(d0));
+    let (s0, d1) = cnot(h(s0), d1);
+
+    // Clear the address from the data actually present after the lookup.
+    let (d1, s0) = cnot(d1, s0);
+    let d0 = x(d0);
+    join(join(join(s0, s1), x(d0)), d1)
+}
