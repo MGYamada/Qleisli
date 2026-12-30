@@ -39,7 +39,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-1c90c04b.js";
+            window.path_to_searchindex_js = "searchindex-e75875fe.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-6addd5e9.js"></script>
@@ -6742,8 +6742,8 @@ executable images.</p>
 <p>The <a href="#command-support-by-example">command support matrix</a> compares project and named
 entries, QLT probabilities, both QCP metrics and tested documentation on
 the same sources. It includes size limits and coefficient choices.</p>
-<p>The development build accepts <code>qleisli test ROOT</code>, <code>qleisli debug ROOT --entry=MODULE::FUNCTION --claim=I|Z</code> and
-<code>qleisli profile ROOT --entry=MODULE::FUNCTION [--nat=NAME=N]... [--paradigm=R_3|R_infty] [--lifetimes | --target=clifford-t]</code>.
+<p>The development build accepts <code>qleisli test ROOT [--doc] [--qrate]</code>, <code>qleisli debug ROOT --entry=MODULE::FUNCTION --claim=I|Z [--exact]</code> and
+<code>qleisli profile ROOT --entry=MODULE::FUNCTION [--nat=NAME=N]... [--paradigm=R_3|R_infty] [--lifetimes | --target=clifford-t | --target=clifford-t-line]</code>.
 <a href="https://github.com/MGYamada/Qleisli/blob/main/qdb/PLAN.md#development-cargo-environments">Standalone builds</a>
 provide <code>qlt ROOT</code>, <code>qdb ROOT --entry=MODULE::FUNCTION --claim=I|Z</code> and <code>qcp ROOT --entry=MODULE::FUNCTION</code> with the same
 options. Choose a source directory with the ordinary edition manifest.
@@ -6788,6 +6788,72 @@ or <code>qlt . --qrate</code> from the directory containing <code>Qlirgo.toml</c
 assertions, and only the source root supplies local modules. Paths in
 reports and case identities are relative to the qrate directory, including
 the declared test root. The same discovery order and suite limits apply.</p>
+<h5 id="parameters-documentation-and-cost"><a class="header" href="#parameters-documentation-and-cost">Parameters, documentation and cost</a></h5>
+<p>A declaration can bind one <code>usize</code> parameter to an ascending <code>u32</code> range.
+Use <code>a..b</code> to exclude the upper endpoint or <code>a..=b</code> to include it. An empty
+range fails. Each value gets fresh bindings and runs the assertions in order.
+Use the parameter in Nat arguments, reference data, thresholds or <code>1 &lt;&lt; n</code>.
+Integer conversion and shifts are checked.</p>
+<pre><code class="language-text">use qli::main::repeat_x;
+use qli::main::distant;
+
+#[test(n in 0..=3)]
+fn repetitions(n: usize) {
+    assert_eq!(cost(repeat_x[n]).iterations, n);
+}
+
+#[test]
+fn route_budget() {
+    assert_eq!(cost(distant).controls, 1);
+    assert!(cost(distant, clifford_t_line).two_qubit_gates &lt;= 4);
+}
+</code></pre>
+<p>The <a href="https://github.com/MGYamada/Qleisli/tree/main/tests/fixtures/authoring_sessions/analysis-v036/first-source">example project</a>
+contains the functions above. A case ID includes the parameter name and value
+even if the selected program stays the same. The 256 assertion limit applies
+after expansion across all files. Expanded function bodies together may use
+at most 1 MiB. QLT checks these limits before evaluating any case. Exact
+comparisons share 10,000,000 work units across the suite. Work already
+spent on failed attempts counts towards the limit.</p>
+<p>Run <code>qleisli test ROOT --doc</code> to select fenced <code>qlt</code> blocks in local <code>///</code>
+and <code>//!</code> line documentation. A fence starts with at least three backticks
+or tildes. Each block supplies its own imports and tests. Paths, original
+line and column numbers, the opening fence line and the digest of the complete
+module identify the example. Each suite accepts at most 256 blocks, 64 KiB
+per block and 1 MiB of example lines including comment prefixes. Ordinary
+comments, bundled modules and fences for other languages supply no tests.
+With <code>--doc --qrate</code> only the declared source root is needed. The runner
+does not read <code>.qlt</code> files in this mode.</p>
+<p>The <code>cost</code> assertion uses the same R₃ selection, native check and metric
+implementation as <code>qleisli profile</code>. It never evaluates a dense denotation
+to count operations. Use <code>assert_eq!</code> or <code>assert!</code> with <code>==</code>, <code>&lt;</code>, <code>&lt;=</code>,
+<code>&gt;</code> or <code>&gt;=</code> and an unsigned integer. An unavailable metric, unsupported
+mapping or exhausted budget fails the case. Inspect <code>cost</code> in the case
+report for the measurement and <code>subject</code> for the checked input.</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Expression</th><th>Profile argument</th><th>Examples of available quantities</th></tr>
+</thead>
+<tbody>
+<tr><td><code>cost(f)</code> or <code>cost(f, logical)</code></td><td>default</td><td><code>logical_width</code>, then <code>primitive_operations</code>, <code>stored_primitive_operations</code>, <code>definition_calls</code>, <code>controls</code>, <code>repetitions</code> and <code>iterations</code> on a hierarchy, or <code>logical_actions</code> on finite Raw</td></tr>
+<tr><td><code>cost(f, lifetimes)</code></td><td><code>--lifetimes</code></td><td><code>data_width</code>, <code>peak_live</code>, <code>peak_workspace</code>, <code>dependency_depth</code></td></tr>
+<tr><td><code>cost(f, clifford_t)</code></td><td><code>--target=clifford-t</code></td><td><code>gate_count</code>, <code>depth</code>, <code>target_t_count</code>, <code>two_qubit_gates</code> and target workspace</td></tr>
+<tr><td><code>cost(f, clifford_t_line)</code></td><td><code>--target=clifford-t-line</code></td><td>The same target counts, including <code>routing_swaps</code> and <code>routing_cnots</code></td></tr>
+</tbody>
+</table>
+</div>
+<p>Each cost assertion reserves 8,192 logical work units and a further 8,192
+emitted gate slots for a target. Reservations count against a shared
+1,048,576-unit allowance, including failed attempts. Actual work is reported
+separately. Source checking, hierarchy decoding and simulation retain their
+own limits. Target cases also bind the measured target bytes to the subject.</p>
+<p>Import <code>qlt::math::identity</code> for the exact identity permutation of a given
+dimension. A bounded reference-only check can bind <code>let f = dft(1 &lt;&lt; n);</code>
+and assert <code>assert_eq!(adjoint(&amp;f) * &amp;f, identity(1 &lt;&lt; n));</code> after importing
+all three constructors. This uses independent exact matrices at dimensions
+1, 2, 4 or 8. A <code>reference_only</code> result has no checked program subject.</p>
+<h5 id="exact-operator-comparisons"><a class="header" href="#exact-operator-comparisons">Exact operator comparisons</a></h5>
 <p>The profile <code>exact-permutation-r3-v1</code> checks a unary unitary with one matching
 ordered input/output basis of at most six bits. It evaluates the actual
 accepted Raw body using exact R₃ arithmetic. The independent reference maps
@@ -6932,6 +6998,19 @@ the output permutation and schedule. Its digest covers the compact sorted
 UTF-8 JSON plus one LF. The target binding includes the logical subject.
 Unsupported mapping exits 1 and preserves the logical report. A null T count
 is distinct from zero. No synthesis, approximation or target proof is implied.</p>
+<p>For <code>--target=clifford-t-line</code> the sites form a bidirectional path numbered
+from zero. A distant CNOT moves its control one edge at a time towards the
+target. Each adjacent exchange applies CNOT in the forward, reverse and
+forward directions and counts all three gates against the same 8,192 limit.
+Subsequent operations use the resulting placement. <code>final_layout</code> maps input wires
+to sites. <code>output_order</code> lists the final sites in the requested output order,
+including logical rewires. Each gate records its physical operands, earliest
+free layer and whether routing introduced it.</p>
+<p>Both models reserve the input width throughout the circuit. Exchanges reuse
+occupied sites. <code>logical_qubits</code> equals <code>peak_live</code>, and <code>synthesis_qubits</code>,
+<code>routing_qubits</code> and <code>ancillas</code> are zero. In the example, <code>distant</code> uses one
+two-qubit gate at depth three on the fully connected model. On the line the
+exchange adds three two-qubit gates and increases the depth to six. Both schedules contain one T gate.</p>
 <p>Counts refer to the selected implementation. The common source judgment
 covers all loaded declarations. Concrete obligations follow the selected
 implementation, its original dependencies and the evidence they require.
@@ -6998,8 +7077,7 @@ latest layer on any participating wire. Width counts the input wires and
 depth is the maximum layer, or zero for an empty circuit. Analysis charges
 one unit per input owner, input wire and Raw operation, with a ceiling of
 8,192 units. Other Raw operations receive an explicit unsupported outcome.
-The target T count is unavailable without a target decomposition. The future
-QLT <code>cost(f)</code> uses these logical metric names, identity and units.</p>
+The target T count is unavailable without a target decomposition. The development CLI selects the hierarchy or finite profiles for <code>cost(f)</code>.</p>
 <p>The two finite CLI profiles use the straight-line wire rules above. Both
 report <code>data_width</code>, <code>logical_actions</code>, <code>dependency_depth</code>, <code>peak_live</code>,
 <code>peak_workspace</code> and scratch intervals. For <code>finite-logical-v1</code>,
@@ -7072,12 +7150,26 @@ same captured bytes and IR node. The <a href="https://github.com/MGYamada/Qleisl
 has separate kernel-checked examples with exact phase and tensor axis order.
 The <a href="https://github.com/MGYamada/Qleisli/blob/main/qdb/EXPERIMENT.md">experimental debugger</a>
 reconstructs a bounded operator claim from a native-checked hierarchy.
-Inspection without <code>--qptl</code> exits 0 with an inconclusive proof status.
+By default, inspection without <code>--qptl</code> exits 0 with an inconclusive proof status.
 An explicitly selected proof run exits 0 on a checked proof or exact
 counterexample. Only explicit <code>--thinking</code> can contact a model.</p>
+<p>Use <code>--exact</code> for a deterministic ordered comparison. It accepts one or
+two separate Bit ports and I, H, X and Z layers, including a final output
+swap. The requested operator is I or, on one wire, Z. QDB reports the
+first differing row and column in row-major order, with the first axis
+as the low bit. <code>phase</code> means the complete operator is the negative of
+the request. <code>axis_order</code> means undoing the output reordering restores
+the entire requested matrix. Other mismatches have kind <code>entry</code>.</p>
+<p>A completed comparison exits 0 for either <code>equal</code> or <code>counterexample</code>.
+The assurance is <code>exact_comparison</code>. Add <code>--qptl=DIR</code> to check the equality
+or the two values and their inequality in Lean. A successful proof has
+<code>kernel_checked</code> assurance. The Lean claim covers the reconstructed QPTL
+equation or differing entry. The proof excludes host translation and source links. A failed proof attempt reports <code>inconclusive</code> and exits 1.
+See <a href="https://github.com/MGYamada/Qleisli/blob/main/qdb/EXPERIMENT.md#ordered-replay">ordered replay</a>
+for source locations, IR pointers and <code>--replay</code>.</p>
 <p>For numerical mismatches, save the QLT JSON report. Run
 <code>qleisli debug ROOT --qlt-report=FILE --case=ID</code> with the original source
-and tests, adding <code>--qrate</code> for the same qrate layout. QDB reruns the suite
+and tests, repeating <code>--qrate</code> and <code>--doc</code> when used. QDB reruns the suite
 and compares the complete case, including the written output order,
 measurement weights and tolerance. QDB reports a reproduced difference as a
 numerical observation.
