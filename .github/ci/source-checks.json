@@ -224,6 +224,10 @@
         ],
         [
           "python3",
+          "scripts/test_check_installed_qdb.py"
+        ],
+        [
+          "python3",
           "-I",
           "-S",
           "qdb/test_worker.py"

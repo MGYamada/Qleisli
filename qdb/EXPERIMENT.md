@@ -283,6 +283,31 @@ The recorded
 per million tokens were USD 0.10 for input, 0.01 for cached input and
 0.50 for output. The reports use billionths of a US dollar.
 
+## Checking the native package without a proof toolchain
+
+Use the extracted prefix from a separately verified package. Supply the
+two unprefixed SHA-256 digests from the reviewed build record. The
+[payload check](../scripts/check_installed_qdb.py) verifies both members
+before and after running them. It never activates the package.
+
+```sh
+python3 -B scripts/check_installed_qdb.py --prefix "$prefix" \
+  --version "$version" --cli-sha256 "$cli_sha" --kernel-sha256 "$kernel_sha"
+```
+
+With an empty home and search path, check and run the README Bell pair.
+Ordinary debugging must reproduce the exact release-specific H² obligation
+and reject a stale digest. In separate copies, remove or replace the native
+checker. All three commands must refuse those copies. The optional proof
+test supplies a Python interpreter, an absent QPTL directory and an absent
+provider. It requires `environment_unavailable` before any search.
+Add `--incompatible-qptl DIR` to check an existing mismatched development
+tree as well. Those additional direct and Thinking checks can see the
+provisioned home. Both require the reviewed worker identity, the exact
+original obligation and zero search work.
+Repeat ordinary debugging after the refusals. This smoke test cannot qualify
+an installation or a working proof environment.
+
 ## Candidate study for v0.3.5
 
 The [candidate harness](experiments/candidate.py) runs outside the default
@@ -341,6 +366,64 @@ be rejected. The [worker tests](test_worker.py) add mutations of the claim,
 assumptions, basis order, phase, dependency, source and proof identities.
 They simulate credential, quota, timeout and malformed-provider failures
 and repeat an ordinary direct proof after each failure.
+
+### Offline control audit
+
+The preparation and this audit also accept a synchronized 0.3.6 development
+build with its own reviewed inventory. The live study and its replay remain
+bound to 0.3.5. A new release needs its own approval and measurements.
+
+```sh
+python3 -B qdb/experiments/candidate.py "$work/input" "$work/runs" \
+  --commit "$candidate" --binary "$binary" --audit-controls "$work/controls-audit.json"
+```
+
+Use a new output file outside the checkout and report directory. The
+audit checks the candidate and control captures before and after fresh
+proof replay. It counts each of the 26 cases once per method. It also
+reconstructs both `flip` specializations and retains each trial's original
+obligation digest, even when the resulting scripts have identical bytes.
+Only locally generated Lean terms reach the fresh checker. No launch plan,
+live trace, model executable or credentials are required. Keep the raw
+captures, `controls.json` and the external audit together.
+
+#### Local macOS arm64 rehearsal for #457
+
+The development build at `9a7202402feeb29976b62b360e4f9bc9336882a8`
+and an unpublished 0.3.6 staging tree produced identical stress inputs,
+outcomes, witnesses and work counts. The staging tree synchronized the
+versions from `9e7b9bd6db51cd1495089b1141c311071ef2d177`, then selected
+a local inventory and the offline audit. It precedes the source contract
+change in #633. Repeat the checks on the final source and build.
+
+| Method on 26 cases | Proved | Counterexamples | Inconclusive | Candidates | Work | Sum of CLI seconds on 0.3.5 / staging |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Direct | 14 | 11 | 1 | 26 | 4,068 | 671.990 / 507.070 |
+| Enumerate | 15 | 11 | 0 | 166 | 22,611 | 703.209 / 494.756 |
+
+On each build, direct proof hit `tactic_limit` on the positive 768-layer
+word. Enumeration used seven candidates, nine distinct lemmas, 759 reuses
+and 8,787 work units. Both words charged 6,160 replay nodes. Both methods
+found −1 instead of 1 at row 0, column 0 on the phase-flipped word.
+Including the two specialization proofs gives 31 checked trials with
+24 distinct scripts. The combined Lean source had SHA-256
+`3073760e947f49cf42d3366b583c6c6238a54106a25389ae201cf03505afb91b`
+on both builds. Fresh checking took 223.359 and 178.873 seconds. Other
+builds ran concurrently, so the timings cannot establish a speedup.
+
+| Local identity (SHA-256) | 0.3.5 development | 0.3.6 staging |
+| --- | --- | --- |
+| CLI | `634413fc6a2fb9174ce83b82b35fd1836fed4c286f919ded12998fd549c60b98` | `bbf9465f600b0d83b50b0e432c43e4eda3cba0947d643138b5ff67efd33e27b6` |
+| Native kernel | `98a646d76c4f48612ccec4fadbf1f6d95b5aa95e17deaa94386c8499751d36ad` | `b057804f49bbce1dc7881c4681c27640e5adc30b4076adb90ff49952d7d06c6b` |
+| Control manifest | `65d1e4c24a6dab1700d1dd908d2d1724a95c014c8479f18aad792f5e6616cdc8` | `983a8c20e1af3688d903d4802e99a0c39f4a5ed01327f59750af5bb1680f0cb9` |
+
+The 88 captures per build include ordinary bindings and negative controls.
+The [payload checks](#checking-the-native-package-without-a-proof-toolchain)
+also passed on the separately built, extracted 0.3.5 distribution and
+the local 0.3.6 package layouts. The development hashes above cannot
+identify another distribution. No provider was launched. The historical
+[live trials](../tests/fixtures/authoring_sessions/analysis-v035/README.md)
+remain separate. This rehearsal supplies no live success rate or model cost.
 
 ### Explicit live phase
 

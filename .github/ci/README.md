@@ -579,6 +579,32 @@ each binary against its own build and the observation companion against
 that arm's bindings before comparing the two arms. A missing or changed
 trace, oracle mismatch or incomplete test fails the experiment.
 
+### Overlapping the two builds locally
+
+Add `--overlap` only to the paired experiment. Use two or four workers
+and an offline Cargo cache. The shared arm starts an empty library crate
+depending on the checkout while Lean compiles the driver bundle. Cargo
+gets one fewer job than the worker count. Both builds run inside the
+measured preparation interval. All six Rust clients must still compile
+and run in that invocation. The runner checks each manifest and compares
+the lock graphs after removing just the named root package. It verifies
+the setup inputs again after execution. Neither the empty crate nor a
+successful preparation counts as an executed comparison.
+
+```sh
+for first in shared standalone; do
+  python3 scripts/shadow_native_drivers.py --workers 4 --overlap \
+    --first "$first" --output "$qleisli_validation_dir/overlap-$first" || exit 1
+done
+```
+
+These reports use `qleisli.native-driver-overlap`. Keep them separate
+from hosted shadow qualification. Omit `--overlap` to repeat the previous
+experiment. The routine runner and the hosted workflow retain their
+existing behavior.
+
+### Measuring the hosted shadow workflow
+
 The [manual shadow workflow](../workflows/native-driver-shadow.yml) uses
 four workers in each arm on the same runner and commit. Run both orders
 for the same case, base and registry condition. The source commit must be

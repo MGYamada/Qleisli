@@ -6,6 +6,14 @@ development milestones from the scope of their evidence.
 
 ## Unreleased
 
+- [Compare overlapping Rust and Lean builds](.github/ci/README.md#overlapping-the-two-builds-locally)
+  in the optional driver experiment. Verify all six Rust dependency
+  graphs and keep the routine standalone drivers.
+
+- [Audit the QDB controls offline](qdb/EXPERIMENT.md#offline-control-audit)
+  and check ordinary commands and optional proof refusals against a
+  [verified native payload](qdb/EXPERIMENT.md#checking-the-native-package-without-a-proof-toolchain).
+
 - Check the [unpublished qlirgo companion](release/v0.3.6-pair-review.md#local-support-and-source-rehearsal)
   and its four original dependency locks. Keep the local package separate
   from the published registry and installation checks.
