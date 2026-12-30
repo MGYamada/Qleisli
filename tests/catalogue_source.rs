@@ -292,13 +292,14 @@ observe fn main() -> Bit {
 )]
 #[test]
 fn local_record_reports_the_live_frame_at_the_ordinary_limit() {
+    use std::fmt::Write as _;
     for width in 4..=8 {
-        let prepare = (0..width)
-            .map(|i| format!("let q{i} = h(init0()); "))
-            .collect::<String>();
-        let release = (0..width)
-            .map(|i| format!("discard(q{i}); "))
-            .collect::<String>();
+        let mut prepare = String::new();
+        let mut release = String::new();
+        for i in 0..width {
+            write!(&mut prepare, "let q{i} = h(init0()); ").unwrap();
+            write!(&mut release, "discard(q{i}); ").unwrap();
+        }
         for nominal in [false, true] {
             let body = if nominal {
                 "read(Flag { set: measure_z(h(init0())) })"
