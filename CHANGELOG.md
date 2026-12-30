@@ -6,6 +6,14 @@ development milestones from the scope of their evidence.
 
 ## Unreleased
 
+- [Compare both driver orders](.github/ci/README.md#measuring-the-hosted-shadow-workflow)
+  on one optional runner with separate targets. Recheck traces, manifests,
+  source observations and registry inputs. Routine CI keeps its defaults.
+
+- Bind the [v0.3.6 QDB study](qdb/EXPERIMENT.md#candidate-study-for-v036)
+  and its offline replay to the selected control manifest. Only explicit
+  live search can start the provider.
+
 - [Compare overlapping Rust and Lean builds](.github/ci/README.md#overlapping-the-two-builds-locally)
   in the optional driver experiment. Verify all six Rust dependency
   graphs and keep the routine standalone drivers.
