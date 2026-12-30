@@ -18,10 +18,11 @@ development milestones from the scope of their evidence.
   and its four original dependency locks. Keep the local package separate
   from the published registry and installation checks.
 
-- Check the exact [operation and Meaning evidence](docs/src/reference/source-evidence.md#exact-meaning-and-operation-contracts)
-  for bounded native programs, including controlled and zero-width phase,
-  named references and the actual selected steps. The internal checker
-  preserves the existing public syntax and acceptance boundary.
+- Check [operation and Meaning evidence](docs/src/reference/source-evidence.md#exact-meaning-and-operation-contracts)
+  against [independent source equations](lean-kernel/QleisliKernel/Semantics/SourceMeaning.lean).
+  Compare the actual steps, named references and exact phase, including
+  under control and on zero-width targets. The bounded internal checker
+  preserves the public syntax and acceptance boundary.
 
 - Add a [pre-signing pair review](release/v0.3.6-pair-review.md) for all
   three verification phases. Check the 24-hour validity bound, the exact
