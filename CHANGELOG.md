@@ -6,6 +6,10 @@ development milestones from the scope of their evidence.
 
 ## Unreleased
 
+- Check the [unpublished qlirgo companion](release/v0.3.6-pair-review.md#local-support-and-source-rehearsal)
+  and its four original dependency locks. Keep the local package separate
+  from the published registry and installation checks.
+
 - Check the exact [operation and Meaning evidence](docs/src/reference/source-evidence.md#exact-meaning-and-operation-contracts)
   for bounded native programs, including controlled and zero-width phase,
   named references and the actual selected steps. The internal checker

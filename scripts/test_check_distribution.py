@@ -170,7 +170,7 @@ class RegistryRetirementTests(unittest.TestCase):
 
 
 class SupportCrateTests(unittest.TestCase):
-    def test_v035_stages_the_graph_and_refuses_unreviewed_compiler_inputs(self):
+    def test_local_candidate_stages_the_graph_and_refuses_unreviewed_compiler_inputs(self):
         import stage_qlirgo_support as staging
 
         commit = "c" * 40
@@ -200,18 +200,19 @@ class SupportCrateTests(unittest.TestCase):
                     patch.object(staging, "tracked_files", side_effect=files):
                 return staging.support_files(ROOT, commit)
 
-        files, record = capture("0.3.5")
-        self.assertEqual(record["product_version"], "0.3.5")
-        self.assertEqual(files["src/qrate_graph.rs"].data, (ROOT / "src/qrate_graph.rs").read_bytes())
-        self.assertIn("src/qrate_graph/example.rs", record["inputs"])
-        self.assertEqual(tomllib.loads(files["Cargo.toml"].data.decode())["package"]["version"], "0.3.5")
-        for path in ("src/qrate_graph", "src/qrate_graph.rs"):
-            with self.subTest(path=path), self.assertRaisesRegex(DistributionError, "missing support crate input"):
-                capture("0.3.5", exclude=path)
-        with self.assertRaisesRegex(DistributionError, "unpublished"):
-            capture("0.3.5", publish=True)
+        for version in ("0.3.5", "0.3.6"):
+            files, record = capture(version)
+            self.assertEqual(record["product_version"], version)
+            self.assertEqual(files["src/qrate_graph.rs"].data, (ROOT / "src/qrate_graph.rs").read_bytes())
+            self.assertIn("src/qrate_graph/example.rs", record["inputs"])
+            self.assertEqual(tomllib.loads(files["Cargo.toml"].data.decode())["package"]["version"], version)
+            for path in ("src/qrate_graph", "src/qrate_graph.rs"):
+                with self.subTest(path=path), self.assertRaisesRegex(DistributionError, "missing support crate input"):
+                    capture(version, exclude=path)
+            with self.assertRaisesRegex(DistributionError, "unpublished"):
+                capture(version, publish=True)
         with self.assertRaisesRegex(DistributionError, "unsupported Qleisli"):
-            capture("0.3.6")
+            capture("0.3.7")
 
     def test_the_support_crate_is_staged_as_if_the_compiler_had_no_wide_build(self):
         from stage_qlirgo_support import support_lock, support_manifest
@@ -337,7 +338,7 @@ class SupportCrateTests(unittest.TestCase):
                 verify_locks({".": original["."]}, pinned["locks"])
 
     def test_unpublished_support_links_all_four_original_locks(self):
-        for version in ("0.3.3", "0.3.4", "0.3.5"):
+        for version in ("0.3.3", "0.3.4", "0.3.5", "0.3.6"):
             with self.subTest(version=version):
                 self.check_unpublished_support(version)
 
@@ -349,7 +350,7 @@ class SupportCrateTests(unittest.TestCase):
         package = Path("/captured/qleisli-tooling")
         support = (f'version = 4\n\n[[package]]\nname = "qleisli-tooling"\nversion = "{version}"\n'
                    'dependencies = [\n "rustix",\n]\n\n')
-        libc = "0.2.191" if version == "0.3.5" else "0.2.182"
+        libc = "0.2.191" if version in ("0.3.5", "0.3.6") else "0.2.182"
         for dependency, pin in (("libc", libc), ("rustix", "1.1.6")):
             support += (f'[[package]]\nname = "{dependency}"\nversion = "{pin}"\n'
                         f'source = "{REGISTRY}"\nchecksum = "{"f" * 64}"\n\n')
@@ -393,16 +394,17 @@ class SupportCrateTests(unittest.TestCase):
                 changed = File(files[path].data.replace(before, after, 1))
                 with self.subTest(path=path, after=after), self.assertRaises(DistributionError):
                     capture(files | {path: changed})
-            if version == "0.3.5":
+            if version in ("0.3.5", "0.3.6"):
                 for path, before, after in (
                     (manifest, b"publish = false", b"publish = true"),
                     (manifest, b"publish = false", b""),
                     (manifest, b"name = ", b'name = "other"\n# '),
                     (lock, b'"rustix",', b'"unreviewed",'),
-                    (lock, b'version = "0.3.5"', b'version = "0.3.5"\nsource = "' +
+                    (lock, f'version = "{version}"'.encode(), f'version = "{version}"\nsource = "'.encode() +
                      REGISTRY.encode() + b'"\nchecksum = "' + b"f" * 64 + b'"'),
                 ):
                     changed = File(files[path].data.replace(before, after, 1))
+                    self.assertNotEqual(files[path].data, changed.data)
                     with self.subTest(path=path, after=after), self.assertRaises(DistributionError):
                         capture(files | {path: changed})
                 old_libc = {path: File(files[path].data.replace(b"0.2.191", b"0.2.190"))
@@ -477,7 +479,12 @@ class SupportCrateTests(unittest.TestCase):
             with self.subTest(label), self.assertRaisesRegex(DistributionError, exact):
                 selected(pinned, **options)
 
-    def test_v035_local_check_requires_the_selected_companion_and_all_its_locks_before_cargo(self):
+    def test_local_check_requires_the_selected_companion_and_all_its_locks_before_cargo(self):
+        for version in ("0.3.5", "0.3.6"):
+            with self.subTest(version=version):
+                self.check_companion_pin(version)
+
+    def check_companion_pin(self, version):
         import check_qlirgo_support as support
 
         commit = "b" * 40
@@ -485,9 +492,14 @@ class SupportCrateTests(unittest.TestCase):
         raw = ('format = 1\n[support-pair."0.3.5"]\nversion = "0.3.5"\nlinter = "qlilint"\n'
                f'commit = "{commit}"\n[support-pair."0.3.5".locks]\n' +
                "".join(f'"{name}" = "{sha}"\n' for name, sha in locks.items())).encode()
+        raw = raw.replace(b"0.3.5", version.encode())
+        if version == "0.3.6":
+            with self.assertRaisesRegex(DistributionError, "no exact support-linked companion"):
+                support.support_pin(raw, version)
+            self.assertEqual(support.support_pin(raw, version, local=True)["locks"], locks)
         workspace = {name: dict(original_lock_sha256=value) for name, value in locks.items()}
         with (tempfile.TemporaryDirectory() as directory,
-              patch.object(support, "support_files", return_value=({}, dict(product_version="0.3.5"))),
+              patch.object(support, "support_files", return_value=({}, dict(product_version=version))),
               patch.object(support, "git", return_value=raw),
               patch.object(support, "verify_package", return_value={"Cargo.lock": File(b"linked")}),
               patch.object(support, "capture_companion") as capture):
