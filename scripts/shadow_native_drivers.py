@@ -15,6 +15,7 @@ import time
 
 import native_driver_bundle as bundle
 import native_harness
+import shadow_driver_setup
 from ci_runtime import execution_environment, run_task
 from run_native_ci import MANIFEST, ROOT, RUST_CLIENTS, execute, load_tasks, source_binding, verify_coverage
 
@@ -160,7 +161,7 @@ def paired_observation(directory, selector, shared_identity, timings):
     return result
 
 
-def compare(output, first, workers, report):
+def compare(output, first, workers, report, *, overlap=False):
     if (bundle.ENVIRONMENT | {native_harness.BUILD_ENV, native_harness.TRACE_ENV}) & os.environ.keys():
         raise ValueError('the paired runner owns its fresh driver selection')
     environment = execution_environment() | {
@@ -188,20 +189,30 @@ def compare(output, first, workers, report):
         arm = report['arms'][mode] = dict(status='running', preparation_seconds=0)
         drivers = None
         shared_identity = None
-        if mode == 'shared':
+
+        def prepare():
+            nonlocal shared_identity
             arm['preparation_commands'] = []
-            drivers = bundle.prepare(directory / 'drivers', report['expected_ids'],
-                                     arm['preparation_commands'], build_path, shadow_small=True)
+            built = bundle.prepare(directory / 'drivers', report['expected_ids'],
+                                   arm['preparation_commands'], build_path, shadow_small=True)
             arm['compilation_seconds'] = compilation_times(arm['preparation_commands'], True)
-            prepared = json.loads(drivers[0].read_bytes())
+            prepared = json.loads(built[0].read_bytes())
             if set(prepared['drivers']) != set(report['expected_ids']):
                 raise ValueError('incomplete prepared bundle')
-            binary_hash = prepared['binary']['sha256']
-            shared_identity = (drivers[1], binary_hash)
+            shared_identity = (built[1], prepared['binary']['sha256'])
+            return built
+
+        def parallel(target):
+            return shadow_driver_setup.overlap(ROOT, directory, target, workers,
+                                               bound_environment, arm, prepare)
+
+        concurrent = mode == 'shared' and overlap
+        if mode == 'shared' and not concurrent:
+            drivers = prepare()
             arm['preparation_seconds'] = time.monotonic() - started
-        arm['rust_dependency_targets'] = 1 if drivers else len(RUST_CLIENTS)
+        arm['rust_dependency_targets'] = 1 if mode == 'shared' else len(RUST_CLIENTS)
         arm['tasks'] = execute(tasks, ROOT, directory, workers, 900, bound_environment, drivers,
-                               trace_drivers=True)
+                               trace_drivers=True, prepare_shared=parallel if concurrent else None)
         arm['elapsed_seconds'] = time.monotonic() - started
         verify_coverage(dict(binding=binding, manifest_sha256=manifest, tasks=arm['tasks']),
                         tasks, binding, manifest)
@@ -209,6 +220,8 @@ def compare(output, first, workers, report):
         observations[mode] = {name: paired_observation(directory / name, name, shared_identity,
                                                        arm['process_seconds'])
                               for name in report['expected_ids']}
+        if concurrent:
+            shadow_driver_setup.verify(ROOT, directory, RUST_CLIENTS, arm['dependency_inputs'])
         arm['oracle_comparisons'] = {name: observed['oracle'][ORACLE_COUNTS[name]]
                                      for name, observed in observations[mode].items()}
         arm['observations_sha256'] = {
@@ -231,7 +244,11 @@ def main():
     parser.add_argument('--first', choices=('standalone', 'shared'), default='standalone')
     parser.add_argument('--workers', type=int, choices=(1, 2, 4), default=1,
                         help='identical worker count for both arms of the comparison')
+    parser.add_argument('--overlap', action='store_true',
+                        help='build fresh Rust dependencies alongside the shared Lean driver')
     args = parser.parse_args()
+    if args.overlap and args.workers == 1:
+        parser.error('--overlap requires at least two workers')
     output = args.output.resolve()
     if output.is_relative_to(ROOT) or output.exists():
         parser.error('select a fresh output directory outside the checkout')
@@ -240,7 +257,10 @@ def main():
                   first=args.first, workers=args.workers, arms={},
                   run_id=os.environ.get('GITHUB_RUN_ID'), attempt=os.environ.get('GITHUB_RUN_ATTEMPT'))
     try:
-        compare(output, args.first, args.workers, report)
+        if args.overlap:
+            report['format'] = 'qleisli.native-driver-overlap'
+            report['version'] = 1
+        compare(output, args.first, args.workers, report, overlap=args.overlap)
         report['status'] = 'matched'
     except (KeyError, OSError, ValueError, TypeError, RuntimeError, subprocess.SubprocessError) as exc:
         report['error'] = str(exc)
