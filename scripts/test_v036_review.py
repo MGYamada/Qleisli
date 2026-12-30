@@ -2,9 +2,13 @@
 Copyright 2026 Qleisli Project Contributors. SPDX-License-Identifier: Apache-2.0
 """
 import contextlib
+import io
 import json
+from pathlib import Path
 import subprocess
+import tempfile
 import unittest
+from unittest.mock import patch
 
 import test_v033_acquisition as fixtures
 import verify_v033_acquisition as base
@@ -152,6 +156,45 @@ class PublicRead(unittest.TestCase):
 
 
 class Review(unittest.TestCase):
+    def test_cli_reads_all_six_plans_and_rechecks_the_signed_inputs(self):
+        for phase in review.PHASES:
+            for route in review.ROUTES:
+                with self.subTest(phase=phase, route=route), Fixture(phase, route) as fx, \
+                        tempfile.TemporaryDirectory() as tmp:
+                    root = Path(tmp)
+                    for target, f in fx.inputs.items():
+                        directory = root / target
+                        directory.mkdir()
+                        for source in f.root.glob("*.json"):
+                            (directory / source.name).write_bytes(source.read_bytes())
+                        (directory / "authority.pub").write_bytes(f.args.key.read_bytes())
+                        (directory / "policy.sig").write_bytes(f.args.signature.read_bytes())
+                    spec = dict(phase=phase, route=route, revisions=PINS, attempts=3, seconds=30,
+                                resources=[], policies={t: f.args.policy_sha256 for t, f in fx.inputs.items()})
+
+                    def run(*options):
+                        (root / "inputs.json").write_bytes(encode(spec))
+                        stream = io.StringIO()
+                        with patch("sys.argv", ["v036_review.py", tmp, *options]), contextlib.redirect_stdout(stream):
+                            review.main()
+                        return json.loads(stream.getvalue())
+
+                    first = run()
+                    self.assertEqual(first, review.review(fx.plan))
+                    previous = root / "previous.json"
+                    previous.write_bytes(encode(first))
+                    spec["seconds"] = 20
+                    updated = run("--previous", str(previous))
+                    self.assertEqual(updated, review.review(fx.rebuild(seconds=20), fx.plan))
+                    self.assertEqual(updated["changed"], ["/reads/seconds"])
+                    previous.write_bytes(encode(first | {"plan": updated["plan"]}))
+                    with self.assertRaisesRegex(ValueError, "inconsistent previous plan"):
+                        run("--previous", str(previous))
+                    previous.write_bytes(encode(first))
+                    spec["policies"][TARGETS[-1]] = digest(b"different")
+                    with self.assertRaisesRegex(ValueError, "untrusted acquisition policy"):
+                        run("--previous", str(previous))
+
     def test_authorizations_at_the_boundary(self):
         for route in review.ROUTES:
             for phase in review.PHASES:

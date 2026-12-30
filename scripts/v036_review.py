@@ -234,7 +234,14 @@ def main():
             policy_sha256=spec["policies"][target])
     current = plan(spec["revisions"], spec["phase"], spec["route"], docs,
                    attempts=spec["attempts"], seconds=spec["seconds"], resources=spec["resources"])
-    previous = json_object(bounded(options.previous), "previous review")["plan"] if options.previous else None
+    previous = None
+    if options.previous:
+        prior = json_object(bounded(options.previous), "previous review")
+        previous = prior.get("plan")
+        require(isinstance(previous, dict) and previous.get("format") == current["format"]
+                and encode(previous.get("version")) == encode(current["version"])
+                and previous.get("product_version") == VERSION and previous.get("release_authority") is False
+                and prior.get("plan_id") == identity(previous), "wrong or inconsistent previous plan")
     print(json.dumps(review(current, previous), indent=2, sort_keys=True))
 
 
