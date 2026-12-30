@@ -38,7 +38,7 @@
             const path_to_root = "../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../searchindex-e75875fe.js";
+            window.path_to_searchindex_js = "../searchindex-94f8b56a.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../toc-6addd5e9.js"></script>
@@ -477,7 +477,8 @@ scope. This fragment requires nonnegative constant normalized Nat
 actuals and direct named, nongeneric unitary bit providers. Calls retain
 their original token slices, scope, resolved target and mixed formal
 ordinals. Application requirements retain their origins. The comparison
-excludes Meaning obligations. The executable subset is described below.</li>
+retains direct <code>Op&lt;Bit, Turn&gt;</code> reference obligations for stage 6.
+The executable subset is described below.</li>
 <li>At most eight modules, 64 functions, 64 auxiliary declarations and 65 expression levels.
 The sum of UTF-8 path and content sizes plus one per module and one for
 the project is at most 16,384. Reserve 128 work units per such unit from
@@ -629,10 +630,65 @@ Stage 5 rejects the field read through the moved binding.</p>
 <p>This internal comparison issues no execution handle and adds no operation,
 register-view syntax or automatic cleanup rule. Its scope excludes mandatory
 source admission and the source-preservation theorem.</p>
+<h2 id="exact-meaning-and-operation-contracts"><a class="header" href="#exact-meaning-and-operation-contracts">Exact Meaning and operation contracts</a></h2>
+<p>The internal <a href="https://github.com/MGYamada/Qleisli/blob/main/lean-kernel/Protocol/SourceContracts.lean">stage 6 comparison</a>
+uses <code>Protocol.SourceContracts.check</code> with <code>finite-source-contracts-v1</code>.
+It takes an original subject and a coefficient domain selected by the caller.
+It reruns stage 5, including native acceptance of the exact request, before
+constructing its own ordered list of obligations.</p>
+<p>The <a href="https://github.com/MGYamada/Qleisli/tree/main/tests/fixtures/authoring_sessions/source-meaning-v036">example</a>
+declares a reference separately from the implementation.</p>
+<pre><code class="language-qli">unitary fn expected(q: Q&lt;Bit&gt;) -&gt; Q&lt;Bit&gt; { global_phase_eighth(q) }
+meaning Turn: Bit = reference(expected);
+unitary fn actual(q: Q&lt;Bit&gt;) -&gt; Q&lt;Bit&gt; { global_phase_eighth(q) }
+
+unitary fn guarded[const U: Op&lt;Bit, Turn&gt;](c: Q&lt;Bit&gt;, q: Q&lt;Bit&gt;) -&gt; (Q&lt;Bit&gt;, Q&lt;Bit&gt;)
+requires Controllable(U) {
+    controlled(U)(c, q)
+}
+</code></pre>
+<ul>
+<li><strong>Source.</strong> Keep the open formal premise, then check every named
+substitution, including inactive ones. Match the original formal ordinal,
+declaration, reference provider, supplier and binding path at each use.
+Compare both bodies through their source equations, including unary
+forwarding chains. Calling <code>guarded[actual]</code> requires control access.</li>
+<li><strong>Contract.</strong> Form the exact identity-encoded interface from ordered
+input and output spaces. The supported source recipes are identity, H
+and the positive eighth turn. The comparison also handles the supplied
+adjoint, controlled selection, coherent selection between a checked
+identity and H, and CNOT. Check the actual dependency, implementation,
+specification and the selected original steps with their live owner
+tokens. Reconstruct the full operator independently for each selected
+program, then require equality of every entry. A reference system of
+any finite dimension can be adjoined by tensoring both sides with its
+identity. The equality includes global phase.</li>
+<li><strong>Order.</strong> Axis zero is the selector. A unit target contributes a
+separate zero-width port with axes <code>[]</code>. Its phase is a one-by-one
+matrix. Under control this gives the diagonal <code>(1, exp(iπ/4))</code>, so
+dropping that phase changes the operation even though the target
+has no axes.</li>
+<li><strong>Coefficients.</strong> The original request keeps its <code>R_infty</code> selector.
+The evidence independently uses <code>R_infty</code> or its narrower <code>R_3</code>
+check. Every row supplies canonical <code>rinfty-sparse-v1</code> coefficients
+in row-major order. A sixteenth root fails the narrower check.
+Both modes compare with the same exact source equations. Floating
+estimates and agreement up to phase have no acceptance role.</li>
+</ul>
+<p>The profile reserves the whole stage 5 allowance plus 32,768 work units
+per Meaning premise and per selected program. It caps these counts at
+64 and 128 respectively and checks at most 16 coefficients of up to 256
+bytes per row. It declines unsupported targets, workspace operations and
+general Meaning compositions. Missing premises, omitted programs, stale
+providers, swapped axes and failed equations reject. This comparison
+returns internal evidence only. It leaves observation, general source
+preservation and mandatory admission to their separate stages.</p>
 <h2 id="history"><a class="header" href="#history">History</a></h2>
 <p>The <a href="https://github.com/MGYamada/Qleisli/issues/630">Stage 3 comparison</a>
 feeds the occurrence mapping (#631) and the
 <a href="https://github.com/MGYamada/Qleisli/issues/632">usage and access comparison</a>.
+The <a href="https://github.com/MGYamada/Qleisli/issues/633">stage 6 comparison</a>
+builds on stage 5 to check Meaning and operation contracts.
 Separate follow-ups cover mandatory admission (#636) and source preservation (#356).</p>
 <p><a href="https://github.com/MGYamada/Qleisli/issues/628">Stage 1</a> and the
 <a href="https://github.com/MGYamada/Qleisli/issues/627">nine-stage decision</a> define
