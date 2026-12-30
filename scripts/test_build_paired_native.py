@@ -11,7 +11,7 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
-from build_paired_native import (ANALYSIS_V035, CHECKER_BUILD, CHECKER_FIXTURES, COMPILER_INPUTS, POLICY, ROOT, SYSTEM_PATH,
+from build_paired_native import (ANALYSIS_V035, ANALYSIS_V036, CHECKER_BUILD, CHECKER_FIXTURES, COMPILER_INPUTS, POLICY, ROOT, SYSTEM_PATH,
                                  audit_checker, build_checker, build_pair,
                                  cli_environment, compare_symbol_sizes, copy_toolchain, link_command, link_search,
                                  link_tokens, map_archives, refuse_ambient, runtime_gmp_imports, stage_checker,
@@ -378,12 +378,23 @@ class CompilerSource(unittest.TestCase):
     def test_analysis_inputs_are_required_together_and_absent_from_historical_builds(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory) / "repository"
-            earlier = self.commit(root, self.MANIFEST, omit=ANALYSIS_V035)
+            earlier = self.commit(root, self.MANIFEST, omit=ANALYSIS_V035 + ANALYSIS_V036)
             staged = Path(directory) / "earlier"
             stage_compiler(root, earlier, staged)
             self.assertFalse((staged / "qdb").exists())
             incomplete = self.commit(root, self.MANIFEST, omit=("qdb/proof.py",))
             with self.assertRaisesRegex(BuildError, "missing compiler input: qdb/proof.py"):
+                stage_compiler(root, incomplete, Path(directory) / "incomplete")
+
+    def test_ordered_analysis_inputs_do_not_leak_into_older_relinks(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory) / "repository"
+            earlier = self.commit(root, self.MANIFEST, omit=ANALYSIS_V036)
+            stage_compiler(root, earlier, Path(directory) / "v035")
+            self.assertTrue((Path(directory) / "v035/qdb/worker.py").is_file())
+            self.assertFalse((Path(directory) / "v035/qdb/ordered.py").exists())
+            incomplete = self.commit(root, self.MANIFEST, omit=("qdb/ordered.py",))
+            with self.assertRaisesRegex(BuildError, "missing compiler input: qdb/ordered.py"):
                 stage_compiler(root, incomplete, Path(directory) / "incomplete")
 
     def test_refuses_a_commit_without_the_reviewed_gmp_setup_or_an_input(self):

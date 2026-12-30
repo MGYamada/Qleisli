@@ -4,7 +4,7 @@
 use super::{
     commands::{Failure, Report, identity, string},
     hierarchy,
-    straight::{Circuit, Kind},
+    straight::{Circuit, Kind, Profile},
 };
 use crate::{
     digest::sha256,
@@ -27,13 +27,17 @@ use std::{
     process::{Command, Stdio},
 };
 
+#[path = "obligation.rs"]
+mod obligation;
+
 pub(super) fn usage() -> &'static str {
     "Usage: qleisli debug <source-root> --entry=MODULE::FUNCTION [--nat=NAME=N]... --claim=I|Z [options]
-       qleisli debug <source-root> --qlt-report=FILE --case=ID [--qrate] [--format=json]
+       qleisli debug <source-root> --qlt-report=FILE --case=ID [--qrate] [--doc] [--format=json]
        qleisli debug --artifact=FILE --request=FILE --edition=2026 --claim=I|Z [options]
 Experimental QDB. Options: --format=json --lean-kernel=PATH --qptl=DIR --expect-obligation=SHA256
+  --exact [--replay=REPORT] compares ordered entries offline. Add --qptl=DIR for Lean replay.
   --method=direct|enumerate | --replay=REPORT | --thinking --codex=ABSOLUTE_PATH
-Only --thinking starts live gpt-6-luna proposal search. Without --qptl, report the reconstructed obligation only."
+Only --thinking starts live gpt-6-luna proposal search. Without --exact or --qptl, report the reconstructed obligation only."
 }
 fn invalid() -> Failure {
     Failure("usage", usage().into())
@@ -189,7 +193,7 @@ pub(super) fn execute(args: &[OsString]) -> Result<Report, Failure> {
             {
                 return Err(invalid());
             }
-        } else if matches!(arg, "--thinking" | "--format=json") {
+        } else if matches!(arg, "--thinking" | "--exact" | "--format=json") {
             if !flags.insert(arg) {
                 return Err(invalid());
             }
@@ -205,6 +209,7 @@ pub(super) fn execute(args: &[OsString]) -> Result<Report, Failure> {
         .remove("claim")
         .filter(|v| matches!(*v, "I" | "Z"))
         .ok_or_else(invalid)?;
+    let exact = flags.contains("--exact");
     let live = flags.contains("--thinking");
     let qptl = options.remove("qptl");
     let codex = options.remove("codex");
@@ -213,14 +218,15 @@ pub(super) fn execute(args: &[OsString]) -> Result<Report, Failure> {
     let method = options.remove("method");
     if live != codex.is_some()
         || (live as usize + replay.is_some() as usize + method.is_some() as usize) > 1
-        || (live || replay.is_some() || method.is_some()) && qptl.is_none()
+        || (exact && (live || method.is_some()))
+        || (!exact && (live || replay.is_some() || method.is_some()) && qptl.is_none())
         || method.is_some_and(|m| !matches!(m, "direct" | "enumerate"))
     {
         return Err(invalid());
     }
     let path = Kernel::select_executable(options.remove("lean-kernel").map(Path::new))?;
     let paradigm = CoefficientParadigm::R3;
-    let (checked, subject) = if let Some(dir) = root {
+    let (checked, subject, source_map) = if let Some(dir) = root {
         let entry = options.remove("entry").ok_or_else(invalid)?;
         let project =
             Project::load_detailed_with_policy(dir, SourcePolicy::default()).map_err(|e| {
@@ -236,9 +242,14 @@ pub(super) fn execute(args: &[OsString]) -> Result<Report, Failure> {
         let selection = program
             .instantiate(entry, nat, BTreeMap::new())
             .map_err(|e| Failure::selection(e, &program, &project, entry, Some(claim)))?;
-        let (checked, id, ..) =
+        let ((checked, id, ..), source) =
             hierarchy::checked_source(&selection, &path, &project.root, paradigm)?;
-        (checked, identity(&id))
+        let source_map = if exact {
+            obligation::source_map(&source, &project.root)?
+        } else {
+            Value::Null
+        };
+        (checked, identity(&id), source_map)
     } else {
         if !nat.is_empty() || options.remove("edition") != Some("2026") {
             return Err(invalid());
@@ -255,17 +266,31 @@ pub(super) fn execute(args: &[OsString]) -> Result<Report, Failure> {
             ("coefficient_paradigm", string("R_3")),
             ("source_map", Value::Null),
         ]);
-        (checked, subject)
+        (checked, subject, Value::Null)
     };
     if !options.is_empty() {
         return Err(invalid());
     }
-    let c = Circuit::decode(&checked, true)?;
+    let profile = if exact {
+        Profile::OrderedOutputs
+    } else {
+        Profile::FixedOutputs
+    };
+    let c = Circuit::decode(&checked, profile)?;
     let width = c.layout.len();
     if width != 1 && claim != "I" {
         return Err(invalid());
     }
     let layers = word(&c)?;
+    if exact {
+        let job = obligation::Job {
+            native: &path,
+            qptl,
+            expected,
+            replay,
+        };
+        return job.run(&checked, subject, source_map, claim, &c.layout, &layers);
+    }
     let nodes = layers.len() * 2 * width;
     let obligation = Value::object([
         ("subject", subject),
@@ -324,7 +349,7 @@ pub(super) fn execute(args: &[OsString]) -> Result<Report, Failure> {
             },
         ),
     ]);
-    let data = worker(&input)?;
+    let data = worker(&input, WORKER)?;
     if data.field("obligation_sha256")?.text()? != digest {
         return Err(super::Error::StaleSubject.into());
     }
@@ -374,9 +399,9 @@ const WORKER: &str = concat!(
     "\n",
     include_str!("../worker.py")
 );
-fn worker(input: &Value) -> Result<Value, Failure> {
+fn worker(input: &Value, script: &str) -> Result<Value, Failure> {
     let mut child = Command::new("python3")
-        .args(["-I", "-S", "-c", WORKER])
+        .args(["-I", "-S", "-c", script])
         .env_remove("CODEX_API_KEY")
         .env_remove("OPENAI_API_KEY")
         .stdin(Stdio::piped())

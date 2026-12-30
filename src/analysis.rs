@@ -16,11 +16,15 @@ pub mod commands;
 #[path = "../qdb/src/debug.rs"]
 mod debug;
 mod hierarchy;
+#[path = "../qcp/src/measurement.rs"]
+mod measurement;
 mod simulation;
 mod straight;
 mod suite;
 #[path = "../qcp/src/target.rs"]
 mod target;
+#[path = "../qlt/src/language.rs"]
+mod test_language;
 mod uncompute;
 
 #[path = "../qcp/src/logical.rs"]

@@ -3,8 +3,10 @@
 
 use super::{
     Error,
-    commands::{Failure, Report, identity, string},
-    identify, qcp,
+    commands::{Failure, string},
+    identify,
+    measurement::{Measurement, Metrics as Quantities},
+    qcp, target,
 };
 use crate::{
     contract::{DEFAULT_EXACT_WORK, exact::Budget},
@@ -220,11 +222,12 @@ pub(super) fn checked_source(
     path: &Path,
     root_dir: &Path,
     paradigm: CoefficientParadigm,
-) -> Result<Checked, Failure> {
+) -> Result<(Checked, ElaboratedProgram), Failure> {
     let source = selection
         .elaborate_with_sparse_phases()
         .map_err(|e| Failure::source(e, selection.program(), root_dir))?;
-    check_elaborated(&source, path, root_dir, paradigm)
+    let checked = check_elaborated(&source, path, root_dir, paradigm)?;
+    Ok((checked, source))
 }
 
 fn check_elaborated(
@@ -288,8 +291,8 @@ pub(super) fn profile(
     path: &Path,
     root_dir: &Path,
     paradigm: CoefficientParadigm,
-    target: bool,
-) -> Result<Report, Failure> {
+    model: Option<target::Model>,
+) -> Result<Measurement, Failure> {
     let (checked, id, steps, call_sites) = check_elaborated(source, path, root_dir, paradigm)?;
     let mut budget = Budget::new(qcp::MAX_WORK).observed("qcp_logical");
     let m = measure(&checked, &mut budget).map_err(|failure| {
@@ -313,7 +316,7 @@ pub(super) fn profile(
     let used = qcp::MAX_WORK - budget.remaining();
     let c = m.total;
     let summary = format!(
-        "{} ({PROFILE})\ncoefficient paradigm: {}\nlogical width: {}\nprimitive operations: {} ({} stored)\ncontrols: {}\ndefinition calls: {} ({} direct source calls in entry)\nrepetitions: {} ({} iterations)\ncompact definitions: {}\nanalysis work: {used}/{}\ntarget T count: unavailable without decomposition\n",
+        "{} ({PROFILE})\ncoefficient paradigm: {}\nlogical width: {}\nprimitive operations: {} ({} stored)\ncontrols: {}\ndefinition calls: {} ({} direct source calls in entry)\nrepetitions: {} ({} iterations)\ncompact definitions: {}\nanalysis work: {used}/{}\n",
         id.entry,
         paradigm.as_str(),
         m.width,
@@ -327,16 +330,21 @@ pub(super) fn profile(
         m.definitions,
         qcp::MAX_WORK
     );
-    let data = Value::object([
-        ("profile", string(PROFILE)),
-        ("assurance", string("structural_measurement")),
-        ("subject", identity(&id)),
-        ("logical_width", Value::Number(m.width as u64)),
-        ("primitive_operations", Value::Number(c.primitives)),
+    let counts = Quantities::from([
+        ("logical_width", m.width as u64),
+        ("primitive_operations", c.primitives),
         (
             "stored_primitive_operations",
-            Value::Number(m.stored_primitives.len() as u64),
+            m.stored_primitives.len() as u64,
         ),
+        ("controls", c.controls),
+        ("definition_calls", c.calls),
+        ("entry_source_call_sites", call_sites as u64),
+        ("repetitions", c.repeats),
+        ("iterations", c.iterations),
+        ("compact_definitions", m.definitions as u64),
+    ]);
+    let details = Value::object([
         ("stored_primitives", Value::Array(m.stored_primitives)),
         (
             "stored_definition_counts",
@@ -346,26 +354,17 @@ pub(super) fn profile(
                     .map(|(tag, count)| (tag, Value::Number(count))),
             ),
         ),
-        ("controls", Value::Number(c.controls)),
-        ("definition_calls", Value::Number(c.calls)),
-        ("entry_source_call_sites", Value::Number(call_sites as u64)),
-        ("repetitions", Value::Number(c.repeats)),
-        ("iterations", Value::Number(c.iterations)),
-        ("compact_definitions", Value::Number(m.definitions as u64)),
-        ("work_used", Value::Number(used as u64)),
-        ("work_limit", Value::Number(qcp::MAX_WORK as u64)),
-        ("target_t_count", Value::Null),
-        ("target_t_count_reason", string("no target decomposition")),
     ]);
-    let mut report = Report {
-        ok: true,
+    let target = model.map(|m| (m, target::map(&checked, &id, m)));
+    Ok(Measurement {
+        subject: id,
+        profile: PROFILE,
+        counts,
+        details,
+        work_used: used,
         summary,
-        data,
-    };
-    if target {
-        super::target::attach(&mut report, &checked)?;
-    }
-    Ok(report)
+        target,
+    })
 }
 
 #[cfg(test)]

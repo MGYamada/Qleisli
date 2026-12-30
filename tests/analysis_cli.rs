@@ -1,6 +1,9 @@
 //! Untrusted CLI observations on freshly checked subjects.
 // Copyright 2026 Qleisli Project Contributors. SPDX-License-Identifier: Apache-2.0.
 mod common;
+#[path = "analysis_cli/v036.rs"]
+#[doc = include_str!("fixtures/authoring_sessions/analysis-v036/README.md")]
+mod v036;
 use common::{SourceRoot, run_cli_report};
 use std::{fs, path::Path, process::Command};
 

@@ -35,7 +35,7 @@ pub fn compare_permutation(
         expected,
         basis,
         Reference::Permutation(table),
-        work_limit,
+        &mut Budget::new(work_limit).observed("qlt_comparison"),
     )
 }
 
@@ -55,22 +55,23 @@ pub fn compare_dft(
         expected,
         basis,
         Reference::Dft(dimension),
-        work_limit,
+        &mut Budget::new(work_limit).observed("qlt_comparison"),
     )
 }
 
-enum Reference<'a> {
+pub(super) enum Reference<'a> {
     Permutation(&'a [u16]),
     Dft(u32),
 }
 
-fn compare(
+pub(super) fn compare(
     subject: &CheckedSubject,
     expected: &SubjectIdentity,
     basis: &BasisType,
     reference: Reference<'_>,
-    work_limit: usize,
+    budget: &mut Budget,
 ) -> Result<Observation<Assertion>, Error> {
+    let work_limit = budget.remaining();
     subject.require(expected)?;
     let program = &subject.program;
     let bits = basis.bits().map_err(exact_error)?;
@@ -92,10 +93,9 @@ fn compare(
         ));
     }
     let dim = 1 << bits;
-    let mut budget = Budget::new(work_limit).observed("qlt_comparison");
     let (expected_matrix, reference, profile) = match reference {
         Reference::Permutation(table) => {
-            let (matrix, id) = permutation(dim, table, &mut budget)?;
+            let (matrix, id) = permutation(dim, table, budget)?;
             (matrix, id, PROFILE)
         }
         Reference::Dft(n) => {
@@ -106,10 +106,10 @@ fn compare(
             }
             let mut id = Identity::new("qleisli.analysis.positive-dft.v1");
             id.add(&n.to_be_bytes());
-            (dft(dim, &mut budget)?, id, DFT_PROFILE)
+            (dft(dim, budget)?, id, DFT_PROFILE)
         }
     };
-    let actual = contract::function::verified_meaning(program, &interface.input, &mut budget)
+    let actual = contract::function::verified_meaning(program, &interface.input, budget)
         .map_err(exact_error)?;
     if actual.rows() != dim || actual.cols() != dim {
         return Err(Error::Unsupported(
@@ -136,6 +136,39 @@ fn compare(
         work_used: work_limit - budget.remaining(),
         result,
     })
+}
+
+/// An independent reference sanity check. There is no Qleisli subject.
+pub(super) fn dft_product(
+    a: u32,
+    b: u32,
+    n: u32,
+    budget: &mut Budget,
+) -> Result<(Assertion, String), Error> {
+    if a != b || b != n {
+        return Err(Error::InvalidReference(
+            "DFT product and identity dimensions differ",
+        ));
+    }
+    let dim = n as usize;
+    let left = dft(dim, budget)?;
+    let right = dft(dim, budget)?;
+    let product = left
+        .adjoint(budget)
+        .and_then(|m| m.compose(&right, budget))
+        .map_err(|_| Error::WorkLimit)?;
+    budget.charge(dim * dim).map_err(|_| Error::WorkLimit)?;
+    let expected = Matrix::identity(dim).map_err(|_| Error::WorkLimit)?;
+    let basis = if dim == 1 {
+        BasisType::Unit
+    } else {
+        BasisType::Bits(dim.trailing_zeros())
+    };
+    let mut id = Identity::new("qlt.reference.dft-product.v1");
+    id.add(&n.to_be_bytes());
+    let result = contract::equation_counterexample(&product, &expected, &basis, &basis)
+        .map_or(Assertion::Passed, Assertion::Failed);
+    Ok((result, id.finish()))
 }
 
 fn exact_error(error: ContractError) -> Error {

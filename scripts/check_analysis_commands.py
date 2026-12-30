@@ -46,7 +46,14 @@ def main():
     driver = Path(os.environ.get('QLEISLI_BIN', ROOT / 'target/debug/qleisli')).resolve(strict=True)
     tools = Path(os.environ.get('QLEISLI_ANALYSIS_BIN', ROOT / 'bin')).resolve(strict=True)
     example = CASES.parent / 'analysis-v035/first-source'
+    current = CASES.parent / 'analysis-v036/first-source'
     cases = [
+        ('qdb', 'debug', current, ['--entry=main::crossed', '--claim=I', '--exact'],
+         {'status': 'counterexample', 'assurance': 'exact_comparison'}),
+        ('qcp', 'profile', current, ['--entry=main::distant', '--target=clifford-t-line'],
+         {'target_t_count': 1, 'controls': 1}),
+        ('qlt', 'test', current, [], {'passed': 8}),
+        ('qlt', 'test', current, ['--doc'], {'passed': 1}),
         ('qdb', 'debug', example, ['--entry=main::hh', '--claim=I'], {'status': 'inconclusive'}),
         ('qcp', 'profile', example, ['--entry=main::hct', '--target=clifford-t'], {'target_t_count': 1}),
         ('qlt', 'test', 'first-source', [], {'passed': 2}),
@@ -75,7 +82,11 @@ def main():
                 raise SystemExit(f'Unexpected {tool} observation: {report!r}')
             if tool == 'qlt':
                 files = list(dict.fromkeys(case['file'] for case in report['result']['cases']))
-                if files != [p.relative_to(CASES / folder).as_posix() for p in suites[folder]]:
+                if folder == current:
+                    paths = ['main.qli'] if '--doc' in options else ['tests/cost.qlt']
+                else:
+                    paths = [p.relative_to(CASES / folder).as_posix() for p in suites[folder]]
+                if files != paths:
                     raise SystemExit(f'Unexpected test discovery order: {files!r}')
             print(tool, folder, *options, "matched the driver")
 

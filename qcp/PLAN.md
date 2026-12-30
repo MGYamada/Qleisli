@@ -35,6 +35,11 @@ coherent tables and computed scopes use checked Raw actions. Explicit
 `--lifetimes` uses the same scheduling rules for the
 [bounded workspace traces](../tests/fixtures/authoring_sessions/analysis-v034/README.md).
 
+The [line-layout replay](../tests/fixtures/authoring_sessions/analysis-v036/README.md)
+compares `--target=clifford-t-line` with the fully connected model,
+checks the emitted gates on all inputs of a four-wire routing case and
+exercises the same budgets in QLT.
+
 ## Release sequence
 
 The [v0.3.2 profile](../docs/src/reference/packages-and-artifacts.md#qcp-metrics-and-qdb-handoff)

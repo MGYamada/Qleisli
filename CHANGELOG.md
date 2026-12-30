@@ -6,6 +6,14 @@ development milestones from the scope of their evidence.
 
 ## Unreleased
 
+- Add bounded parameter ranges, `--doc` and QCP-backed `cost` assertions
+  to QLT. Profile adjacent CNOT routing and unit-time schedules with
+  `--target=clifford-t-line`. The [shared examples](tests/fixtures/authoring_sessions/analysis-v036/README.md)
+  include a failing resource budget and the emitted layout.
+- Add `qleisli debug --exact` for ordered phase and axis diagnostics,
+  source and IR navigation, and optional Lean replay of equalities and
+  unequal entries in the pinned QPTL environment.
+
 - Add [twelve finite corpus examples](corpus/authoring/phase-and-workspace/README.md)
   with independent references and twelve type-correct faults. Repeat
   `--case` in the corpus runner to check several examples together.

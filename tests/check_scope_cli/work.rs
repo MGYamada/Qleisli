@@ -695,9 +695,11 @@ fn expensive_expansion_is_scoped_even_near_the_project_ceiling() {
     ignore = "native-kernel gate: requires QLEISLI_KERNEL"
 )]
 fn contract_requests_and_work_refusals_belong_to_the_original_caller() {
-    let gates = (0..12)
-        .map(|i| format!("h(excl q[{}]); ", i % 6))
-        .collect::<String>();
+    use std::fmt::Write as _;
+    let mut gates = String::new();
+    for i in 0..12 {
+        write!(&mut gates, "h(excl q[{}]); ", i % 6).unwrap();
+    }
     let root = SourceRoot::new(&format!(
         "unitary fn one(q: Q<Bits<6>>) -> Q<Bits<6>> {{ {gates}q }}
 unitary fn two(q: Q<Bits<6>>) -> Q<Bits<6>> {{ {gates}q }}

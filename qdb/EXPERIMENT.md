@@ -29,7 +29,7 @@ target/debug/qleisli test tests/fixtures/authoring_sessions/analysis-v033/simula
 
 To investigate a failed numerical test, save the JSON from `qleisli test`
 and select its `case_id` with `qleisli debug ROOT --qlt-report=FILE --case=ID`.
-The same source, test root and optional `--qrate` selection are required.
+Repeat the source and any `--qrate` and `--doc` selections.
 The debugger reruns the original tests through ordinary acceptance and
 compares the full case. Its assurance remains a floating-point observation.
 Select a numerical mismatch. The debugger identifies missing cases, passing
@@ -41,13 +41,69 @@ instance or the explicit `--artifact=FILE --request=FILE --edition=2026`
 pair. With `--entry` the source judgment checks every loaded declaration.
 Concrete checks follow the entry, its dependencies and their evidence, as
 in QLT and QCP. QDB traverses implementation definitions in port order, tracking
-ownership rearrangements and rejecting an unmatched final permutation.
+ownership rearrangements. The search path rejects an unmatched final permutation.
 The proof profile accepts one or two separate Bit ports, no assumptions,
 and R₃ identity, H, X and Z layers. A one-wire H-Z-H sequence can represent X.
 Products are written in matrix order, with the rightmost layer acting first.
 The independent claim is identity, or Z on one bit. A two-bit product of
 length m costs 4m nodes including the target. The replay ceiling is 8,192.
 Unsupported shapes, including other basis trees, receive no proof.
+
+## Ordered replay
+
+Use `--exact` to compare a checked word and its final output order with
+an independent claim. The command runs locally. It cannot be combined
+with `--thinking`, `--codex` or `--method`. The
+[worked examples](../tests/fixtures/authoring_sessions/analysis-v036/README.md)
+include both a sign change and a swap.
+
+```sh
+example=tests/fixtures/authoring_sessions/analysis-v036/first-source
+report=$(mktemp)
+target/debug/qleisli debug "$example" --entry=main::crossed --claim=I --exact --format=json > "$report"
+target/debug/qleisli debug "$example" --entry=main::crossed --claim=I --exact --replay="$report"
+```
+
+The draft `qdb.ordered.v1` obligation records the exact claim, ordered
+interface, native request, checked subject, implementation word and output
+layout. It also records identities for definitions, hierarchy proofs,
+source and standard library when available, the proof worker and its
+environment pin. `obligation_sha256` covers that object. Supply
+`--expect-obligation=SHA256` to refuse a changed input before proof work.
+
+`source_map.entry` identifies the original declaration name. The first
+64 entry steps carry available source coordinates, including callees.
+Columns count Unicode scalar values starting at one. The IR pointer locates
+the root body in the checked definition table. Source steps support navigation
+without asserting a one-to-one correspondence with lowered gates. For a
+native-checked `--artifact=FILE --request=FILE --edition=2026` pair the
+report uses a null source map and retains the IR pointer.
+
+The host evaluates each wire in exact R₃ arithmetic and combines the two
+matrices with the first wire as the low axis. The replay bound permits
+4,096 one-wire factors, each charging 16 units, and at most one 16-entry
+tensor product. A rewire changes the output row index only.
+`comparison.witness` records the requested coordinates, the row before
+the final rewire, and both exact values. QDB distinguishes a global
+minus sign, an output permutation that alone accounts for the difference,
+and other entry discrepancies. This classification uses the full matrix.
+
+For a Lean run, supply the same `--qptl=DIR` on both commands above.
+The embedded offline worker independently calculates signed integer
+numerators and a common power of √2. It rebuilds the checked equality
+or a theorem for the differing entry, including the output swap when
+present. The latter proves both values and their inequality. QPTL's
+Hadamard-square theorem supplies the coefficient relation. The axiom
+audit below applies. The proof covers the regenerated QPTL statement.
+The host decoding, whole-matrix fault classification and source map
+remain observations. An unavailable environment or failed tactic
+leaves the proof inconclusive even when the host found a difference.
+
+Replay compares the reconstructed goal, witness and entire result with
+the saved report. It reruns Lean for a proof report. A proof cannot be
+downgraded to a host-only observation on replay. A changed input, witness,
+proof digest or dependency refuses replay. Saved report text never
+becomes a Lean expression or executable code.
 
 ## Optional local proof environment
 
