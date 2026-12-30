@@ -235,6 +235,37 @@ class CandidateStudy(unittest.TestCase):
         result = self.simulate(case, mode, prior)
         return self.save(dest, result, timings, int(result["status"] == "inconclusive"))
 
+    def test_offline_audit_uses_all_controls_and_never_launches_or_replays_a_provider(self):
+        candidate.prepare(self.args, self.build)
+        self.args.audit_controls = self.args.reports.parent/"checked.json"
+        with patch.object(compare, "trial", side_effect=AssertionError), \
+                patch.object(fresh, "audit", side_effect=lambda checked, *_: {"scripts": checked}):
+            candidate.audit_controls(self.args, self.build)
+            with self.assertRaisesRegex(ValueError, "new offline audit"):
+                candidate.audit_controls(self.args, self.build)
+        audit = records.read(self.args.audit_controls)
+        self.assertEqual(audit["controls_sha256"], worker.checksum(self.args.reports/"controls.json"))
+        self.assertEqual(set(audit["outcomes"]), {"direct", "enumerate"})
+        for method in audit["outcomes"].values():
+            self.assertEqual(sum(method.values()), len(compare.ALL_CASES))
+        linked = {name for script in audit["fresh"]["scripts"].values() for name in script["trials"]}
+        self.assertTrue({"positive-enumerate.json", "flip-2.json", "flip-4.json"} <= linked)
+        self.assertFalse(any((self.args.reports/name).exists()
+                             for name in ("launch-plan.json", "live.json", "summary.json")))
+
+    def test_controls_must_still_match_after_fresh_replay(self):
+        candidate.prepare(self.args, self.build)
+        self.args.audit_controls = self.args.reports.parent/"checked.json"
+
+        def alter(*_):
+            capture = self.args.reports/"negative-enumerate.json"
+            capture.write_bytes(capture.read_bytes() + b" ")
+            return {"scripts": {}}
+
+        with patch.object(fresh, "audit", side_effect=alter), self.assertRaisesRegex(ValueError, "changed capture"):
+            candidate.audit_controls(self.args, self.build)
+        self.assertFalse(self.args.audit_controls.exists())
+
     def test_complete_comparison_and_offline_audit(self):
         candidate.prepare(self.args, self.build)
         candidate.live(self.args, self.build)
@@ -349,6 +380,14 @@ class CandidateStudy(unittest.TestCase):
 
 
 class Experiment(unittest.TestCase):
+    def test_new_release_cannot_run_or_replay_the_paid_study(self):
+        with patch.object(candidate, "RELEASE", "0.3.6"), \
+                patch.object(candidate, "checkout", side_effect=AssertionError):
+            for action in ("thinking", "replay"):
+                args = SimpleNamespace(thinking=action == "thinking", replay=action == "replay")
+                with self.subTest(action=action), self.assertRaisesRegex(ValueError, "synchronized 0.3.5"):
+                    candidate.identity(args)
+
     def test_survey_scope_and_unsupported_entries(self):
         first = (SURVEY / "first-main.qli").read_text()
         self.assertIn("adjoint(turn)(a, b)", first)

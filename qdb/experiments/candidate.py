@@ -1,4 +1,4 @@
-"""Run or replay the fixed v0.3.5 #457 comparison on a clean candidate."""
+"""Audit offline QDB controls or run the fixed v0.3.5 #457 comparison."""
 # Copyright 2026 Qleisli Project Contributors. SPDX-License-Identifier: Apache-2.0.
 import argparse
 from collections import Counter
@@ -22,7 +22,8 @@ def write(path, data):
 
 
 def identity(args):
-    require(RELEASE == "0.3.5", "the candidate study requires synchronized 0.3.5 sources")
+    require(RELEASE == "0.3.5" or (RELEASE == "0.3.6" and not (args.thinking or args.replay)),
+            "the live study and its replay require synchronized 0.3.5 sources")
     checkout(args.commit)
     version = subprocess.run([args.binary, "debug", "--version"], stdin=subprocess.DEVNULL,
                              capture_output=True, check=True, timeout=30).stdout.strip()
@@ -133,6 +134,35 @@ def live(args, build):
             print(worker.canonical(summary), flush=True)
 
 
+def control_trials(reports):
+    trials = [(case, f"{case}-{mode}.json", records.report(reports/f"{case}-{mode}.json", mode))
+              for case in compare.ALL_CASES for mode in ("direct", "enumerate")]
+    trials.extend((case, f"{case}.json", records.report(reports/f"{case}.json", "direct"))
+                  for case in ("flip-2", "flip-4"))
+    return trials
+
+
+def audit_controls(args, build):
+    """Check the two deterministic methods without opening a live or replay capture."""
+    target = args.audit_controls
+    require(not target.exists(), "use a new offline audit file")
+    manifest = args.reports/"controls.json"
+    digest = worker.checksum(manifest)
+    load_preparation(args, build)
+    trials = control_trials(args.reports)
+    lean, path = environment()
+    checked = fresh.audit(fresh.collect(trials, args.inputs), lean, path)
+    require(identity(args) == build, "candidate changed during offline audit")
+    load_preparation(args, build)
+    require(worker.checksum(manifest) == digest, "control manifest changed during offline audit")
+    outcomes = {mode: dict(Counter(r["status"] for case, _, r in trials
+                                   if r["mode"] == mode and case in compare.ALL_CASES))
+                for mode in ("direct", "enumerate")}
+    write(target, dict(format="qdb.offline-controls", version=1, build=build, controls_sha256=digest,
+                       outcomes=outcomes, fresh=checked))
+    print(worker.canonical(dict(offline=True, outcomes=outcomes, scripts=len(checked["scripts"]))))
+
+
 def replay(args, build):
     reports, timings = args.reports, {}
     baselines = load_preparation(args, build)
@@ -155,10 +185,7 @@ def replay(args, build):
         output.mkdir(parents=True)
     require(not (output/"summary.json").exists() and not any(output.glob("*-replay-*.json")),
             "use a new --replay-output directory for another offline check")
-    trials = [(case, f"{case}-{mode}.json", records.report(reports/f"{case}-{mode}.json", mode))
-              for case in compare.ALL_CASES for mode in ("direct", "enumerate")]
-    trials.extend((case, f"{case}.json", records.report(reports/f"{case}.json", "direct"))
-                  for case in ("flip-2", "flip-4"))
+    trials = control_trials(reports)
     skipped = []
     for (case, _), name in zip(PLAN, expected, strict=True):
         if name not in names or name in summary["unknown_usage"] or name in summary["not_launched"]:
@@ -196,11 +223,17 @@ def main():
     action.add_argument("--thinking", action="store_true",
                         help="opt in to the fixed 30-launch high-effort gpt-6-luna study")
     action.add_argument("--replay", action="store_true", help="repeat checked proposals offline")
+    action.add_argument("--audit-controls", type=Path, metavar="FILE",
+                        help="freshly replay deterministic controls only, writing a new external file")
     parser.add_argument("--replay-output", type=Path, help="new output directory for offline replay")
     args = parser.parse_args()
     args.binary = args.binary.resolve(strict=True)
     require(Path.cwd().resolve() == ROOT, "run from the repository root")
     require(not args.reports.resolve().is_relative_to(ROOT), "use an external report directory")
+    if args.audit_controls:
+        require(not args.audit_controls.resolve().is_relative_to(ROOT)
+                and not args.audit_controls.resolve().is_relative_to(args.reports.resolve()),
+                "write the offline audit outside both checkout and captures")
     if args.replay_output:
         require(args.replay and not args.replay_output.resolve().is_relative_to(ROOT),
                 "--replay-output needs --replay and a new external directory")
@@ -209,6 +242,8 @@ def main():
         live(args, build)
     elif args.replay:
         replay(args, build)
+    elif args.audit_controls:
+        audit_controls(args, build)
     else:
         prepare(args, build)
 

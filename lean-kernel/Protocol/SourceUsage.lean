@@ -26,7 +26,7 @@ def original {s} (d : SourceJudgment.Derivation s) (i : Fin d.catalogue.records.
   let body := d.catalogue.records[i.val]'i.isLt
   ⟨body.id,body.definition.original.envelope.parsedHeader.effect,(d.catalogue.all.get i).inferredEffect⟩
 
-private def reserve {s} (d : SourceJudgment.Derivation s) (events : List StructuralLowering.Event) : Nat :=
+def reserve {s} (d : SourceJudgment.Derivation s) (events : List StructuralLowering.Event) : Nat :=
   512 * 4096 + 1024 * (d.rows.length + 1) + 4096 * (events.length + 1)
 
 private def links {s} (d : SourceJudgment.Derivation s) (events : List StructuralLowering.Event)

@@ -29,7 +29,7 @@ PARENTS = {"candidate": 0, "public": 1, "pair": 2, "installed": 3}
 
 
 def namespace(version):
-    require(version in ("0.3.3", "0.3.4", "0.3.5"), "unreviewed acquisition release")
+    require(version in ("0.3.3", "0.3.4", "0.3.5", "0.3.6"), "unreviewed acquisition release")
     return "qleisli-v" + version.replace(".", "") + "-acquisition"
 
 
@@ -48,7 +48,7 @@ def natural(value):
 
 
 def check_pair(policy, phase, route, target):
-    """Require an independently selected v0.3.5 operation, route and native host."""
+    """Require an independently selected published pair operation, route and native host."""
     require(phase in ("pair_initial", "pair_replay", "installed") and route in ("crates_io", "prebuilt")
             and target in TARGETS, "unsupported published pair selection")
     companion = MUSL if target == GNU and route == "prebuilt" else target
@@ -78,11 +78,14 @@ def check_policy(policy, version, *, published=False, pair=None):
     require(route in routes, "route does not match acquisition stage")
     target, companion = policy["target"], policy["companion_target"]
     if pair is not None:
-        require(version == "0.3.5" and published is False, "ambiguous acquisition profile")
+        require(version in ("0.3.5", "0.3.6") and published is False, "ambiguous acquisition profile")
         check_pair(policy, *pair)
-    elif version == "0.3.5":
+    elif version in ("0.3.5", "0.3.6"):
         expected = "public" if published else "candidate"
-        require(stage == expected and target == companion, f"only native v0.3.5 {expected} trials are supported")
+        require(stage == expected and target == companion, f"only native v{version} {expected} trials are supported")
+    if version == "0.3.6":
+        require(policy["max_offline_seconds"] == 86_400,
+                "wrong offline lifetime for the selected stage")
     require(target in TARGETS and ((target == GNU and companion == MUSL)
             or (target == companion and (target != GNU or route != "prebuilt"))),
             "unsupported package and companion targets")
@@ -238,6 +241,9 @@ def signed_inputs(args, *, version, published=False, pair=None):
     now = int(time.time())
     check_window(snapshot, 1 if policy["stage"] == "installed" else 2, policy, now)
     check_window(revocations, 1, policy, now)
+    if version == "0.3.6":
+        require(all(r["expires_at"] - r["issued_at"] <= 86_400 for r in (snapshot, revocations)),
+                "record validity exceeds the rehearsal limit")
     check_compatibility(bounded(args.records / "compatibility.json"), snapshot, version)
     exact_keys(snapshot["executables"], EXECUTABLES, "pair executables")
     ids = [file_id(v) for v in snapshot["executables"].values()]

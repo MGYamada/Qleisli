@@ -215,7 +215,7 @@ def named {s} (d : SourceJudgment.Derivation s) (caller : DefId)
       let some n := ns.lookup key | throw .invalid
       require (n.constant ≥ 0 && n.constant ≤ 4294967295 && n.coefficients.all (· == 0))
       bindings := {bindings with naturals := bindings.naturals ++ [(f.name,n.constant.toNat)]}
-    | .operation ["Bit"] =>
+    | .operation ["Bit"] | .operation ["Bit",",",_] =>
       let some provider := ops.lookup key | throw .invalid
       bindings := {bindings with providers := bindings.providers ++ [(f.name,provider)]}
     | _ => throw .unsupported

@@ -500,7 +500,11 @@ not authorized by this rule.
 ## Reviewable current proof records
 
 Run `bash scripts/validate_local.sh records "$BASE_SHA"` in a clean disposable
-checkout. Supply a distinct exact ancestor for cumulative size, fixture and
+checkout whose directory name is exactly `Qleisli`. The registry records
+the final directory name for the source audit. The [record verifier](../../scripts/check_initial_guarantees.py)
+checks it after both Lean builds. For concurrent worktrees, use separate
+parent directories such as `/tmp/review-A/Qleisli` and `/tmp/review-B/Qleisli`.
+Supply a distinct exact ancestor for cumulative size, fixture and
 reference checks. This path works even when the current schema records are
 stale. It builds both Lean packages before the fixed verifier runs.
 The producer runs the full reductions and fixed protected-output comparisons before
@@ -522,6 +526,9 @@ or close an Issue. Review and apply its patch, then run ordinary required CI on
 the resulting commit. Local resource failures remain failed observations.
 
 ## Optional native test-driver consolidation
+
+The [v0.3.6 timing observations](native-baseline-v036.md) separate
+ordinary hosted job times from local driver measurements.
 
 The experimental `run_native_ci.py --shared-drivers` option implements the
 bounded driver slice of [#223](https://github.com/MGYamada/Qleisli/issues/223).
@@ -578,6 +585,32 @@ files, all reported decisions and independent oracle results. It verifies
 each binary against its own build and the observation companion against
 that arm's bindings before comparing the two arms. A missing or changed
 trace, oracle mismatch or incomplete test fails the experiment.
+
+### Overlapping the two builds locally
+
+Add `--overlap` only to the paired experiment. Use two or four workers
+and an offline Cargo cache. The shared arm starts an empty library crate
+depending on the checkout while Lean compiles the driver bundle. Cargo
+gets one fewer job than the worker count. Both builds run inside the
+measured preparation interval. All six Rust clients must still compile
+and run in that invocation. The runner checks each manifest and compares
+the lock graphs after removing just the named root package. It verifies
+the setup inputs again after execution. Neither the empty crate nor a
+successful preparation counts as an executed comparison.
+
+```sh
+for first in shared standalone; do
+  python3 scripts/shadow_native_drivers.py --workers 4 --overlap \
+    --first "$first" --output "$qleisli_validation_dir/overlap-$first" || exit 1
+done
+```
+
+These reports use `qleisli.native-driver-overlap`. Keep them separate
+from hosted shadow qualification. Omit `--overlap` to repeat the previous
+experiment. The routine runner and the hosted workflow retain their
+existing behavior.
+
+### Measuring the hosted shadow workflow
 
 The [manual shadow workflow](../workflows/native-driver-shadow.yml) uses
 four workers in each arm on the same runner and commit. Run both orders

@@ -166,6 +166,7 @@ import Protocol.NativeContext.Bindings
 import Protocol.SourceJudgment
 import Protocol.StructuralLowering
 import Protocol.SourceUsage
+import Protocol.SourceContracts
 
 /-! Pure kernel regressions. Copyright 2026 Qleisli Project Contributors. Apache-2.0. -/
 
@@ -3015,6 +3016,181 @@ private def reexport : Bool := Id.run do
 
 end QleisliKernel.Tests.SourceJudgment.Usage
 
+namespace QleisliKernel.Tests.SourceJudgment.Contracts
+open QleisliKernel.Protocol Protocol.SourceContracts QleisliKernel.Semantics.SourceMeaning
+
+-- Check the source equations against literal row-major matrices without
+-- obtaining any entries from a source classifier, emitted step or decoder.
+#guard Id.run do
+  let s : Semantics.Exact.Scalar := ⟨.integer 0,⟨1,1⟩,.integer 0,.integer 0⟩
+  let neg : Semantics.Exact.Scalar := ⟨.integer 0,⟨-1,1⟩,.integer 0,.integer 0⟩
+  let z : Semantics.Exact.Scalar := ⟨.integer 0,⟨1,1⟩,.integer 0,⟨1,1⟩⟩
+  let inv : Semantics.Exact.Scalar := ⟨.integer 0,⟨1,1⟩,.integer 0,⟨-1,1⟩⟩
+  let matrix := fun (op : Operation) => op.contract.logical
+  return matrix (.unary .unit .phaseEighth true) == ⟨1,1,[inv]⟩ &&
+    matrix (.controlled .unit .phaseEighth) == ⟨2,2,[.one,.zero,.zero,z]⟩ &&
+    matrix (.select .bit .hadamard .identity) == ⟨4,4,[
+      s,.zero,s,.zero, .zero,.one,.zero,.zero,
+      s,.zero,neg,.zero, .zero,.zero,.zero,.one]⟩ &&
+    matrix .cnot == ⟨4,4,[
+      .one,.zero,.zero,.zero, .zero,.zero,.zero,.one,
+      .zero,.zero,.one,.zero, .zero,.one,.zero,.zero]⟩
+
+private def named (a b : String) : SourceJudgment.Subject :=
+  let text := Fixture.Contracts.entry.replace a b
+  let packet := Usage.replaceBytes (decodePacket Fixture.Contracts.caller) a b
+  ⟨SourceJudgment.profile,Fixture.Contracts.manifest,("main","main"),
+    #[("main",text)],request packet⟩
+
+private def source := named "Turn" "Turn"
+
+private def prepare (s : SourceJudgment.Subject) : Option SourceUsage.Evidence := do
+  let lower ← Usage.lowering s
+  let d ← (SourceJudgment.derive s).toOption
+  let trace ← (SourceUsage.read d lower.events).toOption
+  return ⟨SourceUsage.profile,lower,trace.rows⟩
+
+private def evidence (s : SourceJudgment.Subject) : Option SourceContracts.Evidence := do
+  let e ← prepare s
+  let usage ← (SourceUsage.check s e).toOption
+  let goal ← (plan usage).toOption
+  let rows ← (goal.tasks.mapM claim).toOption
+  return ⟨SourceContracts.profile,"R_infty",e,goal.premises,rows⟩
+
+private def different := named
+  "expected(q: Q<Bit>) -> Q<Bit> { global_phase_eighth(q) }"
+  "expected(q: Q<Bit>) -> Q<Bit> { h(q)                   }"
+
+private def other := named "reference(expected)" "reference(actual  )"
+
+private def rejects (s : SourceJudgment.Subject) (e : SourceContracts.Evidence)
+    (reason : SourceContracts.Failure) (domain := CoefficientParadigm.Paradigm.rInfinity) : Bool :=
+  match SourceContracts.check s domain e with
+  | .error actual => actual == reason
+  | .ok _ => false
+
+private def shape (e : SourceContracts.Evidence) : Bool := Id.run do
+  let [formal,supply] := e.premises | return false
+  let some actual := supply.supplier | return false
+  let [_,impl,spec,step,_,_,_] := e.rows | return false
+  return formal.supplier.isNone && supply.name == ("main","Turn") &&
+    formal.name == supply.name && formal.reference == supply.reference &&
+    supply.reference.provider == ("main","expected") && actual.provider == ("main","actual") &&
+    impl.subject.role == .implementation 1 && spec.subject.role == .specification 2 &&
+    step.subject.role == .application && step.subject.premise == some supply &&
+    step.subject.active.event == 6 && step.axes == [[0],[1]] &&
+    step.subject.operation == .controlled .bit .phaseEighth &&
+    step.coefficients.length == 16 && step.coefficients[0]? != step.coefficients[5]?
+
+-- Independently select the narrower domain on the same original R_infty input.
+#guard Id.run do
+  let some e := evidence source | return false
+  return shape e && (SourceContracts.check source .rInfinity e).isOk &&
+    (SourceContracts.check source .r3 {e with domain := "R_3"}).isOk &&
+    rejects source e .coefficient .r3
+
+#guard Id.run do
+  let some e := evidence source | return false
+  let mutate := fun f => ({e with rows := e.rows.modify 3 f} : SourceContracts.Evidence)
+  let invalid := fun f => rejects source (mutate f) .invalid
+  let corrupt := fun (c : Claim) => {c with subject := {c.subject with premise := none}}
+  let wrong := fun (c : Claim) =>
+    {c with interface := (Operation.controlled .bit .identity).contract}
+  return rejects source {e with premises := e.premises.drop 1} .missing &&
+    rejects source {e with premises := e.premises.take 1} .missing &&
+    rejects source {e with rows := e.rows.eraseIdx 2} .missing &&
+    invalid corrupt && invalid wrong && invalid (fun c => {c with axes := [[1],[0]]}) &&
+    invalid (fun c => {c with coefficients := c.coefficients.set 5 (c.coefficients[0]?.getD "")})
+
+-- A sixteenth root is a valid canonical R_infty coefficient. It is out of
+-- domain for R_3, and unequal to the demanded eighth root even in R_infty.
+#guard Id.run do
+  let some e := evidence source | return false
+  let root := "rinfty-sparse-v1\n1\n1 4 1 0\n"
+  let insert := fun wire => ({e with rows := e.rows.modify 3 fun c =>
+    {c with coefficients := c.coefficients.set 5 wire}} : SourceContracts.Evidence)
+  return admits .rInfinity root && !admits .r3 root &&
+    rejects source (insert root) .invalid &&
+    rejects source {insert root with domain := "R_3"} .coefficient .r3 &&
+    rejects source (insert "0.7071067811865475") .coefficient &&
+    rejects source (insert (root ++ "\n")) .coefficient
+
+-- Change only the unused reference declaration, preserving every byte
+-- offset. The original stage 5 check still succeeds.
+#guard Id.run do
+  let some e := evidence source | return false
+  let some u := prepare different | return false
+  let .ok _ := SourceUsage.check different u | return false
+  return rejects different {e with usage := u} .equation
+
+-- Even when both providers have equal matrices, their identities matter.
+#guard Id.run do
+  let some e := evidence source | return false
+  let some next := evidence other | return false
+  return (SourceContracts.check other .rInfinity next).isOk &&
+    e.rows.map (·.interface) == next.rows.map (·.interface) &&
+    rejects other {next with premises := e.premises} .invalid &&
+    rejects other {next with rows := e.rows} .invalid
+
+-- Perturb the actual accepted steps. Each altered program must still
+-- reconstruct successfully, and must fail the exact source equation.
+#guard Id.run do
+  let some e := evidence source | return false
+  let .ok c := SourceContracts.check source .rInfinity e | return false
+  let deps := dependencies c.usage.lowering.original.derivation.input
+  let some task := c.expected.tasks[3]? | return false
+  let [join,.pure (.applyUnitary input output [⟨[⟨0,true⟩],.contract [1] index false⟩]),split] :=
+    task.program.operations | return false
+  let changed := fun (program : Semantics.Observation.Program) =>
+    ((Raw.BranchFunction.reconstruct deps program).run taskBudget).1.isOk &&
+      !agrees deps {task with program}
+  let step := fun controls axes adjoint =>
+    changed {task.program with operations := [join,
+      .pure (.applyUnitary input output [⟨controls,.contract axes index adjoint⟩]),split]}
+  return step [⟨0,false⟩] [1] false && step [] [1] false &&
+    step [⟨0,true⟩] [1] true && step [⟨1,true⟩] [0] false &&
+    changed {task.program with outputs := task.program.outputs.reverse}
+
+#guard Id.run do
+  let some e := evidence Usage.operations | return false
+  return (SourceContracts.check Usage.operations .rInfinity e).isOk &&
+    e.rows.length == 24 && e.rows.any (fun c => c.axes == [[0],[]] &&
+      c.subject.operation == .controlled .unit .phaseEighth && c.coefficients.length == 4) &&
+    e.rows.any (fun c => c.axes == [[]] && c.subject.operation == .unary .unit .phaseEighth true &&
+      c.coefficients.length == 1)
+
+#guard Id.run do
+  let some e := evidence Lowering.first | return false
+  return (SourceContracts.check Lowering.first .rInfinity e).isOk && e.rows.length == 14 &&
+    e.rows.any (fun c => c.subject.operation == .select .bit .hadamard .identity)
+
+#guard Id.run do
+  let some u := prepare Usage.scopes | return false
+  let .ok _ := SourceUsage.check Usage.scopes u | return false
+  return rejects Usage.scopes ⟨SourceContracts.profile,"R_infty",u,[],[]⟩ .unsupported
+
+-- With one logical Unit port, erasing a phase still produces a valid
+-- one-by-one unitary. The full equation must distinguish it from identity.
+#guard Id.run do
+  let some e := evidence Usage.operations | return false
+  let .ok c := SourceContracts.check Usage.operations .rInfinity e | return false
+  let deps := dependencies c.usage.lowering.original.derivation.input
+  let some task := c.expected.tasks.find? (fun t =>
+    t.subject.operation == .unary .unit .phaseEighth false &&
+    t.subject.role matches .implementation _) | return false
+  let [port] := task.program.inputs | return false
+  let erased := {task.program with operations := [],outputs := [port.token]}
+  let (.ok m,_) := (Raw.BranchFunction.reconstruct deps erased).run taskBudget | return false
+  return port.wires.isEmpty && m == (Operation.unary .unit .identity false).contract.logical &&
+    !agrees deps {task with program := erased}
+
+#print axioms check_binding
+#print axioms check_row
+#print axioms check_coefficients
+#print axioms check_exact
+#print axioms controlled_scalar
+end QleisliKernel.Tests.SourceJudgment.Contracts
+
 namespace QleisliKernel.Tests.SourceJudgment.Bodies
 open QleisliKernel.Protocol.SourceJudgment QleisliKernel.SourceTypes
 
@@ -3101,7 +3277,9 @@ private def capture (endAt result : String) :=
 
 private def meaning (decl : String) :=
   audit ("unitary fn keep(q:Q<Bit>)->Q<Bit>{q} meaning Identity:Bit=reference(keep); " ++ decl)
-#guard meaning "unitary fn ok[const U:Op<Bit,Identity>](q:Q<Bit>)->Q<Bit> requires Applicable(U){U(q)}" == .unsupported
+-- A direct reference now reaches the pending stage 6 obligation.
+#guard meaning "unitary fn ok[const U:Op<Bit,Identity>](q:Q<Bit>)->Q<Bit> requires Applicable(U){U(q)}" == .accepted
+#guard meaning "meaning Twice:Bit=compose(Identity,Identity);" == .unsupported
 #guard meaning "unitary fn bad[const U:Op<Bit,Identity>](q:Q<Bit>)->Q<Bit>{U(q)}" == .source
 #guard meaning "unitary fn bad[const U:Op<Bit,Identity>](q:Q<Bit>)->Q<Bit>{adjoint(U)(q)}" == .source
 #guard meaning "unitary fn bad[const U:Op<Bit,Identity>](c:Q<Bit>,q:Q<Bit>)->(Q<Bit>,Q<Bit>){controlled(U)(c,q)}" == .source

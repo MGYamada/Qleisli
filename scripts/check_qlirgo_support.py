@@ -15,18 +15,20 @@ from check_distribution import (DistributionError, File, digest, extract_checked
                                 require, tracked_files, verify_extracted_source)
 from check_qleisli_sources import PIN
 from check_release_ready import COMMIT, SHA
-from stage_qlirgo_support import (NAME, PAIRED_VERSIONS, REGISTRY, ROOT, SUPPORT_VERSIONS, support_files,
+from stage_qlirgo_support import (LOCAL_PAIR, LOCAL_SUPPORT, NAME, PAIRED_VERSIONS, REGISTRY, ROOT,
+                                  SUPPORT_VERSIONS, support_files,
                                   verify_package, verify_v033_unix_pins)
 
 WORKSPACES = ("rust/qlilint", "rust/qlifmt", "rust/qlidoc", ".")
 TOOLS = ("qlirgo", "qlilint", "qlifmt", "qlidoc")
 
 
-def support_pin(raw, version):
+def support_pin(raw, version, *, local=False):
     config = tomllib.loads(raw.decode("utf-8"))
     pairs = config.get("support-pair")
     pin = pairs.get(version) if type(pairs) is dict else None
-    require(version in SUPPORT_VERSIONS and type(config.get("format")) is int and config["format"] == 1
+    require(version in (LOCAL_SUPPORT if local else SUPPORT_VERSIONS)
+            and type(config.get("format")) is int and config["format"] == 1
             and type(pin) is dict and set(pin) == {"version", "commit", "linter", "locks"}
             and pin["version"] == version and pin["linter"] == "qlilint"
             and type(pin["commit"]) is str and COMMIT.fullmatch(pin["commit"]),
@@ -48,7 +50,7 @@ def linked_manifest(text, workspace, version, package):
     expected = tomllib.loads(text)
     require("patch" not in expected and "replace" not in expected, f"{workspace}: unreviewed Cargo override")
     require(expected["package"]["version"] == version, f"{workspace}: companion and support versions differ")
-    if version == "0.3.5":
+    if version in LOCAL_PAIR:
         name = "qlirgo" if workspace == "." else Path(workspace).name + "-engine"
         require(expected["package"].get("name") == name and expected["package"].get("publish") is False,
                 f"{workspace}: expected the unpublished {name} candidate")
@@ -121,7 +123,7 @@ def verify_resolution(metadata, package, version):
 
 
 def capture_companion(root, commit, package, version, support_lock):
-    require(version in SUPPORT_VERSIONS, "unsupported companion version")
+    require(version in LOCAL_SUPPORT, "unsupported companion version")
     require(re.fullmatch(r"[0-9a-f]{40}", commit), "supply an exact qlirgo commit SHA")
     resolved = git(root, "--no-replace-objects", "rev-parse", "--verify", f"{commit}^{{commit}}")
     require(resolved.strip().decode() == commit, "qlirgo selector must name a commit")
@@ -131,11 +133,11 @@ def capture_companion(root, commit, package, version, support_lock):
         manifest = (Path(workspace) / "Cargo.toml").as_posix()
         lockfile = (Path(workspace) / "Cargo.lock").as_posix()
         original = files[lockfile].data
-        if version in PAIRED_VERSIONS:
+        if version in PAIRED_VERSIONS or version in LOCAL_PAIR:
             verify_v033_unix_pins(tomllib.loads(files[manifest].data.decode()), original, companion=workspace)
         edited, old_package = linked_manifest(files[manifest].data.decode(), workspace, version, package)
         lock = linked_lock(original, old_package, version, support_lock)
-        if version == "0.3.5":
+        if version in LOCAL_PAIR:
             require(lock == original, f"{workspace}: local linkage changed the candidate lock")
         identities[workspace] = dict(original_manifest_sha256=digest(files[manifest].data),
                                      linked_manifest_sha256=digest(edited), original_lock_sha256=digest(original),
@@ -163,15 +165,15 @@ def test_workspace(companion, workspace, package, version, env, host, log):
 def check(root, commit, companion_root, companion_commit, crate, kernel, work):
     files, source = support_files(root, commit)
     version = source["product_version"]
-    if version == "0.3.5":
-        reviewed = support_pin(git(root, "--no-replace-objects", "show", f"{commit}:{PIN}"), version)
+    if version in LOCAL_PAIR:
+        reviewed = support_pin(git(root, "--no-replace-objects", "show", f"{commit}:{PIN}"), version, local=True)
         require(companion_commit == reviewed["commit"], "companion commit differs from the candidate pin")
     package_bytes = crate.read_bytes()
     packaged = verify_package(package_bytes, files, version)
     package, companion = work / "support", work / "companion"
     sources, workspaces = capture_companion(companion_root, companion_commit, package, version,
                                            packaged["Cargo.lock"].data)
-    if version == "0.3.5":
+    if version in LOCAL_PAIR:
         verify_locks(workspaces, reviewed["locks"])
     require(kernel.is_file(), "a compatible native Lean checker is required")
     kernel_sha = digest(kernel.read_bytes())

@@ -1,0 +1,34 @@
+{
+  "command": [
+    "target/debug/qleisli",
+    "run",
+    "tests/fixtures/authoring_sessions/source-meaning-v036/attempt-01",
+    "--format=json"
+  ],
+  "recorded_utc": "2026-12-30T04:43:33.862669+00:00",
+  "exit_code": 0,
+  "stdout": {
+    "format": "qleisli.result",
+    "version": 1,
+    "command": "run",
+    "outcome": "ok",
+    "diagnostics": [],
+    "result": {
+      "distribution": [
+        {
+          "bits": [
+            false
+          ],
+          "probability": 0.8535533905932742
+        },
+        {
+          "bits": [
+            true
+          ],
+          "probability": 0.1464466094067263
+        }
+      ],
+      "coefficient_paradigm": "R_infty"
+    }
+  }
+}

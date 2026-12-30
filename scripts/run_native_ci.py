@@ -143,9 +143,15 @@ def canonical_task_environment(task: dict, root: Path) -> dict:
 
 
 def execute(tasks: list[dict], root: Path, directory: Path, workers: int, timeout: float,
-            environment: dict | None = None, drivers=None, *, trace_drivers=False) -> list[dict]:
+            environment: dict | None = None, drivers=None, *, trace_drivers=False,
+            prepare_shared=None) -> list[dict]:
     if workers not in (1, 2, 4):
         raise ValueError("workers must be 1, 2 or 4")
+    if prepare_shared is not None and (not trace_drivers or workers == 1 or drivers is not None
+            or len(tasks) != len(native_driver_bundle.MODULES)
+            or {task["id"] for task in tasks} != set(native_driver_bundle.MODULES)
+            or any(task.get("env") for task in tasks)):
+        raise ValueError("parallel preparation requires the entire traced shadow selection")
     results = []
     environment = execution_environment() if environment is None else environment
     if any(task.get("env", {}).keys() - TASK_ENVIRONMENT for task in tasks):
@@ -185,6 +191,10 @@ def execute(tasks: list[dict], root: Path, directory: Path, workers: int, timeou
     # six clients. Never share the host tool's target or retain client binaries.
     with (tempfile.TemporaryDirectory(dir=directory, prefix=".oracle-") as target,
           ThreadPoolExecutor(max_workers=workers) as pool):
+        if prepare_shared is not None:
+            drivers = prepare_shared(Path(target))
+            if not drivers:
+                raise ValueError("missing shadow drivers after parallel preparation")
         futures = {pool.submit(run_task, canonical_task_environment(task, root), root,
                                directory / task["id"], timeout, task_environment(task)): task
                    for task in tasks if task["id"] != "native-paths"}

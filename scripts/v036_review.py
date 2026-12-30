@@ -1,0 +1,249 @@
+"""Read-only v0.3.6 pair review, with no release, signing or dispatch authority.
+
+The caller supplies trusted revisions, the current owner decision, fresh
+revocations and a verifier of the original native observations. Nothing in
+a proposed plan, an upstream package or a result selects those trust roots.
+Copyright 2026 Qleisli Project Contributors. SPDX-License-Identifier: Apache-2.0
+"""
+from dataclasses import dataclass
+import json
+from pathlib import Path
+import re
+from types import SimpleNamespace
+
+from check_ratification_packet import exact_keys, json_object
+from check_release_ready import COMMIT, require
+from verify_v032_acquisition import TARGETS, bounded, digest, verify_statement
+from verify_v033_acquisition import ARCHIVES, BUILDS, IDENTITIES, natural, pin
+from verify_v036_acquisition import VERSION, signed_pair_inputs
+
+DAY = 86_400
+PHASES = {"pair_initial": ("online", "fresh_offline"), "pair_replay": ("replay",),
+          "installed": ("online", "fresh_offline")}
+ROUTES = ("crates_io", "prebuilt")
+READS = ("approval", "release", "latest", "artifact")
+REVISIONS = ("qleisli", "qlirgo", "qleisli_controller", "qlirgo_controller")
+DECISION = "qleisli-v036-rehearsal-review"
+OBSERVATION = "qleisli-v036-rehearsal-observation"
+
+
+def encode(value):
+    return (json.dumps(value, ensure_ascii=False, sort_keys=True, separators=(",", ":"),
+                       allow_nan=False) + "\n").encode()
+
+
+def identity(value):
+    return digest(encode(value))
+
+
+def describe(args, phase, route, target, source):
+    """Use the actual acquisition verifier, including the signature and lineage checks."""
+    p, s, rev, _ = signed_pair_inputs(args, phase=phase, route=route, target=target)
+    require(p["source_commit"] == source, "different Qleisli product revision")
+    start, end = max(s["issued_at"], rev["issued_at"]), min(s["expires_at"], rev["expires_at"])
+    archives = {k: s[k] for k in ARCHIVES}
+    builds = {k: p[k] for k in sorted(BUILDS) if k in p}
+    signed = dict(policy=args.policy_sha256, snapshot=p["snapshot_sha256"],
+                  revocations=p["revocations_sha256"], key=p["key_sha256"],
+                  signature=digest(bounded(args.signature)), compatibility=s["compatibility_id"],
+                  requirements=p["requirements_sha256"])
+    parents = {k: s[k] for k in IDENTITIES if k in s}
+    if "replay_sha256" in p:
+        parents["issued"] = p["replay_sha256"]
+    if "test_scope" in s:
+        parents["previous_replay"] = s["test_scope"]["previous_replay_id"]
+    return dict(target=target, companion_target=p["companion_target"], os_abi=p["os_abi"],
+                modes=list(PHASES[phase]), signed=signed, parents=parents, issued_at=start,
+                expires_at=end, offline_seconds=p["max_offline_seconds"], packages=archives,
+                package_id=identity(archives), build_id=identity([builds, s["executables"]]),
+                build_inputs=builds, executables=s["executables"], std=s["std_content_id"])
+
+
+def plan(revisions, phase, route, documents, *, attempts=3, seconds=30, resources=()):
+    """One phase, one route and complete host coverage, independent of partial results."""
+    require(phase in PHASES and route in ROUTES, "unknown operation")
+    exact_keys(revisions, set(REVISIONS), "product and controller pins")
+    require(all(type(c) is str and COMMIT.fullmatch(c) for c in revisions.values()), "invalid revision")
+    require(natural(attempts) and attempts <= 3 and natural(seconds) and seconds <= 30,
+            "read scope exceeds rehearsal bounds")
+    permitted = []
+    for item in resources:
+        exact_keys(item, {"category", "url_id", "sha256", "limit"}, "read permission")
+        require(item["category"] in READS and natural(item["limit"]) and item["limit"] <= 512 << 20,
+                "unsupported public read")
+        pin(item["url_id"])
+        pin(item["sha256"])
+        permitted.append(dict(item))
+    require(len(permitted) <= 64 and len({x["url_id"] for x in permitted}) == len(permitted),
+            "too many or duplicate resources")
+    exact_keys(documents, set(TARGETS), "selected hosts")
+    hosts = {t: describe(documents[t], phase, route, t, revisions["qleisli"]) for t in TARGETS}
+    for field in ("key", "requirements"):
+        require(len({h["signed"][field] for h in hosts.values()}) == 1, "different signing or review roots")
+    issued, expires = max(h["issued_at"] for h in hosts.values()), min(h["expires_at"] for h in hosts.values())
+    require(issued < expires <= issued + DAY, "no common validity window")
+    return dict(format="qleisli.v036-pair-review", version=1, product_version=VERSION,
+                release_authority=False, revisions=dict(revisions), phase=phase, route=route,
+                hosts=hosts, issued_at=issued, expires_at=expires,
+                reads=dict(categories=list(READS), attempts=attempts, seconds=seconds,
+                           stage="acquisition", method="GET", resources=permitted))
+
+
+def changes(old, new, prefix=""):
+    if isinstance(new, dict) and isinstance(old, dict):
+        return [path for k in sorted(old.keys() | new.keys())
+                for path in changes(old.get(k), new.get(k), prefix + "/" + k)]
+    return [] if encode(old) == encode(new) else [prefix or "/"]
+
+
+def review(current, previous=None):
+    return dict(plan=current, plan_id=identity(current),
+                previous_id=identity(previous) if previous is not None else None,
+                changed=changes(previous, current),
+                decisions=["review controller and product revisions, packages and actual builds",
+                           "approve the bounded reads, expiry and each selected job",
+                           "approve each prior receipt and any cross-run combination separately",
+                           "signing, publication and promotion require separate decisions"])
+
+
+def cells(current):
+    return [(t, m) for t in TARGETS for m in PHASES[current["phase"]]]
+
+
+@dataclass(frozen=True)
+class Signed:
+    raw: bytes
+    signature: bytes
+
+    def verify(self, namespace, key):
+        require(0 < len(self.raw) <= 1 << 20 and 0 < len(self.signature) <= 8192, "oversized record")
+        verify_statement(namespace, key, self.signature, self.raw)
+        return json_object(self.raw, namespace)
+
+
+def authorize(current, signed, owner_key, review_id, now):
+    """Re-evaluate an independently pinned decision. Never derive the pin from the response."""
+    require(digest(signed.raw) == pin(review_id), "withdrawn or changed approval")
+    d = signed.verify(DECISION, owner_key)
+    exact_keys(d, {"plan_id", "issued_at", "expires_at", "combine", "accepted", "jobs",
+                   "observer", "reads", "operation"}, "review decision")
+    require(d["plan_id"] == identity(current) and d["operation"] == "read_and_measure"
+            and encode(d["reads"]) == encode(current["reads"]), "different plan or read permission")
+    require(natural(d["issued_at"]) and natural(d["expires_at"]) and natural(now)
+            and current["issued_at"] <= d["issued_at"] <= now < d["expires_at"] <= current["expires_at"]
+            and d["expires_at"] - d["issued_at"] <= DAY, "approval not active")
+    require(type(d["combine"]) is bool and type(d["accepted"]) is list
+            and len(d["accepted"]) <= len(cells(current))
+            and len({pin(v) for v in d["accepted"]}) == len(d["accepted"])
+            and (d["combine"] or not d["accepted"]), "invalid cross-run permission")
+    pin(d["observer"])
+    require(type(d["jobs"]) is list and len(d["jobs"]) <= len(cells(current)), "invalid job list")
+    for job in d["jobs"]:
+        exact_keys(job, {"target", "mode"}, "job")
+        require((job["target"], job["mode"]) in cells(current), "job outside operation")
+    require(len({identity(j) for j in d["jobs"]}) == len(d["jobs"]), "duplicate job")
+    return d
+
+
+def observation(current, signed, key, raw, verify_original, now):
+    """Retain the actual native bytes. A statement without an independent recheck cannot count."""
+    r = signed.verify(OBSERVATION, key)
+    exact_keys(r, {"plan_id", "phase", "route", "target", "mode", "package_id", "build_id",
+                   "receipt", "run", "job", "attempt", "runner", "fresh", "started",
+                   "completed", "outcome"}, "observation")
+    cell = (r["target"], r["mode"])
+    require(r["plan_id"] == identity(current) and r["phase"] == current["phase"]
+            and r["route"] == current["route"] and cell in cells(current), "wrong phase, mode or route")
+    host = current["hosts"][cell[0]]
+    require(r["package_id"] == host["package_id"] and r["build_id"] == host["build_id"]
+            and 0 < len(raw) <= 1 << 20 and r["receipt"] == digest(raw), "different package, build or receipt")
+    require(all(natural(r[k]) for k in ("run", "job", "attempt", "started", "completed"))
+            and r["attempt"] == 1 and r["fresh"] is True and type(r["runner"]) is str
+            and re.fullmatch("[A-Za-z0-9._-]{1,128}", r["runner"])
+            and current["issued_at"] <= r["started"] <= r["completed"] <= now < current["expires_at"],
+            "stale, reused or invalid host")
+    require(r["outcome"] == "success" and verify_original(raw, r.copy(), host) is True,
+            "unverified observation")
+    return r
+
+
+def verify_set(current, decision, records, key, verify_original, now, events, *, complete=False):
+    """Validate previous or final coverage. Log failed, duplicate and missing observations."""
+    require(digest(key) == decision["observer"], "wrong observer key")
+    jobs, runners, raw_ids, runs, passed, accepted = set(), set(), set(), set(), set(), set()
+    approved = set(decision["accepted"])
+    new_cells, new_runs, previous_runs = set(), set(), set()
+    require(natural(now) and decision["plan_id"] == identity(current)
+            and decision["issued_at"] <= now < decision["expires_at"], "stale review")
+    for signed, raw in records:
+        record_id = digest(signed.raw)
+        event = dict(record=record_id, outcome="failed")
+        events.append(event)
+        r = observation(current, signed, key, raw, verify_original, now)
+        cell = r["target"], r["mode"]
+        event.update({k: r[k] for k in ("target", "mode", "run", "job", "runner")})
+        if cell in passed or r["job"] in jobs or r["runner"] in runners or r["receipt"] in raw_ids:
+            event["outcome"] = "duplicate"
+            raise ValueError("duplicate observation, job, runner or original receipt")
+        if record_id in approved:
+            require(r["completed"] <= decision["issued_at"], "receipt postdates the new decision")
+            previous_runs.add(r["run"])
+            accepted.add(record_id)
+        else:
+            require(complete and dict(target=cell[0], mode=cell[1]) in decision["jobs"]
+                    and decision["issued_at"] <= r["started"] <= r["completed"] < decision["expires_at"],
+                    "observation outside the approved jobs or time")
+            new_cells.add(cell)
+            new_runs.add(r["run"])
+        jobs.add(r["job"])
+        runners.add(r["runner"])
+        runs.add(r["run"])
+        raw_ids.add(r["receipt"])
+        passed.add(cell)
+        event["outcome"] = "accepted"
+    require(accepted == approved and len(new_runs) <= 1 and new_runs.isdisjoint(previous_runs)
+            and (decision["combine"] or len(runs) <= 1),
+            "missing prior receipt or cross-run permission")
+    missing = []
+    for t, m in cells(current):
+        if (t, m) in passed:
+            events.append(dict(target=t, mode=m, outcome="skip_verified"))
+        else:
+            missing.append(dict(target=t, mode=m))
+            events.append(dict(target=t, mode=m, outcome="missing"))
+    expected = [dict(target=t, mode=m) for t, m in cells(current) if (t, m) in new_cells] if complete else missing
+    require(not complete or not missing, "incomplete coverage")
+    require(expected == decision["jobs"], "approved jobs differ from verified remaining coverage")
+    return missing
+
+
+def main():
+    import argparse
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("directory", type=Path)
+    parser.add_argument("--previous", type=Path)
+    options = parser.parse_args()
+    spec = json_object(bounded(options.directory / "inputs.json"), "selection")
+    exact_keys(spec, {"phase", "route", "revisions", "policies", "attempts", "seconds", "resources"}, "selection")
+    exact_keys(spec["policies"], set(TARGETS), "policy pins")
+    docs = {}
+    for target in TARGETS:
+        folder = options.directory / target
+        docs[target] = SimpleNamespace(records=folder, key=folder / "authority.pub",
+            policy=folder / "policy.json", signature=folder / "policy.sig",
+            policy_sha256=spec["policies"][target])
+    current = plan(spec["revisions"], spec["phase"], spec["route"], docs,
+                   attempts=spec["attempts"], seconds=spec["seconds"], resources=spec["resources"])
+    previous = None
+    if options.previous:
+        prior = json_object(bounded(options.previous), "previous review")
+        previous = prior.get("plan")
+        require(isinstance(previous, dict) and previous.get("format") == current["format"]
+                and encode(previous.get("version")) == encode(current["version"])
+                and previous.get("product_version") == VERSION and previous.get("release_authority") is False
+                and prior.get("plan_id") == identity(previous), "wrong or inconsistent previous plan")
+    print(json.dumps(review(current, previous), indent=2, sort_keys=True))
+
+
+if __name__ == "__main__":
+    main()

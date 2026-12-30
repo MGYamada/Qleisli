@@ -6,6 +6,28 @@ development milestones from the scope of their evidence.
 
 ## Unreleased
 
+- [Compare overlapping Rust and Lean builds](.github/ci/README.md#overlapping-the-two-builds-locally)
+  in the optional driver experiment. Verify all six Rust dependency
+  graphs and keep the routine standalone drivers.
+
+- [Audit the QDB controls offline](qdb/EXPERIMENT.md#offline-control-audit)
+  and check ordinary commands and optional proof refusals against a
+  [verified native payload](qdb/EXPERIMENT.md#checking-the-native-package-without-a-proof-toolchain).
+
+- Check the [unpublished qlirgo companion](release/v0.3.6-pair-review.md#local-support-and-source-rehearsal)
+  and its four original dependency locks. Keep the local package separate
+  from the published registry and installation checks.
+
+- Check [operation and Meaning evidence](docs/src/reference/source-evidence.md#exact-meaning-and-operation-contracts)
+  against [independent source equations](lean-kernel/QleisliKernel/Semantics/SourceMeaning.lean).
+  Compare the actual steps, named references and exact phase, including
+  under control and on zero-width targets. The bounded internal checker
+  preserves the public syntax and acceptance boundary.
+
+- Add a [pre-signing pair review](release/v0.3.6-pair-review.md) for all
+  three verification phases. Check the 24-hour validity bound, the exact
+  remaining jobs and the ordinary public download paths.
+
 - Add bounded parameter ranges, `--doc` and QCP-backed `cost` assertions
   to QLT. Profile adjacent CNOT routing and unit-time schedules with
   `--target=clifford-t-line`. The [shared examples](tests/fixtures/authoring_sessions/analysis-v036/README.md)

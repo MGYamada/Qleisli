@@ -1,4 +1,5 @@
 import QleisliKernel.SourceTypes.Judgment
+import QleisliKernel.Semantics.SourceMeaning
 
 /-! Derive each executable demand from its original operation description.
 An open operation requires explicit formal premises. A closed one must
@@ -11,15 +12,11 @@ inductive Failure where
   | unsupported | capacity | capability | binding
   deriving BEq, DecidableEq, Repr
 
-inductive Recipe where
-  | identity | hadamard | phaseEighth
-  deriving BEq, DecidableEq, Repr
-
 structure Implementation where
   provider : DefId
   chain : List DefId
   basis : Code
-  recipe : Recipe
+  recipe : Semantics.SourceMeaning.Recipe
   deriving BEq, DecidableEq, Repr
 
 inductive Route where
@@ -74,7 +71,7 @@ theorem covers_control (permissions : Paths) :
 /-- Inspect the original checked unary definition, following only literal
 one-argument calls. Every leaf has a forward, inverse and controlled recipe.
 A declaration, a Meaning or a unitary effect cannot substitute for a leaf. -/
-private def implementation {sources} (c : GenericCatalogue.Checked sources) (rows : List Judgment.Row) :
+def implementation {sources} (c : GenericCatalogue.Checked sources) (rows : List Judgment.Row) :
     Nat → String → DefId → Except Failure Implementation :=
   Nat.rec (fun _ _ => throw .capacity) (fun _ next caller id => do
     let some s := signature rows id | throw .binding
@@ -129,7 +126,11 @@ private def leaf (nodes : List GenericOperation.Node) (requested : Paths) :
 private def check {sources} (c : GenericCatalogue.Checked sources)
     (rows : List Judgment.Row) (body : DefId) (d : GenericOperation.Duty sources) :
     Except Failure Demand := do
-  let .access requested := d.requirement | throw .unsupported
+  -- Meaning is a separate, pending equation, never an access capability.
+  let requested ← match d.requirement,d.kind with
+    | .access requested,_ => pure requested
+    | .meaning _,.formalMeaning _ => pure ⟨false,false,false⟩
+    | _,_ => throw .unsupported
   let (node,needed) ← leaf d.subject.nodes requested
   let bindings := d.bindings.map fun b =>
     let application := b.application.map fun a => Occurrence.mk (a.state.owner,a.state.name) a.tokens
@@ -140,13 +141,13 @@ private def check {sources} (c : GenericCatalogue.Checked sources)
       if id != body then throw .binding
       let some s := signature rows id | throw .binding
       let some formal := s.formals.find? (·.ordinal == key.ordinal) | throw .binding
-      if formal.kind != .operation ["Bit"] then throw .binding
+      if !Judgment.bitOperation formal.kind then throw .binding
       let grants := premises s formal.name
       if !covers grants needed then throw .capability
       pure (Route.formal key grants)
     | .provider owner name [] [] [] [] => do
       let recipe ← implementation c rows 65 body.1 (owner,name)
-      if let .formalAccess key := d.kind then
+      if let some key := d.kind.formal? then
         let some binding := bindings.find? (·.formal == key) | throw .binding
         let some call := binding.application | throw .binding
         if !rows.any (fun

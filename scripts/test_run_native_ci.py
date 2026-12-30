@@ -13,6 +13,7 @@ import unittest
 from unittest.mock import patch
 import run_native_ci
 import shadow_native_drivers as shadow
+import shadow_driver_setup as setup
 
 sys.dont_write_bytecode = True
 from run_native_ci import MANIFEST, ROOT, execute, execution_environment, launch_command, load_tasks, select_tasks, source_binding, verify_coverage
@@ -161,6 +162,98 @@ class NativeCI(unittest.TestCase):
             commands.pop()
             with self.assertRaisesRegex(ValueError, 'trace'):
                 observe()
+
+    def test_parallel_preparation_never_falls_back_or_changes_the_normal_runner(self):
+        tasks = shadow.shadow_tasks(load_tasks(MANIFEST))
+        seen = []
+
+        def prepare(target):
+            self.assertEqual(list(target.iterdir()), [])
+            seen.append(target)
+            return Path('/driver'), 'sha'
+
+        def run(task, root, directory, timeout, environment):
+            self.assertEqual(len(seen), 1)
+            if task['id'] in setup.PACKAGES:
+                self.assertEqual(environment['CARGO_TARGET_DIR'], str(seen[0]))
+            else:
+                self.assertNotIn('CARGO_TARGET_DIR', environment)
+            return dict(id=task['id'], status='passed', seconds=0, log=str(directory / 'command.log'))
+
+        with tempfile.TemporaryDirectory() as temp, patch.object(run_native_ci, 'run_task', side_effect=run) as job:
+            directory = Path(temp)
+            for selected, count, trace, drivers in ((tasks[:-1], 2, True, None), (tasks, 1, True, None),
+                                                     (tasks, 2, False, None), (tasks, 4, True, ('x', 'y'))):
+                with self.assertRaisesRegex(ValueError, 'entire traced'):
+                    execute(selected, ROOT, directory, count, 900, {}, drivers, trace_drivers=trace,
+                            prepare_shared=prepare)
+            with self.assertRaisesRegex(ValueError, 'missing shadow'):
+                execute(tasks, ROOT, directory, 2, 900, {}, trace_drivers=True, prepare_shared=lambda _: None)
+            job.assert_not_called()
+            result = execute(tasks, ROOT, directory, 4, 900, {}, trace_drivers=True, prepare_shared=prepare)
+            self.assertEqual(len(result), 11)
+            self.assertFalse(seen[0].exists())
+
+    def test_setup_and_every_fresh_client_need_the_same_full_dependency_graph(self):
+        with tempfile.TemporaryDirectory() as temp:
+            directory = Path(temp)
+            project = directory / 'dependency'
+            project.mkdir()
+            for key, contents in setup.inputs(ROOT).items():
+                (project / key).write_bytes(contents)
+            version = setup.tomllib.loads((ROOT / 'Cargo.toml').read_text())['package']['version']
+            def lock(name):
+                return (f'version=4\n[[package]]\nname="{name}"\nversion="0.0.0"\ndependencies=["qleisli"]\n'
+                        f'[[package]]\nname="qleisli"\nversion="{version}"\ndependencies=["dep"]\n'
+                        '[[package]]\nname="dep"\nversion="1.2.3"\n')
+            (project / 'Cargo.lock').write_text(lock(setup.SETUP))
+            observed = setup.receipt(ROOT, project)
+            clients = run_native_ci.RUST_CLIENTS
+            for selector, binary in clients.items():
+                trace = directory / selector / 'trace'
+                trace.mkdir(parents=True)
+                name = setup.PACKAGES[selector]
+                manifest = (f'[package]\nname="{name}"\nversion="0.0.0"\nedition="2024"\n'
+                            f'[dependencies]\nqleisli={{path={json.dumps(str(ROOT))}}}\n'
+                            f'[[bin]]\nname="{binary}"\npath="main.rs"\n')
+                (trace / 'Cargo.toml').write_text(manifest)
+                (trace / 'Cargo.lock').write_text(lock(name))
+            setup.verify(ROOT, directory, clients, observed)
+            with self.assertRaisesRegex(ValueError, 'inventory'):
+                setup.verify(ROOT, directory, {}, observed)
+            for filename, old, new in (('Cargo.lock', '1.2.3', '1.2.4'),
+                                       ('Cargo.lock', '["qleisli"]', '["qleisli", "dep"]'),
+                                       ('Cargo.toml', 'main.rs', 'other.rs'),
+                                       ('Cargo.toml', str(ROOT), '/different')):
+                path = trace / filename
+                original = path.read_text()
+                path.write_text(original.replace(old, new))
+                with self.subTest(old=old), self.assertRaises(ValueError):
+                    setup.verify(ROOT, directory, clients, observed)
+                path.write_text(original)
+            (project / 'lib.rs').write_text('changed')
+            with self.assertRaisesRegex(ValueError, 'setup input'):
+                setup.verify(ROOT, directory, clients, observed)
+
+    def test_concurrent_build_failure_retains_diagnostic_and_never_runs_clients(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            target = root / 'target'
+            target.mkdir()
+            barrier = threading.Barrier(2, timeout=5)
+            def fail(task, project, directory, timeout, env):
+                self.assertEqual(env['CARGO_TARGET_DIR'], str(target))
+                self.assertEqual(task['commands'], [['cargo', 'build', '--offline', '--lib', '--jobs', '3']])
+                barrier.wait()
+                return dict(status='failed', error='cargo failed')
+            arm = {}
+            with patch.object(setup, 'run_task', side_effect=fail), self.assertRaisesRegex(ValueError, 'build failed'):
+                setup.overlap(ROOT, root, target, 4, {}, arm, barrier.wait)
+            self.assertEqual(arm['dependency_build']['error'], 'cargo failed')
+            self.assertGreaterEqual(arm['preparation_seconds'], 0)
+            (target / 'old').touch()
+            with self.assertRaisesRegex(ValueError, 'fresh parallel'):
+                setup.overlap(ROOT, root, target, 4, {}, arm, self.fail)
 
     def test_shared_arm_builds_six_rust_clients_in_a_new_private_target_per_execution(self):
         tasks = shadow.shadow_tasks(load_tasks(MANIFEST))

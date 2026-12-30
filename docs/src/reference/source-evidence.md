@@ -306,7 +306,8 @@ The initial `finite-project-judgments-v1` profile has these limits.
   actuals and direct named, nongeneric unitary bit providers. Calls retain
   their original token slices, scope, resolved target and mixed formal
   ordinals. Application requirements retain their origins. The comparison
-  excludes Meaning obligations. The executable subset is described below.
+  retains direct `Op<Bit, Turn>` reference obligations for stage 6.
+  The executable subset is described below.
 - At most eight modules, 64 functions, 64 auxiliary declarations and 65 expression levels.
   The sum of UTF-8 path and content sizes plus one per module and one for
   the project is at most 16,384. Reserve 128 work units per such unit from
@@ -458,11 +459,71 @@ This internal comparison issues no execution handle and adds no operation,
 register-view syntax or automatic cleanup rule. Its scope excludes mandatory
 source admission and the source-preservation theorem.
 
+## Exact Meaning and operation contracts
+
+The internal [stage 6 comparison](https://github.com/MGYamada/Qleisli/blob/main/lean-kernel/Protocol/SourceContracts.lean)
+uses `Protocol.SourceContracts.check` with `finite-source-contracts-v1`.
+It takes an original subject and a coefficient domain selected by the caller.
+It reruns stage 5, including native acceptance of the exact request, before
+constructing its own ordered list of obligations.
+
+The [example](https://github.com/MGYamada/Qleisli/tree/main/tests/fixtures/authoring_sessions/source-meaning-v036)
+declares a reference separately from the implementation.
+
+```qli
+unitary fn expected(q: Q<Bit>) -> Q<Bit> { global_phase_eighth(q) }
+meaning Turn: Bit = reference(expected);
+unitary fn actual(q: Q<Bit>) -> Q<Bit> { global_phase_eighth(q) }
+
+unitary fn guarded[const U: Op<Bit, Turn>](c: Q<Bit>, q: Q<Bit>) -> (Q<Bit>, Q<Bit>)
+requires Controllable(U) {
+    controlled(U)(c, q)
+}
+```
+
+- **Source.** Keep the open formal premise, then check every named
+  substitution, including inactive ones. Match the original formal ordinal,
+  declaration, reference provider, supplier and binding path at each use.
+  Compare both bodies through their source equations, including unary
+  forwarding chains. Calling `guarded[actual]` requires control access.
+- **Contract.** Form the exact identity-encoded interface from ordered
+  input and output spaces. The supported source recipes are identity, H
+  and the positive eighth turn. The comparison also handles the supplied
+  adjoint, controlled selection, coherent selection between a checked
+  identity and H, and CNOT. Check the actual dependency, implementation,
+  specification and the selected original steps with their live owner
+  tokens. Reconstruct the full operator independently for each selected
+  program, then require equality of every entry. A reference system of
+  any finite dimension can be adjoined by tensoring both sides with its
+  identity. The equality includes global phase.
+- **Order.** Axis zero is the selector. A unit target contributes a
+  separate zero-width port with axes `[]`. Its phase is a one-by-one
+  matrix. Under control this gives the diagonal `(1, exp(iπ/4))`, so
+  dropping that phase changes the operation even though the target
+  has no axes.
+- **Coefficients.** The original request keeps its `R_infty` selector.
+  The evidence independently uses `R_infty` or its narrower `R_3`
+  check. Every row supplies canonical `rinfty-sparse-v1` coefficients
+  in row-major order. A sixteenth root fails the narrower check.
+  Both modes compare with the same exact source equations. Floating
+  estimates and agreement up to phase have no acceptance role.
+
+The profile reserves the whole stage 5 allowance plus 32,768 work units
+per Meaning premise and per selected program. It caps these counts at
+64 and 128 respectively and checks at most 16 coefficients of up to 256
+bytes per row. It declines unsupported targets, workspace operations and
+general Meaning compositions. Missing premises, omitted programs, stale
+providers, swapped axes and failed equations reject. This comparison
+returns internal evidence only. It leaves observation, general source
+preservation and mandatory admission to their separate stages.
+
 ## History
 
 The [Stage 3 comparison](https://github.com/MGYamada/Qleisli/issues/630)
 feeds the occurrence mapping (#631) and the
 [usage and access comparison](https://github.com/MGYamada/Qleisli/issues/632).
+The [stage 6 comparison](https://github.com/MGYamada/Qleisli/issues/633)
+builds on stage 5 to check Meaning and operation contracts.
 Separate follow-ups cover mandatory admission (#636) and source preservation (#356).
 
 [Stage 1](https://github.com/MGYamada/Qleisli/issues/628) and the

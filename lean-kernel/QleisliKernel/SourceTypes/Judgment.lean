@@ -52,6 +52,9 @@ keeps its defining module and the source location where it was supplied. -/
 inductive Row where
   | dependency (localName target : DefId)
   | nominal (id : DefId) (basis : Semantics.FiniteCarrier.Basis)
+  | referenceMeaning (id reference : DefId) (tokens : List LocatedToken)
+  | pendingMeaning (body : DefId) (original : Parameter) (offset : Nat)
+      (id reference : DefId) (subject : GenericOperation.Node)
   | declaration (id : DefId) (signature : Signature)
   | expression (id : DefId) (path : List Nat) (span : Option SourceSpan) (node : Node)
   | application (caller target : DefId) (written : List LocatedToken) (scope : List String)
@@ -126,12 +129,27 @@ private def signature {sources} (c : GenericCatalogue.Checked sources)
     defn.original.header.access,defn.parameters,defn.result,original.parsedHeader.effect,
     (c.all.get i).inferredEffect,GenericCatalogue.bodyReferences body⟩
 
+def bitOperation : StaticHeaders.Kind → Bool
+  | .operation ["Bit"] => true
+  | .operation ["Bit",",",name] => identifier name
+  | _ => false
+
+/-- Only a resolved, direct Bit reference enters the comparison. Keep the
+original declaration and its actual target. This does not discharge the
+equation on any supplier. -/
+def directMeaning {sources} (graph : SourceMeaning.Graph sources) :
+    Option (DefId × DefId × List LocatedToken) := do
+  let [node] := graph.nodes | none
+  let .reference f := node.action | none
+  if graph.root != 0 || graph.input != [.bit] || graph.output != [.bit] then none
+  else some ((node.owner,node.name),
+    (f.resolution.result.moduleName,f.resolution.result.declaration.name),node.original.tokens)
+
 private def eligible (s : Signature) : Bool :=
   s.formals.all fun f =>
     match f.kind with
     | .natural => true
-    | .operation ["Bit"] => true
-    | _ => false
+    | kind => bitOperation kind
 
 private def bitOwner : GenericValues.Value := [.owner [.fixed .bit]]
 
@@ -141,7 +159,7 @@ private def application {sources} (entries : List (DefId × Signature)) (caller 
   let some s := entries.lookup target | throw .invalid
   let key := fun (f : StaticHeaders.Formal) => (⟨a.owner,a.name,f.ordinal⟩ : Parameter)
   let naturals := (s.formals.filter (·.kind == .natural)).map key
-  let operations := (s.formals.filter (·.kind == .operation ["Bit"])).map key
+  let operations := (s.formals.filter (bitOperation ·.kind)).map key
   if !a.basisActuals.isEmpty || naturals.length != a.naturalActuals.length ||
       operations != a.operationActuals.map (·.original) then throw .invalid
   if !a.naturalActuals.all (fun n => n.coefficients.all (· == 0) && n.constant ≥ 0) then
@@ -157,6 +175,16 @@ private def application {sources} (entries : List (DefId × Signature)) (caller 
 
 private def applicable {sources} (body : DefId) (duty : GenericOperation.Duty sources) :
     Except Failure Row := do
+  if let .meaning request := duty.requirement then
+    let .formalMeaning key := duty.kind | throw .unsupported
+    let some (name,reference,_) := directMeaning request.meaning.graph | throw .unsupported
+    if name != (request.moduleName,request.declarationName) || duty.subject.root != 0 then throw .invalid
+    let [node] := duty.subject.nodes | throw .unsupported
+    match node with
+    | .formal original => if key != original then throw .invalid
+    | .provider _ _ [] [] [] [] => pure ()
+    | _ => throw .unsupported
+    return .pendingMeaning body key duty.origin.offset name reference node
   let .access paths := duty.requirement | throw .unsupported
   let nodes := duty.subject.nodes
   if duty.subject.root + 1 != nodes.length then throw .invalid
@@ -192,6 +220,10 @@ def rows {sources} (c : GenericCatalogue.Checked sources) : Except Failure (List
     throw .unsupported
   let imports ← c.auxiliary.mapM fun item => do
     match item with
+    | .meaning owner name checked =>
+      let some (id,reference,tokens) := directMeaning checked.graph | throw .unsupported
+      if id != (owner,name) then throw .invalid
+      pure (Row.referenceMeaning id reference tokens)
     | .record owner name record _ => pure (Row.nominal (owner,name) record.original.basis)
     | .nominal owner name catalogue _ => pure (Row.nominal (owner,name) catalogue.basis)
     | .imported owner name resolved _ =>
@@ -205,7 +237,7 @@ def rows {sources} (c : GenericCatalogue.Checked sources) : Except Failure (List
   let bodies ← c.records.mapM fun body => do
     let some s := entries.lookup body.id | throw .invalid
     if !eligible s || !body.outcome.recursions.isEmpty ||
-        !(GenericCatalogue.bodyMeanings body).isEmpty then throw .unsupported
+        !(GenericCatalogue.bodyMeanings body).all (directMeaning · |>.isSome) then throw .unsupported
     let syntaxRows ← expressions body.id 65 [] body.tree
     let calls ← (GenericCatalogue.bodyApplications body).mapM (application entries body.id)
     pure (.declaration body.id s :: (syntaxRows ++ calls) : List Row)

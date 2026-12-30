@@ -1,0 +1,301 @@
+"""Disposable v0.3.6 fixtures. Only tests mint these keys and observations.
+Copyright 2026 Qleisli Project Contributors. SPDX-License-Identifier: Apache-2.0
+"""
+import contextlib
+import io
+import json
+from pathlib import Path
+import subprocess
+import tempfile
+import unittest
+from unittest.mock import patch
+
+import test_v033_acquisition as fixtures
+import verify_v033_acquisition as base
+import verify_v036_acquisition as auth
+import v036_review as review
+import v036_public_read as web
+from v036_review import DAY, TARGETS, digest, encode, identity
+
+PINS = dict(zip(review.REVISIONS, [letter * 40 for letter in "abcd"], strict=True))
+
+
+class Fixture(contextlib.ExitStack):
+    def __init__(self, phase="pair_initial", route="crates_io"):
+        super().__init__()
+        self.phase, self.route = phase, route
+        self.inputs = {}
+        try:
+            for target in TARGETS:
+                self.inputs[target] = self.host(target)
+            self.clock.return_value = 140
+            self.key = self.inputs[TARGETS[0]].args.key.read_bytes()
+            self.plan = self.rebuild()
+        except BaseException:
+            self.close()
+            raise
+
+    def host(self, target):
+        f = fixtures.Acquisition()
+        self.callback(f.doCleanups)
+        f.verifier = auth
+        f.setUp()
+        self.clock = f.now
+        if self.inputs:
+            first = self.inputs[TARGETS[0]]
+            f.signer = first.signer
+            f.args.key = first.args.key
+            f.policy["key_sha256"] = first.policy["key_sha256"]
+        f.policy.update(source_commit=PINS["qleisli"], max_offline_seconds=DAY)
+        f.snap["test_scope"]["max_offline_seconds"] = DAY
+        f.snap["expires_at"] = f.rev["expires_at"] = 100 + DAY
+        f.advance("public", "candidate")
+        f.route("candidate", target, target)
+        f.advance("pair", self.route)
+        f.route(self.route, target, base.MUSL if self.route == "prebuilt" and target == base.GNU else target)
+        f.rev["issued_at"] = 102
+        f.snap["executables"]["qlirgo"] = fixtures.identity(target + self.route)
+        if self.phase == "pair_replay":
+            issued = dict(schema=1, issued_at=130)
+            for name, mode in (("online", "online"), ("offline", "fresh_offline")):
+                r = f.receipt("pair", mode, 125, f.snap["candidate_id"])
+                r["subject"]["public_id"] = f.snap["public_id"]
+                issued[name] = r
+            f.policy["replay_sha256"] = f.put("issued.json", encode(issued))
+        if self.phase == "installed":
+            f.policy["stage"] = "installed"
+            for k in base.BUILDS:
+                del f.policy[k]
+            del f.snap["test_scope"]
+            f.snap.update(schema=1, pair_id=digest(b"issued pair"))
+        f.sign()
+        return f
+
+    def rebuild(self, **options):
+        return review.plan(PINS, self.phase, self.route, {k: f.args for k, f in self.inputs.items()}, **options)
+
+    def sign(self, data, namespace):
+        raw = encode(data)
+        signature = subprocess.run(["/usr/bin/ssh-keygen", "-Y", "sign", "-f",
+                                    self.inputs[TARGETS[0]].signer, "-n", namespace],
+                                   input=raw, capture_output=True, check=True).stdout
+        return review.Signed(raw, signature)
+
+    def decision(self, prior=(), **changes):
+        approved = [digest(r.raw) for r, _ in prior]
+        done = {(json.loads(r.raw)["target"], json.loads(r.raw)["mode"]) for r, _ in prior}
+        jobs = [dict(target=t, mode=m) for t, m in review.cells(self.plan) if (t, m) not in done]
+        proposal = dict(plan_id=identity(self.plan), issued_at=135, expires_at=100 + DAY,
+                        operation="read_and_measure", reads=self.plan["reads"], combine=bool(prior),
+                        accepted=approved, jobs=jobs, observer=digest(self.key))
+        return self.sign(proposal | changes, review.DECISION)
+
+    def grant(self, signed):
+        return review.authorize(self.plan, signed, self.key, digest(signed.raw), 140)
+
+    def record(self, index, run=123, **changes):
+        target, mode = review.cells(self.plan)[index]
+        h = self.plan["hosts"][target]
+        raw = encode(dict(native="fixture", target=target, mode=mode, passed=True))
+        record = dict(plan_id=identity(self.plan), phase=self.phase, route=self.route, target=target,
+                      mode=mode, package_id=h["package_id"], build_id=h["build_id"], receipt=digest(raw),
+                      run=run, job=index + 200, attempt=1, runner="host-" + str(index),
+                      fresh=True, started=136, completed=139, outcome="success")
+        return self.sign(record | changes, review.OBSERVATION), raw
+
+    @staticmethod
+    def verify(raw, record, host):
+        return raw == encode(dict(native="fixture", target=host["target"], mode=record["mode"], passed=True))
+
+
+class PublicRead(unittest.TestCase):
+    date = "Wed, 30 Dec 2026 03:53:44 GMT"
+
+    def test_anonymous_latest_and_ordinary_asset_urls(self):
+        for repo in web.REPOS:
+            calls, log, delays = [], [], []
+            def read(url, limit, timeout):
+                calls.append(url)
+                tag = "v0.3.5" if len(calls) == 1 else "v0.3.6"
+                return web.Response(0, 200, b"page" if url.endswith("/latest") else b"blob", self.date, tag=tag)
+            web.latest(repo, "example.tar.gz", digest(b"blob"), log, read=read, wait=delays.append)
+            self.assertEqual(delays, [2])
+            self.assertEqual(calls, [f"https://github.com/MGYamada/{repo}/releases/" + s for s in
+                                      ("latest", "latest", "download/v0.3.6/example.tar.gz",
+                                       "latest/download/example.tar.gz")])
+            self.assertEqual(log[-1]["sha256"], digest(b"blob"))
+            self.assertTrue(all(e["date"] == self.date for e in log))
+
+    def test_stale_stops_and_corrupt_bytes_never_retry(self):
+        for response, count in [(web.Response(0, 200, b"stale", self.date, tag="v0.3.5"), 3),
+                                (web.Response(0, 200, b"different", self.date, tag="v0.3.6"), 2),
+                                (web.Response(0, 200, b"asset", "garbage", tag="v0.3.6"), 1),
+                                (web.Response(22, 404), 1)]:
+            log = []
+            with self.assertRaises(ValueError):
+                web.latest("Qleisli", "a.pkg", digest(b"asset"), log,
+                           read=lambda *_: response, wait=lambda _: None)
+            self.assertEqual(len(log), count)
+
+    def test_curl_keeps_only_final_headers_and_never_the_redirect(self):
+        from pathlib import Path
+        from unittest.mock import patch
+        def curl(cmd, *, capture_output, env, timeout):
+            self.assertEqual(env, {"LC_ALL": "C"})
+            self.assertTrue(capture_output)
+            self.assertNotIn("--retry", cmd)
+            head = Path(cmd[cmd.index("--dump-header") + 1])
+            head.write_bytes(("HTTP/2 302\r\nRetry-After: 9\r\nLocation: signed-path\r\n\r\n"
+                              "HTTP/2 429\r\nDate: " + self.date + "\r\nRetry-After: 3\r\n").encode())
+            return subprocess.CompletedProcess(cmd, 22, b"429\nhttps://private/signed-path", b"credential")
+        with patch.object(web.subprocess, "run", side_effect=curl):
+            result = web.get("https://github.com/MGYamada/qlirgo/releases/latest", 1000, 10)
+            self.assertEqual(result, web.Response(22, 429, b"", self.date, "3"))
+            with self.assertRaises(ValueError):
+                web.get("https://token@github.com/MGYamada/Qleisli", 1000, 10)
+
+
+class Review(unittest.TestCase):
+    def test_cli_reads_all_six_plans_and_rechecks_the_signed_inputs(self):
+        for phase in review.PHASES:
+            for route in review.ROUTES:
+                with self.subTest(phase=phase, route=route), Fixture(phase, route) as fx, \
+                        tempfile.TemporaryDirectory() as tmp:
+                    root = Path(tmp)
+                    for target, f in fx.inputs.items():
+                        directory = root / target
+                        directory.mkdir()
+                        for source in f.root.glob("*.json"):
+                            (directory / source.name).write_bytes(source.read_bytes())
+                        (directory / "authority.pub").write_bytes(f.args.key.read_bytes())
+                        (directory / "policy.sig").write_bytes(f.args.signature.read_bytes())
+                    spec = dict(phase=phase, route=route, revisions=PINS, attempts=3, seconds=30,
+                                resources=[], policies={t: f.args.policy_sha256 for t, f in fx.inputs.items()})
+
+                    def run(*options):
+                        (root / "inputs.json").write_bytes(encode(spec))
+                        stream = io.StringIO()
+                        with patch("sys.argv", ["v036_review.py", tmp, *options]), contextlib.redirect_stdout(stream):
+                            review.main()
+                        return json.loads(stream.getvalue())
+
+                    first = run()
+                    self.assertEqual(first, review.review(fx.plan))
+                    previous = root / "previous.json"
+                    previous.write_bytes(encode(first))
+                    spec["seconds"] = 20
+                    updated = run("--previous", str(previous))
+                    self.assertEqual(updated, review.review(fx.rebuild(seconds=20), fx.plan))
+                    self.assertEqual(updated["changed"], ["/reads/seconds"])
+                    previous.write_bytes(encode(first | {"plan": updated["plan"]}))
+                    with self.assertRaisesRegex(ValueError, "inconsistent previous plan"):
+                        run("--previous", str(previous))
+                    previous.write_bytes(encode(first))
+                    spec["policies"][TARGETS[-1]] = digest(b"different")
+                    with self.assertRaisesRegex(ValueError, "untrusted acquisition policy"):
+                        run("--previous", str(previous))
+
+    def test_authorizations_at_the_boundary(self):
+        for route in review.ROUTES:
+            for phase in review.PHASES:
+                with Fixture(phase, route) as fx:
+                    self.assertEqual(review.review(fx.plan, fx.rebuild())["changed"], [])
+                    for target, f in fx.inputs.items():
+                        selected = dict(route=route, phase=phase, target=target)
+                        verify = lambda: auth.verify_pair(f.args, **selected)
+                        fx.clock.return_value = 100 + DAY - 1
+                        self.assertEqual(verify()["max_offline_seconds"], DAY)
+                        fx.clock.return_value += 1
+                        with self.assertRaisesRegex(ValueError, "expired"):
+                            verify()
+                        fx.clock.return_value = 140
+                        for change in [dict(phase=p) for p in review.PHASES if p != phase] + [
+                                dict(route=next(r for r in review.ROUTES if r != route)),
+                                dict(target=next(t for t in TARGETS if t != target))]:
+                            with self.assertRaises(ValueError):
+                                auth.verify_pair(f.args, **(selected | change))
+                        for limit in (3600, DAY - 1, DAY + 1, True):
+                            with self.assertRaises(ValueError):
+                                base.check_policy(dict(f.policy, max_offline_seconds=limit),
+                                                  auth.VERSION, pair=(phase, route, target))
+                        with self.assertRaises(ValueError):
+                            base.signed_inputs(f.args, version="0.3.5", pair=(phase, route, target))
+                        f.snap["product_version"] = "0.3.5"
+                        f.sign()
+                        with self.assertRaisesRegex(ValueError, "wrong v0.3.6"):
+                            verify()
+
+    def test_plan_changes_and_failed_reads(self):
+        with Fixture() as fx:
+            self.assertEqual(review.changes(fx.plan, fx.rebuild(seconds=20)), ["/reads/seconds"])
+            for kwargs in (dict(attempts=4), dict(attempts=0), dict(attempts=True), dict(seconds=31)):
+                with self.assertRaises(ValueError):
+                    fx.rebuild(**kwargs)
+            item = dict(category="release", url_id=digest(b"url"), sha256=digest(b"asset"), limit=32)
+            self.assertEqual(fx.rebuild(resources=[item])["reads"]["resources"], [item])
+            for resources in ([item, item], [dict(item, category="install")], [dict(item, limit=True)]):
+                with self.assertRaises(ValueError):
+                    fx.rebuild(resources=resources)
+            f = fx.inputs[TARGETS[0]]
+            selected = dict(phase=fx.phase, route=fx.route, target=TARGETS[0])
+            f.args.upstream.write_bytes(b"changed!")
+            with self.assertRaises(ValueError):
+                auth.verify_pair(f.args, **selected)
+            f.rev["revoked"] = [f.snap["companion_asset"]["sha256"]]
+            f.sign()
+            with self.assertRaisesRegex(ValueError, "revoked"):
+                fx.rebuild()
+            f.rev["revoked"] = []
+            f.rev["expires_at"] = f.rev["issued_at"] + DAY + 1
+            f.sign()
+            with self.assertRaisesRegex(ValueError, "validity"):
+                fx.rebuild()
+
+    def test_signed_scope(self):
+        with Fixture() as fx:
+            signed = fx.decision()
+            for now in (134, 100 + DAY):
+                with self.assertRaises(ValueError):
+                    review.authorize(fx.plan, signed, fx.key, digest(signed.raw), now)
+            for change in [dict(operation="install"), dict(reads=fx.plan["reads"] | {"attempts": 4}),
+                           dict(expires_at=100 + DAY + 1), dict(issued_at=False), dict(combine=1),
+                           dict(plan_id=digest(b"other")), dict(jobs=[dict(target=TARGETS[0], mode="replay")])]:
+                with self.assertRaises(ValueError):
+                    fx.grant(fx.decision(**change))
+            with self.assertRaises(ValueError):
+                review.authorize(fx.plan, signed, fx.key, digest(b"withdrawn"), 140)
+            with self.assertRaises(ValueError):
+                fx.grant(review.Signed(signed.raw, signed.signature[:-20]))
+
+    def test_fresh_hosts_and_offline_only_recovery(self):
+        with Fixture("installed", "prebuilt") as fx:
+            all_records = [fx.record(i, started=131, completed=134) for i in range(6)]
+            prior = all_records[:1] + all_records[2:]
+            decision = fx.grant(fx.decision(prior))
+            events = []
+            def check(records, *, complete=False, validator=fx.verify):
+                return review.verify_set(fx.plan, decision, records, fx.key, validator, 140, events,
+                                         complete=complete)
+            self.assertEqual(check(prior), [dict(target=TARGETS[0], mode="fresh_offline")])
+            self.assertEqual(check(prior + [fx.record(1, run=456)], complete=True), [])
+            with self.assertRaisesRegex(ValueError, "incomplete"):
+                check(prior, complete=True)
+            with self.assertRaisesRegex(ValueError, "duplicate"):
+                check(prior + prior[:1])
+            self.assertEqual(events[-1]["outcome"], "duplicate")
+            with self.assertRaises(ValueError):
+                fx.grant(fx.decision(prior, combine=False))
+            for change in (dict(runner="host-0"), dict(fresh=1), dict(run=True), dict(job=200),
+                           dict(run=123), dict(attempt=2), dict(phase="pair_initial"), dict(route="crates_io"),
+                           dict(started=132), dict(outcome="failed"), dict(build_id=digest(b"rebuild")),
+                           dict(package_id=digest(b"different")), dict(plan_id=digest(b"different"))):
+                with self.subTest(change=change), self.assertRaises(ValueError):
+                    check(prior + [fx.record(1, **(dict(run=456) | change))], complete=True)
+            with self.assertRaises(ValueError):
+                check([(prior[0][0], b"changed")])
+            with self.assertRaises(ValueError):
+                check(prior, validator=lambda *_: False)
+
+
+if __name__ == "__main__":
+    unittest.main()

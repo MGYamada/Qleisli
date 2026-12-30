@@ -80,7 +80,7 @@ class SourceChecksTests(unittest.TestCase):
             'test_ci_rust_producers', 'test_ci_rust_artifacts', 'test_rust_test_partition',
             'test_run_rust_tests', 'test_native_verification_scheduler', 'test_ci_actions',
             'test_v034_transfer', 'test_v034_native', 'test_v035_hosts', 'test_v035_transfer',
-            'test_v035_candidate', 'test_v035_public', 'test_v035_pair', 'test_check_release_tag',
+            'test_v035_candidate', 'test_v035_public', 'test_v035_pair', 'test_v036_review', 'test_check_release_tag',
             'test_build_pinned_gmp', 'test_build_paired_native', 'test_gmp_relink',
             'test_rehearse_source_companion',
             'test_check_gmp_boundary', 'check_gmp_boundary', 'test_check_rinf_limits', 'check_rinf_limits',
@@ -90,7 +90,8 @@ class SourceChecksTests(unittest.TestCase):
             'test_legacy_kernel',
             'test_refresh_current_proof_records', 'test_check_release_ready',
             'test_measure_ci', 'test_run_native_ci', 'test_native_driver_bundle', 'test_package_lean_kernel',
-            'test_archive_lean_kernel', 'test_run_kernel_tests', 'test_qdb_experiment')]
+            'test_archive_lean_kernel', 'test_run_kernel_tests', 'test_qdb_experiment',
+            'test_check_installed_qdb')]
         expected.append(['python3', '-I', '-S', 'qdb/test_worker.py'])
         expected[expected.index(['python3', 'scripts/test_check_release_ready.py'])].extend((
             'SyntheticRelease.test_smoke_workflow_cannot_issue_release_receipts',
