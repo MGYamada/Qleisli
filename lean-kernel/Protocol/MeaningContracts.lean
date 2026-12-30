@@ -6,7 +6,7 @@ but inactive supply still has to establish its source equation.
 Copyright 2026 Qleisli Project Contributors. SPDX-License-Identifier: Apache-2.0 -/
 namespace QleisliKernel.Protocol.SourceContracts
 open SourceTypes SourceProviders SourceEffectClosure SourceUsage StructuralLowering
-open Semantics.Finite
+open Semantics.Finite Semantics.SourceMeaning
 open Semantics.Observation (Program)
 
 structure Premise where

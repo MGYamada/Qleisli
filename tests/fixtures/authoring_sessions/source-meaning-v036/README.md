@@ -20,3 +20,20 @@ The counterexamples in `lean-kernel/Tests.lean` edit the retained request
 and original sources together, or change one piece of evidence or one
 operation in isolation. The reference-only edit leaves the emitted controlled
 call in place. Its stage 5 success is a precondition of the negative test.
+
+## Equation review
+
+The [source equations](../../../../lean-kernel/QleisliKernel/Semantics/SourceMeaning.lean)
+assume identity encoding, a Bit target for H, and a Bit or Unit target
+for identity and the eighth turn. A selector occupies the low axis.
+On basis index `2t + b`, selection retains `b` and applies arm `b` to `t`.
+H on arm zero therefore mixes rows 0 and 2. CNOT exchanges indices 1 and 3.
+The adjoint on Unit is the scalar `(1 − i)/√2`. Control of the forward
+operation gives `diag(1, (1 + i)/√2)`, even though Unit has no axes.
+
+The [tests](../../../../lean-kernel/Tests.lean) compare these four full
+matrices to literal entries, independently of native reconstruction.
+Changing control polarity, exchanging axes or erasing the Unit phase can
+leave a valid unitary. Each change violates the corresponding source
+equation. This records the bounded equation check for specification review.
+General source preservation and production adoption remain open.

@@ -461,7 +461,7 @@ source admission and the source-preservation theorem.
 
 ## Exact Meaning and operation contracts
 
-The internal [stage 6 comparison](https://github.com/MGYamada/Qleisli/issues/633)
+The internal [stage 6 comparison](https://github.com/MGYamada/Qleisli/blob/main/lean-kernel/Protocol/SourceContracts.lean)
 uses `Protocol.SourceContracts.check` with `finite-source-contracts-v1`.
 It takes an original subject and a coefficient domain selected by the caller.
 It reruns stage 5, including native acceptance of the exact request, before
@@ -485,7 +485,7 @@ requires Controllable(U) {
   substitution, including inactive ones. Match the original formal ordinal,
   declaration, reference provider, supplier and binding path at each use.
   Compare both bodies through their source equations, including unary
-  forwarding chains. Calling `guarded[actual]` still requires control access.
+  forwarding chains. Calling `guarded[actual]` requires control access.
 - **Contract.** Form the exact identity-encoded interface from ordered
   input and output spaces. The supported source recipes are identity, H
   and the positive eighth turn. The comparison also handles the supplied
@@ -522,6 +522,8 @@ preservation and mandatory admission to their separate stages.
 The [Stage 3 comparison](https://github.com/MGYamada/Qleisli/issues/630)
 feeds the occurrence mapping (#631) and the
 [usage and access comparison](https://github.com/MGYamada/Qleisli/issues/632).
+The [stage 6 comparison](https://github.com/MGYamada/Qleisli/issues/633)
+builds on stage 5 to check Meaning and operation contracts.
 Separate follow-ups cover mandatory admission (#636) and source preservation (#356).
 
 [Stage 1](https://github.com/MGYamada/Qleisli/issues/628) and the

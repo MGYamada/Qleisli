@@ -4,7 +4,7 @@ import Protocol.MeaningContracts
 interval against the independently read source equations. No execution handle.
 Copyright 2026 Qleisli Project Contributors. SPDX-License-Identifier: Apache-2.0 -/
 namespace QleisliKernel.Protocol.SourceContracts
-open Semantics.Finite Semantics.Exact CoefficientParadigm
+open Semantics.Finite Semantics.Exact Semantics.SourceMeaning CoefficientParadigm
 
 def profile := "finite-source-contracts-v1"
 

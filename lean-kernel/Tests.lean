@@ -3017,7 +3017,24 @@ private def reexport : Bool := Id.run do
 end QleisliKernel.Tests.SourceJudgment.Usage
 
 namespace QleisliKernel.Tests.SourceJudgment.Contracts
-open QleisliKernel.Protocol Protocol.SourceContracts
+open QleisliKernel.Protocol Protocol.SourceContracts QleisliKernel.Semantics.SourceMeaning
+
+-- Check the source equations against literal row-major matrices without
+-- obtaining any entries from a source classifier, emitted step or decoder.
+#guard Id.run do
+  let s : Semantics.Exact.Scalar := ⟨.integer 0,⟨1,1⟩,.integer 0,.integer 0⟩
+  let neg : Semantics.Exact.Scalar := ⟨.integer 0,⟨-1,1⟩,.integer 0,.integer 0⟩
+  let z : Semantics.Exact.Scalar := ⟨.integer 0,⟨1,1⟩,.integer 0,⟨1,1⟩⟩
+  let inv : Semantics.Exact.Scalar := ⟨.integer 0,⟨1,1⟩,.integer 0,⟨-1,1⟩⟩
+  let matrix := fun (op : Operation) => op.contract.logical
+  return matrix (.unary .unit .phaseEighth true) == ⟨1,1,[inv]⟩ &&
+    matrix (.controlled .unit .phaseEighth) == ⟨2,2,[.one,.zero,.zero,z]⟩ &&
+    matrix (.select .bit .hadamard .identity) == ⟨4,4,[
+      s,.zero,s,.zero, .zero,.one,.zero,.zero,
+      s,.zero,neg,.zero, .zero,.zero,.zero,.one]⟩ &&
+    matrix .cnot == ⟨4,4,[
+      .one,.zero,.zero,.zero, .zero,.zero,.zero,.one,
+      .zero,.zero,.one,.zero, .zero,.one,.zero,.zero]⟩
 
 private def named (a b : String) : SourceJudgment.Subject :=
   let text := Fixture.Contracts.entry.replace a b

@@ -50,6 +50,16 @@ transport. Its actual-IR conformance theorem retains finite-reader/native
 premises; the mathematical definition still needs human review before production
 adoption. This does not transfer production acceptance authority.
 
+The [finite source equations](lean-kernel/QleisliKernel/Semantics/SourceMeaning.lean)
+use only the finite reference types. They define the recipe vocabulary,
+port order and the full matrix before any source or IR is read.
+The [source reader](lean-kernel/QleisliKernel/SourceTypes/SourceProviders.lean)
+classifies a unary source body. The [comparison](lean-kernel/Protocol/SourceContracts.lean)
+checks the actual native program against the equation. Neither reader
+defines the reference. The [review cases](tests/fixtures/authoring_sessions/source-meaning-v036/README.md)
+cover the low selector and the phase of a zero-width target. This internal
+experiment grants no execution authority or source-preservation guarantee.
+
 ## Resource Safety amendment (2026-09-30)
 
 **Explicit post-adoption amendment requested by the user: to prove.** Add

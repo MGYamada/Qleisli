@@ -1,4 +1,5 @@
 import QleisliKernel.SourceTypes.Judgment
+import QleisliKernel.Semantics.SourceMeaning
 
 /-! Derive each executable demand from its original operation description.
 An open operation requires explicit formal premises. A closed one must
@@ -11,15 +12,11 @@ inductive Failure where
   | unsupported | capacity | capability | binding
   deriving BEq, DecidableEq, Repr
 
-inductive Recipe where
-  | identity | hadamard | phaseEighth
-  deriving BEq, DecidableEq, Repr
-
 structure Implementation where
   provider : DefId
   chain : List DefId
   basis : Code
-  recipe : Recipe
+  recipe : Semantics.SourceMeaning.Recipe
   deriving BEq, DecidableEq, Repr
 
 inductive Route where
