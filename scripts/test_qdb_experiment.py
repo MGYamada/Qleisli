@@ -162,6 +162,22 @@ class CandidateStudy(unittest.TestCase):
             for suffix in ("ir", "request"):
                 (root/f"{case}.{suffix}").write_text(f"fake {case} {suffix}")
 
+    def prepare(self):
+        candidate.prepare(self.args, self.build)
+        if candidate.RELEASE == "0.3.6":
+            self.args.reviewed_controls_sha256 = worker.checksum(self.args.reports/"controls.json")
+
+    def test_036_gate_precedes_reservation_and_replay(self):
+        with patch.object(candidate, "RELEASE", "0.3.6"):
+            self.prepare()
+            self.args.reviewed_controls_sha256 = "0"*64
+            with patch.object(compare, "trial", side_effect=AssertionError):
+                for operation in (candidate.live, candidate.replay):
+                    with self.assertRaisesRegex(ValueError, "different reviewed controls"):
+                        operation(self.args, self.build)
+            self.assertFalse(any((self.args.reports/name).exists()
+                                 for name in ("launch-plan.json", "live.json", "summary.json")))
+
     def goal(self, case):
         if case in survey.WIRES:
             goal = report(f"{case}-live-1", SURVEY_REPORTS)["obligation"]
@@ -236,7 +252,7 @@ class CandidateStudy(unittest.TestCase):
         return self.save(dest, result, timings, int(result["status"] == "inconclusive"))
 
     def test_offline_audit_uses_all_controls_and_never_launches_or_replays_a_provider(self):
-        candidate.prepare(self.args, self.build)
+        self.prepare()
         self.args.audit_controls = self.args.reports.parent/"checked.json"
         with patch.object(compare, "trial", side_effect=AssertionError), \
                 patch.object(fresh, "audit", side_effect=lambda checked, *_: {"scripts": checked}):
@@ -254,7 +270,7 @@ class CandidateStudy(unittest.TestCase):
                              for name in ("launch-plan.json", "live.json", "summary.json")))
 
     def test_controls_must_still_match_after_fresh_replay(self):
-        candidate.prepare(self.args, self.build)
+        self.prepare()
         self.args.audit_controls = self.args.reports.parent/"checked.json"
 
         def alter(*_):
@@ -267,7 +283,7 @@ class CandidateStudy(unittest.TestCase):
         self.assertFalse(self.args.audit_controls.exists())
 
     def test_complete_comparison_and_offline_audit(self):
-        candidate.prepare(self.args, self.build)
+        self.prepare()
         candidate.live(self.args, self.build)
         with self.assertRaisesRegex(ValueError, "already started"):
             candidate.live(self.args, self.build)
@@ -312,7 +328,7 @@ class CandidateStudy(unittest.TestCase):
             candidate.replay(self.args, self.build)
 
     def test_stop_on_missing_usage_retains_unattempted_trials(self):
-        candidate.prepare(self.args, self.build)
+        self.prepare()
 
         def interrupted(_binary, inputs, case, dest, *options, timings):
             result = self.simulate(case, "live")
@@ -363,7 +379,7 @@ class CandidateStudy(unittest.TestCase):
             records.reconstruct("positive", report("positive-live-1", HIGH), self.args.inputs)
 
     def test_cross_binding_before_launch_and_failed_fresh_audit(self):
-        candidate.prepare(self.args, self.build)
+        self.prepare()
         with patch.object(compare, "trial", side_effect=AssertionError):
             with self.assertRaisesRegex(ValueError, "different candidate"):
                 candidate.live(self.args, dict(self.build, commit="other"))
@@ -380,13 +396,37 @@ class CandidateStudy(unittest.TestCase):
 
 
 class Experiment(unittest.TestCase):
-    def test_new_release_cannot_run_or_replay_the_paid_study(self):
+    def test_new_release_requires_separately_selected_controls(self):
         with patch.object(candidate, "RELEASE", "0.3.6"), \
-                patch.object(candidate, "checkout", side_effect=AssertionError):
+                patch.object(candidate, "checkout", side_effect=AssertionError), TemporaryDirectory() as tmp:
+            manifest = Path(tmp)/"controls.json"
+            manifest.write_bytes(b"earlier controls")
+            digest = worker.checksum(manifest)
             for action in ("thinking", "replay"):
-                args = SimpleNamespace(thinking=action == "thinking", replay=action == "replay")
-                with self.subTest(action=action), self.assertRaisesRegex(ValueError, "synchronized 0.3.5"):
+                args = SimpleNamespace(thinking=action == "thinking", replay=action == "replay", reports=Path(tmp))
+                for wrong in (None, digest.upper(), digest[:-1], digest+"0", "x"*64, "a"*64):
+                    args.reviewed_controls_sha256 = wrong
+                    with self.subTest(action=action, pin=wrong), self.assertRaisesRegex(ValueError, "reviewed"):
+                        candidate.identity(args)
+                args.reviewed_controls_sha256 = digest
+                candidate.check_study(args)
+                manifest.write_bytes(b"other controls")
+                with self.assertRaisesRegex(ValueError, "different reviewed controls"):
                     candidate.identity(args)
+                manifest.write_bytes(b"earlier controls")
+            args.thinking = args.replay = False
+            with self.assertRaisesRegex(ValueError, "only to 0.3.6"):
+                candidate.identity(args)
+            args.reviewed_controls_sha256 = None
+            candidate.check_study(args, paid_or_replay=False)
+        with patch.object(candidate, "RELEASE", "0.3.5"):
+            args.thinking = True
+            candidate.check_study(args)
+            args.reviewed_controls_sha256 = digest
+            with self.assertRaisesRegex(ValueError, "only to 0.3.6"):
+                candidate.check_study(args)
+        with patch.object(candidate, "RELEASE", "0.3.7"), self.assertRaisesRegex(ValueError, "unsupported"):
+            candidate.check_study(args)
 
     def test_survey_scope_and_unsupported_entries(self):
         first = (SURVEY / "first-main.qli").read_text()

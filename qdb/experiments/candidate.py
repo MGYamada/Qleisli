@@ -1,4 +1,4 @@
-"""Audit offline QDB controls or run the fixed v0.3.5 #457 comparison."""
+"""Audit offline QDB controls or run the version-bound #457 comparison."""
 # Copyright 2026 Qleisli Project Contributors. SPDX-License-Identifier: Apache-2.0.
 import argparse
 from collections import Counter
@@ -21,9 +21,21 @@ def write(path, data):
         file.write(worker.canonical(data))
 
 
+def check_study(args, *, paid_or_replay=True):
+    require(RELEASE in ("0.3.5", "0.3.6"), "unsupported study release")
+    pin = getattr(args, "reviewed_controls_sha256", None)
+    if RELEASE != "0.3.6" or not paid_or_replay:
+        require(pin is None, "a reviewed controls pin applies only to 0.3.6 live or replay")
+        return
+    # Capture the exact baseline selected by the operator. The checksum binds
+    # the measurements, not spending authority. Only --thinking opts in.
+    require(isinstance(pin, str) and len(pin) == 64 and all(c in "0123456789abcdef" for c in pin),
+            "0.3.6 requires --reviewed-controls-sha256 from the reviewed offline audit")
+    require(worker.checksum(args.reports/"controls.json") == pin, "different reviewed controls")
+
+
 def identity(args):
-    require(RELEASE == "0.3.5" or (RELEASE == "0.3.6" and not (args.thinking or args.replay)),
-            "the live study and its replay require synchronized 0.3.5 sources")
+    check_study(args, paid_or_replay=args.thinking or args.replay)
     checkout(args.commit)
     version = subprocess.run([args.binary, "debug", "--version"], stdin=subprocess.DEVNULL,
                              capture_output=True, check=True, timeout=30).stdout.strip()
@@ -110,6 +122,7 @@ def usage(reports):
 
 
 def live(args, build):
+    check_study(args)
     load_preparation(args, build)
     reports, timings = args.reports, {}
     require(not (reports/"live.json").exists() and not (reports/"launch-plan.json").exists()
@@ -164,6 +177,7 @@ def audit_controls(args, build):
 
 
 def replay(args, build):
+    check_study(args)
     reports, timings = args.reports, {}
     baselines = load_preparation(args, build)
     live_run = records.read(reports/"live.json")
@@ -219,6 +233,8 @@ def main():
     parser.add_argument("reports", type=Path)
     parser.add_argument("--commit", required=True, help="full reviewed candidate commit")
     parser.add_argument("--binary", type=Path, required=True, help="candidate qleisli CLI")
+    parser.add_argument("--reviewed-controls-sha256", metavar="DIGEST",
+                        help="0.3.6 live and replay only, independently selected controls.json SHA-256")
     action = parser.add_mutually_exclusive_group()
     action.add_argument("--thinking", action="store_true",
                         help="opt in to the fixed 30-launch high-effort gpt-6-luna study")

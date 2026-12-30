@@ -310,6 +310,13 @@ an installation or a working proof environment.
 
 ## Candidate study for v0.3.5
 
+The [original study](../tests/fixtures/authoring_sessions/analysis-v035/README.md)
+retains the controls and live trials for the earlier sources. Use its
+original checkout and protocol to replay those results. The next section
+describes the shared preparation and the new version-specific selection.
+
+## Candidate study for v0.3.6
+
 The [candidate harness](experiments/candidate.py) runs outside the default
 build, CI and installation paths. Its unit tests use synthetic responses.
 A clean candidate run uses a reviewed source commit, the matching
@@ -369,9 +376,9 @@ and repeat an ordinary direct proof after each failure.
 
 ### Offline control audit
 
-The preparation and this audit also accept a synchronized 0.3.6 development
-build with its own reviewed inventory. The live study and its replay remain
-bound to 0.3.5. A new release needs its own approval and measurements.
+Each development build needs its own reviewed inventory and measurements.
+For 0.3.6, review the offline audit before selecting a live comparison.
+Keep the 0.3.5 captures and invocation separate.
 
 ```sh
 python3 -B qdb/experiments/candidate.py "$work/input" "$work/runs" \
@@ -386,6 +393,14 @@ obligation digest, even when the resulting scripts have identical bytes.
 Only locally generated Lean terms reach the fresh checker. No launch plan,
 live trace, model executable or credentials are required. Keep the raw
 captures, `controls.json` and the external audit together.
+
+For 0.3.6 set `reviewed` to the exact lowercase `controls_sha256` from
+the retained, independently reviewed audit. Both the live phase and the
+replay check the selected manifest's bytes, the candidate, the CLI, all
+control captures and the input bindings. Keep the selected value fixed
+through the study. An edited capture, mismatched release or different
+candidate requires a new review. The checksum grants no permission to
+spend money. Only the operator can authorize a new live study.
 
 #### Local macOS arm64 rehearsal for #457
 
@@ -432,9 +447,12 @@ authorized study. It includes the short, stress and survey trials in one
 launch plan. The separate comparison examples above are outside this plan.
 
 ```sh
-python3 qdb/experiments/candidate.py "$work/input" "$work/runs" \
-  --commit "$candidate" --binary "$binary" --thinking
+python3 -B qdb/experiments/candidate.py "$work/input" "$work/runs" \
+  --commit "$candidate" --binary "$binary" --reviewed-controls-sha256 "$reviewed" --thinking
 ```
+
+The commands here and below target 0.3.6. Omit `--reviewed-controls-sha256`
+and its value only when using the 0.3.5 protocol.
 
 | Inputs | Sessions | Estimated group threshold |
 | --- | ---: | ---: |
@@ -452,8 +470,8 @@ control results, source paths or reference calculations.
 ### Offline replay and retained evidence
 
 ```sh
-python3 qdb/experiments/candidate.py "$work/input" "$work/runs" \
-  --commit "$candidate" --binary "$binary" --replay
+python3 -B qdb/experiments/candidate.py "$work/input" "$work/runs" \
+  --commit "$candidate" --binary "$binary" --reviewed-controls-sha256 "$reviewed" --replay
 ```
 
 [Report checks](experiments/records.py) recompute the proposal, prompt,
