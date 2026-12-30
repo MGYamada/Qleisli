@@ -6,6 +6,10 @@ development milestones from the scope of their evidence.
 
 ## Unreleased
 
+- Add a [pre-signing pair review](release/v0.3.6-pair-review.md) for all
+  three verification phases. Check the 24-hour validity bound, the exact
+  remaining jobs and the ordinary public download paths.
+
 - Add bounded parameter ranges, `--doc` and QCP-backed `cost` assertions
   to QLT. Profile adjacent CNOT routing and unit-time schedules with
   `--target=clifford-t-line`. The [shared examples](tests/fixtures/authoring_sessions/analysis-v036/README.md)

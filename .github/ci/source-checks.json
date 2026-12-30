@@ -115,6 +115,10 @@
         ],
         [
           "python3",
+          "scripts/test_v036_review.py"
+        ],
+        [
+          "python3",
           "scripts/test_check_release_tag.py"
         ],
         [
