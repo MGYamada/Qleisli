@@ -13,6 +13,70 @@ sys.dont_write_bytecode = True
 from measure_ci import SMOKE_JOBS, summarize
 import ci_experiment_host as host
 import shadow_maintained_support as support
+import check_shadow_orders as orders
+
+
+class ShadowOrders(unittest.TestCase):
+    def setUp(self):
+        self.context = dict(run_id="23", attempt="1", head="a"*40, ids=["one", "two"],
+                            manifest="b"*64, dependencies="primed",
+                            selection=dict(case="source-proof", head="a"*40, base="c"*40))
+
+    def example(self, first):
+        common = dict(run_id="23", attempt="1", first=first, status="matched")
+        driver = dict(common, arms={}, format="qleisli.native-driver-shadow", version=2, case_profile="small-qubit",
+                      workers=4, mismatches=[], expected_ids=["one", "two"], binding=dict(head="a"*40),
+                      manifest_sha256="b"*64)
+        audit = dict(common, arms={}, format="qleisli.support-smoke-shadow", version=1,
+                     selection=self.context["selection"].copy(), dependencies="primed",
+                     registry=dict(state="primed", files=47, sha256="1"*64))
+        for mode in sorted(orders.MODES, key=lambda x: x != first):
+            driver["arms"][mode] = dict(status="executed", elapsed_seconds=2,
+                                        rust_dependency_targets=1 if mode == "shared" else 6,
+                                        observations_sha256=dict(one="d"*64, two="e"*64),
+                                        oracle_comparisons=dict(one=1, two=2))
+            audit["arms"][mode] = dict(status="checked", exit_code=0, profile="release",
+                                       opt_level="0" if mode == "shared" else "default",
+                                       observation_sha256="f"*64, seconds=3)
+        return driver, audit
+
+    def test_distinct_times_are_retained_in_both_orders(self):
+        for first, second in (orders.MODES, orders.MODES[::-1]):
+            a, b = self.example(first), self.example(second)
+            b[0]["arms"][first]["elapsed_seconds"] = 7.5
+            observed = orders.compare([a, b], first, self.context)
+            self.assertEqual(list(observed["orders"]), [first, second])
+            self.assertEqual(observed["orders"][second][first]["driver_seconds"], 7.5)
+            self.assertEqual(observed["orders"][first][first]["driver_seconds"], 2)
+
+    def test_missing_reused_or_inconsistent_orders_fail(self):
+        a = self.example("standalone")
+        for bad in ([a], [a, a], [a, a, a]):
+            with self.assertRaises(ValueError):
+                orders.compare(bad, "standalone", self.context)
+        mutations = [
+            (0, "run_id", "42"), (1, "attempt", "2"), (0, "status", "failed"),
+            (1, "first", "standalone"), (0, "workers", 3), (0, "binding.head", "f"*40),
+            (1, "registry.files", 0), (1, "registry.sha256", "2"*64),
+            (0, "manifest_sha256", "2"*64), (0, "expected_ids", ["one"]),
+            (1, "selection.case", "descriptive"), (1, "arms.standalone.exit_code", 1),
+            (1, "arms.shared.seconds", float("nan")), (0, "arms.shared.elapsed_seconds", -1),
+            (0, "arms.shared.oracle_comparisons.two", 3), (1, "arms.shared.opt_level", "default"),
+            (0, "arms.standalone.observations_sha256.one", "5"*64)]
+        for index, field, value in mutations:
+            b = self.example("shared")
+            edited = b[index]
+            *parents, leaf = field.split(".")
+            for part in parents:
+                edited = edited[part]
+            edited[leaf] = value
+            with self.subTest(field=field), self.assertRaises(ValueError):
+                orders.compare([a, b], "standalone", self.context)
+        b = self.example("shared")
+        for row in b[1]["arms"].values():
+            row["observation_sha256"] = "7"*64
+        with self.assertRaisesRegex(ValueError, "orders disagree"):
+            orders.compare([a, b], "standalone", self.context)
 
 
 class Measurements(unittest.TestCase):
