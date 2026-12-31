@@ -11,6 +11,11 @@ development milestones from the scope of their evidence.
   Bind the source, all four original locks and the review document to
   independently approved requirements before release validation.
 
+- [Measure the v0.3.6 source companion](release/v0.3.6-host-rehearsals.md#measure-the-source-companion-after-requirements-approval)
+  twice per host after owner approval. Check the selected tooling ZIP
+  and unpublished companion tree before downloading the crate. Compare
+  all six build records without granting release authority.
+
 - Check the [original eleven native regression suites](.github/ci/README.md#comparing-original-regression-inputs)
   with both driver layouts locally or by explicit dispatch. Compare process
   traces separately from the small-system timing experiment.

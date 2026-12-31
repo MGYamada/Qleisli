@@ -24,7 +24,9 @@ import check_v036_unsigned as v036_unsigned
 import macos_distribution as mac
 import stage_github_macos_signing_input as stage
 from test_macos_distribution import mac_inputs
-import v035_measure as measure
+import native_measurement as native
+import v035_measure
+import v036_measure
 from v035_companion import GNU, TOOLS, VERSION, encode, identity, pin
 
 SOURCE = dict(commit="a" * 40, tree="b" * 40, clean=True)
@@ -136,31 +138,49 @@ class HostSource(unittest.TestCase):
 
 
 class Measurements(unittest.TestCase):
+    measure = v035_measure.PROFILE
+    label = "v035"
+    version = "0.3.5"
+
+    def setUp(self):
+        super().setUp()
+        self.addCleanup(os.umask, os.umask(0o077))
+
+    def selection(self):
+        return plan() | dict(format=f"qleisli.{self.label}-native-plan")
+
     def test_measurement_is_manual_and_read_only(self):
-        path = ROOT / ".github/workflows/v035-native-qualification.yml"
+        path = ROOT / f".github/workflows/{self.label}-native-qualification.yml"
         workflow = path.read_text()
+        self.assertEqual(self.measure.version, self.version)
+        self.assertEqual(self.measure.label, self.label)
+        self.assertEqual(self.measure.environment, f"qleisli-{self.label}-qualification")
         self.assertIn("\non:\n  workflow_dispatch:\n", workflow)
         self.assertNotRegex(workflow, r"secrets\.|: write|pull_request|continue-on-error|installer |codesign")
         self.assertIn("github.ref_protected", workflow)
         self.assertIn("github.run_attempt == '1'", workflow)
-        self.assertIn("environment: " + measure.ENVIRONMENT, workflow)
+        self.assertIn("environment: " + self.measure.environment, workflow)
         self.assertIn("ref: $" + "{{ needs.plan.outputs.companion }}", workflow)
         self.assertIn("mode: [build-a, build-b]", workflow)
-        for target, runner in measure.hosted.RUNNERS.items():
+        for target, runner in native.hosted.RUNNERS.items():
             self.assertIn(f"target: {target}\n            runner: {runner}", workflow)
         self.assertEqual(workflow.count("persist-credentials: false"), workflow.count("actions/checkout@"))
         self.assertEqual(workflow.count("actions/upload-artifact@"), 1)
         self.assertIn("path: $" + "{{ env.MEASURE }}/observation.json", workflow)
-        positions = [workflow.index("v035_measure.py " + name) for name in ("plan", "fetch", "measure", "compare")]
+        positions = [workflow.index(f"{self.label}_measure.py " + name)
+                     for name in ("plan", "fetch", "measure", "compare")]
         self.assertEqual(positions, sorted(positions))
         self.assertNotIn("GH_TOKEN", workflow[positions[1]:])
 
     def test_selection_has_no_installer_public_phase_or_unpinned_companion(self):
-        original = plan()
+        original = self.selection()
         def parse(value):
             raw = encode(value)
-            return measure.dispatch(raw, digest(raw), original["controller"])
+            return self.measure.dispatch(raw, digest(raw), original["controller"])
         self.assertEqual(parse(original), original)
+        other = "v036" if self.label == "v035" else "v035"
+        with self.assertRaises(ValueError):
+            parse(original | dict(format=f"qleisli.{other}-native-plan"))
         for change in (dict(phase="public_initial"), dict(phase="initial"), dict(phase="replay"),
                        dict(format="qleisli.v034-native-plan"), dict(version=True), dict(transfer={}),
                        dict(companion="main"), dict(companion_tree="not pinned"), dict(source="a" * 39),
@@ -169,18 +189,18 @@ class Measurements(unittest.TestCase):
             with self.subTest(change=change), self.assertRaises(ValueError):
                 parse(original | change)
         with self.assertRaises(ValueError):
-            measure.dispatch(encode(original), "0" * 64, original["controller"])
+            self.measure.dispatch(encode(original), "0" * 64, original["controller"])
 
     def test_environment_requires_exact_owner_and_main_only(self):
         env = dict(GITHUB_ACTOR="example", GITHUB_ACTOR_ID="23")
         owner = dict(type="User", reviewer=dict(login="example", id=23))
         rules = [dict(type="required_reviewers", reviewers=[owner])]
-        config = dict(name=measure.ENVIRONMENT, id=11, can_admins_bypass=False, protection_rules=rules,
+        config = dict(name=self.measure.environment, id=11, can_admins_bypass=False, protection_rules=rules,
                       deployment_branch_policy=dict(protected_branches=False, custom_branch_policies=True))
         policies = dict(total_count=1, branch_policies=[dict(type="branch", name="main", id=12)])
         def check():
-            with patch.object(measure.hosted, "api", side_effect=[config, policies]):
-                measure.check_environment(plan(), env)
+            with patch.object(native.hosted, "api", side_effect=[config, policies]):
+                self.measure.check_environment(self.selection(), env)
         check()
         for obj, edit in ((config, dict(id=12)), (config, dict(can_admins_bypass=True)),
                           (config, dict(name="old")), (config, dict(protection_rules=[])),
@@ -193,27 +213,61 @@ class Measurements(unittest.TestCase):
                 check()
 
     def test_missing_approval_stops_before_any_download(self):
-        candidate = plan()
-        with (patch.object(measure.hosted, "protected_dispatch",
+        candidate = self.selection()
+        with (patch.object(native.hosted, "protected_dispatch",
                            return_value=(encode(candidate), digest(encode(candidate)), candidate["controller"])),
               patch.dict(os.environ, GITHUB_ACTOR="operator", GITHUB_TRIGGERING_ACTOR="operator",
                          GITHUB_RUN_ID="19", TARGET=GNU, MODE="build-a", MEASURE="/no-build"),
-              patch.object(measure, "check_environment"), patch.object(measure, "native_host"),
-              patch.object(measure.hosted, "git", return_value=b""),
-              patch.object(measure.hosted, "read", side_effect=FileNotFoundError("no approval")),
-              patch.object(measure.hosted, "fetch_support") as download,
+              patch.object(self.measure, "check_environment"), patch.object(native, "native_host"),
+              patch.object(native.hosted, "git", return_value=b""),
+              patch.object(native.hosted, "read", side_effect=FileNotFoundError("no approval")),
+              patch.object(native.hosted, "fetch_support") as download,
               self.assertRaises(FileNotFoundError)):
-            measure.main("fetch")
+            self.measure.main("fetch")
         download.assert_not_called()
 
+    def test_measurement_uses_the_pinned_companion_and_support_version(self):
+        selected = self.selection()
+        expected = native.Pair(self.version, selected["companion"], selected["companion_tree"])
+        raw = encode(selected)
+        with tempfile.TemporaryDirectory() as tmp:
+            work = Path(tmp).resolve()
+            env = dict(GITHUB_ACTOR="operator", GITHUB_TRIGGERING_ACTOR="operator", GITHUB_RUN_ID="19",
+                       PLAN_SHA256=digest(raw), TARGET=GNU, MODE="build-a", MEASURE=str(work), RUST_BIN="/rust")
+            with (patch.dict(os.environ, env, clear=True),
+                  patch.object(native.hosted, "protected_dispatch",
+                               return_value=(raw, digest(raw), selected["controller"])),
+                  patch.object(native, "native_host"), patch.object(self.measure, "review") as review,
+                  patch.object(native.hosted, "fetch_support") as fetch,
+                  patch.object(native, "clean_candidate", return_value=SOURCE),
+                  patch.object(native, "platform_record", return_value={}),
+                  patch.object(native, "build", return_value={}) as build):
+                self.measure.main("fetch")
+                review.assert_called_once_with(selected)
+                fetch.assert_called_once_with(selected, work, f"qleisli-tooling-{self.version}.crate")
+                (work / expected.support).write_bytes(b"support")
+                (work / "product").mkdir()
+                for key in ("GH_TOKEN", "GITHUB_TOKEN", "QLEISLI_KERNEL"):
+                    with self.subTest(key=key), patch.dict(os.environ, {key: "fixture"}), self.assertRaises(ValueError):
+                        self.measure.main("measure")
+                build.assert_not_called()
+                self.measure.main("measure")
+                build.assert_called_once_with(work, work / "product", native.hosted.CONTROLLER / "companion",
+                                              Path("/rust"), dict(selected, target=GNU), expected)
+                observation = json.loads((work / "observation.json").read_bytes())
+                self.assertIs(observation["release_authority"], False)
+                self.assertEqual(observation["format"], f"qleisli.{self.label}-native-measurement")
+                self.assertEqual(observation["plan_sha256"], digest(raw))
+
     def test_repeated_observations_must_match_on_every_host(self):
-        candidate = plan()
+        candidate = self.selection()
         with (tempfile.TemporaryDirectory() as tmp, patch.dict(os.environ, PLAN_SHA256=digest(encode(candidate))),
-              patch.object(measure.hosted, "git", return_value=pairing())):
+              patch.object(native.hosted, "git", return_value=pairing(self.version))):
             folder = Path(tmp)
-            for target in measure.TARGETS:
-                for mode in measure.MODES:
-                    report = measure.context(candidate, 19, target, mode)
+            for target in native.TARGETS:
+                for mode in native.MODES:
+                    report = self.measure.context(candidate, 19, target, mode)
+                    self.assertEqual(report["format"], f"qleisli.{self.label}-native-measurement")
                     platform = (dict(os="Ubuntu 24.04", architecture="x86_64", libc="2.39", baseline=pin(b"images"),
                                      libraries=["libc"]) if target == GNU else
                                 dict(os="15.1", architecture="arm64" if target.startswith("aarch") else "x86_64",
@@ -225,20 +279,20 @@ class Measurements(unittest.TestCase):
                                 target=target, locks=locks, support_crate=identity(b"support"), graphs=graphs,
                                 rustc=f"release: 1.99.1\nhost: {target}", cargo="cargo 1.99.1 (test)",
                                 commands=[[*command, "--bins"], [*command, "--example", "review_pair_trial"]],
-                                strip="none", remap_root="/qleisli-v035",
+                                strip="none", remap_root=f"/qleisli-{self.label}",
                                 executables={tool: identity(tool.encode()) for tool in TOOLS},
                                 companion_asset=identity(b"archive"), reviewer=identity(b"reviewer"))
                     report.update(started=10, completed=15, build=pair, platform=platform)
-                    path = folder / f"measurement-v035-{target}-{mode}-19-1" / "observation.json"
+                    path = folder / f"measurement-{self.label}-{target}-{mode}-19-1" / "observation.json"
                     path.parent.mkdir()
                     path.write_bytes(encode(report))
             def compare():
-                return measure.compare_all(folder, candidate, 19)
-            self.assertEqual(set(compare()), set(measure.TARGETS))
+                return self.measure.compare_all(folder, candidate, 19)
+            self.assertEqual(set(compare()), set(native.TARGETS))
             for obj, change in ((graphs["."], dict(packages=True)), (pair, dict(commands=[["cargo", "build"]])),
                                 (pair, dict(rustc="unverified")), (pair, dict(remap_root="/qleisli-v034"))):
                 with self.subTest(change=change), patch.dict(obj, change), self.assertRaises(ValueError):
-                    measure.compare(pair, platform, candidate, target, LOCKS)
+                    self.measure.compare(pair, platform, candidate, target, LOCKS)
             for obj, change in ((pair, dict(source="f" * 40)), (pair, dict(tree="1" * 40)),
                                 (platform, dict(os="other")), (pair, dict(reviewer=identity(b"different"))),
                                 (locks["."], dict(linked_lock_sha256="0" * 64)),
@@ -250,6 +304,41 @@ class Measurements(unittest.TestCase):
             path.parent.rename(folder / "wrong-host")
             with self.assertRaises(ValueError):
                 compare()
+
+
+class Measurements036(Measurements):
+    measure = v036_measure.PROFILE
+    label = "v036"
+    version = "0.3.6"
+
+    def test_scope_binds_original_push_artifact_companion_and_mac_inputs(self):
+        selected = self.selection()
+        path = "release/v0.3.6-unsigned-macos.json"
+        raw = encode(mac_inputs(selected["source"], selected["tree"], self.version))
+        scope = dict(distribution=dict(required_targets=sorted(native.TARGETS)),
+                     source_audit=dict(support_input=selected["support"].copy()),
+                     companion=dict(tree=selected["companion_tree"], published=False),
+                     validation=dict(push_run=selected["support"]["run_id"]),
+                     macos_inputs=dict(path=path, sha256=digest(raw)))
+        with (patch.object(self.measure, "check_environment") as environment,
+              patch.object(native.hosted, "approved_scope", return_value=scope) as checked,
+              patch.object(native.hosted, "git", return_value=raw) as source,
+              patch.object(native, "read_file", return_value=raw)):
+            self.assertEqual(self.measure.review(selected), scope)
+            environment.assert_called_once_with(selected, os.environ)
+            criteria = v036_measure.criteria
+            checked.assert_called_once_with(selected, criteria.check, criteria.APPROVAL, criteria.REQUIREMENTS,
+                                            selected["companion"])
+            source.assert_called_once_with("show", selected["base"] + ":" + path)
+            for row, change in ((scope["companion"], dict(tree="3" * 40)), (scope["companion"], dict(published=0)),
+                                (scope["source_audit"]["support_input"], dict(artifact_id=404)),
+                                (scope["source_audit"]["support_input"], dict(zip_sha256=digest(b"other"))),
+                                (scope["source_audit"]["support_input"], dict(attempt=True)),
+                                (scope["distribution"], dict(required_targets=[GNU])),
+                                (scope["macos_inputs"], dict(path="release/v0.3.5-unsigned-macos.json")),
+                                (scope["macos_inputs"], dict(sha256=digest(b"old")))):
+                with self.subTest(change=change), patch.dict(row, change), self.assertRaises(ValueError):
+                    self.measure.review(selected)
 
 
 def receipt(name, **values):
