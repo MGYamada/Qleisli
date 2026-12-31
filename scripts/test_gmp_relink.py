@@ -57,13 +57,18 @@ class RelinkTests(unittest.TestCase):
     def test_relink_cannot_mix_or_drop_versioned_arguments(self, git):
         commit, tree = "a" * 40, "b" * 40
         opts = dict(source=ROOT, v033_commit=None, v033_tree=None, v034_commit=None, v034_tree=None,
-                    v035_commit=commit, v035_tree=tree)
-        git.side_effect = (commit.encode(), tree.encode(), b"",
-                           b'[package]\nname="qleisli"\nversion="0.3.5"\npublish=false\n')
-        self.assertEqual(select_arguments(SimpleNamespace(**opts)).version, "0.3.5")
-        for change in (dict(v033_commit=commit), dict(v034_tree=tree), dict(v035_commit=None), dict(v035_tree=None)):
-            with self.subTest(change=change), self.assertRaises(BuildError):
-                select_arguments(SimpleNamespace(**(opts | change)))
+                    v035_commit=None, v035_tree=None, v036_commit=None, v036_tree=None)
+        for profile, version in (("v035", "0.3.5"), ("v036", "0.3.6")):
+            pair = {profile + "_commit": commit, profile + "_tree": tree}
+            selected = opts | pair
+            manifest = f'[package]\nname="qleisli"\nversion="{version}"\npublish=false\n'
+            git.side_effect = (commit.encode(), tree.encode(), b"", manifest.encode())
+            self.assertEqual(select_arguments(SimpleNamespace(**selected)).version, version)
+            other = "v035" if profile == "v036" else "v036"
+            for change in (dict(v033_commit=commit), dict(v034_tree=tree), {other + "_commit": commit},
+                           {profile + "_commit": None}, {profile + "_tree": None}):
+                with self.subTest(profile=profile, change=change), self.assertRaises(BuildError):
+                    select_arguments(SimpleNamespace(**(selected | change)))
         for version in ("0.3.5", "0.3.6", "v0.3.5"):
             with self.assertRaises(BuildError):
                 select_candidate(ROOT, None, None, version=version)

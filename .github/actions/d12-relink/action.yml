@@ -42,7 +42,7 @@ runs:
         test "$EXPECTED" = "$(git rev-parse HEAD)"
         if [[ -n "$VERSION" || -n "$TREE" ]]; then
           test -z "$V033_TREE$V034_TREE"
-          [[ "$VERSION" == 0.3.4 || "$VERSION" == 0.3.5 ]]
+          [[ "$VERSION" == 0.3.4 || "$VERSION" == 0.3.5 || "$VERSION" == 0.3.6 ]]
           [[ "$TREE" =~ ^[0-9a-f]{40}$ ]]
           test "$TREE" = "$(git --no-replace-objects rev-parse HEAD^{tree})"
         elif [[ -n "$V033_TREE" ]]; then

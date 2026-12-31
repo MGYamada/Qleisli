@@ -441,7 +441,7 @@ class SupportCrateTests(unittest.TestCase):
                 return selected_pin(Path(directory), requested)
 
         self.assertEqual(selected(pinned), pinned)
-        for version in ("0.3.5-rc", "0.3.6"):
+        for version in ("0.3.5-rc", "0.3.6-rc", "0.3.7"):
             with self.subTest(version=version), self.assertRaisesRegex(DistributionError, "no exact"):
                 selected(dict(pinned, version=version), requested=version, version=version)
         commit, locks = pinned["commit"], pinned["locks"]
@@ -493,10 +493,9 @@ class SupportCrateTests(unittest.TestCase):
                f'commit = "{commit}"\n[support-pair."0.3.5".locks]\n' +
                "".join(f'"{name}" = "{sha}"\n' for name, sha in locks.items())).encode()
         raw = raw.replace(b"0.3.5", version.encode())
-        if version == "0.3.6":
-            with self.assertRaisesRegex(DistributionError, "no exact support-linked companion"):
-                support.support_pin(raw, version)
-            self.assertEqual(support.support_pin(raw, version, local=True)["locks"], locks)
+        self.assertEqual(support.support_pin(raw, version)["locks"], locks)
+        with self.assertRaisesRegex(DistributionError, "no exact support-linked companion"):
+            support.support_pin(raw, "0.3.6" if version == "0.3.5" else "0.3.5")
         workspace = {name: dict(original_lock_sha256=value) for name, value in locks.items()}
         with (tempfile.TemporaryDirectory() as directory,
               patch.object(support, "support_files", return_value=({}, dict(product_version=version))),

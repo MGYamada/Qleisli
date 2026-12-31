@@ -118,7 +118,7 @@
       "cutover_gates": ["MIG-1","MIG-2","MIG-3","MIG-4","MIG-5"],
       "surface_sha256": "af58b42cc1f570d2bd1c02f42a99ffb1085d9315c5de36f06e3da213ca54e0a0"
     },
-    {"id":"foreign","status":"mixed-boundary","blocker":"Full-profile Soundness, source/native/decoder/runtime correspondence and independent specification review remain open; release checks are separate from implementation authority.","evidence":["tests/interop.rs"],"proof_gates":["S05-C1","S05-C2","S05-C3","S05-C4","S05-C5"],"cutover_gates":["MIG-1","MIG-2","MIG-3","MIG-4","MIG-5"],"surface_sha256":"2f8624f9814883d7e43cf3a7dc08071c3c495d71c889a0377ec3db5d53e5e886"},
+    {"id":"foreign","status":"mixed-boundary","blocker":"Full-profile Soundness, source/native/decoder/runtime correspondence and independent specification review remain open; release checks are separate from implementation authority.","evidence":["tests/interop.rs"],"proof_gates":["S05-C1","S05-C2","S05-C3","S05-C4","S05-C5"],"cutover_gates":["MIG-1","MIG-2","MIG-3","MIG-4","MIG-5"],"surface_sha256":"be794a8fbc9e387cd2108e5d6d9e36bb92645ce9de05d6f00eba806c4271f046"},
     {"id":"hierarchy","status":"mixed-boundary","blocker":"Full-profile Soundness, source/native/decoder/runtime correspondence and independent specification review remain open; release checks are separate from implementation authority.","evidence":["tests/hierarchical_host.rs"],"proof_gates":["S05-C1","S05-C2","S05-C3","S05-C4","S05-C5"],"cutover_gates":["MIG-1","MIG-2","MIG-3","MIG-4","MIG-5"],"surface_sha256":"0603bdafdd1060552cca01daf3b8c54ad26d31a2d9e3257b366e6fd12cf15a1b"},
     {
       "id": "execution",
@@ -698,6 +698,7 @@
         "Python Client(edition=\"2026\",lean_kernel=PATH), Program methods and python -m qleisli --lean-kernel=PATH",
         "interop::import_openqasm3_with_kernel",
         "interop::export_openqasm3_with_resources",
+        "interop::export_openqasm3_classified",
         "interop::export_llq",
         "CLI interop emit-llq --input=qirf --edition=2026 [--output=PATH] [--lean-kernel=PATH]"
       ],
@@ -710,7 +711,7 @@
       "proof_gates": ["S05-C1","S05-C2","S05-C3","S05-C4","S05-C5"],
       "cutover_gates": ["MIG-1","MIG-2","MIG-3","MIG-4","MIG-5"],
       "paths": ["foreign-export","openqasm-placement","ordinary-acceptance"],
-      "surface_sha256": "2bc915b39334b40d297faa5e38dda13068b1407fabcfab0f543d38a597c46188"
+      "surface_sha256": "aa5917eb0c38d0f5c4ec05d911f8fb89b1887602aeea297cd9d98455b3bebe40"
     },
     {
       "id": "native-components",
@@ -2914,9 +2915,9 @@
       "boundaries": ["foreign"],
       "native_modes": ["--openqasm-placement-check"],
       "source_bindings": [
-        {"path":"src/bin/qleisli/interop.rs","markers":["Some(\"--resources\") if !resources","interop::export_openqasm_for_cli(program, resources)"]},
-        {"path":"src/interop/mod.rs","markers":["pub fn export_openqasm3_with_resources(","openqasm_with_resources(program)","placement::checked_resources(program, text.as_bytes(), &alignment, &intervals)?"]},
-        {"path":"src/interop/placement.rs","markers":["fn workspace_intervals(","enum Match","pub(super) fn encode(","pub(super) fn checked_resources","check_openqasm_placement(target, &alignment.encode())","program.workspace_specialization_origin(operation, steps)"]},
+        {"path":"src/bin/qleisli/interop.rs","markers":["Some(\"--resources\") if !resources","interop::export_openqasm3_classified(program, resources)","interop::OpenQasmExportError::Project(_)","failure(\"project\", error.to_string())"]},
+        {"path":"src/interop/mod.rs","markers":["pub fn export_openqasm3_with_resources(","pub fn export_openqasm3_classified(","openqasm_with_resources(program)","placement::checked_resources(program, text.as_bytes(), &alignment, &intervals)?"]},
+        {"path":"src/interop/placement.rs","markers":["fn workspace_intervals(","enum Match","pub(super) fn encode(","pub(super) fn checked_resources","check_openqasm_placement(target, &alignment.encode())","OpenQasmExportError::Project(failure.error)","program.workspace_specialization_origin(operation, steps)"]},
         {"path":"src/interchange/native/openqasm_placement.rs","markers":["qmatch_v5::complete_bound(","self.execution_view_graph(),","self.artifact(),","placement checking requires the original request bytes","Kernel::encode_subject(","b\"QTP1\"","Mode::OpenQasmPlacement.argument()","Scope::Execution","fn located_rejection(","operations - start"]},
         {"path":"lean-kernel/Protocol/NativeContext.lean","markers":["if placement : mode = .openQasmPlacement then","CheckedQmatchV5.PlacementPacket.check bytes","value.2.target.circuit.counts",".workspacePlacementRestoration dirty start count","guard (requestedProduct == productVersion) .version\n      let checked ← check .openQasmPlacement bytes"]},
         {"path":"lean-kernel/Protocol/NativeContext/Bindings.lean","markers":["theorem run_openqasm_placement_binding ","theorem run_openqasm_placement_resources "]},

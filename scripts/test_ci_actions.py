@@ -161,7 +161,7 @@ class CIActions(unittest.TestCase):
                 current = (path / f"v034-{task}.yml").read_text()
                 header, job = current.split("\njobs:\n")
                 self.assertEqual(re.findall(r"(?m)^  ([a-z_]+):$", header), ["workflow_dispatch"])
-                self.assertIn("options: ['0.3.4', '0.3.5']\n        default: '0.3.4'", header)
+                self.assertIn("options: ['0.3.4', '0.3.5', '0.3.6']\n        default: '0.3.4'", header)
                 self.assertIn("contents: read", header)
                 self.assertNotRegex(current, r"secrets\.|environment:|: write|continue-on-error|deploy-pages|git push")
                 self.assertIn("persist-credentials: false", job)
@@ -490,7 +490,7 @@ cp "$FIXTURE" "$2"
         script = textwrap.dedent(step.split('        run: |\n', 1)[1].split('      - name: ', 1)[0])
         stubs = 'jq() { if [[ "$2" == .product_version ]]; then echo "$VERSION"; else echo "$TARGET"; fi; }\npython3() { printf "%s\\n" "$@"; }\n'
         for legacy, version in ((False, None), (True, None), (True, "0.3.2"), (True, "0.3.3"),
-                                (True, "0.3.4"), (True, "0.3.5")):
+                                (True, "0.3.4"), (True, "0.3.5"), (True, "0.3.6")):
             distribution = version is not None
             with self.subTest(legacy=legacy, version=version), tempfile.TemporaryDirectory(prefix='install test ') as tmp:
                 work = Path(tmp) / 'macos-signed-rehearsal'
@@ -648,7 +648,7 @@ python3() {
 }
 '''
         hosts = ('x86_64-unknown-linux-gnu', 'aarch64-apple-darwin', 'x86_64-apple-darwin')
-        for target, version in itertools.product(hosts, ('0.3.3', '0.3.4', '0.3.5')):
+        for target, version in itertools.product(hosts, ('0.3.3', '0.3.4', '0.3.5', '0.3.6')):
             with self.subTest(target=target, version=version), tempfile.TemporaryDirectory() as directory:
                 root = Path(directory)
                 work = root / 'pair trial'
@@ -694,7 +694,7 @@ python3() {
         # Record each probe's arguments in its report, without launching a native checker.
         stub = 'python3() { if [[ "$1" == -c ]]; then command python3 "$@"; else printf "%s\\n" "$@"; fi; }\n'
         hosts = ('x86_64-unknown-linux-gnu', 'aarch64-apple-darwin', 'x86_64-apple-darwin')
-        for target, version in itertools.product(hosts, ('0.3.3', '0.3.4', '0.3.5')):
+        for target, version in itertools.product(hosts, ('0.3.3', '0.3.4', '0.3.5', '0.3.6')):
             with self.subTest(target=target, version=version), tempfile.TemporaryDirectory() as directory:
                 work = Path(directory) / 'package pair'
                 evidence = work / 'evidence'

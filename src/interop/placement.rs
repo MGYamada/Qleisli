@@ -3,7 +3,8 @@
 use super::export::GateBoundaries;
 use super::profile::TerminalCircuit;
 use super::{
-    InteropError, InteropErrorKind, MAX_OPERATIONS, OpenQasmResources, TerminalExportDiagnostic,
+    InteropError, InteropErrorKind, MAX_OPERATIONS, OpenQasmExportError, OpenQasmResources,
+    TerminalExportDiagnostic,
 };
 use crate::AcceptedProgram;
 use crate::interchange::qmatch::{ContextSubject, WorkspaceInterval};
@@ -58,14 +59,14 @@ pub(super) fn checked_resources<'a>(
     target: &[u8],
     alignment: &Alignment,
     intervals: &[WorkspaceInterval],
-) -> Result<OpenQasmResources, TerminalExportDiagnostic<'a>> {
+) -> Result<OpenQasmResources, OpenQasmExportError<'a>> {
     program
         .check_openqasm_placement(target, &alignment.encode())
         .map_err(|failure| {
             let kind = match failure.error.code {
                 "limit" => InteropErrorKind::Limit,
                 "unsupported" => InteropErrorKind::Unsupported,
-                "io" | "kernel" => InteropErrorKind::Project,
+                "io" | "kernel" => return OpenQasmExportError::Project(failure.error),
                 _ => InteropErrorKind::InvalidIr,
             };
             let mut diagnostic = TerminalExportDiagnostic {
@@ -73,7 +74,7 @@ pub(super) fn checked_resources<'a>(
                 specialization: None,
             };
             let Some(workspace) = failure.workspace else {
-                return diagnostic;
+                return diagnostic.into();
             };
             let scope = workspace.operations;
             let original = intervals.iter().find(|interval| {
@@ -104,7 +105,7 @@ pub(super) fn checked_resources<'a>(
                 diagnostic.specialization =
                     program.workspace_specialization_origin(operation, steps);
             }
-            diagnostic
+            diagnostic.into()
         })
 }
 
@@ -352,6 +353,15 @@ mod tests {
     };
     use crate::interchange::native::Kernel;
 
+    fn placement_refusal(error: OpenQasmExportError<'_>) -> TerminalExportDiagnostic<'_> {
+        match error {
+            OpenQasmExportError::Export(diagnostic) => diagnostic,
+            OpenQasmExportError::Project(error) => {
+                panic!("expected a placement refusal, got {error:?}")
+            }
+        }
+    }
+
     fn native_program(source: &str) -> crate::AcceptedProgram {
         let root = std::path::PathBuf::from("/workspace-check");
         let module = SourceModule {
@@ -471,6 +481,7 @@ mod tests {
             let failure =
                 checked_resources(program, other_target.as_bytes(), &alignment, &intervals)
                     .unwrap_err();
+            let failure = placement_refusal(failure);
             assert_eq!(failure.error.kind, InteropErrorKind::InvalidIr);
             assert_eq!(failure.error.operation, Some(intervals[0].start));
             let (module, span, label) = failure.specialization.expect("original specialization");
@@ -616,6 +627,7 @@ mod tests {
         assert_ne!(target, changed);
         let refusal = checked_resources(&program, changed.as_bytes(), &alignment, &intervals)
             .expect_err("applying the data phase to scratch must fail");
+        let refusal = placement_refusal(refusal);
         assert!(
             refusal
                 .error
@@ -631,6 +643,7 @@ mod tests {
 
         let unbound = checked_resources(&program, changed.as_bytes(), &alignment, &[])
             .expect_err("a reported interval must match the retained workspace");
+        let unbound = placement_refusal(unbound);
         assert_eq!(unbound.error.operation, None);
         assert_eq!(unbound.specialization, None);
     }

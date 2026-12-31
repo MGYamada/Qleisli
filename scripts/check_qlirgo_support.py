@@ -15,7 +15,7 @@ from check_distribution import (DistributionError, File, digest, extract_checked
                                 require, tracked_files, verify_extracted_source)
 from check_qleisli_sources import PIN
 from check_release_ready import COMMIT, SHA
-from stage_qlirgo_support import (LOCAL_PAIR, LOCAL_SUPPORT, NAME, PAIRED_VERSIONS, REGISTRY, ROOT,
+from stage_qlirgo_support import (LOCAL_PAIR, NAME, PAIRED_VERSIONS, REGISTRY, ROOT,
                                   SUPPORT_VERSIONS, support_files,
                                   verify_package, verify_v033_unix_pins)
 
@@ -23,11 +23,11 @@ WORKSPACES = ("rust/qlilint", "rust/qlifmt", "rust/qlidoc", ".")
 TOOLS = ("qlirgo", "qlilint", "qlifmt", "qlidoc")
 
 
-def support_pin(raw, version, *, local=False):
+def support_pin(raw, version):
     config = tomllib.loads(raw.decode("utf-8"))
     pairs = config.get("support-pair")
     pin = pairs.get(version) if type(pairs) is dict else None
-    require(version in (LOCAL_SUPPORT if local else SUPPORT_VERSIONS)
+    require(version in SUPPORT_VERSIONS
             and type(config.get("format")) is int and config["format"] == 1
             and type(pin) is dict and set(pin) == {"version", "commit", "linter", "locks"}
             and pin["version"] == version and pin["linter"] == "qlilint"
@@ -123,7 +123,7 @@ def verify_resolution(metadata, package, version):
 
 
 def capture_companion(root, commit, package, version, support_lock):
-    require(version in LOCAL_SUPPORT, "unsupported companion version")
+    require(version in SUPPORT_VERSIONS, "unsupported companion version")
     require(re.fullmatch(r"[0-9a-f]{40}", commit), "supply an exact qlirgo commit SHA")
     resolved = git(root, "--no-replace-objects", "rev-parse", "--verify", f"{commit}^{{commit}}")
     require(resolved.strip().decode() == commit, "qlirgo selector must name a commit")
@@ -133,7 +133,7 @@ def capture_companion(root, commit, package, version, support_lock):
         manifest = (Path(workspace) / "Cargo.toml").as_posix()
         lockfile = (Path(workspace) / "Cargo.lock").as_posix()
         original = files[lockfile].data
-        if version in PAIRED_VERSIONS or version in LOCAL_PAIR:
+        if version in PAIRED_VERSIONS:
             verify_v033_unix_pins(tomllib.loads(files[manifest].data.decode()), original, companion=workspace)
         edited, old_package = linked_manifest(files[manifest].data.decode(), workspace, version, package)
         lock = linked_lock(original, old_package, version, support_lock)
@@ -166,7 +166,7 @@ def check(root, commit, companion_root, companion_commit, crate, kernel, work):
     files, source = support_files(root, commit)
     version = source["product_version"]
     if version in LOCAL_PAIR:
-        reviewed = support_pin(git(root, "--no-replace-objects", "show", f"{commit}:{PIN}"), version, local=True)
+        reviewed = support_pin(git(root, "--no-replace-objects", "show", f"{commit}:{PIN}"), version)
         require(companion_commit == reviewed["commit"], "companion commit differs from the candidate pin")
     package_bytes = crate.read_bytes()
     packaged = verify_package(package_bytes, files, version)

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Run the v0.3.5 host checks on disposable unsigned inputs. Never grant approval.
+"""Run the v0.3.5 and v0.3.6 host checks on disposable unsigned inputs. Never grant approval.
 
 Copyright 2026 Qleisli Project Contributors. SPDX-License-Identifier: Apache-2.0
 """
@@ -18,7 +18,9 @@ import check_paired_checker as smoke
 from check_distribution import File
 from check_ratification_packet import ROOT
 from check_release_ready import digest
-import check_v035_unsigned as unsigned
+import check_unsigned_hosts as unsigned
+import check_v035_unsigned as v035_unsigned
+import check_v036_unsigned as v036_unsigned
 import macos_distribution as mac
 import stage_github_macos_signing_input as stage
 from test_macos_distribution import mac_inputs
@@ -36,17 +38,17 @@ SUPPORT_FILES = {"Cargo.toml": File(b'[package]\nname = "qleisli-tooling"\nversi
                  "stdlib/Qlirgo.toml": File(b"manifest"), "stdlib/src/gate.qli": File(b"gate")}
 
 
-def support_fixture():
+def support_fixture(version, files):
     stream = io.BytesIO()
     with tarfile.open(fileobj=stream, mode="w:gz") as archive:
-        for name, item in (SUPPORT_FILES | {"Cargo.toml.orig": SUPPORT_FILES["Cargo.toml"]}).items():
-            member = tarfile.TarInfo("qleisli-tooling-0.3.5/" + name)
+        for name, item in (files | {"Cargo.toml.orig": files["Cargo.toml"]}).items():
+            member = tarfile.TarInfo(f"qleisli-tooling-{version}/" + name)
             member.size = len(item.data)
             archive.addfile(member, io.BytesIO(item.data))
     return stream.getvalue()
 
 
-CRATE = support_fixture()
+CRATE = support_fixture(VERSION, SUPPORT_FILES)
 
 
 def pairing(version=VERSION):
@@ -81,14 +83,14 @@ class HostSource(unittest.TestCase):
             with patch.object(sources, "git", side_effect=get):
                 return sources.select(ROOT, commit, tree, selected, unsigned=unsigned)
 
-        for version in ("0.3.4", VERSION):
+        for version in ("0.3.4", VERSION, "0.3.6"):
             self.assertEqual(run(version=version, selected=version), version)
-        for version in ("0.3.2", "0.3.3", "0.3.4", VERSION):
+        for version in ("0.3.2", "0.3.3", "0.3.4", VERSION, "0.3.6"):
             self.assertEqual(run(version=version, tree="", selected=None, unsigned=True), version)
         for change in (dict(selected="0.3.4"), dict(tree=""), dict(tree="1" * 40), dict(commit="main"),
                        dict(config=pairing("0.3.4")), dict(status=b" M Cargo.lock"), dict(selected=None),
-                       dict(publish="true"), dict(version="0.3.6", selected="0.3.6"),
-                       dict(version="0.3.6", tree="", selected=None, unsigned=True)):
+                       dict(publish="true"), dict(version="0.3.7", selected="0.3.7"),
+                       dict(version="0.3.7", tree="", selected=None, unsigned=True)):
             with self.subTest(change=change), self.assertRaises(ValueError):
                 run(**change)
 
@@ -416,11 +418,14 @@ def rehearsal(target, spec, mac_record):
 
 
 class UnsignedReview(unittest.TestCase):
+    command = v035_unsigned
+    other_command = v036_unsigned
+
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.directory = Path(tmp.name)
-        (self.directory / unsigned.SUPPORT).write_bytes(CRATE)
+        (self.directory / f"qleisli-tooling-{VERSION}.crate").write_bytes(CRATE)
         self.hosts = {name: artifact(i) for i, name in enumerate(unsigned.TARGETS, 1)}
         self.macs = mac_inputs(SOURCE["commit"], SOURCE["tree"], VERSION)
         self.files = {target: rehearsal(target, spec, self.macs.get(target)) for target, spec in self.hosts.items()}
@@ -443,7 +448,7 @@ class UnsignedReview(unittest.TestCase):
                 self.macs[target]["artifact"] = dict(sha256=spec["zip_sha256"], size=path.stat().st_size)
         raw = encode(self.macs)
         (self.directory / "macos-inputs.json").write_bytes(raw)
-        plan_data = encode(receipt("v035-unsigned-hosts", source=SOURCE["commit"], tree=SOURCE["tree"],
+        plan_data = encode(receipt("v" + VERSION.replace(".", "") + "-unsigned-hosts", source=SOURCE["commit"], tree=SOURCE["tree"],
                                    support_package_sha256=digest(CRATE),
                                    macos_inputs_sha256=digest(raw), hosts=self.hosts))
         (self.directory / "hosts.json").write_bytes(plan_data)
@@ -454,12 +459,22 @@ class UnsignedReview(unittest.TestCase):
                         inputs=COMPILER)
         with (patch.object(unsigned, "select", return_value=VERSION), patch.object(unsigned, "selected_pin", return_value=PIN),
               patch.object(unsigned, "support_files", return_value=(SUPPORT_FILES, manifest))):
-            return unsigned.verify(self.directory, expected)
+            return self.command.verify(self.directory, expected)
 
     def test_three_hosts_require_distinct_inputs_and_return_only_technical_evidence(self):
         expected = self.bundle()
         report = self.verify(expected)
+        with self.assertRaises(ValueError):
+            self.other_command.verify(self.directory, expected)
+        with patch.object(unsigned.companion, "VERSION", "0.3.7"), self.assertRaises(ValueError):
+            self.verify(expected)
         self.assertEqual(set(report["hosts"]), set(unsigned.TARGETS))
+        self.assertEqual(report["product_version"], VERSION)
+        other = "0.3.6" if VERSION == "0.3.5" else "0.3.5"
+        raw = (self.directory / "hosts.json").read_bytes()
+        for version in (other, "0.3.7"):
+            with self.assertRaises(ValueError):
+                unsigned.selection(raw, digest(raw), version)
         self.assertIs(report["release_authority"], False)
         self.assertIs(report["github_provenance_verified"], False)
         with self.assertRaises(ValueError):
@@ -468,7 +483,7 @@ class UnsignedReview(unittest.TestCase):
         path.write_bytes(path.read_bytes() + b"changed")
         with self.assertRaisesRegex(ValueError, "unexpected unsigned ZIP"):
             self.verify(expected)
-        (self.directory / unsigned.SUPPORT).write_bytes(CRATE + b"changed")
+        (self.directory / f"qleisli-tooling-{VERSION}.crate").write_bytes(CRATE + b"changed")
         with self.assertRaisesRegex(ValueError, "different tooling package"):
             self.verify(expected)
         first, second, linux = unsigned.TARGETS
@@ -479,7 +494,7 @@ class UnsignedReview(unittest.TestCase):
             change(selection["hosts"])
             raw = encode(selection)
             with self.assertRaises(ValueError):
-                unsigned.selection(raw, digest(raw))
+                unsigned.selection(raw, digest(raw), VERSION)
 
     def test_different_inputs_still_fail_after_the_zip_digest_is_recomputed(self):
         first, second, linux = unsigned.TARGETS
@@ -518,6 +533,20 @@ class UnsignedReview(unittest.TestCase):
         self.files[GNU].pop("evidence/source-companion/receipt.json")
         with self.assertRaisesRegex(ValueError, "missing"):
             self.verify(self.bundle())
+
+
+class Unsigned036Review(UnsignedReview):
+    command = v036_unsigned
+    other_command = v035_unsigned
+
+    def setUp(self):
+        # Run every positive and negative ZIP case with the second fixture set.
+        files = SUPPORT_FILES | {"Cargo.toml": File(SUPPORT_FILES["Cargo.toml"].data.replace(b"0.3.5", b"0.3.6"))}
+        fixture = patch.multiple(__name__, VERSION="0.3.6", PIN=dict(PIN, version="0.3.6"),
+                                 SUPPORT_FILES=files, CRATE=support_fixture("0.3.6", files))
+        fixture.start()
+        self.addCleanup(fixture.stop)
+        super().setUp()
 
 
 if __name__ == "__main__":
