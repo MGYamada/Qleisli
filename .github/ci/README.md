@@ -718,6 +718,35 @@ download `native-driver-shadow-$head-$attempt` and pass the top-level
 `--validation` for this run. Only experimental jobs emit that host record.
 It binds the run, attempt, commit, job and selected arm to the runner image
 version, architecture, CPU model, available logical CPUs and memory limit.
+
+### Isolating the support registry in a complete smoke run
+
+For a new comparison, add all three inputs below to each `ci.yml`
+dispatch. Keep the branch and commit fixed. Use an ancestor that
+changes production source or proofs, or a descriptive-only change
+classified by the existing CI policy. The preflight checks the actual
+diff and records its paths. Every smoke job still runs.
+
+```sh
+gh workflow run ci.yml --ref "$branch" \
+  -f support_profile=baseline -f support_commit="$head" \
+  -f support_registry=primed -f support_case=source-proof -f support_base="$base"
+```
+
+Run both `baseline` and `opt0` twice in opposite orders. Use `cold`
+for an empty Cargo home and `primed` to fetch with the exact support
+and companion locks before timing the audit. Only registry index
+files and checksum-checked archives enter the primed home. The support
+subprocess then runs Cargo offline. The kernel, compiler, metadata
+checks and route matrix use their ordinary settings. Include the setup
+time in total runner and feedback time. There is no project build cache.
+
+Pass `--support-registry "$out/support/support-registry.json"` to
+`measure_ci.py` as well as the selection and host records. Compare the
+full registry digest and archive digest separately. Preserve other
+differences including runner queues, CPU, memory and host image. Cold
+and primed describe only this support step. Neither observation measures
+the eleven-driver experiment or establishes a proof or release result.
 Compare like hosts and keep unmatched observations separate.
 
 The summary keeps

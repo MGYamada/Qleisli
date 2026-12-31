@@ -255,7 +255,13 @@ def smoke_plan(root, event_name, event, expected_sha, ref):
         version = tomllib.loads((root / "Cargo.toml").read_text())["package"]["version"]
         if ref != f"refs/tags/v{version}":
             raise ValueError("release tag and product version differ")
-    return dict(format=1, head=expected_sha, event=event_name, ref=ref, base=base,
+    extra = {}
+    experiment = ci_support_profile.conditions(inputs, expected_sha)
+    if experiment:
+        from shadow_maintained_support import selection
+        diff = selection(root, expected_sha, experiment["base"], experiment["case"])
+        extra = dict(support_registry=experiment["state"], support_change=diff)
+    return dict(format=1, head=expected_sha, event=event_name, ref=ref, base=base, **extra,
                 profile="smoke", proof_lane="source-and-qptl", paths=[], support_profile=support,
                 reason="Hosted checks only. Full local validation and release review remain separate.")
 

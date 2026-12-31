@@ -19,6 +19,32 @@ class CIProfiles(unittest.TestCase):
     def setUp(self):
         self.policy = load_policy(ROOT)
 
+    def test_support_registry_requires_a_reviewed_change_on_the_exact_experiment_branch(self):
+        from ci_profiles import smoke_plan
+        head, base = "a" * 40, "b" * 40
+        branch = "refs/heads/codex/ci-shadow-preparation"
+        inputs = dict(support_commit=head, support_profile="baseline", support_case="descriptive",
+                      support_base=base, support_registry="cold")
+
+        def plan_for(**changes):
+            event = dict(repository=dict(full_name="MGYamada/Qleisli"), inputs=inputs | changes)
+            return smoke_plan(ROOT, "workflow_dispatch", event, head, branch)
+
+        with patch("check_pr_size.hosted_context", return_value={}), \
+                patch("shadow_maintained_support.selection", return_value={"paths": ["CHANGELOG.md"]}) as select:
+            self.assertEqual(plan_for()["support_registry"], "cold")
+            select.assert_called_once_with(ROOT, head, base, "descriptive")
+            self.assertEqual(plan_for(support_registry="primed", support_profile="opt0")["support_change"],
+                             {"paths": ["CHANGELOG.md"]})
+            for bad in (dict(support_registry="unchanged"), dict(support_base=head), dict(support_base=""),
+                        dict(support_case="unknown"), dict(support_registry="warm"),
+                        dict(support_profile="normal", support_commit=""), dict(support_commit=base)):
+                with self.subTest(bad), self.assertRaises(ValueError):
+                    plan_for(**bad)
+            select.side_effect = ValueError("wrong change")
+            with self.assertRaisesRegex(ValueError, "wrong change"):
+                plan_for()
+
     def test_support_comparison_is_an_exact_separate_branch_dispatch(self):
         from ci_profiles import smoke_plan
         import ci_support_profile
