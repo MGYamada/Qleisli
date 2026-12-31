@@ -36,6 +36,22 @@ class NativeCI(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'incomplete'):
             shadow.shadow_tasks([t for t in tasks if t['id'] != 'lean-qft-semantic'])
 
+    def test_manifest_coverage_uses_original_arguments_without_shortening(self):
+        inventory = load_tasks(MANIFEST)
+        original = {t['id']: t['commands'][0] for t in inventory}
+        selected = shadow.shadow_tasks(inventory, manifest_cases=True)
+        self.assertEqual(len(selected), 11)
+        self.assertEqual({t['id'] for t in selected}, set(shadow.bundle.MODULES))
+        for task in selected:
+            command = original[task['id']]
+            self.assertEqual(task['commands'], [command if '{record}' in command else
+                                                 [*command, '--record', '{record}']])
+            self.assertNotIn('--shadow-small', task['commands'][0])
+        narrowed = copy.deepcopy(inventory)
+        next(t for t in narrowed if t['id'] == 'lean-qft')['commands'][0].append('--shadow-small')
+        with self.assertRaisesRegex(ValueError, 'manifest command changed'):
+            shadow.shadow_tasks(narrowed, manifest_cases=True)
+
     def test_shadow_generates_only_small_circuits_and_binds_the_same_source(self):
         import test_lean_qft as qft
         import test_lean_qft_graph as graph
@@ -140,12 +156,15 @@ class NativeCI(unittest.TestCase):
             self.assertEqual(result.stdout, 'whole packet')
             self.assertEqual(result.stderr, 'diagnostic')
             report = dict(commands=commands, source_sha256={'file': 'sha'}, joint_amplitude_comparisons=2)
-            def observe():
+            def observe(manifest_cases=False):
                 (root / 'record.json').write_text(json.dumps(report))
-                with patch.object(shadow.bundle, 'generate', return_value=source.decode()):
-                    return shadow.paired_observation(root, 'lean-interference',
-                                                     ('bundle', driver['executable_sha256']), {})
+                with patch.object(shadow.bundle, 'generate', return_value=source.decode()) as generate:
+                    observed = shadow.paired_observation(root, 'lean-interference',
+                        ('bundle', driver['executable_sha256']), {}, manifest_cases=manifest_cases)
+                    generate.assert_called_once_with('lean-interference', shadow_small=not manifest_cases)
+                    return observed
             self.assertEqual(set(observe()['trace']), {'stdin', 'stdout', 'stderr', 'Main.lean'})
+            self.assertEqual(observe(True), observe())
             for path in trace.iterdir():
                 original = path.read_bytes()
                 path.write_bytes(original + b'altered')

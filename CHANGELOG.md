@@ -6,6 +6,22 @@ development milestones from the scope of their evidence.
 
 ## Unreleased
 
+- Check the [original eleven native regression suites](.github/ci/README.md#comparing-original-regression-inputs)
+  with both driver layouts locally or by explicit dispatch. Compare process
+  traces separately from the small-system timing experiment.
+
+- [Compare six v0.3.6 plans](release/v0.3.6-pair-review.md#review-inputs)
+  across hosts, routes and phases. Check independently selected parent
+  IDs, common archives and executable identities. Recheck all six signed
+  inputs against retained plan IDs with `--rehearsal-set`. Reproduce the
+  [unpublished support inputs](release/v0.3.6-pair-review.md#checking-only-the-unpublished-support-crate)
+  in a disposable clone for companion tests.
+
+- [Measure complete smoke runs](.github/ci/README.md#isolating-the-support-registry-in-a-complete-smoke-run)
+  with empty or fully populated Cargo registries for the maintained-source
+  audit. Verify the change category, dependency inventory, runner and
+  workflow attempt. Keep the routine build settings and proof checks.
+
 - Retain [the live Thinking comparison](tests/fixtures/authoring_sessions/qdb-live-v036/README.md)
   with deterministic controls, per-input work, estimated cost, separate
   replay and an independent Lean check. The 30 proposals can be inspected

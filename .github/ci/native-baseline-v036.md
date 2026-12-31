@@ -323,3 +323,302 @@ The archive IDs refer to the original retention windows.
 | 52905440372 | ci-preflight | 18305906059 | c6778b41907ec11e628ab625b7b60e17504573a9d68731922b449fad05daa39c |
 | 52905440372 | native-runtime-check-qleisli | 18305308930 | cfb282c261ef933c4b6e7d9edfc3602b4f8c59751e52ba511e2b248e97327dd6 |
 | 52905440372 | support-experiment | 18306696338 | 466453ab7ca4df5848680a32313b1a11b86015ef9b231a4d68b5c910685c3e94 |
+
+## Original manifest inputs on 2026-12-31
+
+At `96ae12457450a66b8768c8f8b573bec3ad817707` the
+[original-input comparison](README.md#comparing-original-regression-inputs)
+ran on Apple Silicon with Lean 4.35.0, Rust 1.99.1, four workers and the
+standalone arm first. All eleven suites matched across arms on a fresh
+run. The six Rust client dependency builds used six target directories
+in the standalone arm and one in the shared arm.
+
+| Suite | Independent comparisons per arm |
+| --- | ---: |
+| Interference | 1,260 |
+| Exact | 81 |
+| Finite | 121 |
+| Raw | 90 |
+| Raw completion | 84 |
+| Observation | 156 |
+| Branch function | 69 |
+| QFT | 3,180 |
+| QFT semantic (`--small --semantic`) | 2,580 |
+| QFT graph | 744 |
+| QPE | 4,080 |
+| **Total** | **12,445** |
+
+The first comparison failed. Both arms finished all suites but six Rust
+standard error streams differed. They included SDK discovery and
+`rust-objcopy` warnings. The fresh run used the pinned rustup toolchain
+through its normal shims with host SDK access. No diagnostic was filtered.
+Keep both raw report digests.
+
+| Record | SHA-256 |
+| --- | --- |
+| Manifest | 8edc7080899d3861953b8f03ebdcacb3f6b046830fa471185f8e4e6427a407fe |
+| Native checker | 53c7d478c438eb208295aa695a0aab3371092ba47ba1cc6af31a8cbb0c48815e |
+| First refusal | 6d32f61c759d1c648e7376fdad5efdd3979c6796955524065721fb246be61ba6 |
+| Fresh match | 2cfe701a06b0d07a35adf5d9e98dcfb9b05e95264314a8abb89a13e977db69d8 |
+
+The other 61 groups are outside this trace comparison. The counts
+describe the original inputs and carry no timing or release credit.
+
+### Full local manifest on a separate unpublished build
+
+The local 0.3.6 source was `ef27f91aa1f628a4eaae6f1860a5ac1a79850d97`.
+It used the same manifest and driver implementation as the original-input
+comparison above. The native checker had SHA-256
+`05c8062d94bdcb70f4616cfea9bcda13c3458141f49b56c38403538bd7c6010a`.
+Each complete trial used four workers, the same pinned tools and a new
+output directory.
+
+| Trial | Groups passed | Result record SHA-256 |
+| --- | ---: | --- |
+| Standalone | 72/72 | `981182d51bb0fa15dea06a67d24f61c98c6afa789f2ff6ead43fb2b46a6b6f83` |
+| First shared | 71/72 | `d764d9bf1e89cbee0849ba6395903cede2f71a56e66289c5d61f93c3763ece00` |
+| Isolated `engineering-pure` | 1/1 | `34bd88cbc0dbbb6e7a230822fdc548310f17d6bde99dfa2411b9c11a4e613f8d` |
+| Fresh shared | 72/72 | `911faaf730c2c569c53a5f10182b56c1827a40bfd334940f0b175af28cf99e2b` |
+
+The first shared run failed in `engineering-pure`. The historical-format
+negative test expected exit 1. Its CLI child received SIGKILL with empty
+output. The cause remains unknown. The isolated check passed its three
+commands. The fresh shared trial ran every command again. Neither the
+incomplete run nor the isolated check contributes to the complete result.
+
+Both successful full runs executed 122 commands. The 327 Cargo test
+names and groups matched, as did the four additional names in nested
+logs. The eleven suites each retained the comparison counts above.
+The native validation reports held 549 process observations and 124 corpus
+cases. The interop reports held 264 observations. Replacing just the
+unique temporary directory prefix in each report reproduced its peer
+byte for byte in both directions. Paths appeared in 200 commands and
+three standard output records. No exit codes or standard error streams
+differed. This check is separate from the eleven exact trace comparisons.
+
+The default interop tests skipped optional PyQIR and LLVQM. An additional
+local run with both tools passed all 17 tests, covering 294 observations.
+The external OpenQASM and QIR suite passed four tests with LLVM 18.1.8.
+These local checks give no hosted timing, release or proof qualification.
+
+### Original inputs on a GitHub runner
+
+[Attempt 1, job 163914853161](https://github.com/MGYamada/Qleisli/actions/runs/52943373803/job/163914853161)
+tested `700aae9a2a0c7729b30cf85c11ab634d7274bea9` on Ubuntu
+with four workers. The 232-path diff against
+`9a7202402feeb29976b62b360e4f9bc9336882a8` selected the
+source/proof comparison. The product version was 0.3.5.
+The shared driver ran first in each comparison. Each standalone arm
+used six separate Rust dependency targets and each shared arm used one.
+
+After the small-system and primed support experiments, the job ran the
+eleven original suites in both modes. A second reading of the archives
+checked the native build record, manifest, generated driver source,
+process traces and independent oracle records. The two modes agreed
+within each comparison. The original suite counts match the local table
+above. There were 12,445 primary oracle comparisons per arm on the
+manifest inputs and 6,731 per arm on the smaller inputs. The two sets
+overlap. The support reports also agreed after checking the four original
+workspace locks, linked manifests, metadata, build logs, native runtime
+and standard-library bindings separately.
+
+| Checked record | Artifact ID | SHA-256 |
+| --- | ---: | --- |
+| Driver archive | 18322514936 | 962400dc786c5e831d5b420b318a9a9fd307dd296072243eb2de87a8c481729a |
+| Runtime archive | 18322247549 | de8be2e0a1a73c971ac7c2b50da3b1e09a73b56d3b03f4c739c4d3bcb8e1d77c |
+| `driver-coverage/comparison.json` | 18322514936 | 53b151edbf4893a9a32ea98f2efa2cf4ac1862fef68739037ded294ec399cba7 |
+| `driver-shadow/comparison.json` | 18322514936 | 8422ebad15cc743914b6b16c140d09db5e2b70e07d99da135eb8314303578985 |
+
+The 61 omitted groups remain explicit. Neither the reverse-order pass
+nor the extra manual kernel replay ran in this dispatch. Exclude the
+entire run from timing comparisons and release qualification.
+
+## Whole smoke dispatches with an isolated support registry
+
+Twelve completed runs tested [the same 0.3.5 tree](https://github.com/MGYamada/Qleisli/commit/ec8023ec12dba8c044bcda73c24014f4decd8eb6)
+on the experimental branch. Each first attempt ran ten jobs successfully.
+Only `deploy-pages` was skipped. The source base
+`9a7202402feeb29976b62b360e4f9bc9336882a8` gave a 231-path full
+diff. The docs base `61ca780b53bfc481365e0c988423d944d9bc03ae`
+changed only `CHANGELOG.md`. These are reference diffs at the same
+head. Every completed dispatch used the same workload and
+ran `smoke` with `source-and-qptl`.
+
+The three completed blocks cover cold and primed source runs and
+primed docs runs. Each block ran both settings in both orders, one
+workflow at a time.
+Baseline uses ordinary optimization. The only opt0 override sets the
+Cargo release optimization level to zero in the maintained-source audit.
+Cold starts that step with an empty Cargo home. Primed starts it offline
+with 68 locked archives and 65 index files. No project build output
+passes between runs. The states of other caches are unknown.
+
+All times are seconds. Initial queue runs from creation to first start.
+Span excludes that initial queue. Feedback includes it. Runner sums
+the durations of the active jobs, including overlaps. Mac queue is the
+wait of `macos-source`. CPU, native build and audit, registry setup,
+support build and audit, and job duration refer to `check-qleisli`.
+Setup is included in job and workflow totals. The registry column
+identifies the full starting inventory.
+
+| Run | Diff | Home | Setting | CPU | Registry | Queue | Native | Setup | Support | Job | Mac queue | Span | Feedback | Runner | Last |
+| --- | --- | --- | --- | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- |
+| [52929085673](https://github.com/MGYamada/Qleisli/actions/runs/52929085673/attempts/1) | source | primed | baseline | 9V45 | 3c41ced1c | 4 | 614 | 2 | 187 | 944 | 3 | 945 | 949 | 3138 | check-qleisli |
+| [52931332285](https://github.com/MGYamada/Qleisli/actions/runs/52931332285/attempts/1) | source | primed | opt0 | 6975P-C | 3c41ced1c | 5 | 682 | 2 | 88 | 949 | 4 | 949 | 954 | 3067 | check-qleisli |
+| [52933537411](https://github.com/MGYamada/Qleisli/actions/runs/52933537411/attempts/1) | source | primed | opt0 | 8573C | 746da29c2 | 4 | 695 | 3 | 94 | 972 | 3 | 973 | 977 | 3379 | check-qleisli |
+| [52935764319](https://github.com/MGYamada/Qleisli/actions/runs/52935764319/attempts/1) | source | primed | baseline | 7763 | 3c41ced1c | 6 | 956 | 2 | 288 | 1467 | 1166 | 1467 | 1473 | 3664 | check-qleisli |
+| [52939343167](https://github.com/MGYamada/Qleisli/actions/runs/52939343167/attempts/1) | source | cold | opt0 | 9V45 | empty | 4 | 675 | 0 | 89 | 925 | 3 | 926 | 930 | 3296 | check-qleisli |
+| [52941571939](https://github.com/MGYamada/Qleisli/actions/runs/52941571939/attempts/1) | source | cold | baseline | 9V45 | empty | 4 | 631 | 0 | 202 | 992 | 7 | 993 | 997 | 3120 | check-qleisli |
+| [52943935292](https://github.com/MGYamada/Qleisli/actions/runs/52943935292/attempts/1) | source | cold | baseline | 6975P-C | empty | 4 | 640 | 1 | 219 | 1024 | 3 | 1024 | 1028 | 3291 | check-qleisli |
+| [52946449792](https://github.com/MGYamada/Qleisli/actions/runs/52946449792/attempts/1) | source | cold | opt0 | 9V45 | empty | 5 | 591 | 0 | 76 | 818 | 8 | 818 | 823 | 3123 | check-qleisli |
+| [52948422792](https://github.com/MGYamada/Qleisli/actions/runs/52948422792/attempts/1) | docs | primed | opt0 | 7763 | 3c41ced1c | 5 | 952 | 3 | 122 | 1300 | 3 | 1300 | 1305 | 3669 | check-qleisli |
+| [52951495895](https://github.com/MGYamada/Qleisli/actions/runs/52951495895/attempts/1) | docs | primed | baseline | 6975P-C | 3c41ced1c | 5 | 640 | 2 | 219 | 1078 | 4 | 1078 | 1083 | 3125 | check-qleisli |
+| [52954247192](https://github.com/MGYamada/Qleisli/actions/runs/52954247192/attempts/1) | docs | primed | baseline | 9V74 | 3c41ced1c | 4 | 726 | 3 | 221 | 1127 | 245 | 1127 | 1131 | 3165 | check-qleisli |
+| [52956951719](https://github.com/MGYamada/Qleisli/actions/runs/52956951719/attempts/1) | docs | primed | opt0 | 9V74 | 3c41ced1c | 4 | 776 | 2 | 117 | 1084 | 5 | 1084 | 1088 | 3312 | check-qleisli |
+
+### Differences within each block
+
+Across all six baseline runs, registry setup plus the support audit
+took 189–290 seconds. Across the six opt0 runs it took 76–125 seconds.
+The ranges for workflow feedback overlap (949–1,473 seconds on baseline
+and 823–1,305 on opt0), as do those for summed runner time.
+
+Each entry subtracts the baseline median from the opt0 median. There
+are two runs per setting. Negative times are shorter. These summaries
+include unmatched hosts and index states, so they cannot isolate a
+compiler effect. Audit plus setup adds both steps before taking the median.
+
+| Diff and home | Support | Audit plus setup | Job | Mac queue | Span | Feedback | Runner |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| source / primed | -146.5 | -146 | -245 | -581 | -245 | -245.5 | -178 |
+| source / cold | -128 | -128.5 | -136.5 | +0.5 | -136.5 | -136 | +4 |
+| docs / primed | -100.5 | -100.5 | +89.5 | -120.5 | +89.5 | +89.5 | +345.5 |
+
+The pairs below agree on runner image, architecture, CPU model,
+logical CPU count and memory limit in `check-qleisli` within the same
+block. All three also matched on the full support registry. Other
+jobs, host load and queues can still differ. The sign convention is
+the same as above.
+
+| Baseline | opt0 | Same inventory | Native | Audit plus setup | Job | Mac queue | Span | Feedback | Runner |
+| --- | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 52941571939 | 52939343167 | yes | +44 | -113 | -67 | -4 | -67 | -67 | +176 |
+| 52941571939 | 52946449792 | yes | -40 | -126 | -174 | +1 | -175 | -174 | +3 |
+| 52954247192 | 52956951719 | yes | +50 | -105 | -43 | -240 | -43 | -43 | +147 |
+
+Two cold source comparisons shared the same baseline on a 9V45.
+Feedback fell by 67 and 174 seconds. Total runner time rose by 176
+and three seconds. In the primed source block no opposite settings
+matched on every recorded host
+field. The 1,166-second Mac queue in the last baseline overlapped
+other work. Subtracting it from total feedback would overstate its
+effect.
+
+The primed docs comparison on a 9V74 matched the complete starting
+registry and all five recorded host fields. Support with setup fell by
+105 seconds, but the native step took 50 seconds longer. Feedback fell
+by 43 seconds and runner time rose by 147 seconds. Including the unmatched
+hosts in the block reverses the sign of the feedback difference.
+No single job timing predicts the total cost.
+
+### What the archives establish
+
+The support registry inventories had the following SHA-256 digests.
+The locked archive digest was
+`f68afbd5aa6be6c2cd2863176ae59aeafd1c1301efa92c8aaaab91886381ede7`
+in every primed run. Only index entries differed among primed inventories.
+Equal archive closures alone do not imply equal starting registries.
+
+| Registry | Runs | SHA-256 |
+| --- | ---: | --- |
+| 3c41ced1c | 7 | 3c41ced1c58dba76cd0a5e7c093c718ee40730871d94c93ca7241fabda7a27e6 |
+| 746da29c2 | 1 | 746da29c22dcd9027431f3815d7c7e9f139fe9281842e357792a86c41f53f47b |
+| empty | 4 | 44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a |
+
+| Same in each run | SHA-256 |
+| --- | --- |
+| Native kernel | bb76d76cc4fa3c7344f5139da5ff79a2e837ceb7291992778c1fb980749eba5f |
+| Support package | 5803660ea7fea80e378bdb43da90d687355d5aef324ae75a8cb4b2d4ea9d0b02 |
+| Normalized observations | 39cd8710cc02731cee92095835c0562288498ffed2a4cb9d6f5e5c8c8195ef70 |
+
+The archive review checked the preflight selection, run and attempt,
+job and host, four companion locks, linked manifests, metadata and
+build log digests, kernel and support bindings, audit output and
+standard-library reference. Accounting for the run and tool identities
+left the same observations. The comparison retained the route,
+phase-execution, wide-codec and sparse-matrix reports alongside the
+support audit and standard-library reference. The 287 route observations
+preserve three known `phase4/project-*-R_infty` discrepancies and 15
+missing mixed cells in the non-strict report. These gaps remain open.
+
+The [earlier full and manual comparisons](https://github.com/MGYamada/Qleisli/pull/221)
+ran 65 native groups and 66 commands. Their execution span excluded
+initial queue. The current 72-group, 122-command manifest and the
+eleven-driver comparison are both outside this hosted smoke workload.
+Neither the historical full profile nor its result-only probe is a
+matched control. The earlier manual-kernel experiments above cover
+another workload. Keep the standalone driver, normal support build,
+proof lanes and release checks. No timing here authorizes a skip, a
+release decision or a change of default.
+
+For [#223](https://github.com/MGYamada/Qleisli/issues/223) the
+maintainer ended the comparison after twelve complete runs. The
+[next dispatch](https://github.com/MGYamada/Qleisli/actions/runs/52959504192)
+was cancelled at that request and is excluded in full. There is no
+completed cold docs block. The maintainer agreed to proceed with v0.3.6
+preparation without requiring a reduction in summed runner time. Keep
+the measured costs for any future review of the defaults. The series
+establishes no general runner-time saving.
+
+A separate [ordinary push](https://github.com/MGYamada/Qleisli/actions/runs/52931792569/job/163876196865)
+reached the 25-minute job limit during command support measurement.
+The native step took 991 seconds, the support audit 295 seconds and the
+interrupted measurement 59 seconds. The [later push](https://github.com/MGYamada/Qleisli/actions/runs/52943366140/attempts/1)
+passed on a different commit. Both are outside these comparisons.
+
+<details>
+<summary>Verified archives for each complete first attempt</summary>
+
+The IDs refer to the original GitHub retention windows. Each digest
+covers the downloaded ZIP. Runtime is the `check-qleisli` native runtime.
+
+| Run | Archive | Artifact ID | SHA-256 |
+| --- | --- | ---: | --- |
+| 52929085673 | preflight | 18314188754 | ffc96a4f0e66413b1b083b2149a9c914fab411b62075ae8c86b5081f9f826fde |
+| 52929085673 | runtime | 18314753629 | 38b334c9d3737fdf96dcc743bdbf5ea4bf0ece459a799d53343baccd6de24a57 |
+| 52929085673 | support | 18315582825 | ba4cfda61f7004d40bf8a72e4fe39a139eb83e25feac5246882d7af6b2a65129 |
+| 52931332285 | preflight | 18315828094 | f7dfdf935309bdd4bbf37d5184e4b2d1e0e1eb2cd5dddb61c8cafb2ae65fd529 |
+| 52931332285 | runtime | 18316905334 | aa84b2745adc91c1aa43570f31b8a49bf58625c4a0ffbda265de113e1457dbcc |
+| 52931332285 | support | 18316338302 | aa43eb865dfa9e47234fdc20307ae9b07ebd3947cdfcabfcc7ecb6808e421d8a |
+| 52933537411 | preflight | 18316434209 | cf1152c4097141254afbb3d99c8f409aa9464aee8199e18f5ca5299f5c1d182f |
+| 52933537411 | runtime | 18315759787 | 315ba23526ef113bbf28f0a3cf69b5347d4991919e4152f7a3343aacb7e22541 |
+| 52933537411 | support | 18317930589 | 263ab606be17af685019d071e46ce3a612c7ac852f110302f543101ca19d1639 |
+| 52935764319 | preflight | 18316064786 | 6fe09a1da3aafbf88052d2d5ed03a79affbce73abb98d7c022eedda59d74fd5f |
+| 52935764319 | runtime | 18318204173 | a40e6489b3fae412b39afa740066c017bd34dc3d0cb404edf703766eaa52a3b3 |
+| 52935764319 | support | 18319131121 | 3c06b3bc0015e73352552f2b84578a02a3cb559642b423f728ecd5a9005696b9 |
+| 52939343167 | preflight | 18318637880 | 657abd10ed8016adb0a3990dbbacb1e272c5cb4b845d781379456dbad391c95f |
+| 52939343167 | runtime | 18319702002 | 886a6696b667d457ac601aa17cd25ebef286dcf94276a42caf52f56f39a7720f |
+| 52939343167 | support | 18318229908 | 7c47cd024e67b4dd5b76daa2ad23f6d2c131edf79016c17c4734009dc101dc51 |
+| 52941571939 | preflight | 18319483560 | ffc97eb4ea97ffcef6516a15031ddad840de04e0766dd8a4cb31bdaa82b16eec |
+| 52941571939 | runtime | 18320816107 | 58aa8a8e93d2d21a600c5a1c0cbb732bbcd8f6ec43c2d2ba10d2278a039f5f9f |
+| 52941571939 | support | 18321950036 | 6812a28172030d6ae1d2c1d08d7db0a2ef321ef62c898f09f5870ed49d57671d |
+| 52943935292 | preflight | 18321078027 | 56c2b60c57576f325260863e019c73d1a03cbdc6c4e6e63a08a03c943384b89d |
+| 52943935292 | runtime | 18321083077 | 0414c77144772b8bc2302c3b221f25cfff809153ba90914e8ec769b81cb2aaca |
+| 52943935292 | support | 18321948385 | c66845d1b1e6eecc492cd1a40846cafe5d087675dd4adca4d5ebd29803beca7e |
+| 52946449792 | preflight | 18322033637 | efd6dfc8aebcc6142f0205a0c5f388a5f7156ea3d4e03c2987e7c6888eaa132b |
+| 52946449792 | runtime | 18323181193 | 4bb591572077f53ba965ffebd55659c49353d5ea1a9356139f2cb99637ee7c57 |
+| 52946449792 | support | 18323040933 | 5bfe8ee7d55102c24d59c3541868a49b80f6bb77370cd3eedc359cfef43c1d85 |
+| 52948422792 | preflight | 18323167413 | d129baf6f6fa359a9e7bbb8818685b9e705b1ed4eeed7cc24d9c307242546787 |
+| 52948422792 | runtime | 18324456212 | f95bfd04779c5715936ed877c2efcb53be670511439dbbeeb539936d6231b126 |
+| 52948422792 | support | 18324216349 | c265f93a4be23f33610bfe784d897879e1583664473a82860f352f6fd96cc57c |
+| 52951495895 | preflight | 18323364076 | 47654a924db8662365df7d764a95cd2da9d8f226aa3cd1a67ac9c5516f4307cb |
+| 52951495895 | runtime | 18324991712 | 627f36276a6b74c74295ec5bfdbb8cda1278365704a9fcb07ea4d30347adcbf1 |
+| 52951495895 | support | 18324854194 | ac5e2cd731d17ff54764010b6c59ab81486d99097431283abcb2df784036ed13 |
+| 52954247192 | preflight | 18325622823 | 7581b4657197f161672b909b49aa66edb55ada77572d6bd4a4550a09edf596f4 |
+| 52954247192 | runtime | 18325044256 | fd30e9ce427f7023eccfc1e4da536b02f862b9fb20cdb96feae4cbffe345d4e4 |
+| 52954247192 | support | 18326820855 | 91a82b6c5b42ad1924d6787090e02e88ed86f13722a85f5fc1de69d7ac27690f |
+| 52956951719 | preflight | 18327256108 | ff1085a18c7c1384ab25d148189645e8d568c32991f8dade6049feaf416cbfce |
+| 52956951719 | runtime | 18328140270 | 92ebdbfb9cfd80a83cc19c79733bc94db945bcdfa47ae241ff50f56e6bac3f2b |
+| 52956951719 | support | 18328170321 | 1c216a733b05b742413f9ab4f43f84d9984b61ce7e3c542342c91a372c986410 |
+
+</details>

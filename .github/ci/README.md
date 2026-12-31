@@ -718,6 +718,65 @@ download `native-driver-shadow-$head-$attempt` and pass the top-level
 `--validation` for this run. Only experimental jobs emit that host record.
 It binds the run, attempt, commit, job and selected arm to the runner image
 version, architecture, CPU model, available logical CPUs and memory limit.
+
+### Comparing original regression inputs
+
+After the native build and audits, run the eleven manifest driver suites
+in both modes to check coverage independently of the small-system timing
+experiment. Select a fresh external directory for each run.
+
+```sh
+python3 -B scripts/shadow_native_drivers.py --manifest-cases --workers 4 \
+  --first standalone --output "$out"
+```
+
+The [comparison](../../scripts/shadow_native_drivers.py) keeps every original
+case selector, including `--small --semantic` for the semantic QFT suite.
+It adds a record path where needed. It checks the actual generated source,
+input and output streams, independent oracle reports and companion files.
+The `qleisli.native-driver-coverage` record lists all omitted groups.
+Command times diagnose individual runs only. Exclude them from performance
+claims. This subset cannot replace the complete native suite, fresh proofs
+or a release check.
+
+For a [hosted comparison](#measuring-the-hosted-shadow-workflow), add
+`-f manifest_cases=true`. The extra step runs after the timing experiments
+and uses fresh targets in `driver-coverage`. Inspect `comparison.json` in
+that directory and retain the original traces even on disagreement. Check
+the manifest digest, source, toolchain, run and attempt against the selected
+checkout. Require matching observations and independent oracle counts for
+all eleven selectors. `measure_ci.py` labels the step `manifest-coverage`.
+Exclude the entire dispatch from workflow timing comparisons. The existing
+timeout still applies, so run reverse-order timings separately.
+
+### Isolating the support registry in a complete smoke run
+
+For a new comparison, add all three inputs below to each `ci.yml`
+dispatch. Keep the branch and commit fixed. Use an ancestor that
+changes production source or proofs, or a descriptive-only change
+classified by the existing CI policy. The preflight checks the actual
+diff and records its paths. Every smoke job still runs.
+
+```sh
+gh workflow run ci.yml --ref "$branch" \
+  -f support_profile=baseline -f support_commit="$head" \
+  -f support_registry=primed -f support_case=source-proof -f support_base="$base"
+```
+
+Run both `baseline` and `opt0` twice in opposite orders. Use `cold`
+for an empty Cargo home and `primed` to fetch with the exact support
+and companion locks before timing the audit. Only registry index
+files and checksum-checked archives enter the primed home. The support
+subprocess then runs Cargo offline. The kernel, compiler, metadata
+checks and route matrix use their ordinary settings. Include the setup
+time in total runner and feedback time. There is no project build cache.
+
+Pass `--support-registry "$out/support/support-registry.json"` to
+`measure_ci.py` as well as the selection and host records. Compare the
+full registry digest and archive digest separately. Preserve other
+differences including runner queues, CPU, memory and host image. Cold
+and primed describe only this support step. Neither observation measures
+the eleven-driver experiment or establishes a proof or release result.
 Compare like hosts and keep unmatched observations separate.
 
 The summary keeps

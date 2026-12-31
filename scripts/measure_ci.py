@@ -36,8 +36,12 @@ def phase(name):
         return "gmp-build-and-test"
     if name == "Run ./.github/actions/native-runtime":
         return "native-build-and-audit"
+    if name == "Compare original manifest inputs for coverage only":
+        return "manifest-coverage"
     if name.startswith("Compile and audit the Lean library"):
         return "lean-compile-and-audit"
+    if name == "Prepare and record isolated support dependencies":
+        return "support-registry-setup"
     if name == "Audit maintained source with the verified support package":
         return "support-build-and-audit"
     if name.startswith(("Run the native scalar", "Run cargo ", "Run python3 scripts/run_selected_tests.py",
@@ -48,7 +52,8 @@ def phase(name):
     return "other"
 
 
-def summarize(run: dict, jobs: dict, validation: dict | None = None, *, smoke=False, comparison_host=None) -> dict:
+def summarize(run: dict, jobs: dict, validation: dict | None = None, *, smoke=False, comparison_host=None,
+              support_registry=None) -> dict:
     if run["status"] != "completed" or not isinstance(jobs.get("jobs"), list):
         raise ValueError("only complete observed runs can be measured")
     entries = jobs["jobs"]
@@ -162,6 +167,16 @@ def summarize(run: dict, jobs: dict, validation: dict | None = None, *, smoke=Fa
     if comparison_host is not None or experiment in ("drivers", "baseline", "opt0"):
         import ci_experiment_host
         result["comparison_host"] = ci_experiment_host.verify(comparison_host, run, entries, experiment)
+    setup = [step for job in entries if job["name"] == "check-qleisli" for step in job.get("steps", [])
+             if phase(step["name"]) == "support-registry-setup" and step.get("conclusion") != "skipped"]
+    if setup or support_registry is not None or {"support_registry", "support_change"}.intersection(validation or {}):
+        from ci_support_registry import verify
+        if (not smoke or validation is None or experiment not in ("baseline", "opt0")
+                or not isinstance(support_registry, dict) or len(setup) != 1
+                or setup[0].get("conclusion") != "success"):
+            raise ValueError("isolated support setup needs a complete smoke selection and registry record")
+        result["support_registry"] = verify(support_registry, run, validation)
+        result["cache_observation"] = "support registry only, other cache states unobserved"
     if any(value < 0 for value in [result["initial_queue_seconds"], result["feedback_seconds"], duration]):
         raise ValueError("inconsistent timestamps")
     return result
@@ -174,16 +189,16 @@ def main() -> int:
     parser.add_argument("--validation", type=Path, help="validation artifact or ci-selection.json for --smoke")
     parser.add_argument("--smoke", action="store_true", help="require all current hosted checks to have passed")
     parser.add_argument("--comparison-host", type=Path, help="comparison-host.json for an experimental dispatch")
+    parser.add_argument("--support-registry", type=Path, help="support-registry.json for isolated dependencies")
     parser.add_argument("--output", type=Path)
     args = parser.parse_args()
     try:
-        host = None
-        if args.comparison_host:
-            from check_ratification_packet import json_object
-            host = json_object(args.comparison_host.read_bytes(), "comparison host")
+        from check_ratification_packet import json_object
+        host = json_object(args.comparison_host.read_bytes(), "comparison host") if args.comparison_host else None
+        registry = json_object(args.support_registry.read_bytes(), "support registry") if args.support_registry else None
         result = summarize(json.loads(args.run.read_text()), json.loads(args.jobs.read_text()),
                            json.loads(args.validation.read_text()) if args.validation else None, smoke=args.smoke,
-                           comparison_host=host)
+                           comparison_host=host, support_registry=registry)
         text = json.dumps(result, indent=2) + "\n"
         if args.output:
             args.output.write_text(text)

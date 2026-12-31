@@ -246,6 +246,24 @@ class CIActions(unittest.TestCase):
                          'support-reverse/*/stdlib/reference.json', 'both-orders.json'):
             self.assertIn('${{ runner.temp }}/' + evidence, jobs)
 
+    def test_manifest_comparison_is_additive_and_separate_from_both_orders(self):
+        from measure_ci import phase
+        text = (ROOT / '.github/workflows/native-driver-shadow.yml').read_text()
+        inputs, jobs = text.split('\njobs:\n')
+        self.assertIn('type: boolean\n        default: false', inputs.split('      manifest_cases:\n')[1])
+        title = 'Compare original manifest inputs for coverage only'
+        self.assertEqual(phase(title), 'manifest-coverage')
+        timing, rest = jobs.split('      - name: ' + title + '\n')
+        self.assertIn('python3 scripts/check_shadow_orders.py', timing)
+        self.assertNotIn('manifest_cases', timing)
+        self.assertEqual(jobs.count('--manifest-cases'), 1)
+        block, retention = rest.split('      - name: Retain')
+        self.assertTrue(block.startswith('        if: inputs.manifest_cases\n'))
+        self.assertIn('shadow_native_drivers.py --manifest-cases --first "$FIRST" --workers 4', block)
+        self.assertIn('--output "$RUNNER_TEMP/driver-coverage"', block)
+        for path in ('**/*.json', '**/*.log', '*/*/trace/*', 'shared/drivers/driver/Main.lean'):
+            self.assertIn('${{ runner.temp }}/driver-coverage/' + path, retention)
+
     def test_support_comparison_override_only_reaches_the_selected_subprocess(self):
         workflow = (ROOT / '.github/workflows/ci.yml').read_text()
         self.assertIn('default: normal\n        options: [normal, baseline, opt0]', workflow)
@@ -279,6 +297,39 @@ class CIActions(unittest.TestCase):
                     if status == 0:
                         lines += ['metadata unset', 'metadata unset', 'scripts/check_wide_dependencies.py unset']
                     self.assertEqual(log.read_text().splitlines(), lines)
+
+    def test_isolated_registry_only_reaches_the_support_audit(self):
+        block = job('check-qleisli')
+        stage = block.index('Prepare and record isolated support dependencies')
+        audit = block.index('Audit maintained source with the verified support package')
+        self.assertIn("if: steps.support.outputs.registry != ''", block[stage:audit])
+        self.assertIn('python3 scripts/ci_support_registry.py', block[stage:audit])
+        self.assertIn('${{ runner.temp }}/support-registry.json', block)
+        script = textwrap.dedent(block[audit:].split('        run: |\n')[1].split('\n      - ')[0])
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / 'support-cargo').mkdir()
+            (root / 'maintained-support').mkdir()
+            for command in ('rustup', 'cargo', 'python3'):
+                path = root / command
+                path.write_text('#!/bin/bash\n' + ('echo "$RUNNER_TEMP/rustc"\n' if command == 'rustup' else
+                                'echo "${CARGO_HOME-unset} ${CARGO_NET_OFFLINE-unset}" >> "$RUNNER_TEMP/log"\n'))
+                path.chmod(0o755)
+            for profile, state in (('baseline', 'cold'), ('opt0', 'primed'), ('normal', 'cold'), ('opt0', 'unknown')):
+                with self.subTest(profile=profile, state=state):
+                    env = dict(PATH=tmp + os.pathsep + os.environ['PATH'], RUNNER_TEMP=tmp, GITHUB_SHA='a' * 40,
+                               QLEISLI_KERNEL='checker', SUPPORT_PROFILE=profile, SUPPORT_REGISTRY=state)
+                    log = root / 'log'
+                    log.write_text('')
+                    result = subprocess.run(['bash', '-euc', script], cwd=root, env=env, capture_output=True)
+                    if profile == 'normal' or state == 'unknown':
+                        self.assertNotEqual(result.returncode, 0)
+                        self.assertEqual(log.read_text(), '')
+                    else:
+                        self.assertEqual(result.returncode, 0, result.stderr)
+                        mode = 'true' if state == 'primed' else 'unset'
+                        self.assertEqual(log.read_text().splitlines(),
+                                         [f'{tmp}/support-cargo {mode}'] + ['unset unset'] * 3)
 
     def test_dependency_audit_is_read_only_pinned_and_covers_every_lockfile(self):
         workflow = (ROOT / '.github/workflows/audit.yml').read_text()

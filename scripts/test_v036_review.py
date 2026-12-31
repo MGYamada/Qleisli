@@ -2,6 +2,7 @@
 Copyright 2026 Qleisli Project Contributors. SPDX-License-Identifier: Apache-2.0
 """
 import contextlib
+from copy import deepcopy
 from dataclasses import replace
 import io
 import json
@@ -16,15 +17,17 @@ import verify_v033_acquisition as base
 import verify_v036_acquisition as auth
 import v036_review as review
 import v036_public_read as web
+import stage_v036_support as support
 from v036_review import DAY, TARGETS, digest, encode, identity
 
 PINS = dict(zip(review.REVISIONS, [letter * 40 for letter in "abcd"], strict=True))
 
 
 class Fixture(contextlib.ExitStack):
-    def __init__(self, phase="pair_initial", route="crates_io"):
+    def __init__(self, phase="pair_initial", route="crates_io", *, revisions=None):
         super().__init__()
         self.phase, self.route = phase, route
+        self.revisions = dict(PINS if revisions is None else revisions)
         self.inputs = {}
         try:
             for target in TARGETS:
@@ -49,7 +52,7 @@ class Fixture(contextlib.ExitStack):
             f.signer = first.signer
             f.args.key = first.args.key
             f.policy["key_sha256"] = first.policy["key_sha256"]
-        f.policy.update(source_commit=PINS["qleisli"], max_offline_seconds=DAY)
+        f.policy.update(source_commit=self.revisions["qleisli"], max_offline_seconds=DAY)
         f.snap["test_scope"]["max_offline_seconds"] = DAY
         f.snap["expires_at"] = f.rev["expires_at"] = 100 + DAY
         f.advance("public", "candidate")
@@ -58,24 +61,43 @@ class Fixture(contextlib.ExitStack):
         f.route(self.route, target, base.MUSL if self.route == "prebuilt" and target == base.GNU else target)
         f.rev["issued_at"] = 102
         f.snap["executables"]["qlirgo"] = fixtures.identity(target + self.route)
-        if self.phase == "pair_replay":
-            issued = dict(schema=1, issued_at=130)
-            for name, mode in (("online", "online"), ("offline", "fresh_offline")):
-                r = f.receipt("pair", mode, 125, f.snap["candidate_id"])
-                r["subject"]["public_id"] = f.snap["public_id"]
-                issued[name] = r
-            f.policy["replay_sha256"] = f.put("issued.json", encode(issued))
+        if self.phase in ("pair_replay", "installed"):
+            self.issue(f)
         if self.phase == "installed":
-            f.policy["stage"] = "installed"
-            for k in base.BUILDS:
-                del f.policy[k]
-            del f.snap["test_scope"]
-            f.snap.update(schema=1, pair_id=digest(b"issued pair"))
+            self.activate(f)
         f.sign()
         return f
 
+    @staticmethod
+    def issue(f):
+        issued = dict(schema=1, issued_at=130)
+        for name, mode in (("online", "online"), ("offline", "fresh_offline")):
+            r = f.receipt("pair", mode, 125, f.snap["candidate_id"])
+            r["subject"]["public_id"] = f.snap["public_id"]
+            issued[name] = r
+        f.policy["replay_sha256"] = f.put("issued.json", encode(issued))
+
+    @staticmethod
+    def activate(f):
+        f.policy["stage"] = "installed"
+        for k in base.BUILDS:
+            del f.policy[k]
+        del f.snap["test_scope"]
+        f.snap.update(schema=1, pair_id=f.policy.pop("replay_sha256"))
+        (f.root / "issued.json").unlink()
+        (f.root / "previous-replay.json").unlink()
+
+    def advance_phase(self):
+        """Keep the original trial bytes when moving between synthetic reviews."""
+        self.phase = {"pair_initial": "pair_replay", "pair_replay": "installed"}[self.phase]
+        for f in self.inputs.values():
+            (self.issue if self.phase == "pair_replay" else self.activate)(f)
+            f.sign()
+        self.plan = self.rebuild()
+
     def rebuild(self, **options):
-        return review.plan(PINS, self.phase, self.route, {k: f.args for k, f in self.inputs.items()}, **options)
+        docs = {k: f.args for k, f in self.inputs.items()}
+        return review.plan(self.revisions, self.phase, self.route, docs, **options)
 
     def role(self, namespace):
         signer = self.inputs[TARGETS[0]].root / namespace
@@ -173,44 +195,256 @@ class PublicRead(unittest.TestCase):
 
 
 class Review(unittest.TestCase):
+    def test_only_the_frozen_version_plan_may_supply_support_inputs(self):
+        for count, kind in ((24, "version-only"), (25, "review-required")):
+            with self.subTest(count=count, kind=kind), tempfile.TemporaryDirectory() as directory, \
+                    patch.object(support.release, "version_plan", return_value={str(i): "" for i in range(count)}), \
+                    patch.object(support.release, "inventory_plan", return_value=({}, [dict(classification=kind)] * 3)):
+                with self.assertRaisesRegex(ValueError, "unreviewed source"):
+                    support.synchronize(Path(directory))
+                self.assertEqual(list(Path(directory).iterdir()), [])
+
+    def test_compare_six_verified_plans_without_equating_companion_builds(self):
+        plans = []
+        revisions = dict(PINS, qleisli=support.PROJECTION)
+        for route in review.ROUTES:
+            with Fixture(route=route, revisions=revisions) as fx:
+                plans.append(fx.plan)
+                for _ in range(2):
+                    fx.advance_phase()
+                    plans.append(fx.plan)
+        result = review.review_set(reversed(plans))
+        self.assertIs(result["release_authority"], False)
+        self.assertEqual(result["required_observations"], 30)
+        self.assertEqual([r["plan_id"] for r in result["reviews"]], list(map(identity, plans)))
+        self.assertEqual(sum("parent" in r for r in result["reviews"]), 4)
+        for bad in (plans[1:], plans + plans[0:1]):
+            with self.assertRaises(ValueError):
+                review.review_set(bad)
+        for section, key in (("packages", "support_crate"), ("packages", "upstream_asset"),
+                             ("signed", "requirements"), ("executables", "kernel"),
+                             ("executables", "qleisli"), ("parents", "public_id"), ("revisions", "qlirgo")):
+            with self.subTest(section=section, key=key):
+                modified = deepcopy(plans)
+                for item in modified[3:]:
+                    obj = item if section == "revisions" else item["hosts"][TARGETS[0]]
+                    obj[section][key] = "different"
+                with self.assertRaisesRegex(ValueError, "across routes"):
+                    review.review_set(modified)
+
+    def test_reject_signed_disagreements_on_shared_inputs_only(self):
+        for route in review.ROUTES:
+            for field in ("std", "support", "companion"):
+                with self.subTest(route=route, field=field), Fixture("installed", route) as fx:
+                    t = TARGETS[1]
+                    f = fx.inputs[t]
+                    if field == "std":
+                        f.compat["std_content_id"] = f.snap["std_content_id"] = digest(b"other std")
+                    else:
+                        name = "support_crate" if field == "support" else "companion_asset"
+                        f.snap[name] = fixtures.identity("other")
+                        getattr(f.args, field).write_bytes(b"other")
+                        if field == "support":
+                            f.compat["support_crate_sha256"] = digest(b"other")
+                    f.sign()
+                    auth.verify_pair(f.args, phase=fx.phase, route=route, target=t)
+                    if field == "companion" and route == "prebuilt":
+                        self.assertNotEqual(fx.plan, fx.rebuild())
+                    else:
+                        with self.assertRaisesRegex(ValueError, "across hosts"):
+                            fx.rebuild()
+
+    def test_link_each_phase_to_the_independently_pinned_prior_review(self):
+        for route in review.ROUTES:
+            with Fixture("pair_initial", route) as fx:
+                initial = fx.plan
+                for phase in ("pair_replay", "installed"):
+                    parent = fx.plan
+                    fx.advance_phase()
+                    self.assertEqual(fx.phase, phase)
+                    link = review.predecessor(fx.plan, parent, identity(parent))
+                    self.assertEqual(link["phase"], parent["phase"])
+                    self.assertIn("/phase", link["changed"])
+                    with self.assertRaisesRegex(ValueError, "parent plan"):
+                        review.predecessor(fx.plan, parent, digest(b"different"))
+                    for field in ("route", "phase"):
+                        with self.assertRaisesRegex(ValueError, "parent phase"):
+                            review.predecessor(fx.plan | {field: "other"}, parent, identity(parent))
+                    for target in TARGETS:
+                        host = fx.plan["hosts"][target]
+                        self.assertEqual(host["windows"]["snapshot"]["issued_at"], 120)
+                        self.assertEqual(host["windows"]["revocations"]["issued_at"], 102)
+                        for path in (("executables", "qlirgo"), ("packages", "companion_asset"),
+                                     ("parents", "candidate_id"), ("signed", "requirements"),
+                                     ("signed", "snapshot") if phase == "pair_replay" else ("parents", "pair_id")):
+                            modified = deepcopy(fx.plan)
+                            modified["hosts"][target][path[0]][path[1]] = digest(b"changed")
+                            with self.subTest(route=route, target=target, field=path), self.assertRaises(ValueError):
+                                review.predecessor(modified, parent, identity(parent))
+                with self.assertRaisesRegex(ValueError, "parent phase"):
+                    review.predecessor(fx.plan, initial, identity(initial))
+                host = fx.inputs[TARGETS[1]]
+                host.snap["executables"]["qlirgo"] = fixtures.identity("rebuild")
+                host.sign()
+                with self.assertRaisesRegex(ValueError, "executables"):
+                    review.predecessor(fx.rebuild(), parent, identity(parent))
+
+    def test_diff_distinguishes_absent_entries_nulls_and_array_elements(self):
+        self.assertEqual(review.changes({"a/b": [1, None], "x": None}, {"a/b": [True], "~": None}),
+                         ["/a~1b/0", "/a~1b/1", "/x", "/~0"])
+
     def test_cli_reads_all_six_plans_and_rechecks_the_signed_inputs(self):
-        for phase in review.PHASES:
+        for route in review.ROUTES:
+            with Fixture(route=route) as fx:
+                prior = None
+                for phase in review.PHASES:
+                    if prior:
+                        fx.advance_phase()
+                    self.assertEqual(fx.phase, phase)
+                    with self.subTest(phase=phase, route=route), tempfile.TemporaryDirectory() as tmp:
+                        prior = self.check_cli(fx, Path(tmp), prior)
+
+    @staticmethod
+    def write_inputs(fx, root):
+        phase, route = fx.phase, fx.route
+        for target, f in fx.inputs.items():
+            directory = root / target
+            directory.mkdir()
+            for source in f.root.glob("*.json"):
+                (directory / source.name).write_bytes(source.read_bytes())
+            (directory / "authority.pub").write_bytes(f.args.key.read_bytes())
+            (directory / "policy.sig").write_bytes(f.args.signature.read_bytes())
+        return dict(phase=phase, route=route, revisions=fx.revisions, attempts=3, seconds=30,
+                    resources=[], policies={t: f.args.policy_sha256 for t, f in fx.inputs.items()})
+
+    def test_rehearsal_set_rechecks_each_selection_and_original_signature(self):
+        with tempfile.TemporaryDirectory() as tmp, contextlib.ExitStack() as active:
+            root = Path(tmp)
+            pins = root / "selected.json"
+            ids, plans = {}, []
             for route in review.ROUTES:
-                with self.subTest(phase=phase, route=route), Fixture(phase, route) as fx, \
-                        tempfile.TemporaryDirectory() as tmp:
-                    root = Path(tmp)
-                    for target, f in fx.inputs.items():
-                        directory = root / target
-                        directory.mkdir()
-                        for source in f.root.glob("*.json"):
-                            (directory / source.name).write_bytes(source.read_bytes())
-                        (directory / "authority.pub").write_bytes(f.args.key.read_bytes())
-                        (directory / "policy.sig").write_bytes(f.args.signature.read_bytes())
-                    spec = dict(phase=phase, route=route, revisions=PINS, attempts=3, seconds=30,
-                                resources=[], policies={t: f.args.policy_sha256 for t, f in fx.inputs.items()})
+                ids[route] = {}
+                fx = active.enter_context(Fixture(route=route))
+                if route == "crates_io":
+                    first_host = fx.inputs[TARGETS[0]]
+                    first_host.rev["expires_at"] -= 5
+                    first_host.sign()
+                    fx.plan = fx.rebuild()
+                for phase in review.PHASES:
+                    if fx.phase != phase:
+                        fx.advance_phase()
+                    folder = root / route / phase
+                    folder.mkdir(parents=True)
+                    (folder / "inputs.json").write_bytes(encode(self.write_inputs(fx, folder)))
+                    ids[route][phase] = identity(fx.plan)
+                    plans.append(fx.plan)
 
-                    def run(*options):
-                        (root / "inputs.json").write_bytes(encode(spec))
-                        stream = io.StringIO()
-                        with patch("sys.argv", ["v036_review.py", tmp, *options]), contextlib.redirect_stdout(stream):
-                            review.main()
-                        return json.loads(stream.getvalue())
+            def run(*options):
+                stream = io.StringIO()
+                args = ["v036_review.py", str(root), "--rehearsal-set", str(pins), *options]
+                with patch("sys.argv", args), contextlib.redirect_stdout(stream):
+                    review.main()
+                return json.loads(stream.getvalue())
 
-                    first = run()
-                    self.assertEqual(first, review.review(fx.plan))
-                    previous = root / "previous.json"
-                    previous.write_bytes(encode(first))
-                    spec["seconds"] = 20
-                    updated = run("--previous", str(previous))
-                    self.assertEqual(updated, review.review(fx.rebuild(seconds=20), fx.plan))
-                    self.assertEqual(updated["changed"], ["/reads/seconds"])
-                    previous.write_bytes(encode(first | {"plan": updated["plan"]}))
-                    with self.assertRaisesRegex(ValueError, "inconsistent previous plan"):
-                        run("--previous", str(previous))
-                    previous.write_bytes(encode(first))
-                    spec["policies"][TARGETS[-1]] = digest(b"different")
-                    with self.assertRaisesRegex(ValueError, "untrusted acquisition policy"):
-                        run("--previous", str(previous))
+            pins.write_bytes(encode(ids))
+            self.assertEqual(run(), dict(review.review_set(plans), checked_plan_ids=ids, installed_qualified=False))
+            original_read = review.read_plan
+
+            def finish_at(path):
+                current = original_read(path)
+                if path == root / "prebuilt" / "installed":
+                    fx.clock.return_value = completion
+                return current
+
+            # Each signature is valid when read. Check the clock again after all six.
+            with patch.object(review, "read_plan", finish_at):
+                self.assertLess(plans[0]["expires_at"], plans[-1]["expires_at"])
+                completion = plans[0]["expires_at"] - 1
+                self.assertEqual(run()["checked_plan_ids"], ids)
+                for completion in (plans[0]["expires_at"], plans[0]["issued_at"] - 1):
+                    fx.clock.return_value = 140
+                    with self.assertRaisesRegex(ValueError, "at completion"):
+                        run()
+                fx.clock.return_value = 140
+            with self.assertRaisesRegex(ValueError, "single-plan"):
+                run("--previous", str(pins))
+            for wrong in ({"crates_io": ids["crates_io"]}, ids | {"crates_io": {}},
+                          ids | {"prebuilt": ids["crates_io"]}):
+                pins.write_bytes(encode(wrong))
+                with self.assertRaises(ValueError):
+                    run()
+            pins.write_bytes(encode(ids))
+            folder = root / "prebuilt" / "installed"
+            other = root / "crates_io" / "installed"
+            backup = root / "original"
+
+            def swap_routes():
+                folder.rename(backup)
+                other.rename(folder)
+                backup.rename(other)
+
+            swap_routes()
+            with self.assertRaisesRegex(ValueError, "wrong selection for directory"):
+                run()
+            swap_routes()
+            spec = folder / "inputs.json"
+            original = spec.read_bytes()
+            spec.write_bytes(encode(json.loads(original) | {"seconds": 29}))
+            with self.assertRaisesRegex(ValueError, "prebuilt/installed: different plan"):
+                run()
+            spec.write_bytes(original)
+            (folder / TARGETS[-1] / "policy.sig").write_bytes(b"invalid")
+            with self.assertRaises((ValueError, subprocess.CalledProcessError)):
+                run()
+
+    def check_cli(self, fx, root, prior):
+        spec = self.write_inputs(fx, root)
+
+        def run(*options):
+            (root / "inputs.json").write_bytes(encode(spec))
+            stream = io.StringIO()
+            with patch("sys.argv", ["v036_review.py", str(root), *options]), contextlib.redirect_stdout(stream):
+                review.main()
+            return json.loads(stream.getvalue())
+
+        first = run()
+        self.assertEqual(first, review.review(fx.plan))
+        with patch.object(review, "read_plan", return_value=fx.plan):
+            fx.clock.return_value = fx.plan["expires_at"]
+            with self.assertRaisesRegex(ValueError, "at completion"):
+                run()
+            fx.clock.return_value = 140
+        if prior:
+            parent = root / "parent.json"
+            parent.write_bytes(encode(prior))
+            options = ("--parent", str(parent), "--parent-id")
+            linked = run(*options, prior["plan_id"])
+            link = review.predecessor(fx.plan, prior["plan"], prior["plan_id"])
+            self.assertEqual(linked, dict(first, parent=link))
+            with self.assertRaisesRegex(ValueError, "independently selected parent"):
+                run(*options, first["plan_id"])
+            parent.write_bytes(encode(prior | {"plan": first["plan"]}))
+            with self.assertRaisesRegex(ValueError, "inconsistent previous plan"):
+                run(*options, prior["plan_id"])
+        previous = root / "previous.json"
+        previous.write_bytes(encode(first))
+        spec["seconds"] = 20
+        updated = run("--previous", str(previous))
+        self.assertEqual(updated, review.review(fx.rebuild(seconds=20), fx.plan))
+        self.assertEqual(updated["changed"], ["/reads/seconds"])
+        self.assertEqual(updated, run("--previous", str(previous), "--previous-id", first["plan_id"]))
+        with self.assertRaisesRegex(ValueError, "previous plan pin"):
+            run("--previous", str(previous), "--previous-id", digest(b"other"))
+        with self.assertRaisesRegex(ValueError, "independent pin"):
+            run("--parent", str(previous))
+        previous.write_bytes(encode(first | {"plan": updated["plan"]}))
+        with self.assertRaisesRegex(ValueError, "inconsistent previous plan"):
+            run("--previous", str(previous))
+        previous.write_bytes(encode(first))
+        spec["policies"][TARGETS[-1]] = digest(b"different")
+        with self.assertRaisesRegex(ValueError, "untrusted acquisition policy"):
+            run("--previous", str(previous))
+        return first
 
     def test_authorizations_at_the_boundary(self):
         for route in review.ROUTES:

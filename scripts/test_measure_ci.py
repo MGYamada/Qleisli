@@ -56,6 +56,7 @@ class ShadowOrders(unittest.TestCase):
                 orders.compare(bad, "standalone", self.context)
         mutations = [
             (0, "run_id", "42"), (1, "attempt", "2"), (0, "status", "failed"),
+            (0, "case_profile", "manifest"), (0, "format", "qleisli.native-driver-coverage"),
             (1, "first", "standalone"), (0, "workers", 3), (0, "binding.head", "f"*40),
             (1, "registry.files", 0), (1, "registry.sha256", "2"*64),
             (0, "manifest_sha256", "2"*64), (0, "expected_ids", ["one"]),
@@ -204,6 +205,48 @@ class Measurements(unittest.TestCase):
             with self.subTest(host=mutation), self.assertRaises(ValueError):
                 summarize(run, jobs, source, smoke=True,
                           comparison_host=None if mutation is None else receipt | mutation)
+
+    def test_registry_contents_and_change_must_match_this_exact_smoke_arm(self):
+        import ci_support_registry as registry
+        branch = "codex/ci-shadow-compare"
+        run = self.run | dict(event="workflow_dispatch", path=".github/workflows/ci.yml", head_branch=branch,
+                              repository=dict(full_name="MGYamada/Qleisli"), run_attempt=1)
+        rows = [self.jobs["jobs"][0] | dict(name=name, run_id=1, run_attempt=1, labels=["ubuntu-24.04"])
+                for name in SMOKE_JOBS]
+        setup = dict(name="Prepare and record isolated support dependencies", conclusion="success",
+                     started_at=rows[0]["started_at"], completed_at=rows[0]["completed_at"])
+        next(r for r in rows if r["name"] == "check-qleisli")["steps"] = [setup]
+        jobs = dict(total_count=len(rows), jobs=rows)
+        diff = dict(base="b"*40, head=run["head_sha"], case="source-proof", paths=["a.lean"], diff_profile="full")
+        source = dict(event=run["event"], profile="smoke", proof_lane="source-and-qptl",
+                      head=run["head_sha"], support_profile="opt0", ref="refs/heads/" + branch,
+                      run_id="1", attempt="1", support_change=diff, support_registry="primed")
+        context = host.identity("opt0", run["head_sha"], "1", "1")
+        facts = context | dict(host=self.facts)
+        selection = dict(state="primed", base=diff["base"], case=diff["case"])
+        files = {"registry/cache/index.crates.io-abc/a-1.0.0.crate": "a"*64,
+                 "registry/index/index.crates.io-abc/config.json": "c"*64}
+        original = registry.describe(context, selection, files)
+
+        def read(record, **changed):
+            return summarize(run, jobs, source | changed, smoke=True, comparison_host=facts, support_registry=record)
+
+        self.assertEqual(read(original)["support_registry"]["archive_count"], 1)
+        cold = registry.describe(context, selection | dict(state="cold"), {})
+        self.assertEqual(read(cold, support_registry="cold")["support_registry"]["files"], 0)
+        for bad in (None, cold, original | dict(files={}), original | dict(archive_count=True),
+                    original | dict(context=context | dict(attempt="2")), original | dict(sha256="f"*64)):
+            with self.subTest(bad), self.assertRaises(ValueError):
+                read(bad)
+        with self.assertRaises(ValueError):
+            read(original, support_change=diff | dict(base="c"*40))
+        with self.assertRaises(ValueError):
+            registry.describe(context, selection, files | {"credentials.toml": "0"*64})
+        with self.assertRaises(ValueError):
+            registry.describe(context, selection | dict(state="cold"), files)
+        setup["conclusion"] = "skipped"
+        with self.assertRaises(ValueError):
+            read(original)
 
     def test_host_receipt_binds_the_actual_shadow_job_and_only_reviewed_machine_facts(self):
         with tempfile.TemporaryDirectory() as tmp:
