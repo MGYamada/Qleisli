@@ -367,7 +367,7 @@ The condition is evaluated once on both paths under the
 | Body | Result |
 | --- | --- |
 | Uses `reg` only through `excl` or `ctrl` [views](#scoped-views-and-finite-iteration) | Accept. Each call returns the root to `reg`. The same owner is live on both paths. |
-| Moves a linear owner and falls through | Reject, even for a measurement or an explicit discard. The owner is still live on the false path. Report the owner, the move and the missing arm. Suggest writing both arms. |
+| Moves a linear owner and falls through | Reject, even for a measurement or an explicit discard. The false path keeps the owner live. Report the owner, the move and the missing arm. Suggest writing both arms. |
 | Moves an owner and exits, as in `if ok { qbreak next; }` | Accept if the exit accounts for the complete live frame. A taken exit adds no edge to the join. The owner is available after the `if`. |
 | Moves an affine value and falls through | Accept if the value owes no cleanup. Reject a later use. If it owes cleanup, reject the move because the paths join with different duties. |
 | Queries an oracle and falls through | Reject. The false path makes no query, so the [counts](#counts-on-returns-and-prefixes) differ at the join. |
