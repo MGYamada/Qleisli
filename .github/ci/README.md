@@ -628,6 +628,36 @@ gh workflow run native-driver-shadow.yml --ref "$branch" \
   -f case=source-proof -f first=standalone -f dependencies=cold
 ```
 
+Pass `-f reverse=true` to repeat both comparisons in the opposite order
+on that same runner. This optional mode keeps the original dispatch,
+checkout, native verifier, shared host setup and worker count. Each order
+creates separate driver outputs and support targets. The registry seeds for
+the two support builds in **both** orders must match. The repeat can see
+warm OS caches. It does not measure a second independent cold machine.
+Select the same explicit comparison base, case and dependency condition
+when comparing separate runs. Alternate the first arm where possible.
+
+The `manual-kernel` case with `reverse=true` has a 90-minute job limit.
+The other combinations retain 60 minutes. Both the
+[empty](https://github.com/MGYamada/Qleisli/actions/runs/52727660774)
+and [primed](https://github.com/MGYamada/Qleisli/actions/runs/52727665988)
+registry runs completed fresh replay but reached the previous hour limit
+during the reverse order. Retain those attempts as incomplete. Require
+both support reports and the final order check from a single successful
+attempt before using a two-order result.
+
+The [December comparisons](native-baseline-v036.md#hosted-comparisons-on-2026-12-30-and-31)
+retain each order and the separate whole-workflow observations. Check
+the final job and the macOS queue alongside any change in support time.
+
+The [order check](../../scripts/check_shadow_orders.py) reopens both sets
+of actual process traces, oracle records, linked builds and standard-library
+observations. It requires the same host, job, attempt, input and selector
+coverage, then compares all four arms. Inspect `both-orders.json` alongside
+the original `driver-shadow` and `support-shadow` records and the new
+`driver-reverse` and `support-reverse` records. Retain per-arm times and
+failures. These timings do not include the entire smoke workflow.
+
 The same dispatch separately measures the maintained-source audit on the
 current smoke workflow's longest job. The standalone arm builds the support
 tools with the default release profile. The shared arm sets

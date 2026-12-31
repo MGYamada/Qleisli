@@ -2,6 +2,7 @@
 Copyright 2026 Qleisli Project Contributors. SPDX-License-Identifier: Apache-2.0
 """
 import contextlib
+from dataclasses import replace
 import io
 import json
 from pathlib import Path
@@ -29,7 +30,9 @@ class Fixture(contextlib.ExitStack):
             for target in TARGETS:
                 self.inputs[target] = self.host(target)
             self.clock.return_value = 140
-            self.key = self.inputs[TARGETS[0]].args.key.read_bytes()
+            self.signers = {}
+            self.owner = self.role(review.DECISION)
+            self.observer = self.role(review.OBSERVATION)
             self.plan = self.rebuild()
         except BaseException:
             self.close()
@@ -74,24 +77,38 @@ class Fixture(contextlib.ExitStack):
     def rebuild(self, **options):
         return review.plan(PINS, self.phase, self.route, {k: f.args for k, f in self.inputs.items()}, **options)
 
+    def role(self, namespace):
+        signer = self.inputs[TARGETS[0]].root / namespace
+        subprocess.run(["/usr/bin/ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-C",
+                        "fixture", "-f", signer], check=True)
+        self.signers[namespace] = signer
+        return signer.with_suffix(".pub").read_bytes()
+
     def sign(self, data, namespace):
         raw = encode(data)
         signature = subprocess.run(["/usr/bin/ssh-keygen", "-Y", "sign", "-f",
-                                    self.inputs[TARGETS[0]].signer, "-n", namespace],
+                                    self.signers[namespace], "-n", namespace],
                                    input=raw, capture_output=True, check=True).stdout
         return review.Signed(raw, signature)
 
-    def decision(self, prior=(), **changes):
-        approved = [digest(r.raw) for r, _ in prior]
-        done = {(json.loads(r.raw)["target"], json.loads(r.raw)["mode"]) for r, _ in prior}
-        jobs = [dict(target=t, mode=m) for t, m in review.cells(self.plan) if (t, m) not in done]
-        proposal = dict(plan_id=identity(self.plan), issued_at=135, expires_at=100 + DAY,
-                        operation="read_and_measure", reads=self.plan["reads"], combine=bool(prior),
-                        accepted=approved, jobs=jobs, observer=digest(self.key))
+    def scope(self, history=()):
+        return review.recovery(self.plan, history, self.owner, self.observer, self.verify, 140, [])
+
+    def decision(self, history=(), **changes):
+        proposal = dict(self.scope(history).proposal, issued_at=135,
+                        operation="read_and_measure", reads=self.plan["reads"])
         return self.sign(proposal | changes, review.DECISION)
 
+    def interrupted(self, records, missing, *, history=(), run=123, issued_at=130):
+        signed = self.decision(history, issued_at=issued_at)
+        cells = review.cells(self.plan)
+        unmeasured = tuple(dict(target=cells[i][0], mode=cells[i][1], reason="acquisition_interrupted",
+                                runner=f"stopped-{run}-{i}", job=run * 10 + i, attempt=1)
+                           for i in missing)
+        return review.Interrupted(run, digest(signed.raw), signed, tuple(records), unmeasured)
+
     def grant(self, signed):
-        return review.authorize(self.plan, signed, self.key, digest(signed.raw), 140)
+        return review.authorize(self.plan, signed, self.owner, digest(signed.raw), 140)
 
     def record(self, index, run=123, **changes):
         target, mode = review.cells(self.plan)[index]
@@ -256,35 +273,133 @@ class Review(unittest.TestCase):
             signed = fx.decision()
             for now in (134, 100 + DAY):
                 with self.assertRaises(ValueError):
-                    review.authorize(fx.plan, signed, fx.key, digest(signed.raw), now)
+                    review.authorize(fx.plan, signed, fx.owner, digest(signed.raw), now)
+            with self.assertRaises(ValueError):
+                review.authorize(fx.plan, signed, fx.observer, digest(signed.raw), 140)
             for change in [dict(operation="install"), dict(reads=fx.plan["reads"] | {"attempts": 4}),
                            dict(expires_at=100 + DAY + 1), dict(issued_at=False), dict(combine=1),
                            dict(plan_id=digest(b"other")), dict(jobs=[dict(target=TARGETS[0], mode="replay")])]:
                 with self.assertRaises(ValueError):
                     fx.grant(fx.decision(**change))
             with self.assertRaises(ValueError):
-                review.authorize(fx.plan, signed, fx.key, digest(b"withdrawn"), 140)
+                review.authorize(fx.plan, signed, fx.owner, digest(b"withdrawn"), 140)
             with self.assertRaises(ValueError):
                 fx.grant(review.Signed(signed.raw, signed.signature[:-20]))
+
+    def test_only_original_verified_dispatches_can_supply_remaining_jobs(self):
+        with Fixture("installed", "crates_io") as fx:
+            first = fx.interrupted([fx.record(i, started=130, completed=131) for i in (0, 2, 4)],
+                                   [1, 3, 5])
+            second = fx.interrupted([fx.record(i, run=321, started=133, completed=134) for i in (5, 1)],
+                                    [3], history=(first,), run=321, issued_at=132)
+            history = (first, second)
+            scope = fx.scope(history)
+            self.assertEqual(scope.proposal["jobs"], [dict(target=TARGETS[1], mode="fresh_offline")])
+            self.assertEqual(len(scope.proposal["accepted"]), 5)
+            final = fx.grant(fx.decision(history))
+            review.check_recovery(scope, final)
+            reordered = replace(first, records=first.records[::-1])
+            self.assertEqual(fx.scope((reordered, second)), scope)
+            changed = replace(second, unmeasured=(dict(scope.proposal["jobs"][0], reason="not_started"),))
+            with self.assertRaisesRegex(ValueError, "verified history"):
+                review.check_recovery(fx.scope((first, changed)), final)
+
+            for altered in (
+                (second,), (second, first), (first, first), (replace(first, run=456),),
+                (replace(first, approval_id=digest(b"withdrawn")),),
+                (replace(first, approval=review.Signed(first.approval.raw, b"bad")),),
+                (first, replace(second, run=first.run)),
+                (first, replace(second, records=second.records[:1])),
+                (first, replace(second, records=first.records[:2])),
+                (first, replace(second, unmeasured=(first.unmeasured[0],))),
+                (first, replace(second, unmeasured=(dict(second.unmeasured[0], reason="product_failure"),))),
+                (first, replace(second, unmeasured=(dict(second.unmeasured[0], job=200),))),
+                (first, replace(second, unmeasured=(dict(second.unmeasured[0], attempt=True),))),
+                (first, replace(second, unmeasured=(dict(second.unmeasured[0], runner="host-2"),))),
+                (first, replace(second, records=((second.records[0][0], b"altered"), second.records[1]))),
+            ):
+                with self.assertRaises(ValueError):
+                    fx.scope(altered)
+            for fields in (dict(issued_at=131), dict(expires_at=140), dict(operation="publish"),
+                           dict(observer=digest(b"another")), dict(jobs=[])):
+                approval = fx.decision(**(dict(issued_at=130) | fields))
+                with self.assertRaises(ValueError):
+                    fx.scope((replace(first, approval=approval, approval_id=digest(approval.raw)),))
+            with self.assertRaises(ValueError):
+                review.recovery(fx.plan, (), fx.owner, fx.observer, fx.verify, 100 + DAY, [])
+            short = fx.decision(issued_at=130, expires_at=141)
+            earlier = (replace(first, approval=short, approval_id=digest(short.raw)),)
+            self.assertEqual(fx.scope(earlier).proposal["expires_at"], 141)
+            with self.assertRaisesRegex(ValueError, "verified history"):
+                review.check_recovery(fx.scope(earlier), fx.grant(fx.decision(earlier, expires_at=142)))
+
+    def test_final_coverage_reserves_every_interruption_in_the_approved_trail(self):
+        with Fixture("installed", "crates_io") as fx:
+            first = fx.interrupted([fx.record(i, started=130, completed=131) for i in (0, 2, 4)],
+                                   [1, 3, 5])
+            second = fx.interrupted([fx.record(i, run=321, started=133, completed=134) for i in (1, 5)],
+                                    [3], history=(first,), run=321, issued_at=132)
+            history = (first, second)
+            scope = fx.scope(history)
+            decision = fx.grant(fx.decision(history))
+            self.assertNotIn("trail", decision)
+
+            def finish(checked, **changes):
+                records = first.records + second.records + (fx.record(3, run=456, **changes),)
+                return review.verify_set(fx.plan, decision, records, fx.observer, fx.verify, 140, [],
+                                         scope=checked, complete=True)
+
+            self.assertEqual(finish(scope), [])
+            for stopped in first.unmeasured + second.unmeasured:
+                for field in ("job", "runner"):
+                    with self.subTest(field=field, reserved=stopped[field]), self.assertRaisesRegex(
+                            ValueError, "duplicate"):
+                        finish(scope, **{field: stopped[field]})
+            for trail in ((), scope.trail[1:], scope.trail[::-1],
+                          (dict(scope.trail[0], unmeasured=[]), scope.trail[1])):
+                with self.assertRaisesRegex(ValueError, "verified history"):
+                    finish(replace(scope, trail=trail))
+
+    def test_unstarted_job_has_no_runner_to_reserve(self):
+        with Fixture("pair_replay", "prebuilt") as fx:
+            prior = fx.interrupted([fx.record(i, started=131, completed=134) for i in (0, 2)], [1])
+            cell = dict(target=TARGETS[1], mode="replay")
+            history = (replace(prior, unmeasured=(dict(cell, reason="not_started"),)),)
+            decision = fx.grant(fx.decision(history))
+            scope = fx.scope(history)
+            self.assertEqual(review.verify_set(fx.plan, decision, prior.records, fx.observer,
+                                               fx.verify, 140, [], scope=scope), [cell])
+            fresh = fx.record(1, run=456)
+            self.assertEqual(review.verify_set(fx.plan, decision, prior.records + (fresh,), fx.observer,
+                                               fx.verify, 140, [], scope=scope, complete=True), [])
 
     def test_fresh_hosts_and_offline_only_recovery(self):
         with Fixture("installed", "prebuilt") as fx:
             all_records = [fx.record(i, started=131, completed=134) for i in range(6)]
             prior = all_records[:1] + all_records[2:]
-            decision = fx.grant(fx.decision(prior))
+            history = (fx.interrupted(prior, [1]),)
+            decision = fx.grant(fx.decision(history))
+            scope = fx.scope(history)
             events = []
             def check(records, *, complete=False, validator=fx.verify):
-                return review.verify_set(fx.plan, decision, records, fx.key, validator, 140, events,
-                                         complete=complete)
+                return review.verify_set(fx.plan, decision, records, fx.observer, validator, 140, events,
+                                         scope=scope, complete=complete)
             self.assertEqual(check(prior), [dict(target=TARGETS[0], mode="fresh_offline")])
             self.assertEqual(check(prior + [fx.record(1, run=456)], complete=True), [])
+            stopped, = history[0].unmeasured
+            for field in ("job", "runner"):
+                with self.subTest(reused=field):
+                    reused = fx.record(1, run=456, **{field: stopped[field]})
+                    with self.assertRaisesRegex(ValueError, "duplicate"):
+                        check(prior + [reused], complete=True)
+                    self.assertEqual(events[-1]["outcome"], "duplicate")
             with self.assertRaisesRegex(ValueError, "incomplete"):
                 check(prior, complete=True)
             with self.assertRaisesRegex(ValueError, "duplicate"):
                 check(prior + prior[:1])
             self.assertEqual(events[-1]["outcome"], "duplicate")
             with self.assertRaises(ValueError):
-                fx.grant(fx.decision(prior, combine=False))
+                fx.grant(fx.decision(history, combine=False))
             for change in (dict(runner="host-0"), dict(fresh=1), dict(run=True), dict(job=200),
                            dict(run=123), dict(attempt=2), dict(phase="pair_initial"), dict(route="crates_io"),
                            dict(started=132), dict(outcome="failed"), dict(build_id=digest(b"rebuild")),

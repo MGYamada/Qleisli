@@ -229,6 +229,23 @@ class CIActions(unittest.TestCase):
             script = textwrap.dedent(body.split('\n      - ')[0])
             subprocess.run(['bash', '-n'], input=script, text=True, check=True)
 
+    def test_reverse_shadow_stays_explicit_and_has_its_own_outputs(self):
+        text = (ROOT / '.github/workflows/native-driver-shadow.yml').read_text()
+        inputs, jobs = text.split('\njobs:\n')
+        self.assertIn('type: boolean\n        default: false', inputs.split('      reverse:\n')[1])
+        self.assertEqual(re.findall(r'(?m)^    timeout-minutes: (.+)$', jobs),
+                         ["${{ inputs.case == 'manual-kernel' && inputs.reverse && 90 || 60 }}"])
+        block = jobs.split('        if: inputs.reverse\n')[1].split('\n      - name: Retain')[0]
+        for value in ['standalone) other=shared', 'shared) other=standalone',
+                      'shadow_native_drivers.py --first "$other" --workers 4',
+                      '--first "$other" --dependencies "$DEPENDENCIES"',
+                      '"$RUNNER_TEMP/driver-reverse"', '"$RUNNER_TEMP/support-reverse"',
+                      'python3 scripts/check_shadow_orders.py']:
+            self.assertIn(value, block)
+        for evidence in ('driver-reverse/*/*/trace/*', 'driver-reverse/**/*.json',
+                         'support-reverse/*/stdlib/reference.json', 'both-orders.json'):
+            self.assertIn('${{ runner.temp }}/' + evidence, jobs)
+
     def test_support_comparison_override_only_reaches_the_selected_subprocess(self):
         workflow = (ROOT / '.github/workflows/ci.yml').read_text()
         self.assertIn('default: normal\n        options: [normal, baseline, opt0]', workflow)

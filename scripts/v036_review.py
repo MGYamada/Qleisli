@@ -125,7 +125,7 @@ def authorize(current, signed, owner_key, review_id, now):
     """Re-evaluate an independently pinned decision. Never derive the pin from the response."""
     require(digest(signed.raw) == pin(review_id), "withdrawn or changed approval")
     d = signed.verify(DECISION, owner_key)
-    exact_keys(d, {"plan_id", "issued_at", "expires_at", "combine", "accepted", "jobs",
+    exact_keys(d, {"plan_id", "issued_at", "expires_at", "combine", "accepted", "jobs", "history_id",
                    "observer", "reads", "operation"}, "review decision")
     require(d["plan_id"] == identity(current) and d["operation"] == "read_and_measure"
             and encode(d["reads"]) == encode(current["reads"]), "different plan or read permission")
@@ -135,9 +135,12 @@ def authorize(current, signed, owner_key, review_id, now):
     require(type(d["combine"]) is bool and type(d["accepted"]) is list
             and len(d["accepted"]) <= len(cells(current))
             and len({pin(v) for v in d["accepted"]}) == len(d["accepted"])
-            and (d["combine"] or not d["accepted"]), "invalid cross-run permission")
+            and d["combine"] == bool(d["accepted"])
+            and (pin(d["history_id"]) != identity([])) == d["combine"],
+            "invalid cross-run permission")
     pin(d["observer"])
-    require(type(d["jobs"]) is list and len(d["jobs"]) <= len(cells(current)), "invalid job list")
+    require(type(d["jobs"]) is list and d["jobs"]
+            and len(d["jobs"]) + len(d["accepted"]) == len(cells(current)), "invalid job list")
     for job in d["jobs"]:
         exact_keys(job, {"target", "mode"}, "job")
         require((job["target"], job["mode"]) in cells(current), "job outside operation")
@@ -167,10 +170,16 @@ def observation(current, signed, key, raw, verify_original, now):
     return r
 
 
-def verify_set(current, decision, records, key, verify_original, now, events, *, complete=False):
+def _coverage(current, decision, records, key, verify_original, now, events, *, complete, unavailable,
+              interrupted=None):
     """Validate previous or final coverage. Log failed, duplicate and missing observations."""
     require(digest(key) == decision["observer"], "wrong observer key")
     jobs, runners, raw_ids, runs, passed, accepted = set(), set(), set(), set(), set(), set()
+    for stopped in unavailable:
+        require(stopped["job"] not in jobs and stopped["runner"] not in runners,
+                "duplicate stopped job or runner")
+        jobs.add(stopped["job"])
+        runners.add(stopped["runner"])
     approved = set(decision["accepted"])
     new_cells, new_runs, previous_runs = set(), set(), set()
     require(natural(now) and decision["plan_id"] == identity(current)
@@ -211,10 +220,108 @@ def verify_set(current, decision, records, key, verify_original, now, events, *,
         else:
             missing.append(dict(target=t, mode=m))
             events.append(dict(target=t, mode=m, outcome="missing"))
-    expected = [dict(target=t, mode=m) for t, m in cells(current) if (t, m) in new_cells] if complete else missing
-    require(not complete or not missing, "incomplete coverage")
+    if interrupted is not None:
+        require(complete and new_cells and missing and missing == interrupted, "invalid interrupted coverage")
+    else:
+        require(not complete or not missing, "incomplete coverage")
+    remaining = new_cells | {(j["target"], j["mode"]) for j in missing}
+    expected = [dict(target=t, mode=m) for t, m in cells(current) if (t, m) in remaining]
     require(expected == decision["jobs"], "approved jobs differ from verified remaining coverage")
     return missing
+
+
+@dataclass(frozen=True)
+class Interrupted:
+    """Controller observations from an independently rechecked original owner dispatch.
+
+    The run identity, still-current approval pin and unmeasured job outcomes
+    must come from the trusted controller, never from a downloaded job result.
+    """
+    run: int
+    approval_id: str
+    approval: Signed
+    records: tuple
+    unmeasured: tuple
+
+
+@dataclass(frozen=True)
+class Recovery:
+    """Keep the checked dispatch trail alongside the fields offered for approval."""
+    proposal: dict
+    trail: tuple
+
+
+def recovery(current, history, owner_key, observer_key, verify_original, now, events):
+    """Derive a read-only proposal from the entire verified prefix, before asking the owner."""
+    require(type(history) is tuple and len(history) < len(cells(current)), "invalid history length")
+    require(natural(now) and current["issued_at"] <= now < current["expires_at"], "stale plan")
+    remaining = [dict(target=t, mode=m) for t, m in cells(current)]
+    accepted, trail, records, unavailable = [], [], [], []
+    expiry = current["expires_at"]
+    for prior in history:
+        audit = dict(stage="history", outcome="failed")
+        events.append(audit)
+        require(natural(prior.run) and all(r["run"] != prior.run for r in trail),
+                "invalid or repeated original run")
+        decision = authorize(current, prior.approval, owner_key, prior.approval_id, now)
+        require(decision["expires_at"] <= expiry and decision["history_id"] == identity(trail)
+                and decision["accepted"] == accepted
+                and decision["jobs"] == remaining, "different original dispatch scope")
+        expiry = decision["expires_at"]
+        require(type(prior.records) is tuple and type(prior.unmeasured) is tuple
+                and 0 < len(prior.records) < len(remaining)
+                and len(prior.records) + len(prior.unmeasured) == len(remaining),
+                "incomplete dispatch accounting")
+        interrupted = []
+        for job in prior.unmeasured:
+            fields = {"target", "mode", "reason"}
+            if job["reason"] == "not_started":
+                exact_keys(job, fields, "unstarted job")
+            else:
+                exact_keys(job, fields | {"job", "attempt", "runner"}, "interrupted job")
+                require(job["reason"] == "acquisition_interrupted" and natural(job["job"])
+                        and natural(job["attempt"]) and job["attempt"] == 1
+                        and type(job["runner"]) is str and re.fullmatch("[A-Za-z0-9._-]{1,128}", job["runner"]),
+                        "cannot resume a failed product or an unknown outcome")
+                unavailable.append(job)
+            interrupted.append(dict(target=job["target"], mode=job["mode"]))
+        records.extend(prior.records)
+        observed = []
+        try:
+            remaining = _coverage(current, decision, records, observer_key, verify_original, now,
+                                  observed, complete=True, interrupted=interrupted, unavailable=unavailable)
+        finally:
+            events.extend(observed)
+        fresh = [e for e in observed if e["outcome"] == "accepted" and e["record"] not in accepted]
+        require(all(e["run"] == prior.run for e in fresh), "observation from a different dispatch")
+        ids = sorted(e["record"] for e in fresh)
+        accepted.extend(ids)
+        for job in prior.unmeasured:
+            events.append(dict(stage="history", run=prior.run, outcome=job["reason"], **job))
+        trail.append(dict(run=prior.run, approval=prior.approval_id, records=ids,
+                          unmeasured=[job.copy() for job in prior.unmeasured]))
+        audit.update(run=prior.run, outcome="verified")
+    proposal = dict(plan_id=identity(current), history_id=identity(trail), accepted=accepted,
+                    combine=bool(accepted), jobs=remaining, observer=digest(observer_key), expires_at=expiry)
+    return Recovery(proposal, tuple(trail))
+
+
+def check_recovery(scope, decision):
+    """A proposal has no authority. Compare it with an independently verified grant."""
+    require(isinstance(scope, Recovery) and identity(scope.trail) == decision["history_id"]
+            and decision["expires_at"] <= scope.proposal["expires_at"]
+            and all(encode(decision[k]) == encode(scope.proposal[k])
+                    for k in ("plan_id", "history_id", "accepted", "combine", "jobs", "observer")),
+            "decision differs from verified history or remaining jobs")
+
+
+def verify_set(current, decision, records, key, verify_original, now, events, *, scope, complete=False):
+    """Bind both the remaining matrix and the final union to the same verified reservations."""
+    check_recovery(scope, decision)
+    stopped = [job for dispatch in scope.trail for job in dispatch["unmeasured"]
+               if job["reason"] == "acquisition_interrupted"]
+    return _coverage(current, decision, records, key, verify_original, now, events,
+                     complete=complete, unavailable=stopped)
 
 
 def main():

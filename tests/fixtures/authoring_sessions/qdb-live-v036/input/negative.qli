@@ -1,0 +1,43 @@
+use std::gate::{x, z, id};
+unitary fn gHH(a: Q<Bit>, b: Q<Bit>) -> (Q<Bit>, Q<Bit>) {
+    (h(a), h(b))
+}
+unitary fn gHX(a: Q<Bit>, b: Q<Bit>) -> (Q<Bit>, Q<Bit>) {
+    (h(a), x(b))
+}
+unitary fn gHZ(a: Q<Bit>, b: Q<Bit>) -> (Q<Bit>, Q<Bit>) {
+    (h(a), z(b))
+}
+unitary fn gIH(a: Q<Bit>, b: Q<Bit>) -> (Q<Bit>, Q<Bit>) {
+    (id[type(Bit)](a), h(b))
+}
+unitary fn gXH(a: Q<Bit>, b: Q<Bit>) -> (Q<Bit>, Q<Bit>) {
+    (x(a), h(b))
+}
+unitary fn gXX(a: Q<Bit>, b: Q<Bit>) -> (Q<Bit>, Q<Bit>) {
+    (x(a), x(b))
+}
+unitary fn gXZ(a: Q<Bit>, b: Q<Bit>) -> (Q<Bit>, Q<Bit>) {
+    (x(a), z(b))
+}
+unitary fn gZH(a: Q<Bit>, b: Q<Bit>) -> (Q<Bit>, Q<Bit>) {
+    (z(a), h(b))
+}
+unitary fn gZX(a: Q<Bit>, b: Q<Bit>) -> (Q<Bit>, Q<Bit>) {
+    (z(a), x(b))
+}
+unitary fn gZZ(a: Q<Bit>, b: Q<Bit>) -> (Q<Bit>, Q<Bit>) {
+    (z(a), z(b))
+}
+pub unitary fn alphabet(a: Q<Bit>, b: Q<Bit>) -> (Q<Bit>, Q<Bit>) {
+    let (a, b) = gHH(a, b);
+    let (a, b) = gHX(a, b);
+    let (a, b) = gHZ(a, b);
+    let (a, b) = gIH(a, b);
+    let (a, b) = gXH(a, b);
+    let (a, b) = gXX(a, b);
+    let (a, b) = gXZ(a, b);
+    let (a, b) = gZH(a, b);
+    let (a, b) = gZX(a, b);
+    gZZ(a, b)
+}

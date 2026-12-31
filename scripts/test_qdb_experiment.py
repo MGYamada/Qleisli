@@ -3,6 +3,7 @@
 Copyright 2026 Qleisli Project Contributors. SPDX-License-Identifier: Apache-2.0
 """
 import ast
+from collections import Counter
 from contextlib import redirect_stdout
 from copy import deepcopy
 from hashlib import sha256
@@ -162,6 +163,22 @@ class CandidateStudy(unittest.TestCase):
             for suffix in ("ir", "request"):
                 (root/f"{case}.{suffix}").write_text(f"fake {case} {suffix}")
 
+    def prepare(self):
+        candidate.prepare(self.args, self.build)
+        if candidate.RELEASE == "0.3.6":
+            self.args.reviewed_controls_sha256 = worker.checksum(self.args.reports/"controls.json")
+
+    def test_036_gate_precedes_reservation_and_replay(self):
+        with patch.object(candidate, "RELEASE", "0.3.6"):
+            self.prepare()
+            self.args.reviewed_controls_sha256 = "0"*64
+            with patch.object(compare, "trial", side_effect=AssertionError):
+                for operation in (candidate.live, candidate.replay):
+                    with self.assertRaisesRegex(ValueError, "different reviewed controls"):
+                        operation(self.args, self.build)
+            self.assertFalse(any((self.args.reports/name).exists()
+                                 for name in ("launch-plan.json", "live.json", "summary.json")))
+
     def goal(self, case):
         if case in survey.WIRES:
             goal = report(f"{case}-live-1", SURVEY_REPORTS)["obligation"]
@@ -236,7 +253,7 @@ class CandidateStudy(unittest.TestCase):
         return self.save(dest, result, timings, int(result["status"] == "inconclusive"))
 
     def test_offline_audit_uses_all_controls_and_never_launches_or_replays_a_provider(self):
-        candidate.prepare(self.args, self.build)
+        self.prepare()
         self.args.audit_controls = self.args.reports.parent/"checked.json"
         with patch.object(compare, "trial", side_effect=AssertionError), \
                 patch.object(fresh, "audit", side_effect=lambda checked, *_: {"scripts": checked}):
@@ -254,7 +271,7 @@ class CandidateStudy(unittest.TestCase):
                              for name in ("launch-plan.json", "live.json", "summary.json")))
 
     def test_controls_must_still_match_after_fresh_replay(self):
-        candidate.prepare(self.args, self.build)
+        self.prepare()
         self.args.audit_controls = self.args.reports.parent/"checked.json"
 
         def alter(*_):
@@ -267,7 +284,7 @@ class CandidateStudy(unittest.TestCase):
         self.assertFalse(self.args.audit_controls.exists())
 
     def test_complete_comparison_and_offline_audit(self):
-        candidate.prepare(self.args, self.build)
+        self.prepare()
         candidate.live(self.args, self.build)
         with self.assertRaisesRegex(ValueError, "already started"):
             candidate.live(self.args, self.build)
@@ -312,7 +329,7 @@ class CandidateStudy(unittest.TestCase):
             candidate.replay(self.args, self.build)
 
     def test_stop_on_missing_usage_retains_unattempted_trials(self):
-        candidate.prepare(self.args, self.build)
+        self.prepare()
 
         def interrupted(_binary, inputs, case, dest, *options, timings):
             result = self.simulate(case, "live")
@@ -363,7 +380,7 @@ class CandidateStudy(unittest.TestCase):
             records.reconstruct("positive", report("positive-live-1", HIGH), self.args.inputs)
 
     def test_cross_binding_before_launch_and_failed_fresh_audit(self):
-        candidate.prepare(self.args, self.build)
+        self.prepare()
         with patch.object(compare, "trial", side_effect=AssertionError):
             with self.assertRaisesRegex(ValueError, "different candidate"):
                 candidate.live(self.args, dict(self.build, commit="other"))
@@ -379,14 +396,156 @@ class CandidateStudy(unittest.TestCase):
                 fresh.audit(checked, Path("/pin/bin/lean"), "/oleans")
 
 
+class Retained036(unittest.TestCase):
+    """Read the reviewed experiment as data. Never launch a prover, provider or archived program."""
+
+    def setUp(self):
+        self.root = ROOT / "tests/fixtures/authoring_sessions/qdb-live-v036"
+        self.inputs = self.root / "input"
+        self.reports = self.root / "reports"
+        index = self.root / "checksums.json"
+        self.assertEqual(worker.checksum(index), "4092237d0c85c2fa97750c4de1be1d6cefde076dead064fb88b0a0d757f503ac")
+        contents = {str(p.relative_to(self.root)): worker.checksum(p) for p in self.root.rglob("*")
+                    if p.is_file() and p not in (index, self.root/"README.md")}
+        self.assertEqual(contents, records.read(index))
+        self.assertEqual(contents["reports/controls.json"],
+                         "a4b626ea72070f6a39881724e05833a3617c88abfbca0b30eb13f1e315522f49")
+        self.build = records.read(self.reports/"controls.json")["build"]
+        self.assertEqual(self.build["release"], "0.3.6")
+        self.assertEqual(self.build["worker_sha256"], records.WORKER_SHA)
+        # Only the data reader sees this independently pinned historical inventory.
+        # The active CLI and candidate selection retain their own release checks.
+        self.enterContext(patch.object(records, "RELEASE", "0.3.6"))
+        self.enterContext(patch.object(records, "PIN", self.build["environment"]))
+        self.enterContext(patch.object(subprocess, "Popen", side_effect=AssertionError("external execution")))
+
+    def test_retained_inputs_and_candidate_history(self):
+        import hashlib
+        history = records.read(self.root/"sources.json")
+        parent = history["base"]
+        self.assertEqual(parent, "849f8465c5366b77d05d57f786c589ebe3eb45fa")
+        self.assertEqual(len(history["stages"]), 3)
+        self.assertEqual(history["stages"][0]["commit"], self.build["environment"]["qptl_commit"])
+        for stage in history["stages"]:
+            raw = stage["raw"].encode()
+            self.assertEqual(stage["raw"].splitlines()[1], "parent " + parent)
+            oid = hashlib.sha1(f"commit {len(raw)}\0".encode() + raw, usedforsecurity=False).hexdigest()
+            self.assertEqual(stage["commit"], oid)
+            parent = oid
+        self.assertEqual(parent, self.build["commit"])
+        self.assertEqual(history["stages"][-1]["raw"].splitlines()[0], "tree " + self.build["tree"])
+        self.assertEqual(self.build["inputs"], {
+            f"{case}.{ext}": worker.checksum(self.inputs/f"{case}.{ext}")
+            for case in ("four", "positive", "negative") for ext in ("layers", "ir", "request")})
+
+    def check_audit(self, audit, trials, modes):
+        self.assertEqual(audit["build"], self.build)
+        source, scripts = fresh.combined(fresh.collect(trials, self.inputs))
+        self.assertEqual(audit["fresh"]["scripts"], scripts)
+        self.assertEqual(audit["fresh"]["source_sha256"], worker.digest(source))
+        self.assertEqual(audit["fresh"]["fresh_module"], "QDBChecked")
+        self.assertEqual(audit["outcomes"], {
+            mode: dict(Counter(r["status"] for case, _, r in trials
+                               if r["mode"] == mode and case in compare.ALL_CASES)) for mode in modes})
+        return len(scripts), sum(len(g["trials"]) for g in scripts.values())
+
+    def test_controls_live_proposals_and_independent_replay(self):
+        args = SimpleNamespace(inputs=self.inputs, reports=self.reports)
+        baseline = candidate.load_preparation(args, self.build)
+        trials = candidate.control_trials(self.reports)
+        offline = records.read(self.root/"offline.json")
+        self.assertEqual(self.check_audit(offline, trials, ("direct", "enumerate")), (24, 31))
+        live = records.read(self.reports/"live.json")
+        summary = records.read(self.reports/"summary.json")
+        self.assertIs(live["finished"], True)
+        self.assertIs(summary["complete"], True)
+        self.assertEqual(summary["unreplayed"], [])
+        self.assertEqual(live["build"], self.build)
+        for audit in (offline, live):
+            self.assertEqual(audit["controls_sha256"], worker.checksum(self.reports/"controls.json"))
+        self.assertEqual(summary["live_sha256"], worker.checksum(self.reports/"live.json"))
+        self.assertEqual((self.reports/"launch-plan.json").read_text(),
+                         worker.canonical(dict(trials=candidate.PLAN, retries=0, threshold_nanousd=150_000_000)))
+        for arm, audit in (("live", live), ("replay", summary)):
+            self.assertEqual(set(audit["timings"]), {f"{c}-{arm}-{i}.json" for c, i in candidate.PLAN})
+            candidate.check_files(self.reports, audit["timings"])
+        usage = candidate.usage(self.reports)
+        self.assertEqual(live["usage"], usage)
+        self.assertEqual(summary["usage"], usage)
+        self.assertEqual(usage, dict(confirmed_launches=30, request_count=None, not_launched=[],
+                                    unknown_usage=[], unattempted=[], confirmed_estimate_nanousd=54_137_400,
+                                    confirmed_tokens=dict(input_tokens=257629, cached_input_tokens=0,
+                                                          output_tokens=56749)))
+        attempts = {}
+        for case, index in candidate.PLAN:
+            original = None
+            for mode in ("live", "replay"):
+                name = f"{case}-{mode}-{index}.json"
+                result = records.report(self.reports/name, mode)
+                records.same(baseline[case], result, records.BINDING)
+                if mode == "live":
+                    attempts[case, index] = original = result
+                else:
+                    records.same(original, result, records.OUTCOME)
+                trials.append((case, name, result))
+        self.assertEqual(self.check_audit(summary, trials, ("direct", "enumerate", "live", "replay")),
+                         (30, 63))
+        self.assertEqual([sum(records.cost(attempts[c, i]["api"]) for c in group for i in range(1, n+1))
+                          for group, n in compare.SUITE], [2_747_600, 24_328_600, 27_061_200])
+        self.assertEqual([key for key, r in attempts.items() if r["status"] == "inconclusive"], [("signs", 1)])
+        # Trial three leaves the outer pair for the final unitary_equiv call.
+        for case, i, count, distinct, prefix, suffix in (
+                ("four", 1, 4, 3, 0, 2), ("positive", 1, 768, 9, 0, 2),
+                ("positive", 2, 768, 9, 0, 2), ("positive", 3, 767, 9, 1, 3)):
+            r = attempts[case, i]
+            self.assertEqual(r["status"], "proved")
+            self.assertEqual([r["evidence"]["selection"][k] for k in ("prefix", "suffix")], [prefix, suffix])
+            self.assertEqual([r["stats"][k] for k in ("applications", "lemmas", "reuse")],
+                             [count, distinct, count - distinct])
+
+    def test_reconstructed_live_trial_refuses_changes(self):
+        result = records.report(self.reports/"positive-live-1.json", "live")
+        for section, field, value in (("api", "estimated_nanousd", 0), ("api", "prompt_sha256", "0"*64),
+                                      ("evidence", "lean_sha256", "0"*64), ("evidence", "proposal", {}),
+                                      ("stats", "applications", 767), ("obligation", "phase", "projective")):
+            altered = deepcopy(result)
+            altered[section][field] = value
+            with self.subTest(field=field), self.assertRaises(ValueError):
+                records.reconstruct("positive", altered, self.inputs)
+
+
 class Experiment(unittest.TestCase):
-    def test_new_release_cannot_run_or_replay_the_paid_study(self):
+    def test_new_release_requires_separately_selected_controls(self):
         with patch.object(candidate, "RELEASE", "0.3.6"), \
-                patch.object(candidate, "checkout", side_effect=AssertionError):
+                patch.object(candidate, "checkout", side_effect=AssertionError), TemporaryDirectory() as tmp:
+            manifest = Path(tmp)/"controls.json"
+            manifest.write_bytes(b"earlier controls")
+            digest = worker.checksum(manifest)
             for action in ("thinking", "replay"):
-                args = SimpleNamespace(thinking=action == "thinking", replay=action == "replay")
-                with self.subTest(action=action), self.assertRaisesRegex(ValueError, "synchronized 0.3.5"):
+                args = SimpleNamespace(thinking=action == "thinking", replay=action == "replay", reports=Path(tmp))
+                for wrong in (None, digest.upper(), digest[:-1], digest+"0", "x"*64, "a"*64):
+                    args.reviewed_controls_sha256 = wrong
+                    with self.subTest(action=action, pin=wrong), self.assertRaisesRegex(ValueError, "reviewed"):
+                        candidate.identity(args)
+                args.reviewed_controls_sha256 = digest
+                candidate.check_study(args)
+                manifest.write_bytes(b"other controls")
+                with self.assertRaisesRegex(ValueError, "different reviewed controls"):
                     candidate.identity(args)
+                manifest.write_bytes(b"earlier controls")
+            args.thinking = args.replay = False
+            with self.assertRaisesRegex(ValueError, "only to 0.3.6"):
+                candidate.identity(args)
+            args.reviewed_controls_sha256 = None
+            candidate.check_study(args, paid_or_replay=False)
+        with patch.object(candidate, "RELEASE", "0.3.5"):
+            args.thinking = True
+            candidate.check_study(args)
+            args.reviewed_controls_sha256 = digest
+            with self.assertRaisesRegex(ValueError, "only to 0.3.6"):
+                candidate.check_study(args)
+        with patch.object(candidate, "RELEASE", "0.3.7"), self.assertRaisesRegex(ValueError, "unsupported"):
+            candidate.check_study(args)
 
     def test_survey_scope_and_unsupported_entries(self):
         first = (SURVEY / "first-main.qli").read_text()

@@ -27,6 +27,10 @@ on:
         type: choice
         required: true
         options: [cold, primed]
+      reverse:
+        description: Repeat both comparisons in reverse order on this runner with new targets
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -34,7 +38,8 @@ permissions:
 jobs:
   shadow:
     runs-on: ubuntu-24.04
-    timeout-minutes: 60
+    # Fresh proof replay plus two complete orders exceeded one hour on hosted runners.
+    timeout-minutes: ${{ inputs.case == 'manual-kernel' && inputs.reverse && 90 || 60 }}
     env:
       SOURCE_COMMIT: ${{ inputs.source_commit }}
       COMPARISON_BASE: ${{ inputs.comparison_base }}
@@ -89,6 +94,23 @@ jobs:
             --case "$CASE" --first "$FIRST" --dependencies "$DEPENDENCIES" \
             --kernel "$QLEISLI_KERNEL" --kernel-report "$RUNNER_TEMP/native-runtime/results.json" \
             --output "$RUNNER_TEMP/support-shadow"
+      - name: Repeat both orders on the same runner and compare retained observations
+        if: inputs.reverse
+        run: |
+          case "$FIRST" in
+            standalone) other=shared ;;
+            shared) other=standalone ;;
+            *) exit 1 ;;
+          esac
+          python3 scripts/shadow_native_drivers.py --first "$other" --workers 4 \
+            --output "$RUNNER_TEMP/driver-reverse"
+          toolchain=$(dirname "$(rustup which --toolchain 1.99.1 rustc)")
+          export PATH="$toolchain:$PATH"
+          python3 scripts/shadow_maintained_support.py --head "$SOURCE_COMMIT" --base "$COMPARISON_BASE" \
+            --case "$CASE" --first "$other" --dependencies "$DEPENDENCIES" \
+            --kernel "$QLEISLI_KERNEL" --kernel-report "$RUNNER_TEMP/native-runtime/results.json" \
+            --output "$RUNNER_TEMP/support-reverse"
+          python3 scripts/check_shadow_orders.py
       - name: Retain timings, original inputs, outcomes and disagreements
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -104,4 +126,13 @@ jobs:
             ${{ runner.temp }}/support-shadow/*/*.json
             ${{ runner.temp }}/support-shadow/*/*.log
             ${{ runner.temp }}/support-shadow/*/stdlib/reference.json
+            ${{ runner.temp }}/driver-reverse/**/*.json
+            ${{ runner.temp }}/driver-reverse/**/*.log
+            ${{ runner.temp }}/driver-reverse/*/*/trace/*
+            ${{ runner.temp }}/driver-reverse/shared/drivers/driver/Main.lean
+            ${{ runner.temp }}/support-reverse/comparison.json
+            ${{ runner.temp }}/support-reverse/*/*.json
+            ${{ runner.temp }}/support-reverse/*/*.log
+            ${{ runner.temp }}/support-reverse/*/stdlib/reference.json
+            ${{ runner.temp }}/both-orders.json
           if-no-files-found: error

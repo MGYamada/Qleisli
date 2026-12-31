@@ -6,6 +6,30 @@ development milestones from the scope of their evidence.
 
 ## Unreleased
 
+- Retain [the live Thinking comparison](tests/fixtures/authoring_sessions/qdb-live-v036/README.md)
+  with deterministic controls, per-input work, estimated cost, separate
+  replay and an independent Lean check. The 30 proposals can be inspected
+  without a provider.
+
+- Derive [v0.3.6 follow-up jobs](release/v0.3.6-pair-review.md#preparing-a-follow-up-decision)
+  from the original dispatches, decisions and receipts. Keep the earliest
+  expiry. Recheck the approved history at final coverage and reject reuse
+  of a job ID or runner from any interrupted download.
+
+- [Compare both driver orders](.github/ci/README.md#measuring-the-hosted-shadow-workflow)
+  on one optional runner with separate targets. Recheck traces, manifests,
+  source observations and registry inputs. Allow 90 minutes for both
+  orders together with fresh kernel replay. The [hosted results](.github/ci/native-baseline-v036.md#hosted-comparisons-on-2026-12-30-and-31)
+  separate driver and support times from whole-workflow feedback.
+  Routine CI keeps its defaults.
+
+- Document the [0.3.6 source checks and D7 reapproval](release/v0.3.6-pair-review.md#preparing-the-unpublished-source)
+  for the GMP manifest version line. Preserve the active 0.3.5 record.
+
+- Bind the [v0.3.6 QDB study](qdb/EXPERIMENT.md#candidate-study-for-v036)
+  and its offline replay to the selected control manifest. Only explicit
+  live search can start the provider.
+
 - [Compare overlapping Rust and Lean builds](.github/ci/README.md#overlapping-the-two-builds-locally)
   in the optional driver experiment. Verify all six Rust dependency
   graphs and keep the routine standalone drivers.
