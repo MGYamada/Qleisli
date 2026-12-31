@@ -325,6 +325,11 @@ class Review(unittest.TestCase):
             for route in review.ROUTES:
                 ids[route] = {}
                 fx = active.enter_context(Fixture(route=route))
+                if route == "crates_io":
+                    first_host = fx.inputs[TARGETS[0]]
+                    first_host.rev["expires_at"] -= 5
+                    first_host.sign()
+                    fx.plan = fx.rebuild()
                 for phase in review.PHASES:
                     if fx.phase != phase:
                         fx.advance_phase()
@@ -343,6 +348,24 @@ class Review(unittest.TestCase):
 
             pins.write_bytes(encode(ids))
             self.assertEqual(run(), dict(review.review_set(plans), checked_plan_ids=ids, installed_qualified=False))
+            original_read = review.read_plan
+
+            def finish_at(path):
+                current = original_read(path)
+                if path == root / "prebuilt" / "installed":
+                    fx.clock.return_value = completion
+                return current
+
+            # Each signature is valid when read. Check the clock again after all six.
+            with patch.object(review, "read_plan", finish_at):
+                self.assertLess(plans[0]["expires_at"], plans[-1]["expires_at"])
+                completion = plans[0]["expires_at"] - 1
+                self.assertEqual(run()["checked_plan_ids"], ids)
+                for completion in (plans[0]["expires_at"], plans[0]["issued_at"] - 1):
+                    fx.clock.return_value = 140
+                    with self.assertRaisesRegex(ValueError, "at completion"):
+                        run()
+                fx.clock.return_value = 140
             with self.assertRaisesRegex(ValueError, "single-plan"):
                 run("--previous", str(pins))
             for wrong in ({"crates_io": ids["crates_io"]}, ids | {"crates_io": {}},
@@ -386,6 +409,11 @@ class Review(unittest.TestCase):
 
         first = run()
         self.assertEqual(first, review.review(fx.plan))
+        with patch.object(review, "read_plan", return_value=fx.plan):
+            fx.clock.return_value = fx.plan["expires_at"]
+            with self.assertRaisesRegex(ValueError, "at completion"):
+                run()
+            fx.clock.return_value = 140
         if prior:
             parent = root / "parent.json"
             parent.write_bytes(encode(prior))

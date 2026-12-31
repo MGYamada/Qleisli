@@ -9,6 +9,7 @@ from dataclasses import dataclass
 import json
 from pathlib import Path
 import re
+import time
 from types import SimpleNamespace
 
 from check_ratification_packet import exact_keys, json_object
@@ -426,6 +427,13 @@ def read_plan(directory):
                 attempts=spec["attempts"], seconds=spec["seconds"], resources=spec["resources"])
 
 
+def check_completion(plans):
+    """Reading later hosts or parents can outlast the first signed window."""
+    now = int(time.time())
+    require(all(plan["issued_at"] <= now < plan["expires_at"] for plan in plans),
+            "review expired or not yet active at completion")
+
+
 def rehearsal_set(directory, plan_ids):
     """Rebuild all six reviews from signed inputs and check separately retained plan IDs."""
     expected = json_object(bounded(plan_ids), "rehearsal plan IDs")
@@ -440,7 +448,9 @@ def rehearsal_set(directory, plan_ids):
             require(identity(current) == pin(expected[route][phase]),
                     f"{route}/{phase}: different plan from the selected review")
             plans.append(current)
-    return dict(review_set(plans), checked_plan_ids=expected, installed_qualified=False)
+    result = dict(review_set(plans), checked_plan_ids=expected, installed_qualified=False)
+    check_completion(plans)
+    return result
 
 
 def saved_plan(path, current):
@@ -478,6 +488,7 @@ def main():
     result = review(current, previous)
     if options.parent:
         result["parent"] = predecessor(current, saved_plan(options.parent, current), options.parent_id)
+    check_completion([current])
     print(json.dumps(result, indent=2, sort_keys=True))
 
 
