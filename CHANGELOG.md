@@ -6,6 +6,11 @@ development milestones from the scope of their evidence.
 
 ## Unreleased
 
+- [Measure complete smoke runs](.github/ci/README.md#isolating-the-support-registry-in-a-complete-smoke-run)
+  with empty or fully populated Cargo registries for the maintained-source
+  audit. Verify the change category, dependency inventory, runner and
+  workflow attempt. Keep the routine build settings and proof checks.
+
 - Retain [the live Thinking comparison](tests/fixtures/authoring_sessions/qdb-live-v036/README.md)
   with deterministic controls, per-input work, estimated cost, separate
   replay and an independent Lean check. The 30 proposals can be inspected
