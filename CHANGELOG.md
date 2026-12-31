@@ -17,7 +17,8 @@ development milestones from the scope of their evidence.
 
 - [Compare both driver orders](.github/ci/README.md#measuring-the-hosted-shadow-workflow)
   on one optional runner with separate targets. Recheck traces, manifests,
-  source observations and registry inputs. Routine CI keeps its defaults.
+  source observations and registry inputs. Allow 90 minutes for both
+  orders together with fresh kernel replay. Routine CI keeps its defaults.
 
 - Bind the [v0.3.6 QDB study](qdb/EXPERIMENT.md#candidate-study-for-v036)
   and its offline replay to the selected control manifest. Only explicit

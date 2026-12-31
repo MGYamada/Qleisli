@@ -38,7 +38,8 @@ permissions:
 jobs:
   shadow:
     runs-on: ubuntu-24.04
-    timeout-minutes: 60
+    # Fresh proof replay plus two complete orders exceeded one hour on hosted runners.
+    timeout-minutes: ${{ inputs.case == 'manual-kernel' && inputs.reverse && 90 || 60 }}
     env:
       SOURCE_COMMIT: ${{ inputs.source_commit }}
       COMPARISON_BASE: ${{ inputs.comparison_base }}

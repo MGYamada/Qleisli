@@ -233,6 +233,8 @@ class CIActions(unittest.TestCase):
         text = (ROOT / '.github/workflows/native-driver-shadow.yml').read_text()
         inputs, jobs = text.split('\njobs:\n')
         self.assertIn('type: boolean\n        default: false', inputs.split('      reverse:\n')[1])
+        self.assertEqual(re.findall(r'(?m)^    timeout-minutes: (.+)$', jobs),
+                         ["${{ inputs.case == 'manual-kernel' && inputs.reverse && 90 || 60 }}"])
         block = jobs.split('        if: inputs.reverse\n')[1].split('\n      - name: Retain')[0]
         for value in ['standalone) other=shared', 'shared) other=standalone',
                       'shadow_native_drivers.py --first "$other" --workers 4',

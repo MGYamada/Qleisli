@@ -637,6 +637,15 @@ warm OS caches. It does not measure a second independent cold machine.
 Select the same explicit comparison base, case and dependency condition
 when comparing separate runs. Alternate the first arm where possible.
 
+The `manual-kernel` case with `reverse=true` has a 90-minute job limit.
+The other combinations retain 60 minutes. Both the
+[empty](https://github.com/MGYamada/Qleisli/actions/runs/52727660774)
+and [primed](https://github.com/MGYamada/Qleisli/actions/runs/52727665988)
+registry runs completed fresh replay but reached the previous hour limit
+during the reverse order. Retain those attempts as incomplete. Require
+both support reports and the final order check from a single successful
+attempt before using a two-order result.
+
 The [order check](../../scripts/check_shadow_orders.py) reopens both sets
 of actual process traces, oracle records, linked builds and standard-library
 observations. It requires the same host, job, attempt, input and selector
