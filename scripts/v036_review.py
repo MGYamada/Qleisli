@@ -170,8 +170,8 @@ def observation(current, signed, key, raw, verify_original, now):
     return r
 
 
-def verify_set(current, decision, records, key, verify_original, now, events, *, complete=False,
-               interrupted=None, unavailable=()):
+def _coverage(current, decision, records, key, verify_original, now, events, *, complete, unavailable,
+              interrupted=None):
     """Validate previous or final coverage. Log failed, duplicate and missing observations."""
     require(digest(key) == decision["observer"], "wrong observer key")
     jobs, runners, raw_ids, runs, passed, accepted = set(), set(), set(), set(), set(), set()
@@ -244,6 +244,13 @@ class Interrupted:
     unmeasured: tuple
 
 
+@dataclass(frozen=True)
+class Recovery:
+    """Keep the checked dispatch trail alongside the fields offered for approval."""
+    proposal: dict
+    trail: tuple
+
+
 def recovery(current, history, owner_key, observer_key, verify_original, now, events):
     """Derive a read-only proposal from the entire verified prefix, before asking the owner."""
     require(type(history) is tuple and len(history) < len(cells(current)), "invalid history length")
@@ -281,8 +288,8 @@ def recovery(current, history, owner_key, observer_key, verify_original, now, ev
         records.extend(prior.records)
         observed = []
         try:
-            remaining = verify_set(current, decision, records, observer_key, verify_original, now,
-                                   observed, complete=True, interrupted=interrupted, unavailable=unavailable)
+            remaining = _coverage(current, decision, records, observer_key, verify_original, now,
+                                  observed, complete=True, interrupted=interrupted, unavailable=unavailable)
         finally:
             events.extend(observed)
         fresh = [e for e in observed if e["outcome"] == "accepted" and e["record"] not in accepted]
@@ -292,18 +299,29 @@ def recovery(current, history, owner_key, observer_key, verify_original, now, ev
         for job in prior.unmeasured:
             events.append(dict(stage="history", run=prior.run, outcome=job["reason"], **job))
         trail.append(dict(run=prior.run, approval=prior.approval_id, records=ids,
-                          unmeasured=list(prior.unmeasured)))
+                          unmeasured=[job.copy() for job in prior.unmeasured]))
         audit.update(run=prior.run, outcome="verified")
-    return dict(plan_id=identity(current), history_id=identity(trail), accepted=accepted,
-                combine=bool(accepted), jobs=remaining, observer=digest(observer_key), expires_at=expiry)
+    proposal = dict(plan_id=identity(current), history_id=identity(trail), accepted=accepted,
+                    combine=bool(accepted), jobs=remaining, observer=digest(observer_key), expires_at=expiry)
+    return Recovery(proposal, tuple(trail))
 
 
-def check_recovery(proposal, decision):
+def check_recovery(scope, decision):
     """A proposal has no authority. Compare it with an independently verified grant."""
-    require(decision["expires_at"] <= proposal["expires_at"]
-            and all(encode(decision[k]) == encode(proposal[k])
+    require(isinstance(scope, Recovery) and identity(scope.trail) == decision["history_id"]
+            and decision["expires_at"] <= scope.proposal["expires_at"]
+            and all(encode(decision[k]) == encode(scope.proposal[k])
                     for k in ("plan_id", "history_id", "accepted", "combine", "jobs", "observer")),
             "decision differs from verified history or remaining jobs")
+
+
+def verify_set(current, decision, records, key, verify_original, now, events, *, scope, complete=False):
+    """Bind both the remaining matrix and the final union to the same verified reservations."""
+    check_recovery(scope, decision)
+    stopped = [job for dispatch in scope.trail for job in dispatch["unmeasured"]
+               if job["reason"] == "acquisition_interrupted"]
+    return _coverage(current, decision, records, key, verify_original, now, events,
+                     complete=complete, unavailable=stopped)
 
 
 def main():
