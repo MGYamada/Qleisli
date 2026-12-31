@@ -4,11 +4,11 @@ version = 4
 
 [[package]]
 name = "qleisli-gmp"
-version = "0.3.5"
+version = "0.3.6"
 
 [[package]]
 name = "qleisli-rinf-gmp"
-version = "0.3.5"
+version = "0.3.6"
 dependencies = [
  "qleisli-gmp",
 ]
