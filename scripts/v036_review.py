@@ -426,6 +426,23 @@ def read_plan(directory):
                 attempts=spec["attempts"], seconds=spec["seconds"], resources=spec["resources"])
 
 
+def rehearsal_set(directory, plan_ids):
+    """Rebuild all six reviews from signed inputs and check separately retained plan IDs."""
+    expected = json_object(bounded(plan_ids), "rehearsal plan IDs")
+    exact_keys(expected, set(ROUTES), "rehearsal routes")
+    plans = []
+    for route in ROUTES:
+        exact_keys(expected[route], set(PHASES), f"{route} rehearsal phases")
+        for phase in PHASES:
+            current = read_plan(directory / route / phase)
+            require((current["route"], current["phase"]) == (route, phase),
+                    f"{route}/{phase}: wrong selection for directory")
+            require(identity(current) == pin(expected[route][phase]),
+                    f"{route}/{phase}: different plan from the selected review")
+            plans.append(current)
+    return dict(review_set(plans), checked_plan_ids=expected, installed_qualified=False)
+
+
 def saved_plan(path, current):
     prior = json_object(bounded(path), "saved review")
     previous = prior.get("plan")
@@ -444,7 +461,14 @@ def main():
     parser.add_argument("--previous-id")
     parser.add_argument("--parent", type=Path)
     parser.add_argument("--parent-id")
+    parser.add_argument("--rehearsal-set", type=Path, metavar="PLAN_IDS",
+                        help="recheck all route/phase directories against six independent plan IDs")
     options = parser.parse_args()
+    if options.rehearsal_set is not None:
+        require(all(v is None for v in (options.previous, options.previous_id, options.parent, options.parent_id)),
+                "single-plan comparisons cannot select a rehearsal set")
+        print(json.dumps(rehearsal_set(options.directory, options.rehearsal_set), indent=2, sort_keys=True))
+        return
     require((options.parent is None) == (options.parent_id is None), "supply the parent and its independent pin")
     require(options.previous_id is None or options.previous, "missing previous plan")
     current = read_plan(options.directory)

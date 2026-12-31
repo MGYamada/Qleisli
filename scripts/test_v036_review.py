@@ -304,7 +304,8 @@ class Review(unittest.TestCase):
                     with self.subTest(phase=phase, route=route), tempfile.TemporaryDirectory() as tmp:
                         prior = self.check_cli(fx, Path(tmp), prior)
 
-    def check_cli(self, fx, root, prior):
+    @staticmethod
+    def write_inputs(fx, root):
         phase, route = fx.phase, fx.route
         for target, f in fx.inputs.items():
             directory = root / target
@@ -313,8 +314,68 @@ class Review(unittest.TestCase):
                 (directory / source.name).write_bytes(source.read_bytes())
             (directory / "authority.pub").write_bytes(f.args.key.read_bytes())
             (directory / "policy.sig").write_bytes(f.args.signature.read_bytes())
-        spec = dict(phase=phase, route=route, revisions=PINS, attempts=3, seconds=30,
+        return dict(phase=phase, route=route, revisions=fx.revisions, attempts=3, seconds=30,
                     resources=[], policies={t: f.args.policy_sha256 for t, f in fx.inputs.items()})
+
+    def test_rehearsal_set_rechecks_each_selection_and_original_signature(self):
+        with tempfile.TemporaryDirectory() as tmp, contextlib.ExitStack() as active:
+            root = Path(tmp)
+            pins = root / "selected.json"
+            ids, plans = {}, []
+            for route in review.ROUTES:
+                ids[route] = {}
+                fx = active.enter_context(Fixture(route=route))
+                for phase in review.PHASES:
+                    if fx.phase != phase:
+                        fx.advance_phase()
+                    folder = root / route / phase
+                    folder.mkdir(parents=True)
+                    (folder / "inputs.json").write_bytes(encode(self.write_inputs(fx, folder)))
+                    ids[route][phase] = identity(fx.plan)
+                    plans.append(fx.plan)
+
+            def run(*options):
+                stream = io.StringIO()
+                args = ["v036_review.py", str(root), "--rehearsal-set", str(pins), *options]
+                with patch("sys.argv", args), contextlib.redirect_stdout(stream):
+                    review.main()
+                return json.loads(stream.getvalue())
+
+            pins.write_bytes(encode(ids))
+            self.assertEqual(run(), dict(review.review_set(plans), checked_plan_ids=ids, installed_qualified=False))
+            with self.assertRaisesRegex(ValueError, "single-plan"):
+                run("--previous", str(pins))
+            for wrong in ({"crates_io": ids["crates_io"]}, ids | {"crates_io": {}},
+                          ids | {"prebuilt": ids["crates_io"]}):
+                pins.write_bytes(encode(wrong))
+                with self.assertRaises(ValueError):
+                    run()
+            pins.write_bytes(encode(ids))
+            folder = root / "prebuilt" / "installed"
+            other = root / "crates_io" / "installed"
+            backup = root / "original"
+
+            def swap_routes():
+                folder.rename(backup)
+                other.rename(folder)
+                backup.rename(other)
+
+            swap_routes()
+            with self.assertRaisesRegex(ValueError, "wrong selection for directory"):
+                run()
+            swap_routes()
+            spec = folder / "inputs.json"
+            original = spec.read_bytes()
+            spec.write_bytes(encode(json.loads(original) | {"seconds": 29}))
+            with self.assertRaisesRegex(ValueError, "prebuilt/installed: different plan"):
+                run()
+            spec.write_bytes(original)
+            (folder / TARGETS[-1] / "policy.sig").write_bytes(b"invalid")
+            with self.assertRaises((ValueError, subprocess.CalledProcessError)):
+                run()
+
+    def check_cli(self, fx, root, prior):
+        spec = self.write_inputs(fx, root)
 
         def run(*options):
             (root / "inputs.json").write_bytes(encode(spec))

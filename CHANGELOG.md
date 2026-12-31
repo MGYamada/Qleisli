@@ -12,7 +12,8 @@ development milestones from the scope of their evidence.
 
 - [Compare six v0.3.6 plans](release/v0.3.6-pair-review.md#review-inputs)
   across hosts, routes and phases. Check independently selected parent
-  IDs, common archives and executable identities. Reproduce the
+  IDs, common archives and executable identities. Recheck all six signed
+  inputs against retained plan IDs with `--rehearsal-set`. Reproduce the
   [unpublished support inputs](release/v0.3.6-pair-review.md#checking-only-the-unpublished-support-crate)
   in a disposable clone for companion tests.
 
