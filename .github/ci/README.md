@@ -142,8 +142,11 @@ separate environments, authenticated acquisitions and independent review.
 
 For v0.3.6, select the reviewed source and tree in the
 [unsigned host checks](../../release/v0.3.6-host-rehearsals.md).
-Select `product_version=0.3.6` explicitly. Keep the signer, installer,
-protected trials and publication decisions separate from these checks.
+Select `product_version=0.3.6` explicitly. The separate
+[measurement](../../release/v0.3.6-host-rehearsals.md#measure-the-source-companion-after-requirements-approval)
+requires approved criteria and an owner dispatch on protected main.
+Keep the signer, installer, protected trials and publication decisions
+separate from these checks.
 
 For v0.3.5, follow the [unsigned host rehearsals](../../release/v0.3.5-host-rehearsals.md).
 Select `product_version=0.3.5` and supply both the commit and the tree
