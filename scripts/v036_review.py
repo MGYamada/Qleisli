@@ -38,21 +38,25 @@ def identity(value):
 
 def describe(args, phase, route, target, source):
     """Use the actual acquisition verifier, including the signature and lineage checks."""
+    signature = bounded(args.signature)
     p, s, rev, _ = signed_pair_inputs(args, phase=phase, route=route, target=target)
+    require(bounded(args.signature) == signature, "signature changed during review")
     require(p["source_commit"] == source, "different Qleisli product revision")
     start, end = max(s["issued_at"], rev["issued_at"]), min(s["expires_at"], rev["expires_at"])
     archives = {k: s[k] for k in ARCHIVES}
     builds = {k: p[k] for k in sorted(BUILDS) if k in p}
     signed = dict(policy=args.policy_sha256, snapshot=p["snapshot_sha256"],
                   revocations=p["revocations_sha256"], key=p["key_sha256"],
-                  signature=digest(bounded(args.signature)), compatibility=s["compatibility_id"],
+                  signature=digest(signature), compatibility=s["compatibility_id"],
                   requirements=p["requirements_sha256"])
     parents = {k: s[k] for k in IDENTITIES if k in s}
     if "replay_sha256" in p:
         parents["issued"] = p["replay_sha256"]
     if "test_scope" in s:
         parents["previous_replay"] = s["test_scope"]["previous_replay_id"]
-    return dict(target=target, companion_target=p["companion_target"], os_abi=p["os_abi"],
+    windows = {kind: {k: record[k] for k in ("issued_at", "expires_at")}
+               for kind, record in (("snapshot", s), ("revocations", rev))}
+    return dict(target=target, companion_target=p["companion_target"], os_abi=p["os_abi"], windows=windows,
                 modes=list(PHASES[phase]), signed=signed, parents=parents, issued_at=start,
                 expires_at=end, offline_seconds=p["max_offline_seconds"], packages=archives,
                 package_id=identity(archives), build_id=identity([builds, s["executables"]]),
@@ -80,6 +84,13 @@ def plan(revisions, phase, route, documents, *, attempts=3, seconds=30, resource
     hosts = {t: describe(documents[t], phase, route, t, revisions["qleisli"]) for t in TARGETS}
     for field in ("key", "requirements"):
         require(len({h["signed"][field] for h in hosts.values()}) == 1, "different signing or review roots")
+    require(len({h["std"] for h in hosts.values()}) == 1, "different standard libraries across hosts")
+    common = ["support_crate"]
+    if route == "crates_io":
+        common.append("companion_asset")
+    for name in common:
+        require(len({identity(h["packages"][name]) for h in hosts.values()}) == 1,
+                f"different {name} across hosts")
     issued, expires = max(h["issued_at"] for h in hosts.values()), min(h["expires_at"] for h in hosts.values())
     require(issued < expires <= issued + DAY, "no common validity window")
     return dict(format="qleisli.v036-pair-review", version=1, product_version=VERSION,
@@ -91,9 +102,50 @@ def plan(revisions, phase, route, documents, *, attempts=3, seconds=30, resource
 
 def changes(old, new, prefix=""):
     if isinstance(new, dict) and isinstance(old, dict):
-        return [path for k in sorted(old.keys() | new.keys())
-                for path in changes(old.get(k), new.get(k), prefix + "/" + k)]
+        result = []
+        for k in sorted(old.keys() | new.keys()):
+            path = prefix + "/" + k.replace("~", "~0").replace("/", "~1")
+            if k not in old or k not in new:
+                result.append(path)
+            else:
+                result.extend(changes(old[k], new[k], path))
+        return result
+    if isinstance(new, list) and isinstance(old, list):
+        return [path for i in range(max(len(old), len(new)))
+                for path in ([f"{prefix}/{i}"] if i >= min(len(old), len(new))
+                             else changes(old[i], new[i], f"{prefix}/{i}"))]
     return [] if encode(old) == encode(new) else [prefix or "/"]
+
+
+def predecessor(current, parent, expected):
+    """Check the selected prior plan as historical input. This grants no new permission."""
+    require(identity(parent) == pin(expected), "wrong independently selected parent plan")
+    phase = current["phase"]
+    prior = {"pair_replay": "pair_initial", "installed": "pair_replay"}
+    require(phase in prior and parent["phase"] == prior[phase] and parent["route"] == current["route"]
+            and parent["format"] == current["format"] and encode(parent["version"]) == encode(current["version"])
+            and parent["product_version"] == VERSION and parent["release_authority"] is False,
+            "wrong parent phase, route or format")
+    require(all(parent["revisions"][k] == current["revisions"][k] for k in ("qleisli", "qlirgo")),
+            "different product revision from parent")
+    exact_keys(parent["hosts"], set(TARGETS), "parent hosts")
+    for target in TARGETS:
+        old, new = parent["hosts"][target], current["hosts"][target]
+        for field in ("target", "companion_target", "os_abi", "packages", "executables", "std"):
+            require(encode(old[field]) == encode(new[field]), f"{target}: different {field} from parent")
+        for field in ("requirements", "compatibility"):
+            require(old["signed"][field] == new["signed"][field], f"{target}: different {field} from parent")
+        for field in ("candidate_id", "public_id"):
+            require(old["parents"][field] == new["parents"][field], f"{target}: different {field} from parent")
+        if phase == "pair_replay":
+            require(old["signed"]["snapshot"] == new["signed"]["snapshot"]
+                    and old["build_id"] == new["build_id"]
+                    and old["parents"]["previous_replay"] == new["parents"]["previous_replay"]
+                    and pin(new["parents"]["issued"]), f"{target}: changed initial trial")
+        else:
+            require(pin(old["parents"]["issued"]) == new["parents"]["pair_id"],
+                    f"{target}: installed pair differs from issued record")
+    return dict(plan_id=expected, phase=parent["phase"], changed=changes(parent, current))
 
 
 def review(current, previous=None):
@@ -108,6 +160,42 @@ def review(current, previous=None):
 
 def cells(current):
     return [(t, m) for t in TARGETS for m in PHASES[current["phase"]]]
+
+
+def review_set(plans):
+    """Compare six freshly verified plans. These internal links are not external pins or approvals."""
+    by_route = {}
+    for current in plans:
+        key = current["route"], current["phase"]
+        require(key not in by_route, "duplicate route and phase")
+        by_route[key] = current
+    require(set(by_route) == {(r, p) for r in ROUTES for p in PHASES}, "incomplete plan set")
+    rows = []
+    for route in ROUTES:
+        previous = None
+        for phase in PHASES:
+            current = by_route[route, phase]
+            row = review(current)
+            if previous is not None:
+                row["parent"] = predecessor(current, previous, identity(previous))
+            rows.append(row)
+            previous = current
+    # A different companion build is expected across routes. Both install the
+    # same upstream archive for this target and use the same support crate.
+    left, right = [by_route[r, "pair_initial"] for r in ROUTES]
+    for name in ("qleisli", "qlirgo"):
+        require(left["revisions"][name] == right["revisions"][name], "different products across routes")
+    for target in TARGETS:
+        a, b = [p["hosts"][target] for p in (left, right)]
+        require(a["std"] == b["std"] and a["signed"]["requirements"] == b["signed"]["requirements"],
+                "different standard library or requirements across routes")
+        for section, names in (("packages", ("upstream_asset", "support_crate")),
+                               ("executables", ("qleisli", "kernel")), ("parents", ("candidate_id", "public_id"))):
+            for name in names:
+                require(encode(a[section][name]) == encode(b[section][name]),
+                        f"{target}: different {name} across routes")
+    return dict(reviews=rows, required_observations=sum(len(cells(p)) for p in by_route.values()),
+                release_authority=False)
 
 
 @dataclass(frozen=True)
@@ -324,32 +412,49 @@ def verify_set(current, decision, records, key, verify_original, now, events, *,
                      complete=complete, unavailable=stopped)
 
 
-def main():
-    import argparse
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("directory", type=Path)
-    parser.add_argument("--previous", type=Path)
-    options = parser.parse_args()
-    spec = json_object(bounded(options.directory / "inputs.json"), "selection")
+def read_plan(directory):
+    spec = json_object(bounded(directory / "inputs.json"), "selection")
     exact_keys(spec, {"phase", "route", "revisions", "policies", "attempts", "seconds", "resources"}, "selection")
     exact_keys(spec["policies"], set(TARGETS), "policy pins")
     docs = {}
     for target in TARGETS:
-        folder = options.directory / target
+        folder = directory / target
         docs[target] = SimpleNamespace(records=folder, key=folder / "authority.pub",
             policy=folder / "policy.json", signature=folder / "policy.sig",
             policy_sha256=spec["policies"][target])
-    current = plan(spec["revisions"], spec["phase"], spec["route"], docs,
-                   attempts=spec["attempts"], seconds=spec["seconds"], resources=spec["resources"])
-    previous = None
-    if options.previous:
-        prior = json_object(bounded(options.previous), "previous review")
-        previous = prior.get("plan")
-        require(isinstance(previous, dict) and previous.get("format") == current["format"]
-                and encode(previous.get("version")) == encode(current["version"])
-                and previous.get("product_version") == VERSION and previous.get("release_authority") is False
-                and prior.get("plan_id") == identity(previous), "wrong or inconsistent previous plan")
-    print(json.dumps(review(current, previous), indent=2, sort_keys=True))
+    return plan(spec["revisions"], spec["phase"], spec["route"], docs,
+                attempts=spec["attempts"], seconds=spec["seconds"], resources=spec["resources"])
+
+
+def saved_plan(path, current):
+    prior = json_object(bounded(path), "saved review")
+    previous = prior.get("plan")
+    require(isinstance(previous, dict) and previous.get("format") == current["format"]
+            and encode(previous.get("version")) == encode(current["version"])
+            and previous.get("product_version") == VERSION and previous.get("release_authority") is False
+            and prior.get("plan_id") == identity(previous), "wrong or inconsistent previous plan")
+    return previous
+
+
+def main():
+    import argparse
+    parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
+    parser.add_argument("directory", type=Path)
+    parser.add_argument("--previous", type=Path)
+    parser.add_argument("--previous-id")
+    parser.add_argument("--parent", type=Path)
+    parser.add_argument("--parent-id")
+    options = parser.parse_args()
+    require((options.parent is None) == (options.parent_id is None), "supply the parent and its independent pin")
+    require(options.previous_id is None or options.previous, "missing previous plan")
+    current = read_plan(options.directory)
+    previous = saved_plan(options.previous, current) if options.previous else None
+    if options.previous_id is not None:
+        require(pin(options.previous_id) == identity(previous), "wrong previous plan pin")
+    result = review(current, previous)
+    if options.parent:
+        result["parent"] = predecessor(current, saved_plan(options.parent, current), options.parent_id)
+    print(json.dumps(result, indent=2, sort_keys=True))
 
 
 if __name__ == "__main__":
