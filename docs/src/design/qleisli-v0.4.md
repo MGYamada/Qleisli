@@ -324,6 +324,7 @@ Each form below elaborates through the common operation rules.
 | --- | --- |
 | `let x: T = e;` and value blocks | Check the exact ordinary type, preserve evaluation order and take the tail expression as the result. A block used as an expression cannot contain an early `return`. |
 | `if b { e } else { f }` | Check a `Bit<1>` or `Bool` decision and equal result types. Evaluate only the selected arm. Use the same conditional and [guard rules](#reading-a-guard) for static computation, runtime and finite basis synthesis. Check ownership before folding the guard. |
+| `if b { s }` | Read it as `if b { s } else { () }`. The body must have type `Unit` or leave through an exit statement. See [`if` without `else`](#if-without-else). |
 | `match` | Check disjoint, exhaustive arms for ordinary `Bit<1>` literals `0` and `1` or finite nominal enums. A by-value match consumes the scrutinee once. Bind the selected payload in declared order with its own usage rule. Preserve variant identity and measurement history. |
 | `if let PAT = e { ... } else { ... }` | Evaluate `e` once and lower to an ordinary enum match with an explicit fallback. No coherent pattern extensions or implicit readout. |
 | `!a`, `a & b`, `a ^ b`, `==`, `!=` | Use Boolean negation, eager AND, XOR and equality tests on `Bit<1>` or `Bool`. Operands must agree in type. The result has that type. Use Rust precedence in the order shown, equality and inequality at the same level. Evaluate operands left to right. Preserve the word operators. Prefix `&` borrows. No short-circuit extension. |
@@ -335,6 +336,48 @@ Allow a final comma in arguments, parameters, generic lists, record
 fields and tuple forms. An extra empty item is invalid. Preserve the
 difference between grouping `(x)`, a singleton `(x,)` and unit `()`
 in parsing, typing, patterns and formatting.
+
+#### `if` without `else`
+
+As in Rust, an ordinary `if` can omit `else` when its body has type
+`Unit` or leaves through `return`, `break`, `continue` or `qbreak`.
+Each exit keeps its own rules. A body that ends with `;` has type
+`Unit`. Reject every other body. Supply the missing arm as
+`else { () }` before checking.
+
+```qli
+use std::gate::x;
+
+channel fn correct(mut reg: QuBit<2>, flag: Bit<1>) -> QuBit<2> {
+    if flag { x(excl reg[1]); }
+    reg
+}
+```
+
+The whole expression has type `Unit` in every position. Accept
+`let u = if b { f(); };` for a body of type `Unit` and reject
+`let x = if b { 1 };`. Used as a statement, it needs no trailing `;`.
+
+The supplied arm falls through without an operation. It leaves every
+owner and the measurement history unchanged, with coefficient +1.
+The condition is evaluated once on both paths under the
+[guard rules](#reading-a-guard). Apply the usual
+[ownership rules](#classical-and-quantum-ownership) to the two arms.
+
+| Body | Result |
+| --- | --- |
+| Uses `reg` only through `excl` or `ctrl` [views](#scoped-views-and-finite-iteration) | Accept. Each call returns the root to `reg`. The same owner is live on both paths. |
+| Moves a linear owner and falls through | Reject, even for a measurement or an explicit discard. The false path keeps the owner live. Report the owner, the move and the missing arm. Suggest writing both arms. |
+| Moves an owner and exits, as in `if ok { qbreak next; }` | Accept if the exit accounts for the complete live frame. A taken exit adds no edge to the join. The owner is available after the `if`. |
+| Moves an affine value and falls through | Accept if the value owes no cleanup. Reject a later use. If it owes cleanup, reject the move because the paths join with different duties. |
+| Queries an oracle and falls through | Reject. The false path makes no query, so the [counts](#counts-on-returns-and-prefixes) differ at the join. |
+
+On the false path the condition is known to be false. When the body
+always exits, this [fact](#using-facts-from-a-classical-branch) holds
+in the statements that follow, until a write changes its operands.
+
+Coherent `qif` and `qmatch` keep explicit arms. Whether `if static`
+and `if let` can omit `else` is undecided.
 
 #### Integer comparisons
 
@@ -2366,6 +2409,7 @@ Detect a changed phase and reject dirty or correlated scratch at release.
 | Source | Check positive and negative cases independently of the implementation. Include classical and quantum higher-order calls, erasure, capture refusal, zero-width interfaces, wrong effects, conflicting loans and exhausted limits. |
 | [Static callables](#callables) | Accept `tensor(xx, xx)` and the migrated two- and three-bit phase estimation programs. Check controlled powers 1, 2 and 4, the surviving target and every use of the provider. Reject evidence for a different provider or the wrong relative phase. |
 | [Integer comparisons](#integer-comparisons) | Check `reuse_test` at zero and the largest `U32` in all three uses. Compare signed `−1` with zero. Reject mixed types, out-of-range literals and reuse of a moved indexed operand. Test both result types for bit and Boolean equality. |
+| [`if` without `else`](#if-without-else) | Compare `correct` with its two-arm form for both flags and with an entangled reference. Check a `qbreak` body in `qloop`. Reject a body of type `U32`, an owner consumed only in a body that falls through and a use after a conditional affine move. Check the location in each report. |
 | [Classical branches](#using-facts-from-a-classical-branch) | Check `keep` at zero and at the largest `U32`. Reject a call with the guard reversed, a stale fact after a write, an unsupported comparison and an effectful term. |
 | [Generic guarantees](#checking-a-generic-guarantee) | Prove a clause at width two and refute it at three. Reject generalization from samples, private facts across imports and cyclic evidence. Check a separate family proof and one covered instance. |
 | [Function contracts](#function-contracts) | Round-trip absent, individual, paired and repeated clauses. Reject missing braces, retired declarations, a false premise, a false conjunct and a stale imported guarantee. Compare Core obligations across commands. Test the zero-width call, the constant-zero counterexample and the [half-divergent experiment](#the-distribution-contract). |

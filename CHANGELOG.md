@@ -6,6 +6,10 @@ development milestones from the scope of their evidence.
 
 ## Unreleased
 
+- Specify [`if` without `else`](docs/src/design/qleisli-v0.4.md#if-without-else)
+  for v0.4.0. As in Rust, the body has type `Unit` or leaves through an
+  exit statement. Both paths keep the same live quantum owners.
+
 - [Compare overlapping Rust and Lean builds](.github/ci/README.md#overlapping-the-two-builds-locally)
   in the optional driver experiment. Verify all six Rust dependency
   graphs and keep the routine standalone drivers.
