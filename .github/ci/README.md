@@ -646,6 +646,10 @@ during the reverse order. Retain those attempts as incomplete. Require
 both support reports and the final order check from a single successful
 attempt before using a two-order result.
 
+The [December comparisons](native-baseline-v036.md#hosted-comparisons-on-2026-12-30-and-31)
+retain each order and the separate whole-workflow observations. Check
+the final job and the macOS queue alongside any change in support time.
+
 The [order check](../../scripts/check_shadow_orders.py) reopens both sets
 of actual process traces, oracle records, linked builds and standard-library
 observations. It requires the same host, job, attempt, input and selector

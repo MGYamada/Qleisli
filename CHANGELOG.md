@@ -19,7 +19,12 @@ development milestones from the scope of their evidence.
 - [Compare both driver orders](.github/ci/README.md#measuring-the-hosted-shadow-workflow)
   on one optional runner with separate targets. Recheck traces, manifests,
   source observations and registry inputs. Allow 90 minutes for both
-  orders together with fresh kernel replay. Routine CI keeps its defaults.
+  orders together with fresh kernel replay. The [hosted results](.github/ci/native-baseline-v036.md#hosted-comparisons-on-2026-12-30-and-31)
+  separate driver and support times from whole-workflow feedback.
+  Routine CI keeps its defaults.
+
+- Document the [0.3.6 source checks and D7 reapproval](release/v0.3.6-pair-review.md#preparing-the-unpublished-source)
+  for the GMP manifest version line. Preserve the active 0.3.5 record.
 
 - Bind the [v0.3.6 QDB study](qdb/EXPERIMENT.md#candidate-study-for-v036)
   and its offline replay to the selected control manifest. Only explicit
