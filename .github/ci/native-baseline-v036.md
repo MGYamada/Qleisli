@@ -323,3 +323,43 @@ The archive IDs refer to the original retention windows.
 | 52905440372 | ci-preflight | 18305906059 | c6778b41907ec11e628ab625b7b60e17504573a9d68731922b449fad05daa39c |
 | 52905440372 | native-runtime-check-qleisli | 18305308930 | cfb282c261ef933c4b6e7d9edfc3602b4f8c59751e52ba511e2b248e97327dd6 |
 | 52905440372 | support-experiment | 18306696338 | 466453ab7ca4df5848680a32313b1a11b86015ef9b231a4d68b5c910685c3e94 |
+
+## Original manifest inputs on 2026-12-31
+
+At `96ae12457450a66b8768c8f8b573bec3ad817707` the
+[original-input comparison](README.md#comparing-original-regression-inputs)
+ran on Apple Silicon with Lean 4.35.0, Rust 1.99.1, four workers and the
+standalone arm first. All eleven suites matched across arms on a fresh
+run. The six Rust client dependency builds used six target directories
+in the standalone arm and one in the shared arm.
+
+| Suite | Independent comparisons per arm |
+| --- | ---: |
+| Interference | 1,260 |
+| Exact | 81 |
+| Finite | 121 |
+| Raw | 90 |
+| Raw completion | 84 |
+| Observation | 156 |
+| Branch function | 69 |
+| QFT | 3,180 |
+| QFT semantic (`--small --semantic`) | 2,580 |
+| QFT graph | 744 |
+| QPE | 4,080 |
+| **Total** | **12,445** |
+
+The first comparison failed. Both arms finished all suites but six Rust
+standard error streams differed. They included SDK discovery and
+`rust-objcopy` warnings. The fresh run used the pinned rustup toolchain
+through its normal shims with host SDK access. No diagnostic was filtered.
+Keep both raw report digests.
+
+| Record | SHA-256 |
+| --- | --- |
+| Manifest | 8edc7080899d3861953b8f03ebdcacb3f6b046830fa471185f8e4e6427a407fe |
+| Native checker | 53c7d478c438eb208295aa695a0aab3371092ba47ba1cc6af31a8cbb0c48815e |
+| First refusal | 6d32f61c759d1c648e7376fdad5efdd3979c6796955524065721fb246be61ba6 |
+| Fresh match | 2cfe701a06b0d07a35adf5d9e98dcfb9b05e95264314a8abb89a13e977db69d8 |
+
+The other 61 groups are outside this trace comparison. The counts
+describe the original inputs and carry no timing or release credit.

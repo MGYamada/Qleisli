@@ -739,6 +739,16 @@ Command times diagnose individual runs only. Exclude them from performance
 claims. This subset cannot replace the complete native suite, fresh proofs
 or a release check.
 
+For a [hosted comparison](#measuring-the-hosted-shadow-workflow), add
+`-f manifest_cases=true`. The extra step runs after the timing experiments
+and uses fresh targets in `driver-coverage`. Inspect `comparison.json` in
+that directory and retain the original traces even on disagreement. Check
+the manifest digest, source, toolchain, run and attempt against the selected
+checkout. Require matching observations and independent oracle counts for
+all eleven selectors. `measure_ci.py` labels the step `manifest-coverage`.
+Exclude the entire dispatch from workflow timing comparisons. The existing
+timeout still applies, so run reverse-order timings separately.
+
 ### Isolating the support registry in a complete smoke run
 
 For a new comparison, add all three inputs below to each `ci.yml`

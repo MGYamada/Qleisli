@@ -246,6 +246,24 @@ class CIActions(unittest.TestCase):
                          'support-reverse/*/stdlib/reference.json', 'both-orders.json'):
             self.assertIn('${{ runner.temp }}/' + evidence, jobs)
 
+    def test_manifest_comparison_is_additive_and_separate_from_both_orders(self):
+        from measure_ci import phase
+        text = (ROOT / '.github/workflows/native-driver-shadow.yml').read_text()
+        inputs, jobs = text.split('\njobs:\n')
+        self.assertIn('type: boolean\n        default: false', inputs.split('      manifest_cases:\n')[1])
+        title = 'Compare original manifest inputs for coverage only'
+        self.assertEqual(phase(title), 'manifest-coverage')
+        timing, rest = jobs.split('      - name: ' + title + '\n')
+        self.assertIn('python3 scripts/check_shadow_orders.py', timing)
+        self.assertNotIn('manifest_cases', timing)
+        self.assertEqual(jobs.count('--manifest-cases'), 1)
+        block, retention = rest.split('      - name: Retain')
+        self.assertTrue(block.startswith('        if: inputs.manifest_cases\n'))
+        self.assertIn('shadow_native_drivers.py --manifest-cases --first "$FIRST" --workers 4', block)
+        self.assertIn('--output "$RUNNER_TEMP/driver-coverage"', block)
+        for path in ('**/*.json', '**/*.log', '*/*/trace/*', 'shared/drivers/driver/Main.lean'):
+            self.assertIn('${{ runner.temp }}/driver-coverage/' + path, retention)
+
     def test_support_comparison_override_only_reaches_the_selected_subprocess(self):
         workflow = (ROOT / '.github/workflows/ci.yml').read_text()
         self.assertIn('default: normal\n        options: [normal, baseline, opt0]', workflow)

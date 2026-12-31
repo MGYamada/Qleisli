@@ -36,6 +36,8 @@ def phase(name):
         return "gmp-build-and-test"
     if name == "Run ./.github/actions/native-runtime":
         return "native-build-and-audit"
+    if name == "Compare original manifest inputs for coverage only":
+        return "manifest-coverage"
     if name.startswith("Compile and audit the Lean library"):
         return "lean-compile-and-audit"
     if name == "Prepare and record isolated support dependencies":

@@ -31,6 +31,10 @@ on:
         description: Repeat both comparisons in reverse order on this runner with new targets
         type: boolean
         default: false
+      manifest_cases:
+        description: Also compare the original eleven suites for coverage after the timing experiments
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -111,6 +115,11 @@ jobs:
             --kernel "$QLEISLI_KERNEL" --kernel-report "$RUNNER_TEMP/native-runtime/results.json" \
             --output "$RUNNER_TEMP/support-reverse"
           python3 scripts/check_shadow_orders.py
+      - name: Compare original manifest inputs for coverage only
+        if: inputs.manifest_cases
+        run: |
+          python3 scripts/shadow_native_drivers.py --manifest-cases --first "$FIRST" --workers 4 \
+            --output "$RUNNER_TEMP/driver-coverage"
       - name: Retain timings, original inputs, outcomes and disagreements
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -135,4 +144,8 @@ jobs:
             ${{ runner.temp }}/support-reverse/*/*.log
             ${{ runner.temp }}/support-reverse/*/stdlib/reference.json
             ${{ runner.temp }}/both-orders.json
+            ${{ runner.temp }}/driver-coverage/**/*.json
+            ${{ runner.temp }}/driver-coverage/**/*.log
+            ${{ runner.temp }}/driver-coverage/*/*/trace/*
+            ${{ runner.temp }}/driver-coverage/shared/drivers/driver/Main.lean
           if-no-files-found: error
