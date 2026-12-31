@@ -110,8 +110,9 @@ development milestones from the scope of their evidence.
 
 - Share native source work across the graphs of an engineering comparison.
   Distinguish unusable replies from checked refusals in engineering and
-  placement. The new public `InteropErrorKind::Project` variant requires
-  a new match arm for exhaustive Rust clients in the next minor release.
+  placement. Rust clients can opt into `export_openqasm3_classified` to
+  distinguish `OpenQasmExportError::Project` from export diagnostics.
+  Existing exhaustive matches on `InteropErrorKind` continue to compile.
 
 - Replay static fold indices, qualified source paths, inverse gates and
   powers in original bodies. Check unrelated recursion separately from

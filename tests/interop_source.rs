@@ -4,6 +4,52 @@ mod common;
 use common::SourceRoot;
 use std::process::Command;
 
+#[test]
+fn published_interop_error_kinds_remain_exhaustive() {
+    use qleisli::interop::InteropErrorKind::{self, *};
+
+    // A downstream 0.3.5 client can match these categories without a wildcard.
+    let code = |kind: InteropErrorKind| match kind {
+        Parse => "parse",
+        Unsupported => "unsupported",
+        Limit => "limit",
+        InvalidIr => "invalid_ir",
+    };
+    assert_eq!(
+        [Parse, Unsupported, Limit, InvalidIr].map(code),
+        ["parse", "unsupported", "limit", "invalid_ir"]
+    );
+}
+
+#[cfg_attr(
+    not(qleisli_native_tests),
+    ignore = "native-kernel gate: requires QLEISLI_KERNEL"
+)]
+#[test]
+fn classified_resources_preserve_exports_and_checked_refusals() {
+    use qleisli::interop::{self, OpenQasmExportError};
+
+    let root = SourceRoot::new(
+        "observe fn main() -> Bit { measure_z(clean(init0(), h) { |d,w| (h(d),w) }) }",
+    );
+    let program = qleisli::frontend::compile::compile_project(&root.0).unwrap();
+    let (text, counts) = interop::export_openqasm3_with_resources(&program).unwrap();
+    assert_eq!(
+        interop::export_openqasm3_classified(&program, true).unwrap(),
+        (text, Some(counts))
+    );
+    let plain = SourceRoot::new("observe fn main() -> Bit { measure_z(init0()) }");
+    let program = qleisli::frontend::compile::compile_project(&plain.0).unwrap();
+    let refusal = interop::export_openqasm3_with_resources(&program).unwrap_err();
+    let error = interop::export_openqasm3_classified(&program, true).unwrap_err();
+    assert!(matches!(error, OpenQasmExportError::Export(d) if d.error == refusal));
+    let uncounted = interop::export_openqasm3_classified(&program, false).unwrap();
+    assert_eq!(
+        uncounted,
+        (interop::export_openqasm3(&program).unwrap(), None)
+    );
+}
+
 #[cfg_attr(
     not(qleisli_native_tests),
     ignore = "native-kernel gate: requires QLEISLI_KERNEL"

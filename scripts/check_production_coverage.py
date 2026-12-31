@@ -2406,12 +2406,14 @@ PATHS['contract-acceptance']['tests'].extend([
 
 PATHS['openqasm-placement'] = path_rule(
     'lean-component', 'foreign', '--openqasm-placement-check', [
-        ('src/bin/qleisli/interop.rs', ['Some("--resources") if !resources', 'interop::export_openqasm_for_cli(program, resources)']),
-        ('src/interop/mod.rs', ['pub fn export_openqasm3_with_resources(', 'openqasm_with_resources(program)',
+        ('src/bin/qleisli/interop.rs', ['Some("--resources") if !resources', 'interop::export_openqasm3_classified(program, resources)',
+            'interop::OpenQasmExportError::Project(_)', 'failure("project", error.to_string())']),
+        ('src/interop/mod.rs', ['pub fn export_openqasm3_with_resources(', 'pub fn export_openqasm3_classified(',
+            'openqasm_with_resources(program)',
          'placement::checked_resources(program, text.as_bytes(), &alignment, &intervals)?']),
         ('src/interop/placement.rs', ['fn workspace_intervals(', 'enum Match', 'pub(super) fn encode(',
             'pub(super) fn checked_resources', 'check_openqasm_placement(target, &alignment.encode())',
-            'program.workspace_specialization_origin(operation, steps)']),
+            'OpenQasmExportError::Project(failure.error)', 'program.workspace_specialization_origin(operation, steps)']),
         ('src/interchange/native/openqasm_placement.rs', ['qmatch_v5::complete_bound(',
             'self.execution_view_graph(),', 'self.artifact(),', 'placement checking requires the original request bytes',
             'Kernel::encode_subject(', 'b"QTP1"', 'Mode::OpenQasmPlacement.argument()', 'Scope::Execution',
