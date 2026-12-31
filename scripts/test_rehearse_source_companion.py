@@ -45,10 +45,10 @@ class OfflineCompanion(unittest.TestCase):
             (root / "Cargo.toml").write_text(
                 f'[package]\nname="{name}"\nversion="{version}"\npublish={publish}\n')
 
-        for version in ("0.3.3", "0.3.4", "0.3.5"):
+        for version in ("0.3.3", "0.3.4", "0.3.5", "0.3.6"):
             manifest("qleisli", version, "false")
             self.assertEqual(rehearsal_version(root), version)
-        for name, version, publish in (("qlirgo", "0.3.5", "false"), ("qleisli", "0.3.6", "false"),
+        for name, version, publish in (("qlirgo", "0.3.5", "false"), ("qleisli", "0.3.7", "false"),
                                        ("qleisli", "0.3.5", "true"), ("qleisli", "0.3.2", "false"),
                                        ("qleisli", "0.3.5-rc", "false")):
             manifest(name, version, publish)
@@ -362,7 +362,8 @@ class IntelPackageTransfer(unittest.TestCase):
             self.assertEqual((self.args.work / name).read_bytes(), (self.original / name).read_bytes())
         self.args.mode = "verify"
         handoff.transfer(self.args)
-        for name in (handoff.PACKAGE, handoff.CONTROL, "evidence/book-qft/report.json", "gmp-install/lib/libgmp.a"):
+        for name in (handoff.PACKAGE, handoff.CONTROL, "evidence/checker-selection.json",
+                     "evidence/book-qft/report.json", "gmp-install/lib/libgmp.a"):
             path = self.args.work / name
             original = path.read_bytes()
             path.write_bytes(b"X" * len(original))
@@ -380,6 +381,13 @@ class IntelPackageTransfer(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "archive run context"):
                 handoff.transfer(self.args)
         self.assertFalse((self.args.work / "evidence").exists())
+
+    def test_intel_builder_must_include_checker_selection_before_upload(self):
+        name = "evidence/checker-selection.json"
+        items = [(key, 10) for key in handoff.REQUIRED if key != name]
+        with self.assertRaisesRegex(ValueError, "missing or excessive Intel"):
+            handoff.check_entries(items)
+        handoff.check_entries(items + [(name, 10)])
 
     def test_transfer_inventory_is_bounded_and_preserves_every_control(self):
         items = [(p, 10) for p in handoff.REQUIRED]

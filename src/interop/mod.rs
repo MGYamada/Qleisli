@@ -32,8 +32,6 @@ pub enum InteropErrorKind {
     Unsupported,
     Limit,
     InvalidIr,
-    /// The checker or its transport could not supply a usable decision.
-    Project,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -96,15 +94,17 @@ pub struct OpenQasmResources {
 /// Export a closed typed workspace or computed scope and check the placement of the
 /// emitted gates against its original source before returning resource counts.
 /// The checked terminal subset includes workspace intervals in named calls.
+/// For compatibility, an unusable checker reply still maps to `InvalidIr` here.
+/// Use [`export_openqasm3_classified`] to distinguish transport failures.
 pub fn export_openqasm3_with_resources(
     program: &AcceptedProgram,
 ) -> Result<(String, OpenQasmResources), InteropError> {
-    openqasm_with_resources(program).map_err(|diagnostic| diagnostic.error)
+    openqasm_with_resources(program).map_err(|error| error.into_legacy().error)
 }
 
 fn openqasm_with_resources(
     program: &AcceptedProgram,
-) -> Result<(String, OpenQasmResources), TerminalExportDiagnostic<'_>> {
+) -> Result<(String, OpenQasmResources), OpenQasmExportError<'_>> {
     let locate = |error| export_diagnostic(program, error, None);
     profile::check_openqasm_result(program).map_err(locate)?;
     let context = program
@@ -126,7 +126,8 @@ fn openqasm_with_resources(
     {
         return Err(locate(InteropError::unsupported(
             "checked OpenQASM resources require a source workspace or protected computed scope",
-        )));
+        ))
+        .into());
     }
     let mut failed_steps = None;
     let (circuit, alignment) =
@@ -170,11 +171,48 @@ fn qir_text(
 
 /// An export failure with optional original module, byte range and instance.
 #[derive(Debug)]
-#[doc(hidden)]
 pub struct TerminalExportDiagnostic<'a> {
     pub error: InteropError,
     pub specialization: Option<(&'a str, Span, &'a str)>,
 }
+
+/// OpenQASM export errors with a separate channel for an unavailable placement decision.
+#[derive(Debug)]
+pub enum OpenQasmExportError<'a> {
+    /// The exporter or placement checker refused the input.
+    Export(TerminalExportDiagnostic<'a>),
+    /// The checker or its transport could not supply a usable decision.
+    Project(crate::interchange::Error),
+}
+
+impl<'a> From<TerminalExportDiagnostic<'a>> for OpenQasmExportError<'a> {
+    fn from(diagnostic: TerminalExportDiagnostic<'a>) -> Self {
+        Self::Export(diagnostic)
+    }
+}
+
+impl<'a> OpenQasmExportError<'a> {
+    fn into_legacy(self) -> TerminalExportDiagnostic<'a> {
+        match self {
+            Self::Export(diagnostic) => diagnostic,
+            Self::Project(error) => TerminalExportDiagnostic {
+                error: InteropError::new(InteropErrorKind::InvalidIr, error.to_string()),
+                specialization: None,
+            },
+        }
+    }
+}
+
+impl fmt::Display for OpenQasmExportError<'_> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Export(diagnostic) => diagnostic.error.fmt(f),
+            Self::Project(error) => write!(f, "Project: {error}"),
+        }
+    }
+}
+
+impl std::error::Error for OpenQasmExportError<'_> {}
 
 fn export_diagnostic(
     program: &AcceptedProgram,
@@ -201,13 +239,23 @@ pub fn export_openqasm_for_cli(
     program: &AcceptedProgram,
     resources: bool,
 ) -> Result<(String, Option<OpenQasmResources>), TerminalExportDiagnostic<'_>> {
+    export_openqasm3_classified(program, resources).map_err(OpenQasmExportError::into_legacy)
+}
+
+/// Export OpenQASM and optionally check placement and return resource counts.
+/// With `resources` enabled, a transport failure yields [`OpenQasmExportError::Project`].
+/// A failed check never returns partial text or counts.
+pub fn export_openqasm3_classified(
+    program: &AcceptedProgram,
+    resources: bool,
+) -> Result<(String, Option<OpenQasmResources>), OpenQasmExportError<'_>> {
     if resources {
         return openqasm_with_resources(program).map(|(text, resources)| (text, Some(resources)));
     }
     let mut failed_steps = None;
     openqasm_text(program, &mut failed_steps)
         .map(|text| (text, None))
-        .map_err(|error| export_diagnostic(program, error, failed_steps))
+        .map_err(|error| export_diagnostic(program, error, failed_steps).into())
 }
 
 /// Export QIR for the source-aware CLI.

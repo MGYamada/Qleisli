@@ -10,7 +10,7 @@ case "$mode" in
     echo 'Usage: bash scripts/validate_local.sh MODE [EXACT_BASE]'
     echo 'Modes: full release records proofs rust native interop bundle distribution shadow site'
     echo 'full, release and records require an exact comparison commit.'
-    echo 'v0.3.2 through v0.3.5 releases also require RELEASE_VERIFIER_ROOT, RELEASE_REQUIREMENTS_BASE and RELEASE_APPROVAL_COMMIT.'
+    echo 'v0.3.2 through v0.3.6 releases also require RELEASE_VERIFIER_ROOT, RELEASE_REQUIREMENTS_BASE and RELEASE_APPROVAL_COMMIT.'
     exit 0 ;;
   *) echo "Unknown validation mode: $mode" >&2; exit 2 ;;
 esac
@@ -29,7 +29,7 @@ profile=
 if [[ $mode == release ]]; then
   case "$version" in
     0.3.1) ;; # The legacy source check authenticates its own requirements.
-    0.3.2|0.3.3|0.3.4|0.3.5) profile="v${version//./}" ;;
+    0.3.2|0.3.3|0.3.4|0.3.5|0.3.6) profile="v${version//./}" ;;
     *) echo "No reviewed local release lane for Qleisli $version" >&2; exit 2 ;;
   esac
 fi

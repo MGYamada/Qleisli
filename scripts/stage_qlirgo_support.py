@@ -38,14 +38,11 @@ WIDE_CFG = b"qleisli_wide_rinf_gmp"
 GMP_MARKERS = (WIDE_CRATE, GMP_CRATE, 'links = "gmp"', "rinf-gmp/")
 REGISTRY = "registry+https://github.com/rust-lang/crates.io-index"
 # An unreviewed version must not inherit the latest packaging or lock policy.
-GRAPH_VERSIONS = ("0.3.4", "0.3.5")
+GRAPH_VERSIONS = ("0.3.4", "0.3.5", "0.3.6")
 PAIRED_VERSIONS = ("0.3.3", *GRAPH_VERSIONS)
 SUPPORT_VERSIONS = ("0.3.1", "0.3.2", *PAIRED_VERSIONS)
-# Allow local pre-publication packaging only. Host and release selectors
-# keep their historical allowlists until separate qualification.
+# These unpublished companions require byte-identical locks after linking.
 LOCAL_PAIR = ("0.3.5", "0.3.6")
-LOCAL_GRAPH = (*GRAPH_VERSIONS, "0.3.6")
-LOCAL_SUPPORT = (*SUPPORT_VERSIONS, "0.3.6")
 
 
 def rehearsal_version(root=ROOT):
@@ -194,12 +191,12 @@ def support_files(root, commit):
     captured = tracked_files(root, commit, paths=PATHS)
     manifest = tomllib.loads(captured["Cargo.toml"].data.decode())
     version = manifest["package"]["version"]
-    require(manifest["package"]["name"] == "qleisli" and version in LOCAL_SUPPORT,
+    require(manifest["package"]["name"] == "qleisli" and version in SUPPORT_VERSIONS,
             "unsupported Qleisli product for the tooling crate")
-    if version in PAIRED_VERSIONS or version in LOCAL_PAIR:
+    if version in PAIRED_VERSIONS:
         require(manifest["package"].get("publish") is False, "expected an unpublished Qleisli CLI")
     paths = PATHS
-    if version in LOCAL_GRAPH:
+    if version in GRAPH_VERSIONS:
         captured.update(tracked_files(root, commit, paths=GRAPH_PATHS))
         paths += GRAPH_PATHS
     for path in paths:
@@ -225,7 +222,7 @@ def support_files(root, commit):
     for name in ("Cargo.toml", "Cargo.lock"):
         text = files[name].data.decode()
         require(not any(marker in text for marker in GMP_MARKERS), f"the support crate's {name} names GMP")
-    if version in PAIRED_VERSIONS or version in LOCAL_PAIR:
+    if version in PAIRED_VERSIONS:
         verify_v033_unix_pins(manifest, captured["Cargo.lock"].data)
         verify_v033_unix_pins(tomllib.loads(files["Cargo.toml"].data.decode()), files["Cargo.lock"].data)
     return files, receipt

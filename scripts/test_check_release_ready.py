@@ -521,10 +521,14 @@ class SyntheticRelease(unittest.TestCase):
 
     def test_v035_approval_binds_the_candidate_tree_and_all_companion_locks(self):
         import check_v035_requirements as v035
+        self.verify_pair_approval(v035, "0.3.5", "v035")
+
+    def test_v036_approval_binds_the_candidate_tree_and_all_companion_locks(self):
+        import check_v036_requirements as v036
         import paired_requirements
 
-        self.verify_pair_approval(v035, "0.3.5", "v035")
-        for version in ("0.3.2", "0.3.5-rc", "0.3.6"):
+        self.verify_pair_approval(v036, "0.3.6", "v036")
+        for version in ("0.3.2", "0.3.5-rc", "0.3.6-rc", "0.3.7"):
             with self.subTest(version=version), self.assertRaisesRegex(PacketError, "unsupported paired"):
                 paired_requirements.check(self.root, self.base, self.base, version=version)
 

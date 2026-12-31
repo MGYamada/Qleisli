@@ -50,7 +50,6 @@ fn adapter(error: interop::InteropError, source: Option<(&Path, &str)>) -> Failu
             InteropErrorKind::Unsupported => "unsupported",
             InteropErrorKind::Limit => "limit",
             InteropErrorKind::InvalidIr => "invalid_ir",
-            InteropErrorKind::Project => "project",
         },
         message: error.to_string(),
         primary,
@@ -264,8 +263,17 @@ fn execute(args: &[OsString], root: &mut PathBuf) -> Result<String, Failure> {
         )
         .map_err(|_| failure("format", "export is not UTF-8"))?,
         "emit-qasm" => {
-            let (text, counts) = interop::export_openqasm_for_cli(program, resources)
-                .map_err(|error| export_failure(error, "OpenQASM 3", source_project.as_ref()))?;
+            let (text, counts) =
+                interop::export_openqasm3_classified(program, resources).map_err(|error| {
+                    match error {
+                        interop::OpenQasmExportError::Project(_) => {
+                            failure("project", error.to_string())
+                        }
+                        interop::OpenQasmExportError::Export(diagnostic) => {
+                            export_failure(diagnostic, "OpenQASM 3", source_project.as_ref())
+                        }
+                    }
+                })?;
             if let Some(counts) = counts {
                 return Ok(format!(
                     concat!(

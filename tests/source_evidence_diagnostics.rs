@@ -354,7 +354,7 @@ fn check_paired_reply(request: &[u8], reply: &str, version: &[u8]) -> Identity {
 
 #[test]
 fn versioned_replies_bind_their_own_requests_to_the_same_source_and_artifact() {
-    let fixtures: [(&[u8], &str, &[u8]); 4] = [
+    let fixtures: [(&[u8], &str, &[u8]); 5] = [
         (
             include_bytes!("fixtures/source_evidence_v032/main.qlr"),
             include_str!("fixtures/source_evidence_v032/refusal.txt"),
@@ -374,6 +374,11 @@ fn versioned_replies_bind_their_own_requests_to_the_same_source_and_artifact() {
             include_bytes!("fixtures/source_evidence_v035/main.qlr"),
             include_str!("fixtures/source_evidence_v035/refusal.txt"),
             b"0.3.5",
+        ),
+        (
+            include_bytes!("fixtures/source_evidence_v036/main.qlr"),
+            include_str!("fixtures/source_evidence_v036/refusal.txt"),
+            b"0.3.6",
         ),
     ];
     for (request, reply, version) in fixtures {

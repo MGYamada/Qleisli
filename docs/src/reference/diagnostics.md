@@ -148,8 +148,13 @@ stream request also fails the digest check. These failures give no decision
 about the input. A correctly framed refusal bound to the request keeps its
 usual code on each route.
 This distinction also applies to `interop emit-qasm --resources` and to
-engineering comparisons. The Rust placement adapter reports an unusable
-checker reply as `InteropErrorKind::Project`.
+engineering comparisons. For Rust clients, use
+`interop::export_openqasm3_classified(program, true)` for checked resources.
+`OpenQasmExportError::Project` carries a checker or transport failure.
+`OpenQasmExportError::Export` carries the original export diagnostic.
+The existing `export_openqasm3_with_resources` function retains the four
+`InteropErrorKind` categories, including its historical `InvalidIr` mapping
+for an unusable reply. Neither function returns partial output on failure.
 
 These diagnostic codes describe the failure shown to the caller. The typed
 admission outcome identifies whether the checker issued a refusal for the

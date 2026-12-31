@@ -3,7 +3,8 @@
 use super::export::GateBoundaries;
 use super::profile::TerminalCircuit;
 use super::{
-    InteropError, InteropErrorKind, MAX_OPERATIONS, OpenQasmResources, TerminalExportDiagnostic,
+    InteropError, InteropErrorKind, MAX_OPERATIONS, OpenQasmExportError, OpenQasmResources,
+    TerminalExportDiagnostic,
 };
 use crate::AcceptedProgram;
 use crate::interchange::qmatch::{ContextSubject, WorkspaceInterval};
@@ -58,14 +59,14 @@ pub(super) fn checked_resources<'a>(
     target: &[u8],
     alignment: &Alignment,
     intervals: &[WorkspaceInterval],
-) -> Result<OpenQasmResources, TerminalExportDiagnostic<'a>> {
+) -> Result<OpenQasmResources, OpenQasmExportError<'a>> {
     program
         .check_openqasm_placement(target, &alignment.encode())
         .map_err(|failure| {
             let kind = match failure.error.code {
                 "limit" => InteropErrorKind::Limit,
                 "unsupported" => InteropErrorKind::Unsupported,
-                "io" | "kernel" => InteropErrorKind::Project,
+                "io" | "kernel" => return OpenQasmExportError::Project(failure.error),
                 _ => InteropErrorKind::InvalidIr,
             };
             let mut diagnostic = TerminalExportDiagnostic {
@@ -73,7 +74,7 @@ pub(super) fn checked_resources<'a>(
                 specialization: None,
             };
             let Some(workspace) = failure.workspace else {
-                return diagnostic;
+                return diagnostic.into();
             };
             let scope = workspace.operations;
             let original = intervals.iter().find(|interval| {
@@ -104,7 +105,7 @@ pub(super) fn checked_resources<'a>(
                 diagnostic.specialization =
                     program.workspace_specialization_origin(operation, steps);
             }
-            diagnostic
+            diagnostic.into()
         })
 }
 
