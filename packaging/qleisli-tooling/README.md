@@ -54,10 +54,10 @@ resolved package and alias, and runs the locked suites offline against an
 explicit matching native checker. A copy of the qlirgo source receives the
 temporary local link. Each workspace preserves its other lock entries and
 records the input and linked lock digests. The historical v0.3.1 route rehearses
-the dependency transition with existing source. From v0.3.2 through v0.3.5
+the dependency transition with existing source. From v0.3.2 through v0.3.6
 the companion checkout must pin `qleisli-tooling` at the matching version.
 
-For v0.3.5, use the unpublished source companion selected in the candidate's
+For v0.3.5 and v0.3.6, use the unpublished source companion selected in the candidate's
 [pairing file](../../.github/ci/qleisli-companion.toml). Set `companion_commit`
 below to that exact commit if the local checkout has moved. The root and all
 three engine packages must declare `publish = false` and use the exact support

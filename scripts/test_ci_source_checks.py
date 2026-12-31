@@ -99,6 +99,7 @@ class SourceChecksTests(unittest.TestCase):
             'SyntheticRelease.test_v033_approval_binds_the_candidate_tree_and_all_companion_locks',
             'SyntheticRelease.test_v034_approval_binds_the_candidate_tree_and_all_companion_locks',
             'SyntheticRelease.test_v035_approval_binds_the_candidate_tree_and_all_companion_locks',
+            'SyntheticRelease.test_v036_approval_binds_the_candidate_tree_and_all_companion_locks',
         ))
         self.assertEqual(commands, expected)
         workflow = (checks.ROOT / '.github/workflows/ci.yml').read_text()
@@ -539,13 +540,13 @@ lake() {
             root = Path(directory)
             (root / "lean-kernel").mkdir()
             (root / "tests").symlink_to(checks.ROOT / "tests", target_is_directory=True)
-            for version in ("0.3.1", "0.3.2", "0.3.3", "0.3.4", "0.3.5", "0.3.6"):
+            for version in ("0.3.1", "0.3.2", "0.3.3", "0.3.4", "0.3.5", "0.3.6", "0.3.7"):
                 (root / "Cargo.toml").write_text(f'[package]\nversion = "{version}"\n')
                 expected = checks.ROOT / "tests/fixtures" / ("source_evidence_v" + version.replace(".", ""))
                 result = subprocess.run(["bash", "-c", probe + shell], cwd=root / "lean-kernel",
                                         env=os.environ | {"EXPECTED": str(expected)}, capture_output=True, text=True)
                 with self.subTest(version=version):
-                    if version == "0.3.6":
+                    if version == "0.3.7":
                         self.assertNotEqual(result.returncode, 0)
                         self.assertIn("Missing source-evidence diagnostic fixture", result.stderr)
                     else:
@@ -591,7 +592,7 @@ with Path(os.environ["QLEISLI_ROUTE_TEST_TRACE"]).open("a", encoding="utf-8") as
     stream.write(json.dumps(sys.argv[1:]) + "\n")
 script = Path(sys.argv[1]).name
 if script in {"check_v032_requirements.py", "check_v033_requirements.py", "check_v034_requirements.py",
-              "check_v035_requirements.py"}:
+              "check_v035_requirements.py", "check_v036_requirements.py"}:
     if os.environ.get("QLEISLI_ROUTE_TEST_APPROVAL_FAILURE") == "1":
         raise SystemExit(82)
     print(json.dumps({"status": "fixture approval"}))
@@ -661,7 +662,8 @@ python3() {
                  str(output / "native-runtime/results.json"), "--work", str(output / "maintained-support")],
             ])
 
-            for version, profile in (("0.3.3", "v033"), ("0.3.4", "v034"), ("0.3.5", "v035")):
+            for version, profile in (("0.3.3", "v033"), ("0.3.4", "v034"), ("0.3.5", "v035"),
+                                     ("0.3.6", "v036")):
                 manifest.write_text(f'[package]\nversion = "{version}"\n', encoding="utf-8")
                 git("commit", "--quiet", "-am", "aligned candidate fixture")
                 head = git("rev-parse", "HEAD")
@@ -680,7 +682,7 @@ python3() {
                 self.assertEqual(release.returncode, 81)
                 self.assertEqual(len(list(root.glob(f"qleisli-validation.*/{profile}-requirements-approval.json"))), 1)
 
-            manifest.write_text('[package]\nversion = "0.3.6"\n', encoding="utf-8")
+            manifest.write_text('[package]\nversion = "0.3.7"\n', encoding="utf-8")
             git("commit", "--quiet", "-am", "future release fixture")
             unknown, calls = run("release")
             self.assertEqual(unknown.returncode, 2)

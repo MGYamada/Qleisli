@@ -6,6 +6,13 @@ development milestones from the scope of their evidence.
 
 ## Unreleased
 
+## 0.3.6 — 2027-01-01
+
+- Prepare the compiler, native checker, tooling library and matching
+  qlirgo source candidate for [three-host verification](release/v0.3.6-host-rehearsals.md).
+  Bind the source, all four original locks and the review document to
+  independently approved requirements before release validation.
+
 - Check the [original eleven native regression suites](.github/ci/README.md#comparing-original-regression-inputs)
   with both driver layouts locally or by explicit dispatch. Compare process
   traces separately from the small-system timing experiment.
@@ -40,7 +47,7 @@ development milestones from the scope of their evidence.
   Routine CI keeps its defaults.
 
 - Document the [0.3.6 source checks and D7 reapproval](release/v0.3.6-pair-review.md#preparing-the-unpublished-source)
-  for the GMP manifest version line. Preserve the active 0.3.5 record.
+  for the GMP manifest version line. Preserve the original 0.3.5 record.
 
 - Bind the [v0.3.6 QDB study](qdb/EXPERIMENT.md#candidate-study-for-v036)
   and its offline replay to the selected control manifest. Only explicit

@@ -563,7 +563,7 @@
       "evidence": ["tests/analysis_prototypes.rs","tests/fixtures/authoring_sessions/analysis-v032/README.md","tests/analysis_cli.rs","tests/fixtures/authoring_sessions/analysis-v033/README.md","tests/check_scope_cli.rs","tests/check_scope_cli/work.rs","tests/fixtures/authoring_sessions/command-routes-v035/README.md","scripts/test_check_route_matrix.py"],
       "proof_gates": ["S05-C1","S05-C2","S05-C3","S05-C4","S05-C5"],
       "cutover_gates": ["MIG-1","MIG-2","MIG-3","MIG-4","MIG-5"],
-      "surface_sha256": "1a3105cd4f6d461e7f66e30683a4fb12a15ee596f08b4ef266957e24a15c7792"
+      "surface_sha256": "e4b287798e8d2734c7972c0922474fe5d6e869728d82329332f8fe67ec795da7"
     },
     {"id":"qraii-local-exit","status":"untrusted-host","blocker":"Only a bounded experiment. General source preservation, ownership discharge, runtime correspondence and Soundness remain open.","evidence":["src/analysis/uncompute/tests.rs","tests/qraii.rs"],"proof_gates":["S05-C1","S05-C2","S05-C3","S05-C4","S05-C5"],"cutover_gates":["MIG-1","MIG-2","MIG-3","MIG-4","MIG-5"],"surface_sha256":"cc3084a327dc59f8e59ae7128cb491985ebede1142c4d220c26876264c3bc9eb"}
   ],

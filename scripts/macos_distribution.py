@@ -20,6 +20,8 @@ from stage_github_macos_signing_input import MAX_COMPONENT
 
 VERSION = criteria.PRODUCT_VERSION
 PROFILES = {item.PRODUCT_VERSION: item for item in (criteria, v034, v035)}
+# Unsigned file comparison cannot opt a release into protected distribution.
+UNSIGNED_VERSIONS = (*PROFILES, "0.3.6")
 PREFIX = previous.PREFIX
 SELECTED = ("source_commit", "target", "run_id", "attempt", "artifact_id", "artifact")
 
@@ -35,7 +37,7 @@ def input_path(version):
 
 
 def unsigned_inputs(data, version=VERSION):
-    require(version in PROFILES, "unsupported Mac rehearsal version")
+    require(version in UNSIGNED_VERSIONS, "unsupported Mac rehearsal version")
     inputs = json_object(data, f"release/v{version}-unsigned-macos.json")
     exact_keys(inputs, set(TARGETS), f"both v{version} Mac inputs")
     for target, item in inputs.items():

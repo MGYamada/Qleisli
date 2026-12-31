@@ -29,7 +29,7 @@ REQUIRED = STATIC | {
     "evidence/legacy-compatibility.json", "evidence/matrix-wire-cutover.json", "evidence/wide-limit-timings.json",
     *(f"evidence/ac5-benchmark-{i}.txt" for i in (1, 2, 3)),
 }
-if VERSION == "0.3.5":
+if VERSION in ("0.3.5", "0.3.6"):
     REQUIRED.add("evidence/checker-selection.json")
 
 
