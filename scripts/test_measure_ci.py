@@ -56,6 +56,7 @@ class ShadowOrders(unittest.TestCase):
                 orders.compare(bad, "standalone", self.context)
         mutations = [
             (0, "run_id", "42"), (1, "attempt", "2"), (0, "status", "failed"),
+            (0, "case_profile", "manifest"), (0, "format", "qleisli.native-driver-coverage"),
             (1, "first", "standalone"), (0, "workers", 3), (0, "binding.head", "f"*40),
             (1, "registry.files", 0), (1, "registry.sha256", "2"*64),
             (0, "manifest_sha256", "2"*64), (0, "expected_ids", ["one"]),

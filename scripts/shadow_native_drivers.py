@@ -38,7 +38,7 @@ ORACLE_COUNTS = {
 }
 
 
-def shadow_tasks(tasks):
+def shadow_tasks(tasks, *, manifest_cases=False):
     names = bundle.task_ids(tasks)
     if set(names) != set(bundle.MODULES) or set(names) != set(ORACLE_COUNTS):
         raise ValueError('incomplete native driver inventory')
@@ -46,7 +46,7 @@ def shadow_tasks(tasks):
     for task in tasks:
         if task['id'] in names:
             command, = task['commands']
-            if task['id'] in {'lean-qft', 'lean-qft-semantic', 'lean-qft-graph', 'lean-qpe'}:
+            if not manifest_cases and task['id'] in {'lean-qft', 'lean-qft-semantic', 'lean-qft-graph', 'lean-qpe'}:
                 command = [*command, '--shadow-small']
             if '{record}' not in command:
                 command = [*command, '--record', '{record}']
@@ -111,7 +111,7 @@ def compilation_times(commands, expected):
     return durations
 
 
-def paired_observation(directory, selector, shared_identity, timings):
+def paired_observation(directory, selector, shared_identity, timings, *, manifest_cases=False):
     """Compare actual inputs and every process outcome, including unreported cases."""
     result = observation(directory, selector, shared_identity)
     commands = json.loads((directory / 'record.json').read_bytes())['commands']
@@ -123,7 +123,7 @@ def paired_observation(directory, selector, shared_identity, timings):
         raise ValueError(f'{selector}: missing, extra or out-of-order process trace')
     trace = directory / 'trace'
     actual = {p.name: native_harness.digest(p) for p in trace.iterdir()}
-    source = bundle.generate(selector, shadow_small=True).encode()
+    source = bundle.generate(selector, shadow_small=not manifest_cases).encode()
     if result['source'] != bundle.digest(source) or (trace / 'Main.lean').read_bytes() != source:
         raise ValueError(f'{selector}: original generated source differs')
     files = {'Main.lean': result['source']}
@@ -161,16 +161,22 @@ def paired_observation(directory, selector, shared_identity, timings):
     return result
 
 
-def compare(output, first, workers, report, *, overlap=False):
+def compare(output, first, workers, report, *, overlap=False, manifest_cases=False):
     if (bundle.ENVIRONMENT | {native_harness.BUILD_ENV, native_harness.TRACE_ENV}) & os.environ.keys():
         raise ValueError('the paired runner owns its fresh driver selection')
     environment = execution_environment() | {
         'QLEISLI_KERNEL': str((ROOT / 'lean-kernel/.lake/build/bin/qleisli-kernel').resolve())}
     expected_head = os.environ.get('GITHUB_SHA')
     binding = source_binding(ROOT, expected_head, environment)
-    tasks = shadow_tasks(load_tasks(MANIFEST))
+    inventory = load_tasks(MANIFEST)
+    tasks = shadow_tasks(inventory, manifest_cases=manifest_cases)
     manifest = native_harness.digest(MANIFEST)
-    report.update(case_profile='small-qubit', binding=binding, manifest_sha256=manifest, expected_ids=[t['id'] for t in tasks])
+    report.update(case_profile='manifest' if manifest_cases else 'small-qubit', binding=binding,
+                  manifest_sha256=manifest, expected_ids=[t['id'] for t in tasks])
+    if manifest_cases:
+        report.update(format='qleisli.native-driver-coverage', version=1, release_authority=False,
+                      timing_qualification=False,
+                      omitted_ids=[t['id'] for t in inventory if t['id'] not in report['expected_ids']])
     build_path = output / 'native-build.json'
     report['library_commands'] = []
     prepared = time.monotonic()
@@ -194,7 +200,7 @@ def compare(output, first, workers, report, *, overlap=False):
             nonlocal shared_identity
             arm['preparation_commands'] = []
             built = bundle.prepare(directory / 'drivers', report['expected_ids'],
-                                   arm['preparation_commands'], build_path, shadow_small=True)
+                                   arm['preparation_commands'], build_path, shadow_small=not manifest_cases)
             arm['compilation_seconds'] = compilation_times(arm['preparation_commands'], True)
             prepared = json.loads(built[0].read_bytes())
             if set(prepared['drivers']) != set(report['expected_ids']):
@@ -218,7 +224,7 @@ def compare(output, first, workers, report, *, overlap=False):
                         tasks, binding, manifest)
         arm['process_seconds'] = {}
         observations[mode] = {name: paired_observation(directory / name, name, shared_identity,
-                                                       arm['process_seconds'])
+                                                       arm['process_seconds'], manifest_cases=manifest_cases)
                               for name in report['expected_ids']}
         if concurrent:
             shadow_driver_setup.verify(ROOT, directory, RUST_CLIENTS, arm['dependency_inputs'])
@@ -244,8 +250,11 @@ def main():
     parser.add_argument('--first', choices=('standalone', 'shared'), default='standalone')
     parser.add_argument('--workers', type=int, choices=(1, 2, 4), default=1,
                         help='identical worker count for both arms of the comparison')
-    parser.add_argument('--overlap', action='store_true',
-                        help='build fresh Rust dependencies alongside the shared Lean driver')
+    variant = parser.add_mutually_exclusive_group()
+    variant.add_argument('--overlap', action='store_true',
+                         help='build fresh Rust dependencies alongside the shared Lean driver')
+    variant.add_argument('--manifest-cases', action='store_true',
+                         help='check the original eleven driver suites for coverage only, outside timing comparisons')
     args = parser.parse_args()
     if args.overlap and args.workers == 1:
         parser.error('--overlap requires at least two workers')
@@ -260,7 +269,7 @@ def main():
         if args.overlap:
             report['format'] = 'qleisli.native-driver-overlap'
             report['version'] = 1
-        compare(output, args.first, args.workers, report, overlap=args.overlap)
+        compare(output, args.first, args.workers, report, overlap=args.overlap, manifest_cases=args.manifest_cases)
         report['status'] = 'matched'
     except (KeyError, OSError, ValueError, TypeError, RuntimeError, subprocess.SubprocessError) as exc:
         report['error'] = str(exc)

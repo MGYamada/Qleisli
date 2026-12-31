@@ -719,6 +719,26 @@ download `native-driver-shadow-$head-$attempt` and pass the top-level
 It binds the run, attempt, commit, job and selected arm to the runner image
 version, architecture, CPU model, available logical CPUs and memory limit.
 
+### Comparing original regression inputs
+
+After the native build and audits, run the eleven manifest driver suites
+in both modes to check coverage independently of the small-system timing
+experiment. Select a fresh external directory for each run.
+
+```sh
+python3 -B scripts/shadow_native_drivers.py --manifest-cases --workers 4 \
+  --first standalone --output "$out"
+```
+
+The [comparison](../../scripts/shadow_native_drivers.py) keeps every original
+case selector, including `--small --semantic` for the semantic QFT suite.
+It adds a record path where needed. It checks the actual generated source,
+input and output streams, independent oracle reports and companion files.
+The `qleisli.native-driver-coverage` record lists all omitted groups.
+Command times diagnose individual runs only. Exclude them from performance
+claims. This subset cannot replace the complete native suite, fresh proofs
+or a release check.
+
 ### Isolating the support registry in a complete smoke run
 
 For a new comparison, add all three inputs below to each `ci.yml`

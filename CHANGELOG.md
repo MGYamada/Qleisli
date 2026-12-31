@@ -6,6 +6,10 @@ development milestones from the scope of their evidence.
 
 ## Unreleased
 
+- Check the [original eleven native regression suites](.github/ci/README.md#comparing-original-regression-inputs)
+  with both driver layouts and compare their process traces. Keep these
+  coverage results separate from the small-system timing experiment.
+
 - [Compare six v0.3.6 plans](release/v0.3.6-pair-review.md#review-inputs)
   across hosts, routes and phases. Check independently selected parent
   IDs, common archives and executable identities. Reproduce the
