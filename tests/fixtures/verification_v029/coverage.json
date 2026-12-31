@@ -4,7 +4,7 @@
   "authority": "Lean",
   "external_schemas_enabled": false,
   "groups": [
-    {"id":"raw-core","status":"mixed-boundary","blocker":"Full-profile Soundness, source/native/decoder/runtime correspondence and independent specification review remain open; release checks are separate from implementation authority.","evidence":["tests/native_raw.rs"],"proof_gates":["S05-C1","S05-C2","S05-C3","S05-C4","S05-C5"],"cutover_gates":["MIG-1","MIG-2","MIG-3","MIG-4","MIG-5"],"surface_sha256":"9f998b382b834cfe986f5fe4fc322bfdb115d0a84a24fda4c24f3286859c8a51"},
+    {"id":"raw-core","status":"mixed-boundary","blocker":"Full-profile Soundness, source/native/decoder/runtime correspondence and independent specification review remain open; release checks are separate from implementation authority.","evidence":["tests/native_raw.rs"],"proof_gates":["S05-C1","S05-C2","S05-C3","S05-C4","S05-C5"],"cutover_gates":["MIG-1","MIG-2","MIG-3","MIG-4","MIG-5"],"surface_sha256":"ea04ac4940e938824ac360d794ba63e2e86e47d012388cbe0d6e37582bf00353"},
     {
       "id": "scalar",
       "status": "untrusted-host",
@@ -48,7 +48,7 @@
       "evidence": ["tests/interchange.rs","src/interchange/native/recheck_tests.rs"],
       "proof_gates": ["S05-C1","S05-C2","S05-C3","S05-C4","S05-C5"],
       "cutover_gates": ["MIG-1","MIG-2","MIG-3","MIG-4","MIG-5"],
-      "surface_sha256": "e630ef5e8f39ad174925d15d3316ad0d248fc21d9016af3c99cdf942d4defb21"
+      "surface_sha256": "784e907006063faf3c67097b21aab89098c4005e9089cfcfa8a2b3b7f6c475eb"
     },
     {
       "id": "finite-leaf",
@@ -118,7 +118,7 @@
       "cutover_gates": ["MIG-1","MIG-2","MIG-3","MIG-4","MIG-5"],
       "surface_sha256": "af58b42cc1f570d2bd1c02f42a99ffb1085d9315c5de36f06e3da213ca54e0a0"
     },
-    {"id":"foreign","status":"mixed-boundary","blocker":"Full-profile Soundness, source/native/decoder/runtime correspondence and independent specification review remain open; release checks are separate from implementation authority.","evidence":["tests/interop.rs"],"proof_gates":["S05-C1","S05-C2","S05-C3","S05-C4","S05-C5"],"cutover_gates":["MIG-1","MIG-2","MIG-3","MIG-4","MIG-5"],"surface_sha256":"2f8624f9814883d7e43cf3a7dc08071c3c495d71c889a0377ec3db5d53e5e886"},
+    {"id":"foreign","status":"mixed-boundary","blocker":"Full-profile Soundness, source/native/decoder/runtime correspondence and independent specification review remain open; release checks are separate from implementation authority.","evidence":["tests/interop.rs"],"proof_gates":["S05-C1","S05-C2","S05-C3","S05-C4","S05-C5"],"cutover_gates":["MIG-1","MIG-2","MIG-3","MIG-4","MIG-5"],"surface_sha256":"d7c7bba7d33d1be51d1c8058f3dcc8b231477ec1d26954c380e56af72c6d0d42"},
     {"id":"hierarchy","status":"mixed-boundary","blocker":"Full-profile Soundness, source/native/decoder/runtime correspondence and independent specification review remain open; release checks are separate from implementation authority.","evidence":["tests/hierarchical_host.rs"],"proof_gates":["S05-C1","S05-C2","S05-C3","S05-C4","S05-C5"],"cutover_gates":["MIG-1","MIG-2","MIG-3","MIG-4","MIG-5"],"surface_sha256":"0603bdafdd1060552cca01daf3b8c54ad26d31a2d9e3257b366e6fd12cf15a1b"},
     {
       "id": "execution",
@@ -1178,7 +1178,7 @@
   },
   "validation": {
     "published_baseline": {"version":"0.2.9","status":"published and verified","record":"tests/fixtures/releases/v0.2.9/publication.json","source_commit":"a77e68f4d3942cd75cb4c4710350aab9a99f8c8b"},
-    "current_development": {"version":"0.3.5","status":"unpublished","validation":"separate current-tree checks; no inherited release certification"},
+    "current_development": {"version":"0.3.6","status":"unpublished","validation":"separate current-tree checks; no inherited release certification"},
     "proof_status": "S05-C1-C5 open; no constitutional guarantee discharged by this inventory"
   },
   "classification_scope": "Boundary rows may contain multiple paths. Native acceptance and dedicated native hierarchy checks have different report/handle scopes. Constructors, documentation, checked views, configuration, transformations and execution do not issue fresh semantic acceptance. RawOp constructor groups retain their native checking coverage, not constructor authority.",
