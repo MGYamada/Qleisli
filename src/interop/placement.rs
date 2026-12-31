@@ -353,6 +353,15 @@ mod tests {
     };
     use crate::interchange::native::Kernel;
 
+    fn placement_refusal(error: OpenQasmExportError<'_>) -> TerminalExportDiagnostic<'_> {
+        match error {
+            OpenQasmExportError::Export(diagnostic) => diagnostic,
+            OpenQasmExportError::Project(error) => {
+                panic!("expected a placement refusal, got {error:?}")
+            }
+        }
+    }
+
     fn native_program(source: &str) -> crate::AcceptedProgram {
         let root = std::path::PathBuf::from("/workspace-check");
         let module = SourceModule {
@@ -472,6 +481,7 @@ mod tests {
             let failure =
                 checked_resources(program, other_target.as_bytes(), &alignment, &intervals)
                     .unwrap_err();
+            let failure = placement_refusal(failure);
             assert_eq!(failure.error.kind, InteropErrorKind::InvalidIr);
             assert_eq!(failure.error.operation, Some(intervals[0].start));
             let (module, span, label) = failure.specialization.expect("original specialization");
@@ -617,6 +627,7 @@ mod tests {
         assert_ne!(target, changed);
         let refusal = checked_resources(&program, changed.as_bytes(), &alignment, &intervals)
             .expect_err("applying the data phase to scratch must fail");
+        let refusal = placement_refusal(refusal);
         assert!(
             refusal
                 .error
@@ -632,6 +643,7 @@ mod tests {
 
         let unbound = checked_resources(&program, changed.as_bytes(), &alignment, &[])
             .expect_err("a reported interval must match the retained workspace");
+        let unbound = placement_refusal(unbound);
         assert_eq!(unbound.error.operation, None);
         assert_eq!(unbound.specialization, None);
     }

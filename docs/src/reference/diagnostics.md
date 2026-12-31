@@ -147,6 +147,7 @@ between the reply and the process status. A replayed reply for a different
 stream request also fails the digest check. These failures give no decision
 about the input. A correctly framed refusal bound to the request keeps its
 usual code on each route.
+
 This distinction also applies to `interop emit-qasm --resources` and to
 engineering comparisons. For Rust clients, use
 `interop::export_openqasm3_classified(program, true)` for checked resources.
