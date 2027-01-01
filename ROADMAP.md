@@ -315,11 +315,29 @@ and supported total, pure `std` operations with the program's arithmetic.
 Repeated clauses express conjunction. A property of `result` holds on each
 normal return. By itself it gives no guarantee that the computation terminates.
 
+Use the initial ordered [static premise prefix](docs/src/design/qleisli-v0.4.md#static-premises-and-signature-formation)
+to form dependent signature types under their domain assumptions
+([#604](https://github.com/MGYamada/Qleisli/issues/604),
+[#61](https://github.com/MGYamada/Qleisli/issues/61)).
+Check that domain at specialization before forming the concrete
+interface. Then form and discharge value premises with typed parameters.
+Runtime values and later premises cannot repair an ill-formed static
+type. Preserve the same source syntax and checked context through Core.
+
 Use [classical branch facts](docs/src/design/qleisli-v0.4.md#using-facts-from-a-classical-branch)
 to prove call premises and return predicates. Track the tested value on
 each arm. A write needs a proof about the updated value. At a join keep
 only facts justified on every continuing path. Coherent branches grant
 no classical assumption and both oracle lifts keep the full basis.
+
+Connect [inductive loop obligations](docs/src/design/qleisli-v0.4.md#using-loop-invariants-to-prove-contracts)
+to the v0.4.0 external Lean bridge ([#885](https://github.com/MGYamada/Qleisli/issues/885),
+[#980](https://github.com/MGYamada/Qleisli/issues/980),
+[#332](https://github.com/MGYamada/Qleisli/issues/332)).
+Bind initialization, each continuing edge, call premises and every exit
+to the actual resolved loop and its live frame. Add no invariant syntax
+or extra trust rule. Keep finite-prefix safety, partial correctness,
+termination, normalized law and resource/target claims separate.
 
 Check [generic guarantees](docs/src/design/qleisli-v0.4.md#checking-a-generic-guarantee)
 at each requested closed specialization for all inputs satisfying the
