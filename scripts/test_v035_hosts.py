@@ -22,6 +22,7 @@ import check_unsigned_hosts as unsigned
 import check_v035_unsigned as v035_unsigned
 import check_v036_unsigned as v036_unsigned
 import macos_distribution as mac
+import rust_notices
 import stage_github_macos_signing_input as stage
 from test_macos_distribution import mac_inputs
 import native_measurement as native
@@ -407,6 +408,8 @@ def package_fixture(files, target, images, pair, mac_record):
     prefix = f"qleisli-{VERSION}-{target}"
     name = prefix + (".tar.gz" if linux else "-rehearsal.pkg")
     payload = {"bin/" + key: key.encode() for key in images}
+    if VERSION == "0.3.6":
+        payload[rust_notices.PAYLOAD] = (ROOT / rust_notices.SOURCE).read_bytes()
     for item in ("LICENSE", "NOTICE"):
         payload["share/licenses/Qleisli/" + item] = (ROOT / item).read_bytes()
     for item in unsigned.GMP_LICENSES:
@@ -612,6 +615,32 @@ class UnsignedReview(unittest.TestCase):
             self.assertNotEqual(files[path], changed)
             with self.subTest(path=path), patch.dict(files, {path: changed}), self.assertRaises(ValueError):
                 self.verify(self.bundle())
+
+    def test_versioned_rust_notices_after_recomputing_zip_digest(self):
+        path = "evidence/rehearsal.json"
+        for target, files in self.files.items():
+            report = json.loads(files[path])
+            inventory = report["native"]["files"] if target == GNU else report["payload"]
+            if VERSION == "0.3.5":
+                inventory[rust_notices.PAYLOAD] = inventory["share/licenses/Qleisli/NOTICE"]
+                with self.subTest(target=target), patch.dict(files, {path: encode(report)}), \
+                        self.assertRaisesRegex(ValueError, "unexpected payload inventory"):
+                    self.verify(self.bundle())
+                continue
+            original = inventory[rust_notices.PAYLOAD]
+            for change, error in (
+                (None, "unexpected payload inventory"),
+                ({"size": original["size"] + 1}, "Rust dependency notices"),
+                ({"sha256": digest(b"other")}, "Rust dependency notices"),
+                ({"mode": 0o755 if target == GNU else "100755"}, "unexpected packaged file"),
+            ):
+                if change is None:
+                    del inventory[rust_notices.PAYLOAD]
+                else:
+                    inventory[rust_notices.PAYLOAD] = original | change
+                with self.subTest(target=target, change=change), patch.dict(files, {path: encode(report)}), \
+                        self.assertRaisesRegex(ValueError, error):
+                    self.verify(self.bundle())
 
     def test_inconsistent_mac_input_or_missing_record(self):
         first, second = self.macs
