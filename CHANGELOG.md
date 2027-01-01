@@ -6,6 +6,11 @@ development milestones from the scope of their evidence.
 
 ## Unreleased
 
+- Specify the planned v0.4 static signature-formation premise prefix and
+  [inductive loop contract obligations](docs/src/design/qleisli-v0.4.md#using-loop-invariants-to-prove-contracts)
+  on the external Lean proof bridge. No released language behavior or
+  proof coverage changes.
+
 ## 0.3.6 — 2027-01-01
 
 - Prepare the compiler, native checker, tooling library and matching

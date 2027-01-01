@@ -177,7 +177,9 @@ specialization independently of program execution cost.
   Retire the separate singular and plural representations.
 - `U<N>` and `I<N>` are distinct fixed-width integer families. Require a
   proof of `N > 0` at formation, including through aliases and substitution.
-  An unconstrained `N` fails, while `K+1` suffices. At width one the domains
+  An unconstrained `N` fails, while `K+1` suffices; a checked
+  [static domain premise](#static-premises-and-signature-formation) may
+  justify the width in a signature. At width one the domains
   are `{0,1}` and `{−1,0}`. Reserve `I` and `U` as keywords.
 - `U<N>` ranges from 0 through `2^N−1`. Two's-complement `I<N>` ranges
   from `−2^(N−1)` through `2^(N−1)−1`. Check literal range and require
@@ -892,7 +894,8 @@ header to observe it. A `qbreak` exits in the current opportunity.
 The [distillation fixture](#required-checks) counts attempts separately.
 
 The model must establish lawful branch accounting, initialization and
-preservation of the live frame, monotonicity, boundedness, continuity
+preservation of the live frame, including [inductive contract obligations](#using-loop-invariants-to-prove-contracts),
+monotonicity, boundedness, continuity
 and the least fixed point in the applicable order. Track unfinished
 mass separately. A cutoff yields no successful return. An arbitrary
 infinite sequence of coherent powers need not converge. Almost-sure
@@ -1118,6 +1121,58 @@ separately from numeric bounds. Braces alone cannot supply access.
 | `ensures { Q }` about `result` | Check the actual classical value at every normal return, including early returns, for the [claimed instances or family](#checking-a-generic-guarantee). This is partial correctness and supplies no termination guarantee. |
 | `ensures { law == ... }` | Prove almost-sure termination of the declared experiment and [full distribution agreement](#the-distribution-contract), including failure outcomes. |
 
+#### Static premises and signature formation
+
+The written position of a clause after the signature does not make its
+static domain unavailable to that signature. In v0.4.0, a premise used
+to justify a type in the signature must occur in the initial static
+prefix of the ordered `requires` clauses. Such a premise uses only the
+static binders and supported total static terms, not a runtime value,
+a result, a loan selector, or a callable capability.
+
+```qli
+fn id_word<const N: Nat>(x: U<N>) -> U<N>
+    requires { N > 0 }
+    ensures { result == x }
+{
+    x
+}
+```
+
+Elaborate the header in the following dependency order; do not change
+the written syntax or formatter order:
+
+1. Introduce the ordered static generic binders.
+2. Form the initial static premises in their written order, using only
+   the static context and earlier well-formed premises. Keep them as
+   assumptions of the family, not as theorems for all natural numbers.
+3. Form the parameter and result types under those static assumptions,
+   including constraints exposed by aliases and quantum-type sugar.
+4. Introduce the typed value parameters and check the remaining
+   premises in their written order, then the guarantees and body under
+   the full conjunction.
+
+At a call, instantiate and discharge the static domain before forming
+the dependent instance's interface or generating its Core. Check value
+premises on the actual typed arguments in the ordinary call context.
+Retain the ordered propositions, binder identities, type-formation
+dependencies and source spans in the checked interface. Reconstruct the
+same context during independent Lean admission, including after imports
+and higher-order specialization.
+
+Accept the example at `N = 1` and `N = 32`; refuse `::<0>` on its
+static premise. Reject a declaration with the unconstrained `U<N>`
+signature, a missing width premise, a value-only premise offered to
+justify the static width, or a late static premise that attempts to
+repair an earlier ill-formed signature or premise. By contrast,
+`Bit<0>` is a well-formed type and need not be rejected unless an
+explicit domain premise excludes it. A value premise such as
+`requires { x > 0 }` is checked only after `x` has a well-formed type.
+A dynamic branch fact cannot make an invalid static type valid.
+Use the same rule for a positive width under `QuU<N>` or `QuI<N>`,
+and for an independently guarded static subtraction. This adds no new
+syntax, runtime check or inference feature.
+
 #### Values in a contract
 
 | Classical parameter | In `requires` | In `ensures` |
@@ -1259,6 +1314,73 @@ After a write, a fact about the old value needs a proof relating it to
 the updated value. A fact never revives a moved binding. Coherent
 `qif` and `qmatch` arms supply no classical path facts. A branch about
 one input cannot narrow the [basis of a lift](#preconditions-for-a-coherent-lift).
+
+#### Using loop invariants to prove contracts
+
+Use the existing external Lean proof bridge in v0.4.0 to discharge
+inductive loop obligations. Do not add a source-level invariant clause,
+trust an asserted invariant or require a particular proof tactic.
+For a resolved Core loop with header state `s`, let `I(s)` be a
+proof-only invariant on the typed live frame. Check:
+
+- initialization on every incoming edge from outside the loop;
+- the actual condition and its value versions at each header, and
+  `I(s)` together with the appropriate classical path facts at each
+  reachable call site;
+- preservation on every continuing edge, including an ordinary
+  `continue` or a quantum `yield`;
+- the instantiated result/return/loan obligations on each guard-false
+  and `break`/`qbreak` exit, as applicable, using that exit's actual
+  state, not a hypothetical next iteration.
+
+```qli
+fn checked_index(i: U32) -> U32
+    requires { i < 10 }
+    ensures { result == i }
+{
+    i
+}
+
+fn count_ten() -> U32
+    ensures { result == 10 }
+{
+    let mut i: U32 = 0;
+    while i != 10 {
+        i = checked_index(i) + 1;
+    }
+    i
+}
+```
+
+The header invariant is `i <= 10`. Initialization gives zero.
+On a true guard, unsigned order gives `i < 10`, discharging the call
+premise; the returned value equals the old `i`. The update stays
+within the invariant without wrapping. On the false guard, the result
+is ten. The guard alone, `i != 10`, does not prove `i < 10`.
+Termination is a separate claim (here a decreasing natural-valued
+variant `10 - i` can prove it); the invariant and the return predicate
+alone do not imply it.
+
+The checked statement and evidence must refer to the exact resolved
+Core loop, entry, header, state binders, static substitution, actual
+calls, back edges and exits. A proof may establish the same obligation
+by another checked technique; unresolved obligations fail closed.
+Reject a stale invariant after rewriting a relevant update, starting
+at eleven, or an early break at five offered as proof of the same
+result; distinguish a failed proof from resource exhaustion.
+
+For quantum carry, formulate the invariant on the complete ordered
+live owner frame and the admitted quantum state/instrument semantics,
+including arbitrary-reference correlations where relevant. Keep
+unnormalized branch weights and continuing mass; coherent arms grant
+no classical facts. Check each explicit owner transfer, restoration
+and loan separately; even a proof of a numeric or quantum invariant
+does not authorize an otherwise illegal ownership transition. A cutoff
+or divergent path is not a successful exit. Neither finite-prefix
+preservation nor an ordinary return guarantee establishes normalized
+distribution agreement, almost-sure termination, target realizability
+or a resource bound. Keep the existing separate obligations for those
+claims and the same Official/Fast evidence boundary.
 
 #### Checking a generic guarantee
 
@@ -2367,6 +2489,8 @@ Detect a changed phase and reject dirty or correlated scratch at release.
 | [Static callables](#callables) | Accept `tensor(xx, xx)` and the migrated two- and three-bit phase estimation programs. Check controlled powers 1, 2 and 4, the surviving target and every use of the provider. Reject evidence for a different provider or the wrong relative phase. |
 | [Integer comparisons](#integer-comparisons) | Check `reuse_test` at zero and the largest `U32` in all three uses. Compare signed `−1` with zero. Reject mixed types, out-of-range literals and reuse of a moved indexed operand. Test both result types for bit and Boolean equality. |
 | [Classical branches](#using-facts-from-a-classical-branch) | Check `keep` at zero and at the largest `U32`. Reject a call with the guard reversed, a stale fact after a write, an unsupported comparison and an effectful term. |
+| [Static signature premises](#static-premises-and-signature-formation) | Admit `id_word` at one and 32 and reject zero, an absent or late static domain guard, and a value-only width premise. Compare aliases, quantum sugar, imports and explicit specialization across the common Core path. |
+| [Loop contract invariants](#using-loop-invariants-to-prove-contracts) | Replay initialization, actual-call premises, every continuing edge and each exit of `count_ten` and a quantum carry fixture. Refuse a wrong initialization, changed update, early exit with the wrong result and stale evidence; distinguish termination and normalized law claims. |
 | [Generic guarantees](#checking-a-generic-guarantee) | Prove a clause at width two and refute it at three. Reject generalization from samples, private facts across imports and cyclic evidence. Check a separate family proof and one covered instance. |
 | [Function contracts](#function-contracts) | Round-trip absent, individual, paired and repeated clauses. Reject missing braces, retired declarations, a false premise, a false conjunct and a stale imported guarantee. Compare Core obligations across commands. Test the zero-width call, the constant-zero counterexample and the [half-divergent experiment](#the-distribution-contract). |
 | [QDTS clauses](#clauses-as-qdts-propositions) | Compare local, imported and specialized calls. Rename a binder, then change its binding. Preserve the first goal and reject stale evidence for the second. Reverse the guarded subtraction premises. Reject an omitted conjunct, a changed experiment and a proof for another provider. |
