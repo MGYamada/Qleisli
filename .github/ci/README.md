@@ -147,6 +147,10 @@ Select `product_version=0.3.6` explicitly. The separate
 requires approved criteria and an owner dispatch on protected main.
 Keep the signer, installer, protected trials and publication decisions
 separate from these checks.
+After reviewing the actual distribution and D12 materials, use the
+[v0.3.6 candidate procedure](../../release/v0.3.6-native-qualification.md)
+for the initial online and fresh offline trials and independent replay.
+The protected jobs accept the reviewed v0.3.6 inventory only.
 
 For v0.3.5, follow the [unsigned host rehearsals](../../release/v0.3.5-host-rehearsals.md).
 Select `product_version=0.3.5` and supply both the commit and the tree

@@ -39,14 +39,24 @@ def trial_version(report, snapshot=None):
         v035_pair.check_report(report, snapshot)
         return v035_pair.VERSION
     acquired = report.get("acquisition", {})
-    profiles = {"qleisli.v035-candidate-observation": ("candidate", ("initial", "replay")),
-                "qleisli.v035-public-observation": ("public", ("public_initial", "public_replay"))}
+    profiles = {"qleisli.v035-candidate-observation": ("0.3.5", "candidate", ("initial", "replay")),
+                "qleisli.v035-public-observation": ("0.3.5", "public", ("public_initial", "public_replay")),
+                "qleisli.v036-candidate-observation": ("0.3.6", "candidate", ("initial", "replay"))}
     if report.get("format") in profiles:
-        stage, phases = profiles[report["format"]]
-        require(acquired["product_version"] == "0.3.5" and acquired["stage"] == stage
+        version, stage, phases = profiles[report["format"]]
+        require(acquired["product_version"] == version and acquired["stage"] == stage
                 and acquired["route"] == "candidate" and report["phase"] in phases
                 and ("public" in report) == (stage == "public") and report["release_authority"] is False,
-                "unexpected v0.3.5 installation scope")
+                f"unexpected v{version} installation scope")
+        if version == "0.3.6":
+            replay = report["phase"] == "replay"
+            require(report.get("mode") in (("replay",) if replay else ("online", "fresh_offline"))
+                    and ("replay_sha256" in acquired) == replay
+                    and acquired["target"] == acquired["companion_target"] == report["target"],
+                    "wrong v0.3.6 candidate pass or target")
+            if snapshot is not None:
+                require(all(snapshot[k] == acquired[k] for k in ("product_version", "route", "target", "companion_target"))
+                        and snapshot["test_scope"]["stage"] == stage, "different v0.3.6 candidate snapshot")
         return acquired["product_version"]
     require(acquired.get("product_version", VERSION) == VERSION, "wrong installation profile")
     return VERSION
@@ -181,7 +191,7 @@ def child(work, expected, port, disconnected):
     else:
         retained = trial.run(work, report, snapshot, prefix)
         tools = work / "source-tools/bin"
-    if version == "0.3.5" or report["acquisition"]["stage"] == "installed":
+    if version in ("0.3.5", "0.3.6") or report["acquisition"]["stage"] == "installed":
         from check_packaged_qft import check as qft
         tests["book_qft"] = qft(prefix, {"qleisli": cli[1], "qleisli-kernel": checker[1]}, work / "book-qft")
     tests["companion_native"] = v034_tool_images.audit(work, report, tests, tools=tools)

@@ -23,12 +23,12 @@ import v034_native as native
 import v034_trial as trial
 from v034_transfer import digest, put, read
 import v035_candidate as candidate
-from v035_companion import GNU, TARGETS, VERSION, encode, pin
+from native_companion import GNU, TARGETS, encode, pin
 import v035_inputs as inputs
 import v035_public as public
 
 
-def observe(raw, expected, plan, snapshot, locks, files):
+def observe(raw, expected, plan, snapshot, locks, files, *, profile=inputs.V035):
     report = json_object(raw, "native observation")
     target, mode = expected["target"], expected["mode"]
     host = plan["hosts"][target]
@@ -46,18 +46,18 @@ def observe(raw, expected, plan, snapshot, locks, files):
             "wrong selected pass, isolation, project or refusal")
     tests = result["tests"]
     require(all(tests[name] for name in ("wide_compatibility", "matrices", "checker_selection", "companion_native"))
-            and tests["book_qft"]["product_version"] == VERSION
-            and report["package"] == native.upstream(target, version=VERSION), "incomplete installation evidence")
+            and tests["book_qft"]["product_version"] == profile.version
+            and report["package"] == native.upstream(target, version=profile.version), "incomplete installation evidence")
     if target != GNU:
         require(report["apple_team"] == host["apple_team"], "wrong installation team")
-    candidate.check_build(plan, report, locks)
+    candidate.check_build(plan, report, locks, profile=profile)
     legacy = report["legacy_receipt"]
     native.legacy_identity(target, legacy, Path(legacy["checker"]), report["legacy_sha256"])
     acquired = report["acquisition"]
-    native.bind_acquisition(acquired, report, target, mode, host, version=VERSION)
+    native.bind_acquisition(acquired, report, target, mode, host, version=profile.version)
     policy = json_object(base64.b64decode(host["documents"]["policy.json"], validate=True), "signed policy")
     revoked = json_object(files["revocations.json"], "revocations")
-    actual = dict(format="qleisli.v035-acquisition-input", version=1, product_version=VERSION,
+    actual = dict(format=f"qleisli.{profile.label}-acquisition-input", version=1, product_version=profile.version,
                   acquired_at=acquired["acquired_at"], policy_sha256=host["policy_sha256"],
                   expires_at=min(revoked["expires_at"], snapshot["expires_at"]),
                   revocations_as_of=revoked["issued_at"], **policy)
@@ -103,20 +103,20 @@ def request(files, observed, issued_at):
     return dict(kind="draft", issued_at=issued_at, **observed)
 
 
-def prepare(args, *, published=False):
-    stage = "public" if published else "candidate"
-    plan, _ = inputs.dispatch(read(args.plan, 48000), args.plan_sha256, args.controller, published=published)
+def prepare(args, *, published=False, profile=inputs.V035):
+    stage = profile.stage(published)
+    plan, _ = inputs.dispatch(read(args.plan, 48000), args.plan_sha256, args.controller, published=published, profile=profile)
     target = args.target
     host = plan["hosts"][target]
     require(host["authority_sha256"] == args.authority_sha256, "unexpected authority key")
-    snapshot = inputs.documents(plan, target, published=published)
+    snapshot = inputs.documents(plan, target, published=published, profile=profile)
     if published:
         raw = read(args.downloads, 16384)
         require(digest(raw) == args.downloads_sha256
                 and raw == encode(public.audit_record(plan, args.plan_sha256, args.run_id)),
                 "different seven-file download record")
         public.tag(plan["release"], plan["source"], remote=False)
-    pair = support_pin(hosted.git("show", f"{plan['source']}:{PIN}"), VERSION)
+    pair = support_pin(hosted.git("show", f"{plan['source']}:{PIN}"), profile.version)
     require(pair["commit"] == plan["companion"], "wrong source pair")
     files = {name: base64.b64decode(data, validate=True) for name, data in host["documents"].items()
              if name in ("snapshot.json", "compatibility.json", "revocations.json", "previous-replay.json", "issued.json")}
@@ -126,8 +126,8 @@ def prepare(args, *, published=False):
         raw = read(Path(path), 32 << 20)
         require(digest(raw) == sha, "changed observation")
         expected = candidate.context(plan, args.plan_sha256, target, mode, hosted.positive(args.run_id),
-                                     published=published)
-        observed[mode] = observe(raw, expected, plan, snapshot, pair["locks"], files)
+                                     published=published, profile=profile)
+        observed[mode] = observe(raw, expected, plan, snapshot, pair["locks"], files, profile=profile)
     require(set(observed) == set(host["modes"]), f"incomplete {stage} observations")
     review = request(files, observed, args.issued_at)
     fields = {k: snapshot[k] for k in ("product_version", "route", "target", "companion_target", "os_abi")}
@@ -138,7 +138,7 @@ def prepare(args, *, published=False):
     return files
 
 
-def main(*, published=False):
+def main(*, published=False, profile=inputs.V035):
     parser = argparse.ArgumentParser(description=__doc__)
     if published:
         parser.add_argument("--downloads", type=Path, required=True)
@@ -153,7 +153,7 @@ def main(*, published=False):
     parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args()
     os.umask(0o077)
-    files = prepare(args, published=published)
+    files = prepare(args, published=published, profile=profile)
     args.output.mkdir(mode=0o700)
     for name, raw in files.items():
         put(args.output / name, raw)

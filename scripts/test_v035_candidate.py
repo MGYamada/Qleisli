@@ -23,7 +23,7 @@ import v034_native as native
 from v034_transfer import digest, put
 import v034_trial as trial
 import v035_candidate as candidate
-from v035_companion import ARCHIVE, GNU, SUPPORT, TARGETS, TOOLS, VERSION, encode, identity, pin
+from v035_companion import ARCHIVE, GNU, TARGETS, TOOLS, VERSION, encode, identity, pin
 import v035_inputs as inputs
 import v035_public as public
 import v035_transfer as transfer
@@ -38,7 +38,7 @@ def dispatch(plan):
     return inputs.dispatch(raw, digest(raw), hosts.plan()["controller"])
 
 
-def measurement(plan):
+def measurement(plan, profile=inputs.V035):
     locks = {k: dict(original_lock_sha256=v, linked_lock_sha256=v) for k, v in hosts.LOCKS.items()}
     command = ["cargo", "build", "--frozen", "--release"]
     graphs = {name: dict(packages=1, sha256="sha256:" + sha) for name, sha in hosts.LOCKS.items()}
@@ -46,22 +46,27 @@ def measurement(plan):
                  target=GNU, locks=locks, support_crate=identity(b"support"), graphs=graphs,
                  rustc=f"release: 1.99.1\nhost: {GNU}", cargo="cargo 1.99.1 (test)",
                  commands=[[*command, "--bins"], [*command, "--example", "review_pair_trial"]],
-                 strip="none", remap_root="/qleisli-v035", executables={k: identity(k.encode()) for k in TOOLS},
+                 strip="none", remap_root=f"/qleisli-{profile.label}", executables={k: identity(k.encode()) for k in TOOLS},
                  companion_asset=identity(b"companion"), reviewer=identity(b"reviewer"))
     return build, dict(os="Ubuntu 24.04", architecture="x86_64", libc="2.39", baseline=pin(b"images"),
                        libraries=["libc"])
 
 
-class Candidate(unittest.TestCase):
+class TrialFixture:
+    profile = inputs.V035
+    verifier = current
+
     def setUp(self):
         fixture = self.fixture = fixtures.Acquisition()
-        fixture.verifier = current
+        fixture.verifier = self.verifier
         fixture.setUp()
         self.addCleanup(fixture.doCleanups)
         self.root = fixture.root.resolve()
         fixture.policy["time_source_id"] = fixture.snap["test_scope"]["time_source_id"] = clock.TIME_SOURCE
-        self.plan = dict(hosts.plan(), format="qleisli.v035-candidate-plan", phase="initial", hosts={})
-        self.build, self.platform = measurement(self.plan)
+        if self.profile.version == "0.3.6":
+            fixture.policy["max_offline_seconds"] = fixture.snap["test_scope"]["max_offline_seconds"] = 86_400
+        self.plan = dict(hosts.plan(), format=f"qleisli.{self.profile.label}-candidate-plan", phase="initial", hosts={})
+        self.build, self.platform = measurement(self.plan, self.profile)
         self.select()
 
     def select(self, replay=False):
@@ -83,6 +88,131 @@ class Candidate(unittest.TestCase):
             documents={name: base64.b64encode(p.read_bytes()).decode() for name, p in paths.items()})
         self.expected = digest(encode(inputs.selection(self.plan, GNU, f.snap)))
 
+    def observation(self, work, report, snapshot):
+        self.assertEqual(snapshot, install.snapshot_file(work, report))
+        self.assertEqual(install.trial_version(report), self.profile.version)
+        self.fixture.now.return_value = 140
+        control = trial.trial_control(report, "/prefix", "/tools", "/project/Qlirgo.toml")
+        mode, acquired = report["mode"], report["acquisition"]
+        run = {"replay": acquired["replay_sha256"]} if mode == "replay" else mode
+        receipt = self.fixture.receipt(acquired["stage"], run, 138, snapshot.get("candidate_id"))
+        receipt["environment_id"] = control["environment_id"]
+        files = {"/bin/" + k: v["sha256"] for k, v in snapshot["executables"].items()}
+        path = "/prefix/bin/qleisli-kernel"
+        qualification = dict(checker_path=path, checker_sha256=files["/bin/kernel"], route="candidate",
+                             verification_time=138, native_requests=1, upstream_target=GNU, companion_target=GNU,
+                             compatibility_sha256=snapshot["compatibility_id"], declared_rinfty_write_profile="wide_gmp",
+                             components=[dict(path=k, sha256=v) for k, v in files.items()],
+                             **{k: acquired[k] for k in ("snapshot_sha256", "revocations_sha256", "revocations_as_of")})
+        probes = [dict(name=k, status="ready", tool=dict(executable_sha256=files["/bin/" + k]))
+                  for k in ("qlilint", "qlifmt", "qlidoc")]
+        probes.append(dict(name="native_checker", status="ready"))
+        doctor = dict(qualification=qualification, checks=probes)
+        check = dict(qualification=qualification, input_id=receipt["qrate_input_id"], source_count=1,
+                     qleisli_check=dict(status="passed"), effective_std=dict(std=dict(content_id=pin(b"stdlib"))),
+                     native_decisions=dict(complete=True, count=1, requests_checked=1, checker_paths=[path]))
+        inner = dict(doctor=encode(doctor).decode(), check=encode(check).decode().rstrip())
+        receipt.update({k + "_sha256": pin(v.encode()) for k, v in inner.items()})
+        result = dict(**inner, receipt=encode(receipt).decode(), receipt_sha256=pin(encode(receipt)), trial_only=True,
+                      release_authority=False, control_sha256=pin(encode(control)))
+        tests = dict(wide_compatibility=True, matrices=True, checker_selection=True,
+                     companion_native=True, book_qft=dict(product_version=self.profile.version))
+        return dict(network="connected" if mode == "online" else "denied", selection=pin(encode(report)),
+                    tests=tests, control=control, project=trial.FIRST, installed=files, result=result,
+                    rejected=dict(doctor="pair_qualification", check="pair_qualification"))
+
+    def run_fixture(self, mode, args, published):
+        work = self.root / mode
+        work.mkdir(mode=0o700)
+        path = work / "product" / candidate.PIN
+        path.parent.mkdir(parents=True)
+        put(path, hosts.pairing(self.profile.version))
+        put(work / self.profile.support, b"support")
+        put(work / ARCHIVE, b"companion")
+        if published:
+            public.acquire(self.plan, GNU, work, args.plan_sha256, args.run_id, args.downloads_sha256)
+        else:
+            put(work / native.upstream(GNU, version=self.profile.version), b"upstream")
+        put(work / "scope.json", encode(dict(source_audit=dict(std_content_id=pin(b"stdlib")))))
+        policy, env, _ = prior.legacy_fixture(work)
+        env.update(GITHUB_RUN_ID=str(args.run_id), RUST_BIN="bin", PLAN_SHA256=args.plan_sha256)
+        self.fixture.now.return_value = 137
+        ref = dict(start=tick(136), end=tick(137), date="Thu, 01 Jan 1970 00:02:17 GMT", age=0,
+                   source_id=self.fixture.policy["time_source_id"])
+        with (patch.dict(os.environ, env), patch.object(inputs, "job", return_value=(GNU, mode, work)),
+              patch.object(candidate, "clean_candidate", return_value=hosts.SOURCE),
+              patch.object(candidate, "build", return_value=self.build),
+              patch.object(native, "platform_record", return_value=self.platform),
+              patch.object(native, "load_pins", return_value=policy),
+              patch.object(clock, "reference", return_value=ref), patch.object(clock, "sample", side_effect=[tick(138), tick(139)]),
+              patch.object(install, "launch", side_effect=self.observation)):
+            candidate.run(self.plan, published=published, profile=self.profile)
+        path = work / "observation.json"
+        args.observation.append((mode, path, digest(path.read_bytes())))
+        return policy
+
+    def review_fixture(self, *, published=False):
+        raw = encode(self.plan)
+        args = SimpleNamespace(run_id=23, plan=self.root / "plan.json", controller=self.plan["controller"],
+                               plan_sha256=digest(raw), target=GNU, authority_sha256=self.host["authority_sha256"],
+                               observation=[], issued_at=140 if "online" in self.host["modes"] else None)
+        put(args.plan, raw)
+        if published:
+            args.downloads = self.root / "downloads.json"
+            record = public.audit(self.plan, args.plan_sha256, args.run_id)
+            put(args.downloads, record)
+            args.downloads_sha256 = digest(record)
+        else:
+            self.enterContext(patch.dict(self.profile.selections, {GNU: self.expected}))
+        policies = {mode: self.run_fixture(mode, args, published) for mode in self.host["modes"]}
+        self.enterContext(patch.object(hosted, "git", return_value=hosts.pairing(self.profile.version)))
+        def check_legacy(target, receipt, checker, sha):
+            with patch.object(native, "load_pins", return_value=policies[checker.parents[2].name]):
+                return check(target, receipt, checker, sha)
+        check = native.legacy_identity
+        self.enterContext(patch.object(native, "legacy_identity", side_effect=check_legacy))
+        return args
+
+    def test_offline_review_preserves_exact_inner_bytes_and_checks_every_pass(self):
+        args = self.review_fixture()
+        files = review.prepare(args, profile=self.profile)
+        request = json.loads(files["review.json"])["review"]
+        self.assertEqual(request["kind"], "draft")
+        self.assertNotEqual(request["online"]["environment_id"], request["fresh_offline"]["environment_id"])
+        self.assertFalse(files["fresh-offline-check.json"].endswith(b"\n"))
+        self.assertTrue(files["online-doctor.json"].endswith(b"\n"))
+        for change in (dict(run_id=24), dict(issued_at=None), dict(observation=args.observation[:1]),
+                       dict(observation=args.observation * 2), dict(authority_sha256=pin(b"other"))):
+            with patch.dict(vars(args), change), self.assertRaises(ValueError):
+                review.prepare(args, profile=self.profile)
+        mode, path, sha = args.observation[1]
+        report = json.loads(path.read_bytes())
+        path.write_bytes(b"{}")
+        with self.assertRaisesRegex(ValueError, "changed observation"):
+            review.prepare(args, profile=self.profile)
+        for value, change in ((report["trial"], dict(network="connected")), (report["trial"]["result"], dict(check="{}")),
+                              (report, dict(release_authority=True)), (report["clock_finished"], tick(130)),
+                              (report["trial"]["control"], dict(environment_id=request["online"]["environment_id"]))):
+            with patch.dict(value, change), self.assertRaises(ValueError):
+                path.write_bytes(encode(report))
+                args.observation[1] = (mode, path, digest(path.read_bytes()))
+                review.prepare(args, profile=self.profile)
+
+    def test_replay_review_checks_third_environment_and_same_project(self):
+        self.select(replay=True)
+        args = self.review_fixture()
+        files = review.prepare(args, profile=self.profile)
+        request = json.loads(files["review.json"])["review"]
+        self.assertEqual(request["kind"], "replay")
+        self.assertEqual(request["issued_sha256"], pin(files["issued.json"]))
+        third = json.loads(files["replay-receipt.json"])
+        for change in (dict(environment_id=json.loads(files["issued.json"])["offline"]["environment_id"]),
+                       dict(qrate_input_id=pin(b"other")), dict(acquired_at=129)):
+            with self.assertRaises(ValueError):
+                review.request(files | {"replay-receipt.json": encode(third | change)}, request, None)
+
+
+class Candidate(TrialFixture, unittest.TestCase):
     def test_distinct_release_namespace_and_candidate_only(self):
         self.assertEqual(current.NAMESPACE, "qleisli-v035-acquisition")
         self.assertNotEqual(current.trial_subject(self.fixture.snap), previous.trial_subject(self.fixture.snap))
@@ -119,7 +249,7 @@ class Candidate(unittest.TestCase):
     def test_preflight_binds_environment_authority_before_artifact_access(self):
         plan, rows = dispatch(self.plan)
         scope = dict(companion=dict(tree=plan["companion_tree"]), source_audit=dict(std_content_id=pin(b"stdlib")))
-        with (patch.object(inputs.measure, "review", return_value=scope), patch.object(hosted, "fetch_support") as fetch,
+        with (patch.object(inputs.V035.measurement, "review", return_value=scope), patch.object(hosted, "fetch_support") as fetch,
               patch.object(inputs, "job", return_value=(GNU, "online", self.root)),
               patch.dict(os.environ, AUTHORITY_SHA256=pin(b"unreviewed")),
               patch.dict(inputs.SELECTIONS, {GNU: self.expected})):
@@ -205,129 +335,6 @@ class Candidate(unittest.TestCase):
             self.assertEqual(fetch(encode(record), b"encrypted"), dict(transfer=host["transfer_sha256"], recipient=recipient))
             cert.assert_called_with("public", recipient, before_signing=False)
         self.assertEqual((self.root / transfer.ENVELOPE).read_bytes(), b"encrypted")
-
-    def observation(self, work, report, snapshot):
-        self.assertEqual(snapshot, install.snapshot_file(work, report))
-        self.assertEqual(install.trial_version(report), VERSION)
-        self.fixture.now.return_value = 140
-        control = trial.trial_control(report, "/prefix", "/tools", "/project/Qlirgo.toml")
-        mode, acquired = report["mode"], report["acquisition"]
-        run = {"replay": acquired["replay_sha256"]} if mode == "replay" else mode
-        receipt = self.fixture.receipt(acquired["stage"], run, 138, snapshot.get("candidate_id"))
-        receipt["environment_id"] = control["environment_id"]
-        files = {"/bin/" + k: v["sha256"] for k, v in snapshot["executables"].items()}
-        path = "/prefix/bin/qleisli-kernel"
-        qualification = dict(checker_path=path, checker_sha256=files["/bin/kernel"], route="candidate",
-                             verification_time=138, native_requests=1, upstream_target=GNU, companion_target=GNU,
-                             compatibility_sha256=snapshot["compatibility_id"], declared_rinfty_write_profile="wide_gmp",
-                             components=[dict(path=k, sha256=v) for k, v in files.items()],
-                             **{k: acquired[k] for k in ("snapshot_sha256", "revocations_sha256", "revocations_as_of")})
-        probes = [dict(name=k, status="ready", tool=dict(executable_sha256=files["/bin/" + k]))
-                  for k in ("qlilint", "qlifmt", "qlidoc")]
-        probes.append(dict(name="native_checker", status="ready"))
-        doctor = dict(qualification=qualification, checks=probes)
-        check = dict(qualification=qualification, input_id=receipt["qrate_input_id"], source_count=1,
-                     qleisli_check=dict(status="passed"), effective_std=dict(std=dict(content_id=pin(b"stdlib"))),
-                     native_decisions=dict(complete=True, count=1, requests_checked=1, checker_paths=[path]))
-        inner = dict(doctor=encode(doctor).decode(), check=encode(check).decode().rstrip())
-        receipt.update({k + "_sha256": pin(v.encode()) for k, v in inner.items()})
-        result = dict(**inner, receipt=encode(receipt).decode(), receipt_sha256=pin(encode(receipt)), trial_only=True,
-                      release_authority=False, control_sha256=pin(encode(control)))
-        tests = dict(wide_compatibility=True, matrices=True, checker_selection=True,
-                     companion_native=True, book_qft=dict(product_version=VERSION))
-        return dict(network="connected" if mode == "online" else "denied", selection=pin(encode(report)),
-                    tests=tests, control=control, project=trial.FIRST, installed=files, result=result,
-                    rejected=dict(doctor="pair_qualification", check="pair_qualification"))
-
-    def run_fixture(self, mode, args, published):
-        work = self.root / mode
-        work.mkdir(mode=0o700)
-        path = work / "product" / candidate.PIN
-        path.parent.mkdir(parents=True)
-        put(path, hosts.pairing())
-        put(work / SUPPORT, b"support")
-        put(work / ARCHIVE, b"companion")
-        if published:
-            public.acquire(self.plan, GNU, work, args.plan_sha256, args.run_id, args.downloads_sha256)
-        else:
-            put(work / native.upstream(GNU, version=VERSION), b"upstream")
-        put(work / "scope.json", encode(dict(source_audit=dict(std_content_id=pin(b"stdlib")))))
-        policy, env, _ = prior.legacy_fixture(work)
-        env.update(GITHUB_RUN_ID=str(args.run_id), RUST_BIN="bin", PLAN_SHA256=args.plan_sha256)
-        self.fixture.now.return_value = 137
-        ref = dict(start=tick(136), end=tick(137), date="Thu, 01 Jan 1970 00:02:17 GMT", age=0,
-                   source_id=self.fixture.policy["time_source_id"])
-        with (patch.dict(os.environ, env), patch.object(inputs, "job", return_value=(GNU, mode, work)),
-              patch.object(candidate, "clean_candidate", return_value=hosts.SOURCE),
-              patch.object(candidate, "build", return_value=self.build),
-              patch.object(native, "platform_record", return_value=self.platform),
-              patch.object(native, "load_pins", return_value=policy),
-              patch.object(clock, "reference", return_value=ref), patch.object(clock, "sample", side_effect=[tick(138), tick(139)]),
-              patch.object(install, "launch", side_effect=self.observation)):
-            candidate.run(self.plan, published=published)
-        path = work / "observation.json"
-        args.observation.append((mode, path, digest(path.read_bytes())))
-        return policy
-
-    def review_fixture(self, *, published=False):
-        raw = encode(self.plan)
-        args = SimpleNamespace(run_id=23, plan=self.root / "plan.json", controller=self.plan["controller"],
-                               plan_sha256=digest(raw), target=GNU, authority_sha256=self.host["authority_sha256"],
-                               observation=[], issued_at=140 if "online" in self.host["modes"] else None)
-        put(args.plan, raw)
-        if published:
-            args.downloads = self.root / "downloads.json"
-            record = public.audit(self.plan, args.plan_sha256, args.run_id)
-            put(args.downloads, record)
-            args.downloads_sha256 = digest(record)
-        else:
-            self.enterContext(patch.dict(inputs.SELECTIONS, {GNU: self.expected}))
-        policies = {mode: self.run_fixture(mode, args, published) for mode in self.host["modes"]}
-        self.enterContext(patch.object(hosted, "git", return_value=hosts.pairing()))
-        def check_legacy(target, receipt, checker, sha):
-            with patch.object(native, "load_pins", return_value=policies[checker.parents[2].name]):
-                return check(target, receipt, checker, sha)
-        check = native.legacy_identity
-        self.enterContext(patch.object(native, "legacy_identity", side_effect=check_legacy))
-        return args
-
-    def test_offline_review_preserves_exact_inner_bytes_and_checks_every_pass(self):
-        args = self.review_fixture()
-        files = review.prepare(args)
-        request = json.loads(files["review.json"])["review"]
-        self.assertEqual(request["kind"], "draft")
-        self.assertNotEqual(request["online"]["environment_id"], request["fresh_offline"]["environment_id"])
-        self.assertFalse(files["fresh-offline-check.json"].endswith(b"\n"))
-        self.assertTrue(files["online-doctor.json"].endswith(b"\n"))
-        for change in (dict(run_id=24), dict(issued_at=None), dict(observation=args.observation[:1]),
-                       dict(observation=args.observation * 2), dict(authority_sha256=pin(b"other"))):
-            with patch.dict(vars(args), change), self.assertRaises(ValueError):
-                review.prepare(args)
-        mode, path, sha = args.observation[1]
-        report = json.loads(path.read_bytes())
-        path.write_bytes(b"{}")
-        with self.assertRaisesRegex(ValueError, "changed observation"):
-            review.prepare(args)
-        for value, change in ((report["trial"], dict(network="connected")), (report["trial"]["result"], dict(check="{}")),
-                              (report, dict(release_authority=True)), (report["clock_finished"], tick(130)),
-                              (report["trial"]["control"], dict(environment_id=request["online"]["environment_id"]))):
-            with patch.dict(value, change), self.assertRaises(ValueError):
-                path.write_bytes(encode(report))
-                args.observation[1] = (mode, path, digest(path.read_bytes()))
-                review.prepare(args)
-
-    def test_replay_review_checks_third_environment_and_same_project(self):
-        self.select(replay=True)
-        args = self.review_fixture()
-        files = review.prepare(args)
-        request = json.loads(files["review.json"])["review"]
-        self.assertEqual(request["kind"], "replay")
-        self.assertEqual(request["issued_sha256"], pin(files["issued.json"]))
-        third = json.loads(files["replay-receipt.json"])
-        for change in (dict(environment_id=json.loads(files["issued.json"])["offline"]["environment_id"]),
-                       dict(qrate_input_id=pin(b"other")), dict(acquired_at=129)):
-            with self.assertRaises(ValueError):
-                review.request(files | {"replay-receipt.json": encode(third | change)}, request, None)
 
 
 class Workflow(unittest.TestCase):

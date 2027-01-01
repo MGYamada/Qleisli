@@ -1,4 +1,7 @@
-"""Review a protected v0.3.5 plan against the calling workflow's explicit stage.
+"""Check native trial inputs against the release and stage chosen by the entry point.
+
+The v0.3.5 candidate and public entry points retain their original profile.
+The v0.3.6 entry point supplies its own measurements and reviewed installations.
 
 Copyright 2026 Qleisli Project Contributors. SPDX-License-Identifier: Apache-2.0
 """
@@ -6,6 +9,7 @@ import os
 from pathlib import Path
 import tempfile
 from types import SimpleNamespace
+from typing import NamedTuple
 
 from check_ratification_packet import exact_keys, json_object
 from check_release_ready import SHA, require
@@ -14,7 +18,8 @@ import v034_inputs as hosted
 import v034_native as native
 from v034_public import PHASES
 from v034_transfer import digest, put
-from v035_companion import GNU, SUPPORT, TARGETS, VERSION, encode, native_host, pin
+from native_companion import GNU, TARGETS, encode, native_host, pin
+from native_measurement import PLAN, Measurement, check_selection as check_plan
 import v035_measure as measure
 import v035_public as public
 import v035_transfer as transfer
@@ -30,17 +35,43 @@ SELECTIONS = {
 }
 
 
-def dispatch(raw, expected, controller, *, published=False):
-    stage = "public" if published else "candidate"
+class Profile(NamedTuple):
+    """The workflow code supplies this choice. No plan field may select its own verifier."""
+
+    measurement: Measurement
+    selections: dict
+
+    @property
+    def version(self):
+        return self.measurement.version
+
+    @property
+    def label(self):
+        return self.measurement.label
+
+    @property
+    def support(self):
+        return f"qleisli-tooling-{self.version}.crate"
+
+    def stage(self, published):
+        require(not published or self.version == "0.3.5", "only v0.3.5 has a reviewed public selection")
+        return "public" if published else "candidate"
+
+
+V035 = Profile(measure.PROFILE, SELECTIONS)
+
+
+def dispatch(raw, expected, controller, *, published=False, profile=V035):
+    stage = profile.stage(published)
     modes = PHASES if published else MODES
     require(len(raw) <= 48000 and digest(raw) == expected, f"unexpected {stage} plan")
     plan = json_object(raw, f"{stage} plan")
-    exact_keys(plan, measure.PLAN | {"hosts"} | ({"release"} if published else set()), f"{stage} inputs")
+    exact_keys(plan, PLAN | {"hosts"} | ({"release"} if published else set()), f"{stage} inputs")
     if published:
         public.decision(plan["release"])
-    measure.check_selection(plan, controller)
+    check_plan(plan, controller)
     phase = plan["phase"]
-    require(plan["format"] == f"qleisli.v035-{stage}-plan" and phase in modes
+    require(plan["format"] == f"qleisli.{profile.label}-{stage}-plan" and phase in modes
             and type(plan["hosts"]) is dict and 0 < len(plan["hosts"]) <= len(TARGETS),
             f"expected initial or replay {stage} trials")
     rows = []
@@ -63,22 +94,22 @@ def selection(plan, target, snapshot):
     return inputs
 
 
-def check_selection(plan, target, snapshot):
-    require(digest(encode(selection(plan, target, snapshot))) == SELECTIONS[target],
+def check_selection(plan, target, snapshot, *, profile=V035):
+    require(digest(encode(selection(plan, target, snapshot))) == profile.selections[target],
             "changed candidate inventory, measurements or transfer")
 
 
-def documents(plan, target, *, published=False):
+def documents(plan, target, *, published=False, profile=V035):
     """Check signature, clock policy, expiry and revocations before scheduling or fetching."""
     host = plan["hosts"][target]
-    stage = "public" if published else "candidate"
+    stage = profile.stage(published)
     require(plan["phase"] in (PHASES if published else MODES), "wrong verification stage")
     replay = plan["phase"] in ("replay", "public_replay")
     with tempfile.TemporaryDirectory() as tmp:
         root = native.record_inputs(Path(tmp), host, replay, published=published)
         args = SimpleNamespace(records=root, policy=root / "policy.json", policy_sha256=host["policy_sha256"],
                                key=root / "authority.pub", signature=root / "policy.sig")
-        policy, snapshot, revocations, _ = signed_inputs(args, version=VERSION, published=published)
+        policy, snapshot, revocations, _ = signed_inputs(args, version=profile.version, published=published)
         if published:
             prior = json_object((root / "previous-replay.json").read_bytes(), "candidate replay")
             require(revocations["issued_at"] > prior["revocations_as_of"]
@@ -94,13 +125,13 @@ def documents(plan, target, *, published=False):
     if published:
         public.check_selection(plan, target, snapshot)
     else:
-        check_selection(plan, target, snapshot)
+        check_selection(plan, target, snapshot, profile=profile)
     return snapshot
 
 
-def installer(plan, scope, target, work, snapshot):
+def installer(plan, scope, target, work, snapshot, *, profile=V035):
     host = plan["hosts"][target]
-    filename = native.upstream(target, version=VERSION)
+    filename = native.upstream(target, version=profile.version)
     package = snapshot["upstream_asset"]
     if target == GNU:
         spec = scope["distribution"]["unsigned_rehearsals"][GNU]
@@ -121,7 +152,7 @@ def installer(plan, scope, target, work, snapshot):
     require(digest(raw) == host["transfer_sha256"], "unreviewed verification transfer")
     record = json_object(raw, "verification transfer")
     recipient = record["recipient_der_sha256"]
-    expected = dict(format="qleisli.v035-verification-transfer", version=1, source_commit=plan["source"],
+    expected = dict(format=f"qleisli.{profile.label}-verification-transfer", version=1, source_commit=plan["source"],
                     target=target, filename=filename, recipient_der_sha256=recipient,
                     archive=dict(size=package["bytes"], sha256=package["sha256"].removeprefix("sha256:")),
                     retention_sha256=record["retention_sha256"], cms_sha256=record["cms_sha256"])
@@ -129,15 +160,16 @@ def installer(plan, scope, target, work, snapshot):
             and SHA.fullmatch(record["cms_sha256"]) and record["retention_sha256"] != record["cms_sha256"],
             "wrong installer or transfer scope")
     transfer.certificate(os.environ["VERIFICATION_DER_BASE64"], recipient, before_signing=False)
-    data = hosted.download(host["envelope"], workflow, signed, f"verification-v035-{target}-{run}-1", transfer.ENVELOPE)
+    envelope = f"qualification-{profile.label}.cms"
+    data = hosted.download(host["envelope"], workflow, signed, f"verification-{profile.label}-{target}-{run}-1", envelope)
     require(digest(data) == record["cms_sha256"], "wrong encrypted verification copy")
     put(work / "transfer.json", raw)
-    put(work / transfer.ENVELOPE, data)
+    put(work / envelope, data)
     return dict(transfer=digest(raw), recipient=recipient)
 
 
-def protected(*, published=False):
-    plan, rows = dispatch(*hosted.protected_dispatch(), published=published)
+def protected(*, published=False, profile=V035):
+    plan, rows = dispatch(*hosted.protected_dispatch(), published=published, profile=profile)
     require(os.environ["GITHUB_TRIGGERING_ACTOR"] == os.environ["GITHUB_ACTOR"], "unexpected triggering actor")
     return plan, rows
 
@@ -149,8 +181,9 @@ def job(plan):
     return target, mode, Path(os.environ["MEASURE"])
 
 
-def prepare(action, plan, rows, *, published=False):
-    scope = measure.review(plan)
+def prepare(action, plan, rows, *, published=False, profile=V035):
+    profile.stage(published)
+    scope = profile.measurement.review(plan)
     if published:
         head = hosted.api("/git/ref/heads/main")
         require(head["ref"] == "refs/heads/main" and head["object"]["type"] == "commit"
@@ -160,16 +193,16 @@ def prepare(action, plan, rows, *, published=False):
     require(scope["companion"]["tree"] == plan["companion_tree"], "unapproved companion tree")
     if action == "plan":
         for target in plan["hosts"]:
-            documents(plan, target, published=published)
+            documents(plan, target, published=published, profile=profile)
         return dict(source=plan["source"], companion=plan["companion"], matrix=encode(dict(include=rows)).decode().strip())
     require(action == "fetch", "unsupported native action")
     target, _, work = job(plan)
     require(os.environ["AUTHORITY_SHA256"] == plan["hosts"][target]["authority_sha256"],
             "acquisition key differs from the independent environment pin")
-    snapshot = documents(plan, target, published=published)
+    snapshot = documents(plan, target, published=published, profile=profile)
     require(snapshot["std_content_id"] == scope["source_audit"]["std_content_id"], "wrong standard library")
-    hosted.fetch_support(plan, work, SUPPORT)
+    hosted.fetch_support(plan, work, profile.support)
     put(work / "scope.json", encode(scope))
     if published:
         return {}
-    return installer(plan, scope, target, work, snapshot)
+    return installer(plan, scope, target, work, snapshot, profile=profile)

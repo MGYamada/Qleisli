@@ -306,7 +306,7 @@ class PublicTrial(ReleaseFixture):
         def execute(action):
             return workflow.execute(action, plan, rows, sha, run)
 
-        with (patch.object(inputs.measure, "review", return_value=scope), patch.object(hosted, "api", return_value=head),
+        with (patch.object(inputs.V035.measurement, "review", return_value=scope), patch.object(hosted, "api", return_value=head),
               patch.object(inputs, "job", return_value=(GNU, "online", self.f.root)),
               patch.object(inputs, "installer", side_effect=AssertionError("transfer")),
               patch.object(hosted, "fetch_support") as support,
