@@ -26,7 +26,7 @@ from rehearse_macos_pkg import CHECKER, CLI, GMP, INSTALLER_ENV, TARGETS, first_
 
 # An unsigned probe must never enable another signing or installation profile.
 SIGNING_VERSIONS = ("0.3.2", "0.3.3", "0.3.4")
-DISTRIBUTION_VERSIONS = (*SIGNING_VERSIONS, "0.3.5")
+DISTRIBUTION_VERSIONS = (*SIGNING_VERSIONS, "0.3.5", "0.3.6")
 
 
 def require_team(team):

@@ -6,6 +6,10 @@ development milestones from the scope of their evidence.
 
 ## Unreleased
 
+- Require the [v0.3.6 Mac distribution review](release/v0.3.6-distribution.md)
+  to match both unsigned inputs, the exact owner approval and a separate
+  verification recipient. Keep release signing manual for each target.
+
 ## 0.3.6 — 2027-01-01
 
 - Prepare the compiler, native checker, tooling library and matching

@@ -266,9 +266,10 @@ class InstallationTests(unittest.TestCase):
         self.product["component"]["version"] = "0.3.4"
         self.product["install_location"] = "/Library/Qleisli-Rehearsal/0.3.4"
         self.check_installation()
-        self.product["component"]["version"] = "0.3.5"
-        with self.assertRaisesRegex(PacketError, "unreviewed wide-phase"):
-            self.check_installation()
+        for version in ("0.3.5", "0.3.6"):
+            self.product["component"]["version"] = version
+            with self.assertRaisesRegex(PacketError, "unreviewed wide-phase"):
+                self.check_installation()
 
     def test_distribution_requires_its_own_prefix_and_both_controls(self):
         self.args.install_rehearsal = False
@@ -294,14 +295,14 @@ class InstallationTests(unittest.TestCase):
                 self.check_installation()
             self.product["install_location"] = "/Library/Qleisli/0.3.3"
             self.check_installation()
-            for version in ("0.3.4", "0.3.5"):
+            for version in ("0.3.4", "0.3.5", "0.3.6"):
                 self.args.distribution_version = version
                 self.product["component"]["version"] = version
                 with self.assertRaisesRegex(PacketError, "distribution component"):
                     self.check_installation()
                 self.product["install_location"] = f"/Library/Qleisli/{version}"
                 self.check_installation()
-            self.args.distribution_version = self.product["component"]["version"] = "0.3.6"
+            self.args.distribution_version = self.product["component"]["version"] = "0.3.7"
             with self.assertRaisesRegex(PacketError, "unreviewed wide-phase"):
                 self.check_installation()
 
