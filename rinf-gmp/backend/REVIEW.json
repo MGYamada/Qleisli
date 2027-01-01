@@ -39,6 +39,6 @@
     "rinf-gmp/backend/src/lib.rs": "881ec0144f109ca784597bbf6fddfa3c8597150e9e144c9921cb14931e2dde39",
     "rinf-gmp/backend/mpz.c": "c5a96f79c2af16f129e511fa09c8a32de8780f8fc90a1e6552efe740999db664",
     "rinf-gmp/backend/build.rs": "7ece0a468de53e58303804fa03b503274917408d75e8f27b76a49bf83861460c",
-    "rinf-gmp/backend/Cargo.toml": "3b031222ddd011753d9efb9c681bd9ab3e74b512cafb817f6411e244d470d892"
+    "rinf-gmp/backend/Cargo.toml": "f314c63e1a15992d79e081f368ca8187dd95d0fd347eb5ca475de764f795e586"
   }
 }
