@@ -594,7 +594,7 @@ printf 'unreviewed archive' > "$2"
 
     def test_only_a_pinned_tag_build_is_cached_by_its_digest(self):
         legacy = action('legacy-kernel')
-        cache = 'actions/cache/{}@0057852bfaa89a56745cba8c7296529d2fc39830 # v4'
+        cache = 'actions/cache/{}@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0'
         order = ['python3 scripts/legacy_kernel.py --target "$LEGACY_TARGET" --plan',
                  "      if: steps.plan.outputs.cache-key != ''\n", cache.format('restore'),
                  '${LEGACY_CACHED:+--cached "$LEGACY_CACHED"}',
