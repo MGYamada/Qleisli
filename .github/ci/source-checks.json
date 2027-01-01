@@ -115,6 +115,10 @@
         ],
         [
           "python3",
+          "scripts/test_v036_candidate.py"
+        ],
+        [
+          "python3",
           "scripts/test_v036_review.py"
         ],
         [

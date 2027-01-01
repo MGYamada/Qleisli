@@ -6,6 +6,11 @@ development milestones from the scope of their evidence.
 
 ## Unreleased
 
+- Check the [v0.3.6 candidate](release/v0.3.6-native-qualification.md)
+  against both original builds, the selected packages and signed
+  acquisition records on fresh native hosts. Keep trial issuance,
+  replay and release decisions separate.
+
 - Require the [v0.3.6 Mac distribution review](release/v0.3.6-distribution.md)
   to match both unsigned inputs, the exact owner approval and a separate
   verification recipient. Keep release signing manual for each target.
