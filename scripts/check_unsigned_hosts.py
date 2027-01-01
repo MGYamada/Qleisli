@@ -27,6 +27,7 @@ from check_sparse_matrix_cutover import FIXTURE, SPARSE_FIXTURE
 from macos_distribution import TARGETS as MACS, unsigned_inputs
 from rehearse_macos_pkg import CHECKER, CLI, GMP_LICENSES
 import rehearse_source_companion as companion
+import rust_notices
 from stage_github_macos_signing_input import MAX_COMPONENT
 from stage_qlirgo_support import support_files, verify_package
 from v034_inputs import artifact
@@ -129,6 +130,8 @@ def package(read, target, source, pair_sha, mac, images, version):
             "missing first-use decisions")
     notices |= {"Qleisli/LICENSE", "Qleisli/NOTICE", *("GMP/" + item for item in GMP_LICENSES)}
     expected = {CLI, CHECKER, *("share/licenses/" + item for item in notices)}
+    if version == "0.3.6":
+        expected.add(rust_notices.PAYLOAD)
     require(set(files) == expected, "unexpected payload inventory")
     for path, info in files.items():
         mode = 0o755 if path in (CLI, CHECKER) else 0o644
@@ -140,6 +143,11 @@ def package(read, target, source, pair_sha, mac, images, version):
     for item in ("LICENSE", "NOTICE"):
         require(files["share/licenses/Qleisli/" + item]["sha256"] == digest(read_file(ROOT, item)),
                 "changed Qleisli legal text")
+    if version == "0.3.6":
+        data_notices = read_file(ROOT, rust_notices.SOURCE)
+        entry = files[rust_notices.PAYLOAD]
+        require(rust_notices.matches(ROOT, data_notices) and entry["size"] == len(data_notices)
+                and entry["sha256"] == digest(data_notices), "missing or changed Rust dependency notices")
     if linux:
         linux_payload(data, prefix, files)
     return dict(name=name, **archive)
