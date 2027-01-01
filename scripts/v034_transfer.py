@@ -79,7 +79,7 @@ def seal(work, source, target, owner, pin):
 
 def seal_verified(work, source, target, owner, pin, pem, version):
     """Seal the verified owner's exact installer under a separately validated public certificate."""
-    require(version in ("0.3.4", "0.3.5"), "unsupported transfer version")
+    require(version in ("0.3.4", "0.3.5", "0.3.6"), "unsupported transfer version")
     profile = "v" + version.replace(".", "")
     records = work / "receipts"
 
@@ -112,7 +112,7 @@ def open_transfer(package, output, expected, key):
 
 
 def open_verified(package, output, expected, key, version, pin, pem):
-    require(version in ("0.3.4", "0.3.5"), "unsupported transfer version")
+    require(version in ("0.3.4", "0.3.5", "0.3.6"), "unsupported transfer version")
     profile = "v" + version.replace(".", "")
     require(package.name == f"qualification-{profile}.cms" and not output.exists() and not output.is_symlink(),
             "invalid transfer path")

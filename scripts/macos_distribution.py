@@ -11,6 +11,7 @@ import tomllib
 import check_v033_requirements as criteria
 import check_v034_requirements as v034
 import check_v035_requirements as v035
+import check_v036_requirements as v036
 import v032_distribution as previous
 from check_ratification_packet import ROOT, exact_keys, json_object, read_file
 from check_release_ready import COMMIT, SHA, digest, git, require, resolve_requirements_commit
@@ -19,9 +20,9 @@ from stable_readiness import positive_id
 from stage_github_macos_signing_input import MAX_COMPONENT
 
 VERSION = criteria.PRODUCT_VERSION
-PROFILES = {item.PRODUCT_VERSION: item for item in (criteria, v034, v035)}
+PROFILES = {item.PRODUCT_VERSION: item for item in (criteria, v034, v035, v036)}
 # Unsigned file comparison cannot opt a release into protected distribution.
-UNSIGNED_VERSIONS = (*PROFILES, "0.3.6")
+UNSIGNED_VERSIONS = tuple(PROFILES)
 PREFIX = previous.PREFIX
 SELECTED = ("source_commit", "target", "run_id", "attempt", "artifact_id", "artifact")
 
@@ -106,17 +107,17 @@ def preflight(selection, approval_commit, *, root=ROOT, api=None):
     binding = dict(path=inputs, sha256=digest(raw))
     require(raw == reviewed and requirements["scope"].get("macos_inputs") == binding,
             f"Mac inputs differ from the v{version} requirements")
-    if version == v035.PRODUCT_VERSION:
+    if version in (v035.PRODUCT_VERSION, v036.PRODUCT_VERSION):
         # The reviewed sequence is C -> R -> A. Later controllers also contain the
         # same approval file, but are not the commit recording that decision.
         for commit, parent in ((base, source), (approval_commit, base)):
             parents = git(root, "--no-replace-objects", "rev-parse", f"{commit}^@").decode().splitlines()
-            require(parents == [parent], "expected the original v0.3.5 criteria and approval commits")
+            require(parents == [parent], f"expected the original v{version} criteria and approval commits")
         check_rehearsals(records, requirements["scope"])
         for commit, path in ((base, profile.REQUIREMENTS), (base, profile.REVIEW),
                              (approval_commit, profile.APPROVAL)):
             require(read_file(root, path) == git(root, "--no-replace-objects", "show", f"{commit}:{path}"),
-                    "controller differs from the approved v0.3.5 records")
+                    f"controller differs from the approved v{version} records")
     result = profile.check(root, base, approval_commit, candidate=source, api=api)
     require(result["source_tree"] == record["source_tree"], "unsigned source tree mismatch")
     return result | dict(macos_inputs=binding, target=selection["target"], artifact_id=selection["artifact_id"])

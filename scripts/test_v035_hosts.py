@@ -119,8 +119,9 @@ class HostSource(unittest.TestCase):
             with self.assertRaises(ValueError):
                 mac.signing_input(records[target])
             self.assertNotEqual(mac.component(target, VERSION)[1], records[target]["install_location"])
+            self.assertEqual(mac.component(target, "0.3.6")[1], "/Library/Qleisli/0.3.6")
             with self.assertRaises(ValueError):
-                mac.component(target, "0.3.6")
+                mac.component(target, "0.3.7")
 
     def test_recorded_refusals_require_unchanged_executables(self):
         with tempfile.TemporaryDirectory() as tmp:

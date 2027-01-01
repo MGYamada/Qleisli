@@ -108,7 +108,7 @@ class DistributionInputs(unittest.TestCase):
         fixed = ["notarize_macos_package.py", "verify-installed", "--offline-first-use",
                  "--legacy-kernel", "legacy", "--archive", "stapled-distribution.pkg", "--sha256", "a" * 64,
                  "--team", "TESTTEAM01", "--target", "aarch64-apple-darwin", "--minimum-macos", "15.0"]
-        for version in (None, "0.3.2", "0.3.3", "0.3.4", "0.3.5"):
+        for version in (None, "0.3.2", "0.3.3", "0.3.4", "0.3.5", "0.3.6"):
             argv = fixed + ["--install-distribution"]
             if version:
                 argv.extend(["--distribution-version", version])
@@ -167,7 +167,7 @@ class ReviewedInputs(unittest.TestCase):
         self.scope = dict(source_tree=tree, support_pair=support_pin(pin, self.version),
                           macos_inputs=dict(path=self.input_path, sha256=digest(self.inputs)),
                           review=dict(path=self.profile.REVIEW, sha256=digest(text)))
-        if self.version == "0.3.5":
+        if self.version in ("0.3.5", "0.3.6"):
             self.scope["distribution"] = dict(unsigned_rehearsals={
                 target: dict(run_id=int(item["run_id"]), attempt=1, artifact_id=item["artifact_id"],
                              zip_sha256=item["artifact"]["sha256"],
@@ -232,10 +232,11 @@ class ReviewedInputs034(ReviewedInputs):
 class ReviewedInputs035(ReviewedInputs034):
     version = "0.3.5"
     label = "v035"
+    previous = "0.3.4"
 
     def test_later_controller_with_identical_bytes_is_not_the_approval_commit(self):
         controller = self.commit({"controller.txt": b"later controller\n"})
-        with self.assertRaisesRegex(PacketError, "original v0.3.5"):
+        with self.assertRaisesRegex(PacketError, f"original v{self.version}"):
             dist.preflight(self.selected[0], controller, root=self.root, api=self.fail)
         for item in self.selected:
             result = dist.preflight(item, self.approval, root=self.root, api=lambda _: encoded(self.comment))
@@ -263,11 +264,17 @@ class ReviewedInputs035(ReviewedInputs034):
         with patch.object(dist, "read_file", return_value=self.inputs):
             for target, entry in self.rows.items():
                 with self.assertRaises(PacketError):
-                    dist.signing_input(entry | {"product_version": "0.3.4"})
+                    dist.signing_input(entry | {"product_version": self.previous})
                 product = dist.signing_input(entry)
                 product["component"] = dict(version=self.version, identifier=product["identifier"])
                 with self.assertRaises(PacketError):
-                    dist.check_product(product | {"install_location": "/Library/Qleisli/0.3.4"}, target, self.version)
+                    dist.check_product(product | {"install_location": f"/Library/Qleisli/{self.previous}"}, target, self.version)
+
+
+class ReviewedInputs036(ReviewedInputs035):
+    version = "0.3.6"
+    label = "v036"
+    previous = "0.3.5"
 
 
 if __name__ == "__main__":

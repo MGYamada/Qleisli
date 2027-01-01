@@ -9,7 +9,7 @@ on:
         type: boolean
         default: false
       requirements_approval:
-        description: Exact approval commit for a v0.3.3 through v0.3.5 distribution candidate. Leave empty for v0.3.2 and rehearsals.
+        description: Exact approval commit for a v0.3.3 through v0.3.6 distribution candidate. Leave empty for v0.3.2 and rehearsals.
         type: string
         required: false
         default: ''
@@ -44,7 +44,7 @@ on:
         required: false
         default: ''
       qualification_certificate_sha256:
-        description: Verification certificate DER SHA-256. Required for v0.3.5, optional for v0.3.4. Separate owner retention required.
+        description: Verification certificate DER SHA-256. Required for v0.3.5 and v0.3.6, optional for v0.3.4. Separate owner retention required.
         type: string
         required: false
         default: ''
@@ -96,7 +96,7 @@ jobs:
           [[ "$SOURCE" =~ ^[0-9a-f]{40}$ ]]
           git merge-base --is-ancestor "$SOURCE" "$GITHUB_SHA"
           transfer="$(python3 -I -B scripts/v035_transfer.py route)"
-          if [[ "$transfer" = v035 ]]; then
+          if [[ "$transfer" = v035 || "$transfer" = v036 ]]; then
             test "$GITHUB_TRIGGERING_ACTOR" = "$GITHUB_REPOSITORY_OWNER"
           fi
           set --
@@ -180,12 +180,14 @@ jobs:
         env:
           SOURCE_COMMIT: ${{ inputs.source_commit }}
           TARGET: ${{ inputs.target }}
-          VERIFICATION_DER_BASE64: ${{ vars.QLEISLI_V035_VERIFICATION_DER_BASE64 }}
+          VERIFICATION_DER_BASE64: >-
+            ${{ needs.select-unsigned.outputs.transfer == 'v036' && vars.QLEISLI_V036_VERIFICATION_DER_BASE64 ||
+                needs.select-unsigned.outputs.transfer == 'v035' && vars.QLEISLI_V035_VERIFICATION_DER_BASE64 || '' }}
         run: |
           work="$RUNNER_TEMP/macos-signed-rehearsal"
           case "$TRANSFER_PROFILE" in
             v034) python3 -I -B scripts/v034_transfer.py check --work "$work" ;;
-            v035) python3 -I -B scripts/v035_transfer.py check --work "$work" ;;
+            v035|v036) python3 -I -B scripts/v035_transfer.py check --work "$work" ;;
             *) exit 1 ;;
           esac
       - name: Sign the exact checker
@@ -282,12 +284,14 @@ jobs:
         env:
           SOURCE_COMMIT: ${{ inputs.source_commit }}
           TARGET: ${{ inputs.target }}
-          VERIFICATION_DER_BASE64: ${{ vars.QLEISLI_V035_VERIFICATION_DER_BASE64 }}
+          VERIFICATION_DER_BASE64: >-
+            ${{ needs.select-unsigned.outputs.transfer == 'v036' && vars.QLEISLI_V036_VERIFICATION_DER_BASE64 ||
+                needs.select-unsigned.outputs.transfer == 'v035' && vars.QLEISLI_V035_VERIFICATION_DER_BASE64 || '' }}
         run: |
           work="$RUNNER_TEMP/macos-signed-rehearsal"
           case "$TRANSFER_PROFILE" in
             v034) python3 -I -B scripts/v034_transfer.py seal --work "$work" ;;
-            v035) python3 -I -B scripts/v035_transfer.py seal --work "$work" ;;
+            v035|v036) python3 -I -B scripts/v035_transfer.py seal --work "$work" ;;
             *) exit 1 ;;
           esac
       - name: Retain only the encrypted verification copy

@@ -113,7 +113,7 @@ def main():
         allowed = DISTRIBUTION_VERSIONS if distribution == "true" else SIGNING_VERSIONS
         require(selection["product_version"] in allowed, "unsupported signing product version")
         if distribution == "true":
-            if selection["product_version"] == "0.3.5":
+            if selection["product_version"] in ("0.3.5", "0.3.6"):
                 from v035_transfer import require_prepared
                 require_prepared(args.work, selection, os.environ)
             selection = signing_input(selection)

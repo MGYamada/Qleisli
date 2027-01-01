@@ -465,14 +465,19 @@ cp "$FIXTURE" "$2"
         self.assertIn("default: ''", triggers.split('      qualification_certificate_sha256:\n')[1])
         self.assertNotIn('QLEISLI_V034_TRANSFER_KEY', workflow)
         self.assertNotIn('QLEISLI_V035_TRANSFER_KEY', workflow)
+        self.assertNotIn('QLEISLI_V036_TRANSFER_KEY', workflow)
         self.assertNotIn('VERIFICATION_DER_BASE64', preflight)
         self.assertIn('v035_transfer.py route', preflight)
+        self.assertIn('if [[ "$transfer" = v035 || "$transfer" = v036 ]]; then', preflight)
         self.assertIn('test "$GITHUB_TRIGGERING_ACTOR" = "$GITHUB_REPOSITORY_OWNER"', preflight)
         self.assertIn('deployments: read', preflight)
         self.assertNotIn('deployments: write', workflow)
         self.assertIn('transfer: ${{ steps.unsigned.outputs.transfer }}', preflight)
         self.assertIn('TRANSFER_PROFILE: ${{ needs.select-unsigned.outputs.transfer }}', protected)
-        self.assertEqual(protected.count('vars.QLEISLI_V035_VERIFICATION_DER_BASE64'), 2)
+        for label in ('v035', 'v036'):
+            choice = f"needs.select-unsigned.outputs.transfer == '{label}' && vars.QLEISLI_{label.upper()}_VERIFICATION_DER_BASE64"
+            self.assertEqual(protected.count(choice), 2)
+        self.assertEqual(protected.count("v035|v036) python3 -I -B scripts/v035_transfer.py"), 2)
         for job in (preflight, protected):
             self.assertIn('set -- --distribution-candidate', job)
         for profile in ('v034', 'v035'):
