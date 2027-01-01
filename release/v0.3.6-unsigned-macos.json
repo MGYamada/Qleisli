@@ -1,0 +1,54 @@
+{
+  "aarch64-apple-darwin": {
+    "artifact": {
+      "sha256": "205029d7b1cbe25dfaad31893ee3bf45df7da2d9b1c7ed71998da4a60cf8fb19",
+      "size": 75340083
+    },
+    "artifact_id": 18405481938,
+    "attempt": "1",
+    "checker": {
+      "mode": "100755",
+      "sha256": "698ffb0f7e2ef1bed1a7e0763889dab52e77710e96b5d749f493029c52bdf98e",
+      "size": 117219696
+    },
+    "gmp": {
+      "header_sha256": "62ef14fa3ae992f34e82a02cad36c08b2ff46e910803524d039b33489196778c",
+      "library_sha256": "21b34f20ce70932738dbb29770076d851057a06f1d3b1a87648d9613d250ab80",
+      "receipt_sha256": "865dd4b3ce65fb71c9ad801a4c04fe43aa6326f6b462a4e94649cc9a3a037e66"
+    },
+    "identifier": "io.github.mgyamada.qleisli.rehearsal.arm64",
+    "install_location": "/Library/Qleisli-Rehearsal/0.3.6",
+    "minimum_macos": "15.0",
+    "product_version": "0.3.6",
+    "run_id": "53143312056",
+    "source_commit": "7b8cbc37c04b86e091ea411fb245b13b49c8184e",
+    "source_tree": "a2a47e023dfe8a2ba047a9c2adb30d2717041afd",
+    "target": "aarch64-apple-darwin"
+  },
+  "x86_64-apple-darwin": {
+    "artifact": {
+      "sha256": "fccb5f945cb89fc59e40bae6d5b8ebefedb0b23bfcdc1a3909a16af3dd476f14",
+      "size": 80310660
+    },
+    "artifact_id": 18409475005,
+    "attempt": "1",
+    "checker": {
+      "mode": "100755",
+      "sha256": "768fa3d9df3af26194c8b1b4855080d8ee9654fd5b1e991650e732ccaa589e94",
+      "size": 125055832
+    },
+    "gmp": {
+      "header_sha256": "d3ae33a880b7bc853007a1f3042ef1064debc1c882ae65de540a2f109d2b8e70",
+      "library_sha256": "c65edd5fb55e2900dbe5c94692999242ede393cb5033f59d98f73baf45a70e39",
+      "receipt_sha256": "e06623696c7f12c196c9878ed4cda024d02918ffac3836e3f01cfdc89369a79f"
+    },
+    "identifier": "io.github.mgyamada.qleisli.rehearsal.x86-64",
+    "install_location": "/Library/Qleisli-Rehearsal/0.3.6",
+    "minimum_macos": "15.0",
+    "product_version": "0.3.6",
+    "run_id": "53143305461",
+    "source_commit": "7b8cbc37c04b86e091ea411fb245b13b49c8184e",
+    "source_tree": "a2a47e023dfe8a2ba047a9c2adb30d2717041afd",
+    "target": "x86_64-apple-darwin"
+  }
+}

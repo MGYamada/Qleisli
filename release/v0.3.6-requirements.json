@@ -1,0 +1,642 @@
+{
+  "format": "qleisli.v036-release-requirements",
+  "version": 1,
+  "product_version": "0.3.6",
+  "lineage": "independent-review",
+  "candidate": "7b8cbc37c04b86e091ea411fb245b13b49c8184e",
+  "scope": {
+    "source_tree": "a2a47e023dfe8a2ba047a9c2adb30d2717041afd",
+    "validation": {
+      "push_run": 53129656452,
+      "base": "78986321746148b473bd9d143102d4e7fcc388dd",
+      "continuity_base": "78986321746148b473bd9d143102d4e7fcc388dd",
+      "required_checks": [
+        "check-qleisli",
+        "check-source-audit",
+        "distribution",
+        "docs",
+        "interop",
+        "lean",
+        "lean-kernel",
+        "macos-source",
+        "rust",
+        "rust-msrv"
+      ],
+      "hosted_events": [
+        "push:branch",
+        "pull_request",
+        "push:main"
+      ],
+      "pull_request": 1521,
+      "superseded_local_selection": {
+        "upstream": "2c71c4391435ebf3949ea439259615b0a60a89c7",
+        "companion": "728c48d41e7120d226a3061ceb157d5929efad19",
+        "reason": "Two documentation locations changed. Recheck both source selections after qlirgo #414."
+      },
+      "qleisli_dependency_audit": 53143075715,
+      "qleisli_dependency_audit_event": "workflow_dispatch",
+      "replaced_host_selection": {
+        "commit": "d8b9ab10ee9c86b2fd33a4e5c1449a5e2294830b",
+        "pull_request": 1510,
+        "reason": "The reader required a correction for the Rust notices. PR #1512 supplied it."
+      },
+      "superseded_pair": {
+        "candidate": "bb861f2aac4117724f282a55f2f2ffab2d1b3353",
+        "companion": "8f797a614ba465f5ac90ad8a85161d07c9dcae50",
+        "reason": "Both inputs predated January dependency updates. No host receipt was transferred."
+      },
+      "dependency_updates": {
+        "qleisli": 1520,
+        "qlirgo": 415,
+        "qlirgo_controller": 416
+      },
+      "companion_source_ci": [
+        53126208441,
+        53126208372
+      ],
+      "full_profile_at_candidate": {
+        "completed": true,
+        "base": "78986321746148b473bd9d143102d4e7fcc388dd",
+        "rust_suites": {
+          "rust-latest": {
+            "version": "1.99.1",
+            "harnesses": 145,
+            "passed": 2475,
+            "ignored_in_ordinary_run": {
+              "native": 12,
+              "dense_maximum": 1,
+              "issue_278": 11,
+              "python": 4
+            }
+          },
+          "rust-msrv": {
+            "version": "1.85.0",
+            "harnesses": 145,
+            "passed": 2475,
+            "ignored_in_ordinary_run": {
+              "native": 12,
+              "dense_maximum": 1,
+              "issue_278": 11,
+              "python": 4
+            }
+          }
+        },
+        "separate_python_checks": 4,
+        "dedicated_native_groups": [
+          "hierarchical-host",
+          "execution-view-encoding",
+          "hierarchical-execution",
+          "hierarchical-qpe-instrument",
+          "hierarchical-qft",
+          "hierarchical-fourier-host",
+          "hierarchical-fourier-base",
+          "sized-corpus",
+          "sized-qft",
+          "instrument-host"
+        ],
+        "qft_structure": {
+          "lifted": {
+            "status": "partial-profile",
+            "accepted_widths": [
+              1,
+              2,
+              3,
+              4
+            ],
+            "capacity_limit": [
+              8
+            ]
+          },
+          "shared-gradient": {
+            "status": "checked-structure",
+            "accepted_widths": [
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8
+            ],
+            "capacity_limit": []
+          }
+        },
+        "native_comparisons": 72,
+        "native_commands": 122,
+        "route_cells": 287,
+        "relative_mismatches": [
+          "phase4/project-check-R_infty",
+          "phase4/project-entry-R_infty",
+          "phase4/project-run-R_infty"
+        ],
+        "pending_m3_targets": 15,
+        "working_inputs_sha256": "e5833c3f6b9127d6ba3f0e5387a3e54f6f34f94b00ba740d6249997fd0c51ee2",
+        "groups": {
+          "ci-preflight": 53,
+          "source-integrity": 22,
+          "source-contracts": 10,
+          "repository-integrity": 39,
+          "rust-latest": 12,
+          "rust-latest-lint-research": 4,
+          "rust-msrv": 7,
+          "rust-msrv-lint-research": 3,
+          "source-semantics": 3,
+          "book": 4,
+          "native-runtime": 3
+        },
+        "quick_corpus": {
+          "cases": 127,
+          "negative_cases": 4,
+          "semantic_faults": 12,
+          "probes": 40
+        },
+        "checked_instances": [
+          "flip_all.0.qirf",
+          "flip_all.1.qirf",
+          "flip_all.2.qirf",
+          "flip_all.3.qirf",
+          "init_zero.0.qirf",
+          "init_zero.1.qirf",
+          "init_zero.2.qirf",
+          "init_zero.3.qirf"
+        ],
+        "fresh_replay": [
+          "QleisliKernel",
+          "Main"
+        ],
+        "relocation_cases": 124,
+        "relocation_observations": 549,
+        "native_interop_tests": 17,
+        "native_interop_passed": 16,
+        "native_interop_skipped": [
+          "pass --llvqm to check the generated source with LLVQM"
+        ],
+        "julia_assertions": 17754,
+        "log_sha256": "d08b6fa5308b8ff221ceb7f37c0bda56502df1a80fd1135a63471fa633f4850d",
+        "inventory_sha256": "79ef387c0fcdff38a8439ca12b19d24a13ed7a49cb04ddc129bace89cf580960",
+        "retained_files": 593,
+        "kernel_archive_sha256": "83d072c0cd915ed8a00dbfb4492e6ec650fbe3fe83676dd62b01a02c4cf4190b",
+        "kernel_sha256": "aff5bd9ef22ee652f9b748963e2f99489cdadd0bd422c273f19b0c687aa0ad61"
+      },
+      "llq_supplement": {
+        "llvqm_checkout": "3f3b00aef219f35902f7a8a3c5dedc51119bd877",
+        "llvqm": "b6ccc542d4d4b14e278285cb23c7633ffc3d4c993c7008318bd605f67d3ff844",
+        "cases": [
+          "bell",
+          "empty",
+          "gates",
+          "ordered"
+        ],
+        "tests": 17,
+        "skipped": []
+      },
+      "prior_integration": {
+        "pull_requests": 33,
+        "workflows": {
+          "success": 131,
+          "failure": 1
+        },
+        "scope": "First-parent merges since the v0.3.5 tags, their final PR heads, and the corresponding push and PR workflows. The historical failure remains a failure. Later builds have distinct source revisions.",
+        "prior_failed_upload": 52674867844
+      },
+      "release_profile": {
+        "status": "pending",
+        "source": "Clean checkout at the exact product merge and first parent.",
+        "order": "After independent approval of the requirements."
+      },
+      "approval": "Require the owner to approve the exact requirements commit and SHA-256 in a separate unedited comment.",
+      "protected_measurement": {
+        "status": "pending",
+        "owner_dispatch_and_review_required": true,
+        "phase": "measure",
+        "attempt": 1,
+        "modes": [
+          "build-a",
+          "build-b"
+        ],
+        "targets": 3,
+        "observations": 6,
+        "require_equal_build_and_platform_digests": true,
+        "release_authority": false
+      }
+    },
+    "support_pair": {
+      "commit": "24a5bb4a993f624caa12bbc411c093fb88d66ccc",
+      "linter": "qlilint",
+      "locks": {
+        ".": "b388defb9abc62280b8eb17327338cd26dcb117376a4de5a23929edf9f56fb8c",
+        "rust/qlidoc": "a8b689c11689d53c8e11ee90afb60831b857adbb3752a2cb9ad6210c56d9aa55",
+        "rust/qlifmt": "e1f5e05b9623cf43d08814377b1ccfd68b8d6c1da2908f34d96a77f13878af76",
+        "rust/qlilint": "483ee073e37f35f0a257273c25718cb4a89691d8402d5cc71b8a9dac139fffc5"
+      },
+      "version": "0.3.6"
+    },
+    "companion": {
+      "tree": "44b36c412049f9070970accbb3acf7c756517b93",
+      "main": "72b65c89a7c2a6498e3ec15e3b2e3f53db0a403b",
+      "published": false,
+      "main_checks": [
+        53125360601,
+        53125360649
+      ],
+      "bootstrap": "8b7f00b95f7a28f4014f4f0b926916ff91b32de3",
+      "rehearsal_run": 53132728576,
+      "rehearsal_cases": 5,
+      "temporary_installations": 3,
+      "qlidoc": {
+        "embedded_source": "78986321746148b473bd9d143102d4e7fcc388dd",
+        "plan_sha256": "ad64cde607302af6f2523f6594914b57f4a16b7f9999b33fae65e475291c201b",
+        "embedded_sha256": "0d2a62ee2055295d86cea571c366fe899e420340a94d889d4d6fc9ad5dff1bd8",
+        "examples": 2,
+        "theorem": "Qleisli.QftGraph.check_fourier"
+      },
+      "matrix": {
+        "run_attempt": 1,
+        "passed": 4217,
+        "failed": 0,
+        "default_exclusions_per_configuration": 5,
+        "additional_local_apple_silicon_checks": 5,
+        "installed_qualified": false
+      },
+      "controller_rehearsal": {
+        "run": 53125360649,
+        "synthetic": true,
+        "release_authority": false,
+        "coverage": {
+          "extra_retry_decisions": 0,
+          "extra_retry_dispatches": 0,
+          "follow_up_decisions": 30,
+          "follow_up_dispatches": 30,
+          "measured": {
+            "fresh_offline": 12,
+            "online": 12,
+            "replay": 6
+          },
+          "read_attempts": 150,
+          "repeated": 0,
+          "retained": 132,
+          "retries": {
+            "approval": 8,
+            "artifact": 7,
+            "latest": 7,
+            "release": 8
+          },
+          "scenarios": 30
+        },
+        "matching_builds": {
+          "ordinary": {
+            "archives": 0,
+            "executables": 0
+          },
+          "remapped": {
+            "archives": 3,
+            "executables": 12
+          }
+        }
+      },
+      "local_comparison": {
+        "target": "aarch64-apple-darwin",
+        "requests": 816,
+        "simulated_authorizations": 36,
+        "isolated_builds": 4,
+        "ordinary": {
+          "executables": 0,
+          "archives": 0
+        },
+        "remapped": {
+          "executables": 4,
+          "archives": 1
+        },
+        "temporary_installations": true,
+        "installed_qualified": false
+      }
+    },
+    "source_audit": {
+      "support_package_sha256": "fd9ae7e0d26793eab9610dc32aab076a0d1043ac08ac03879e547a5e408a0bf4",
+      "support_lock_sha256": "dfe59df0ad49bcb0bdb934e92bd1cfd710c8435ea1f673a7a8fce8571a99f74c",
+      "support_input": {
+        "artifact_id": 18397544931,
+        "attempt": 1,
+        "run_id": 53129656452,
+        "zip_sha256": "ce53bcb5bd2332893e30b580ceb69b90b14d82778d3818c6578b87a4849c2dfa"
+      },
+      "std_content_id": "sha256:7a9e5518e8e2dfa901e67b105217189f8fcceca5c01077319a34dfda06863a2d",
+      "maintained_projects": 19,
+      "stdlib_modules": 8,
+      "registry_checksums": "Verify the actual published bytes and regenerate locked registry graphs separately."
+    },
+    "dependencies": {
+      "rustix": "1.1.6",
+      "libc": "0.2.191",
+      "support": "qleisli-tooling",
+      "support_version": "0.3.6",
+      "exclude_native_dependencies": [
+        "GMP",
+        "MPFR"
+      ]
+    },
+    "macos_inputs": {
+      "path": "release/v0.3.6-unsigned-macos.json",
+      "sha256": "696b3bff967608985388959cff3ecc3e265e7e98ab76244d4d503772b7d41d2e"
+    },
+    "distribution": {
+      "required_targets": [
+        "aarch64-apple-darwin",
+        "x86_64-apple-darwin",
+        "x86_64-unknown-linux-gnu"
+      ],
+      "baselines_path": "packaging/baselines.toml",
+      "baselines_sha256": "d2cbf47811c84478140dc18d1f82803de622ae762545d120522979e6752f1295",
+      "gmp_source_asset": "gmp-6.3.0.tar.xz",
+      "gmp_linkage": "static",
+      "gmp_source_sha256": "a3c2b80201b89e68616f4ad30bc66aee4927c3ce50e33929ca819d5c43538898",
+      "d7": "MGYamada renewed only the version change in rinf-gmp/backend/Cargo.toml. Four other reviewed files matched.",
+      "d7_review_sha256": "72fb40404de12b65e92792f87ae854f45bc90eb794c3fda8e4c174fa6daee244",
+      "d12": "Require a named review of the actual delivery and offline relinking.",
+      "d12_run": 53143331870,
+      "relink_rehearsals": {
+        "aarch64-apple-darwin": {
+          "artifact_id": 18404925093,
+          "attempt": 1,
+          "zip_sha256": "99ed533b8329aacbcc82ef6037fe70e082a9f9f326f30a63bf76eb168cf86e6a",
+          "relink_report_sha256": "3c989e07c94aa77de5fdff12c29cc03183070109f81f581836e041c7dcfbebcb",
+          "gmp_tests": {
+            "ERROR": 0,
+            "FAIL": 0,
+            "PASS": 177,
+            "SKIP": 1,
+            "TOTAL": 178,
+            "XFAIL": 0,
+            "XPASS": 0
+          },
+          "skipped": [
+            "SKIP: t-addaddmul"
+          ]
+        },
+        "x86_64-apple-darwin": {
+          "artifact_id": 18404929373,
+          "attempt": 1,
+          "zip_sha256": "2befbf327fcbd6e74b07a2ab3345b107b8c14f9aee5f6bbcfd3a0ffb812a9588",
+          "relink_report_sha256": "7c868d862ab92e580d9401556ef3310d5b6b03607006006d73881001b78460ef",
+          "gmp_tests": {
+            "ERROR": 0,
+            "FAIL": 0,
+            "PASS": 177,
+            "SKIP": 1,
+            "TOTAL": 178,
+            "XFAIL": 0,
+            "XPASS": 0
+          },
+          "skipped": [
+            "SKIP: t-addaddmul"
+          ]
+        },
+        "x86_64-unknown-linux-gnu": {
+          "artifact_id": 18404126193,
+          "attempt": 1,
+          "zip_sha256": "73201e1b854b54fee793c0bdda24c6faccc3da54e38a07eec127e6baa8e22a78",
+          "relink_report_sha256": "c924c2e581d82c42ed0aa2cdf372738b2afbc22670764910d05244add6abf540",
+          "gmp_tests": {
+            "ERROR": 0,
+            "FAIL": 0,
+            "PASS": 178,
+            "SKIP": 0,
+            "TOTAL": 178,
+            "XFAIL": 0,
+            "XPASS": 0
+          },
+          "skipped": []
+        }
+      },
+      "macos_review_run": 53158080159,
+      "unsigned_rehearsals": {
+        "aarch64-apple-darwin": {
+          "artifact_id": 18405481938,
+          "attempt": 1,
+          "run_id": 53143312056,
+          "zip_sha256": "205029d7b1cbe25dfaad31893ee3bf45df7da2d9b1c7ed71998da4a60cf8fb19",
+          "package": {
+            "name": "qleisli-0.3.6-aarch64-apple-darwin-rehearsal.pkg",
+            "sha256": "f5cf191b26b03bb4629cfb6fd94ae8ebca6a0f8c330e60dc271b37ad574b1383",
+            "size": 39442150
+          },
+          "executables": {
+            "qleisli": "d20982612566b9e42b229aac3007abc03363d226d8111d5628cddaac2b0ffded",
+            "qleisli-kernel": "698ffb0f7e2ef1bed1a7e0763889dab52e77710e96b5d749f493029c52bdf98e"
+          }
+        },
+        "x86_64-apple-darwin": {
+          "artifact_id": 18409475005,
+          "attempt": 1,
+          "run_id": 53143305461,
+          "zip_sha256": "fccb5f945cb89fc59e40bae6d5b8ebefedb0b23bfcdc1a3909a16af3dd476f14",
+          "package": {
+            "name": "qleisli-0.3.6-x86_64-apple-darwin-rehearsal.pkg",
+            "sha256": "41b76d2dfa353d997a18ab7325a67d675d0c4e859dd311e8d2fecee788d419d7",
+            "size": 42284967
+          },
+          "executables": {
+            "qleisli": "c9583ee727af5bd72562b5915341cd2cdbd9268e42a6ad044d09d1f088f66765",
+            "qleisli-kernel": "768fa3d9df3af26194c8b1b4855080d8ee9654fd5b1e991650e732ccaa589e94"
+          }
+        },
+        "x86_64-unknown-linux-gnu": {
+          "artifact_id": 18405426363,
+          "attempt": 1,
+          "run_id": 53143318592,
+          "zip_sha256": "1d9709b5b2a08230885b13b24ae449536191876c462f420548db934be04abdae",
+          "package": {
+            "name": "qleisli-0.3.6-x86_64-unknown-linux-gnu.tar.gz",
+            "sha256": "55b01f06290d25319d6797a9abf7a51f88fc3606946fbf62aadfb9e52b3316bd",
+            "size": 43473075
+          },
+          "executables": {
+            "qleisli": "3394117e9b314a704535d4239ca24926e469ce8f29f828fe5dd6caea50da20f4",
+            "qleisli-kernel": "f52d385f57976133771611a735f2d735377071aab0b9123bd2c9a43434ade889"
+          }
+        }
+      },
+      "hosts_selection_sha256": "587f2e97ab969c867b290ae0cdd37f3b3aba6b4d9e8bb0142fa9df6751a24aec",
+      "promotion": "Require separate owner approval after verifying public downloads and the installed pair.",
+      "signer_record": {
+        "commit": "e9a453139da7e16dc4dd16f0bbb777c0cda0bf7a",
+        "path": "release/v0.3.6-signer.txt",
+        "sha256": "870babfe207a9e9db7d6f2e515329e5001d3bb8133aea66d98aa2afb757f738f"
+      },
+      "rust_notices": {
+        "path": "release/RUST-NOTICES.txt",
+        "payload": "share/licenses/Rust/THIRD-PARTY.txt",
+        "sha256": "cfdeb219912cc58287119078ee70561b86ffb38c739fe8972d831fa534106806",
+        "size": 77449,
+        "dependencies": 23
+      },
+      "intel_handoff": {
+        "files_compared": 39,
+        "checker_selection_sha256": "96ddc3803037197cc9ac4773c4a6706e9036e125b3acd46398c39e94628b0f7e",
+        "selection": "final companion ZIP only"
+      },
+      "expanded_macos_components": {
+        "local_target": "aarch64-apple-darwin",
+        "components": {
+          "aarch64-apple-darwin": {
+            "package_sha256": "f5cf191b26b03bb4629cfb6fd94ae8ebca6a0f8c330e60dc271b37ad574b1383",
+            "files": 10,
+            "license_files": 8,
+            "local_first_use": true,
+            "local_qdb": {
+              "cli_sha256": "d20982612566b9e42b229aac3007abc03363d226d8111d5628cddaac2b0ffded",
+              "installed_qualification": false,
+              "kernel_sha256": "698ffb0f7e2ef1bed1a7e0763889dab52e77710e96b5d749f493029c52bdf98e",
+              "mismatched_qptl": "environment_unavailable",
+              "missing_qptl": "environment_unavailable",
+              "obligation_sha256": "832c8f7e62f0d5d5a734711afabdf11d2e54b5f6ba8f63bf16f7e8b95b369fcb",
+              "ordinary": [
+                "check",
+                "run",
+                "debug"
+              ],
+              "rejected_siblings": [
+                "missing",
+                "changed"
+              ],
+              "version": "0.3.6"
+            }
+          },
+          "x86_64-apple-darwin": {
+            "package_sha256": "41b76d2dfa353d997a18ab7325a67d675d0c4e859dd311e8d2fecee788d419d7",
+            "files": 10,
+            "license_files": 8,
+            "local_first_use": false,
+            "local_qdb": null
+          }
+        },
+        "installed": false
+      },
+      "recipient_rehearsal": {
+        "archive": "qleisli-0.3.6-source-and-relink.tar.gz",
+        "archive_sha256": "08a40046e9db8d8cad4ea3df57a7f3497dc35c65b8efa6e81ab2ebd53394b983",
+        "archive_size": 87130848,
+        "file_count": 30,
+        "target": "aarch64-apple-darwin",
+        "network_control_denied": true,
+        "modified_gmp_calls": {
+          "qleisli": 1,
+          "qleisli-kernel": 237
+        },
+        "gmp_tests": {
+          "ERROR": 0,
+          "FAIL": 0,
+          "PASS": 177,
+          "SKIP": 1,
+          "TOTAL": 178,
+          "XFAIL": 0,
+          "XPASS": 0
+        },
+        "bell_native_requests": 2,
+        "d12_approval": false
+      }
+    },
+    "pages_evidence": {
+      "rehearsal_run": 53143325436,
+      "retained": [
+        "v0.3.1"
+      ],
+      "mirror_commit": "ab3f2fc2dc2f76774bb2659351d99bb8a900fd23",
+      "rehearsal_manifest_sha256": "5dd00f3f9b14f574f374e7653c9f7fe3f67e2458918d813ffd6b06a6d63af623",
+      "promotion": "Require separate authorization for the exact versioned site."
+    },
+    "experimental_study": {
+      "issue": 457,
+      "mode": "retained-live-study-and-fresh-offline-controls",
+      "candidate_sessions": 0,
+      "circuits": 26,
+      "outcomes": {
+        "direct": {
+          "counterexample": 11,
+          "inconclusive": 1,
+          "proved": 14
+        },
+        "enumerate": {
+          "counterexample": 11,
+          "proved": 15
+        }
+      },
+      "cli_sha256": "50fab1df00ee46051062c2ec2bd218c3bee2c4566614c5b9718fdde54456cd45",
+      "worker_sha256": "17251bb5ce2e19b2d0ecb46ea62244007e9bad5e9e29c199d8078da21c05539e",
+      "environment_sha256": "b2a90b0604da885fd268c051b8fab8422268f91270f290ae4e7a2fd26cc974a0",
+      "native_sha256": "05c8062d94bdcb70f4616cfea9bcda13c3458141f49b56c38403538bd7c6010a",
+      "controls_sha256": "57ac59232cdbd60ca6a88cba91940110f0f5db89c21b6d44537098b521eed3e9",
+      "audit_sha256": "24eb88b25b9f8a3f01654d661ff38d1f35c49cc3b1adfaf89a3a7b2613517895",
+      "fresh_proofs": 31,
+      "historical_comparison": {
+        "commit": "47c670effd95b0ffc819898f448c6b5ff66a1653",
+        "inventory_sha256": "4092237d0c85c2fa97750c4de1be1d6cefde076dead064fb88b0a0d757f503ac",
+        "live_trials": 30,
+        "first_attempts": {
+          "proved": 14,
+          "counterexample": 11,
+          "inconclusive": 1
+        },
+        "all_attempts": {
+          "proved": 16,
+          "counterexample": 13,
+          "inconclusive": 1
+        },
+        "estimated_nanousd": 54137400,
+        "replayed": true,
+        "live_sha256": "62588d2d7ef903d2334931ab79f4f60e766b83a5da9f3f20e5d969a2433fc6fe",
+        "summary_sha256": "642c67dcc9c37433da4ea1996773d9656c4ba4e1359bcdf8ce2526d91bb26dc7"
+      },
+      "authority": "No release or acceptance authority.",
+      "analysis_cli": {
+        "suite": "5507aec57b5e77ee115dd2a2e40a800d12e1ab3b9f3ffa669341f5f5e3362761",
+        "fresh_qptl_replay": true,
+        "passed": 10,
+        "skipped": 0,
+        "cost_assertions": 8,
+        "documentation_cases": 1
+      }
+    },
+    "guarantees": {
+      "edition": "2026",
+      "pending": [
+        "QS-2026-01",
+        "PR-2026-01",
+        "RS-2026-01",
+        "EXACT-2026-01"
+      ],
+      "admitted": [
+        "QS-QLV1-OWNERSHIP-2026-01",
+        "QS-QLV1-SCOPE-2026-01"
+      ],
+      "full_soundness": false
+    },
+    "original_issues": [
+      223,
+      457,
+      633,
+      1494
+    ],
+    "qlirgo_issues": [
+      180,
+      407
+    ],
+    "verification_window": {
+      "max_offline_seconds": 86400,
+      "phases": [
+        "pair_initial",
+        "pair_replay",
+        "installed"
+      ],
+      "end_exclusive": true,
+      "retry": "proposal",
+      "cross_run": "proposal",
+      "fresh_jobs_required": true
+    },
+    "review": {
+      "path": "release/v0.3.6-requirements-review.md",
+      "sha256": "47ca688546d409f5af6cc58135466cdceafb02ee9460ee244b543d97103f6e79"
+    }
+  }
+}

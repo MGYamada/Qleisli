@@ -1,0 +1,10 @@
+{
+  "format": "qleisli.stable-requirements-approval",
+  "version": 1,
+  "product_version": "0.3.6",
+  "requirements_base": "6769b66f6bbbba2ecf87463f1ce9c25c93490b64",
+  "requirements_sha256": "9c3aef48512b06c81bb015a351ffd895cb5f8ed6c18095f6d9d589dfdaa1c72b",
+  "decision": "approved-before-release",
+  "approver": "MGYamada",
+  "record": "https://github.com/MGYamada/Qleisli/pull/1522#issuecomment-8285592514"
+}
