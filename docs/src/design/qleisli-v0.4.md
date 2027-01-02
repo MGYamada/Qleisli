@@ -2418,7 +2418,8 @@ same `f` for control and a controlled square. Freeze these explicit
 cases for later inference comparisons.
 
 **Experimental loop fixture.** Compare 15-to-1 distillation using
-`qloop` and `qwhile` with the same finite `qfor static` attempt.
+`qloop` and `qwhile` with the same finite attempt, written with
+static recursion and `ctrl`/`excl` calls.
 For independent Z errors of probability `p`, ideal Clifford operations
 and fresh trials, the syndrome is the XOR of the faulty nonzero
 four-bit masks. A zero syndrome accepts. An odd number of faults gives
