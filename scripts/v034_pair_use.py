@@ -168,10 +168,12 @@ def run(work, report, snapshot, prefix):
     trial.unexpired(acquired, int(time.time()))
     check_pass(report, acquired)
     support = SUPPORT
-    if acquired["product_version"] == "0.3.5":
+    if acquired["product_version"] in ("0.3.5", "0.3.6"):
         import v035_pair
-        v035_pair.check_report(report, snapshot)
-        support = v035_pair.SUPPORT
+        import v036_pair
+        profile = {v035_pair.VERSION: v035_pair, v036_pair.VERSION: v036_pair}[acquired["product_version"]]
+        profile.check_report(report, snapshot)
+        support = profile.SUPPORT
     else:
         require(acquired["product_version"] == snapshot["product_version"] == VERSION, "wrong pair version")
     packages = {report["package"]: "upstream_asset", ARCHIVE: "companion_asset", support: "support_crate"}

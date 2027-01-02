@@ -6,6 +6,11 @@ development milestones from the scope of their evidence.
 
 ## Unreleased
 
+- Bind each published qlirgo 0.3.6 route to its matching Qleisli
+  [public replay](release/v0.3.6-public-qualification.md#published-companion).
+  Check the 24-hour lifetime, prior record and platform before installation
+  and again inside the trial. Keep activation separate from trials.
+
 - Check the [published v0.3.6 installers](release/v0.3.6-public-qualification.md)
   against the signed tag, all seven downloads and the original candidate
   replays. Verify online and offline installs and a separate replay on

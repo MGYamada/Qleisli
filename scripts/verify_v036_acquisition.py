@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Authenticate v0.3.6 rehearsal inputs. This library cannot authorize production.
+"""Authenticate v0.3.6 acquisitions. Dispatch and issuance require independent approval.
 
 Copyright 2026 Qleisli Project Contributors. SPDX-License-Identifier: Apache-2.0
 """
