@@ -34,10 +34,12 @@ SYSTEM = "/usr/bin:/bin:/usr/sbin:/sbin"
 def trial_version(report, snapshot=None):
     """Keep source trials, published pairs and installed operations separate."""
     import v035_pair
-    if report.get("format") == v035_pair.FORMAT:
-        require(snapshot is not None, "missing published pair snapshot")
-        v035_pair.check_report(report, snapshot)
-        return v035_pair.VERSION
+    import v036_pair
+    for profile in (v035_pair, v036_pair):
+        if report.get("format") == profile.FORMAT:
+            require(snapshot is not None, "missing published pair snapshot")
+            profile.check_report(report, snapshot)
+            return profile.VERSION
     acquired = report.get("acquisition", {})
     profiles = {"qleisli.v035-candidate-observation": ("0.3.5", "candidate", ("initial", "replay")),
                 "qleisli.v035-public-observation": ("0.3.5", "public", ("public_initial", "public_replay")),
@@ -209,7 +211,8 @@ def child(work, expected, port, disconnected):
 
 def launch(work, report, snapshot):
     trial.private(work)
-    if trial_version(report, snapshot) == "0.3.5" and report["acquisition"]["stage"] in ("pair", "installed"):
+    version = trial_version(report, snapshot)
+    if version in ("0.3.5", "0.3.6") and report["acquisition"]["stage"] in ("pair", "installed"):
         require(snapshot_file(work, report) == snapshot, "different published pair snapshot")
     disconnected = report["mode"] != "online"
     mac = report["target"] != GNU

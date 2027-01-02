@@ -18,11 +18,14 @@ import verify_v035_acquisition as auth
 
 
 class PublishedPair(unittest.TestCase):
-    def prepare(self, route="crates_io", target=GNU, phase="pair_initial"):
+    def prepare(self, route="crates_io", target=GNU, phase="pair_initial", *,
+                auth=auth, pair=pair, public=public):
         f = self.fixture = fixtures.Acquisition()
         self.addCleanup(f.doCleanups)
         f.verifier = auth
         f.setUp()
+        if auth.VERSION == "0.3.6":
+            f.policy["max_offline_seconds"] = f.snap["test_scope"]["max_offline_seconds"] = 86_400
         f.policy.update(source_commit=public.SOURCE, requirements_sha256="sha256:" + pair.REQUIREMENTS)
         f.advance("public", "candidate")
         f.route("candidate", target, target)
@@ -47,7 +50,7 @@ class PublishedPair(unittest.TestCase):
         f.sign()
         self.receipt = auth.verify_pair(f.args, **self.select)
         self.assertEqual(auth.signed_pair_inputs(f.args, **self.select)[:2], (f.policy, f.snap))
-        name = pair.upstream(target, version=VERSION)
+        name = pair.upstream(target, version=auth.VERSION)
         download = dict(tag=public.TAG, tag_object=pair.TAG_OBJECT, release_id=pair.RELEASE_ID, anonymous=True,
                         signer_sha256=public.SIGNER, package=f.snap["upstream_asset"], url=public.DOWNLOAD + name)
         self.report = dict(**self.select, source=public.SOURCE, requirements_sha256=pair.REQUIREMENTS, package=name,

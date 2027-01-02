@@ -123,6 +123,10 @@
         ],
         [
           "python3",
+          "scripts/test_v036_pair.py"
+        ],
+        [
+          "python3",
           "scripts/test_v036_review.py"
         ],
         [
