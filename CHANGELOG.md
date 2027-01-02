@@ -6,6 +6,11 @@ development milestones from the scope of their evidence.
 
 ## Unreleased
 
+- Check the [published v0.3.6 installers](release/v0.3.6-public-qualification.md)
+  against the signed tag, all seven downloads and the original candidate
+  replays. Verify online and offline installs and a separate replay on
+  fresh hosts while v0.3.5 remains Latest.
+
 - Check the [v0.3.6 candidate](release/v0.3.6-native-qualification.md)
   against both original builds, the selected packages and signed
   acquisition records on fresh native hosts. Keep trial issuance,

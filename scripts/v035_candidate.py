@@ -22,7 +22,6 @@ from v034_transfer import put
 from native_companion import Pair, build, encode
 import v035_inputs as inputs
 from native_measurement import OBJECTS
-import v035_public as public
 from v035_transfer import KEYS
 from v034_transfer import SECRET as EARLIER_KEY
 from verify_v033_acquisition import verify
@@ -55,7 +54,7 @@ def run(plan, *, published=False, profile=inputs.V035):
     run_id = hosted.positive(int(os.environ["GITHUB_RUN_ID"]))
     report = context(plan, os.environ["PLAN_SHA256"], target, mode, run_id, published=published, profile=profile)
     if published:
-        report["public"] = public.observation(plan, target, work, report["plan_sha256"], run_id)
+        report["public"] = profile.publication.observation(plan, target, work, report["plan_sha256"], run_id)
     report.update(started=int(time.time()), platform=native.platform_record(work, target))
     report["build"] = build(work, product, hosted.CONTROLLER / "companion", Path(os.environ["RUST_BIN"]),
                             dict(plan, target=target), Pair(profile.version, plan["companion"], plan["companion_tree"]))
@@ -63,7 +62,7 @@ def run(plan, *, published=False, profile=inputs.V035):
     verifier = partial(verify, version=profile.version, published=published)
     snapshot = native.select_trial(work, report, plan["hosts"][target], profile.version, profile.support, verifier)
     if published:
-        public.check_selection(plan, target, snapshot)
+        profile.publication.check_selection(plan, target, snapshot)
     else:
         inputs.check_selection(plan, target, snapshot, profile=profile)
     report["trial"] = install.launch(work, report, snapshot)

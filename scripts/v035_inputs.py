@@ -1,14 +1,14 @@
 """Check native trial inputs against the release and stage chosen by the entry point.
 
 The v0.3.5 candidate and public entry points retain their original profile.
-The v0.3.6 entry point supplies its own measurements and reviewed installations.
+Each v0.3.6 entry point accepts only its independently reviewed stage.
 
 Copyright 2026 Qleisli Project Contributors. SPDX-License-Identifier: Apache-2.0
 """
 import os
 from pathlib import Path
 import tempfile
-from types import SimpleNamespace
+from types import ModuleType, SimpleNamespace
 from typing import NamedTuple
 
 from check_ratification_packet import exact_keys, json_object
@@ -40,6 +40,7 @@ class Profile(NamedTuple):
 
     measurement: Measurement
     selections: dict
+    publication: ModuleType | None = None
 
     @property
     def version(self):
@@ -54,11 +55,15 @@ class Profile(NamedTuple):
         return f"qleisli-tooling-{self.version}.crate"
 
     def stage(self, published):
-        require(not published or self.version == "0.3.5", "only v0.3.5 has a reviewed public selection")
-        return "public" if published else "candidate"
+        if published:
+            require(self.publication is not None and self.publication.VERSION == self.version,
+                    "missing or mismatched public release selection")
+            return "public"
+        require(self.selections, "missing candidate selection")
+        return "candidate"
 
 
-V035 = Profile(measure.PROFILE, SELECTIONS)
+V035 = Profile(measure.PROFILE, SELECTIONS, public)
 
 
 def dispatch(raw, expected, controller, *, published=False, profile=V035):
@@ -68,7 +73,7 @@ def dispatch(raw, expected, controller, *, published=False, profile=V035):
     plan = json_object(raw, f"{stage} plan")
     exact_keys(plan, PLAN | {"hosts"} | ({"release"} if published else set()), f"{stage} inputs")
     if published:
-        public.decision(plan["release"])
+        profile.publication.decision(plan["release"])
     check_plan(plan, controller)
     phase = plan["phase"]
     require(plan["format"] == f"qleisli.{profile.label}-{stage}-plan" and phase in modes
@@ -123,7 +128,7 @@ def documents(plan, target, *, published=False, profile=V035):
             and snapshot["support_crate"]["sha256"] == plan["support_sha256"]
             and ("replay_sha256" in policy) == replay, f"wrong signed {stage} selection")
     if published:
-        public.check_selection(plan, target, snapshot)
+        profile.publication.check_selection(plan, target, snapshot)
     else:
         check_selection(plan, target, snapshot, profile=profile)
     return snapshot
@@ -188,7 +193,8 @@ def prepare(action, plan, rows, *, published=False, profile=V035):
         head = hosted.api("/git/ref/heads/main")
         require(head["ref"] == "refs/heads/main" and head["object"]["type"] == "commit"
                 and head["object"]["sha"] == plan["controller"], "main changed after dispatch")
-        signer = dict(commit=public.CRITERIA, sha256=public.SIGNER, path=f"release/{public.TAG}-signer.txt")
+        release = profile.publication
+        signer = dict(commit=release.CRITERIA, sha256=release.SIGNER, path=f"release/{release.TAG}-signer.txt")
         require(scope["distribution"]["signer_record"] == signer, "unapproved public signer record")
     require(scope["companion"]["tree"] == plan["companion_tree"], "unapproved companion tree")
     if action == "plan":

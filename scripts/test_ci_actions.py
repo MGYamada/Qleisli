@@ -120,7 +120,7 @@ class CIActions(unittest.TestCase):
                           'v034-relink-rehearsal.yml', 'v034-site-rehearsal.yml',
                           'v035-candidate-qualification.yml', 'v035-native-qualification.yml',
                           'v035-public-qualification.yml', 'v036-candidate-qualification.yml',
-                          'v036-native-qualification.yml'])
+                          'v036-native-qualification.yml', 'v036-public-qualification.yml'])
         workflow = (workflows / 'ci.yml').read_text()
         self.assertIn("tags: ['v*']", workflow)
         self.assertIn("  pull_request:\n  workflow_dispatch:", workflow)
