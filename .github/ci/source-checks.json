@@ -119,6 +119,10 @@
         ],
         [
           "python3",
+          "scripts/test_v036_public.py"
+        ],
+        [
+          "python3",
           "scripts/test_v036_review.py"
         ],
         [

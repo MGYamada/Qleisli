@@ -25,7 +25,6 @@ from v034_transfer import digest, put, read
 import v035_candidate as candidate
 from native_companion import GNU, TARGETS, encode, pin
 import v035_inputs as inputs
-import v035_public as public
 
 
 def observe(raw, expected, plan, snapshot, locks, files, *, profile=inputs.V035):
@@ -34,7 +33,7 @@ def observe(raw, expected, plan, snapshot, locks, files, *, profile=inputs.V035)
     host = plan["hosts"][target]
     require(encode({k: report[k] for k in expected}) == encode(expected), "wrong observation context")
     if "previous-replay.json" in files:
-        download = public.receipt(plan, target, expected["plan_sha256"], expected["run_id"])
+        download = profile.publication.receipt(plan, target, expected["plan_sha256"], expected["run_id"])
         require(encode(report.get("public")) == encode(download), "wrong public package or download record")
     else:
         require("public" not in report, "unexpected public download")
@@ -113,9 +112,9 @@ def prepare(args, *, published=False, profile=inputs.V035):
     if published:
         raw = read(args.downloads, 16384)
         require(digest(raw) == args.downloads_sha256
-                and raw == encode(public.audit_record(plan, args.plan_sha256, args.run_id)),
+                and raw == encode(profile.publication.audit_record(plan, args.plan_sha256, args.run_id)),
                 "different seven-file download record")
-        public.tag(plan["release"], plan["source"], remote=False)
+        profile.publication.tag(plan["release"], plan["source"], remote=False)
     pair = support_pin(hosted.git("show", f"{plan['source']}:{PIN}"), profile.version)
     require(pair["commit"] == plan["companion"], "wrong source pair")
     files = {name: base64.b64decode(data, validate=True) for name, data in host["documents"].items()

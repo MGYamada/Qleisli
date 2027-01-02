@@ -41,7 +41,8 @@ def trial_version(report, snapshot=None):
     acquired = report.get("acquisition", {})
     profiles = {"qleisli.v035-candidate-observation": ("0.3.5", "candidate", ("initial", "replay")),
                 "qleisli.v035-public-observation": ("0.3.5", "public", ("public_initial", "public_replay")),
-                "qleisli.v036-candidate-observation": ("0.3.6", "candidate", ("initial", "replay"))}
+                "qleisli.v036-candidate-observation": ("0.3.6", "candidate", ("initial", "replay")),
+                "qleisli.v036-public-observation": ("0.3.6", "public", ("public_initial", "public_replay"))}
     if report.get("format") in profiles:
         version, stage, phases = profiles[report["format"]]
         require(acquired["product_version"] == version and acquired["stage"] == stage
@@ -49,14 +50,14 @@ def trial_version(report, snapshot=None):
                 and ("public" in report) == (stage == "public") and report["release_authority"] is False,
                 f"unexpected v{version} installation scope")
         if version == "0.3.6":
-            replay = report["phase"] == "replay"
+            replay = report["phase"] in ("replay", "public_replay")
             require(report.get("mode") in (("replay",) if replay else ("online", "fresh_offline"))
                     and ("replay_sha256" in acquired) == replay
                     and acquired["target"] == acquired["companion_target"] == report["target"],
-                    "wrong v0.3.6 candidate pass or target")
+                    "wrong v0.3.6 trial pass or target")
             if snapshot is not None:
                 require(all(snapshot[k] == acquired[k] for k in ("product_version", "route", "target", "companion_target"))
-                        and snapshot["test_scope"]["stage"] == stage, "different v0.3.6 candidate snapshot")
+                        and snapshot["test_scope"]["stage"] == stage, "different v0.3.6 trial snapshot")
         return acquired["product_version"]
     require(acquired.get("product_version", VERSION) == VERSION, "wrong installation profile")
     return VERSION

@@ -25,7 +25,6 @@ import v034_trial as trial
 import v035_candidate as candidate
 from v035_companion import ARCHIVE, GNU, TARGETS, TOOLS, VERSION, encode, identity, pin
 import v035_inputs as inputs
-import v035_public as public
 import v035_transfer as transfer
 import verify_v034_acquisition as previous
 import verify_v035_acquisition as current
@@ -130,7 +129,7 @@ class TrialFixture:
         put(work / self.profile.support, b"support")
         put(work / ARCHIVE, b"companion")
         if published:
-            public.acquire(self.plan, GNU, work, args.plan_sha256, args.run_id, args.downloads_sha256)
+            self.profile.publication.acquire(self.plan, GNU, work, args.plan_sha256, args.run_id, args.downloads_sha256)
         else:
             put(work / native.upstream(GNU, version=self.profile.version), b"upstream")
         put(work / "scope.json", encode(dict(source_audit=dict(std_content_id=pin(b"stdlib")))))
@@ -159,7 +158,7 @@ class TrialFixture:
         put(args.plan, raw)
         if published:
             args.downloads = self.root / "downloads.json"
-            record = public.audit(self.plan, args.plan_sha256, args.run_id)
+            record = self.profile.publication.audit(self.plan, args.plan_sha256, args.run_id)
             put(args.downloads, record)
             args.downloads_sha256 = digest(record)
         else:
